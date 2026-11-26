@@ -119,7 +119,7 @@ export default function DiscoverSearchPanel({
       )}
 
       {query ? (
-        <div className="r-discover-chips" role="toolbar" aria-label="검색 결과 보기">
+        <div className="r-discover-chips r-chips--tint" role="toolbar" aria-label="검색 결과 보기">
           <SelectChip label="정렬" value={sort} options={SEARCH_SORT_OPTIONS} onChange={chooseSort} />
           <SelectChip
             label="맛객 관계"

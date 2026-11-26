@@ -75,7 +75,7 @@
   height: 14px;
   margin-right: -4px;
 }
-/* 필터 버튼: 칩 줄 오른쪽 네모(보드 06-01) */
+/* 필터 버튼: 칩 줄 오른쪽 연한 코랄 네모(보드 06-01) */
 .r-discover-chips__filter {
   position: relative;
   display: grid;
@@ -83,11 +83,11 @@
   height: var(--pill-height);
   flex: none;
   place-items: center;
-  border: 1px solid var(--neutral-150);
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--color-surface);
+  background: var(--brand-50);
+  color: var(--color-primary-strong);
   padding: 0;
-  color: var(--neutral-700);
 }
 .r-discover-chips__filter .icon {
   width: 20px;
@@ -95,7 +95,7 @@
 }
 .r-discover-chips__filter.is-on {
   border-color: var(--brand-200);
-  background: var(--brand-50);
+  background: var(--brand-100);
   color: var(--color-primary);
 }
 /* 검색 결과의 "지도 보기 / 목록 보기"(보드 05-01): 칩 줄 오른쪽 끝 연한 코랄 알약 */
@@ -291,12 +291,6 @@
 .r-discover__list > .r-section-head {
   align-items: center;
 }
-.r-discover__focus-hint {
-  margin: 4px 0 0;
-  color: var(--color-primary-strong);
-  font-size: 13px;
-  font-weight: 600;
-}
 /* 지도에서 고른 곳: 목록 맨 위에 연한 코랄 바탕으로 표시합니다. */
 .r-discover__list li.is-focused .r-place-card {
   margin: 4px -10px;
@@ -432,6 +426,9 @@
   padding: 0;
 }
 .r-discover-filter__legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 12px;
   padding: 0;
   color: var(--color-ink);

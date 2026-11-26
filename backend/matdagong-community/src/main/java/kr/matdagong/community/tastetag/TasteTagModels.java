@@ -3,6 +3,7 @@ package kr.matdagong.community.tastetag;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 import java.util.UUID;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.text.Texts;
@@ -43,11 +44,18 @@ public final class TasteTagModels {
         }
     }
 
-    /** 내 제안 한 줄입니다. 화면은 종류·이름·분류·상태만 보여 주므로 제안 이유·검토 메모·날짜는 보내지 않습니다. */
+    /**
+     * 내 제안 한 줄입니다. 목록은 종류·이름·분류·상태를, 누르면 여는 자세히 보기(화면 TasteTagRequestScreen)는 제안 이유·
+     * 검토 메모(관리자가 남긴 안내, 없으면 null)·제안 시각·검토 시각(검토 전이면 null)까지 보여 줍니다.
+     */
     public record TagRequestView(
             UUID requestId,
             TagRequestType requestType,
             String tagName,
             TasteTagGroup tagGroup,
-            TagRequestStatus status) {}
+            TagRequestStatus status,
+            String reason,
+            String reviewNote,
+            Instant requestedAt,
+            Instant reviewedAt) {}
 }

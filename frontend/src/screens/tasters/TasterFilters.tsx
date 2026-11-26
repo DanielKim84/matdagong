@@ -29,7 +29,7 @@ function scopeDescription(scope: TasterScope, myArea: string | null): string {
 /**
  * 맛객 탭의 "활동 지역 ▾" 칩(보드 08-01): 지금 지역을 보여 주고, 누르면 아래에서 지역 고르기 시트가 열립니다.
  * 내 주변은 지금 위치(회사 등), 내 지역은 프로필에 등록한 내 활동 지역(집 등)이라 둘을 따로 둡니다. 내 주변을 고르면 그때 위치를 묻습니다.
- * 아래 "취향이 잘 맞는 맛객"과 "맛객 둘러보기"가 모두 이 지역을 따릅니다.
+ * 아래 맛객 목록이 이 지역을 따릅니다.
  */
 export function TasterRegionButton({
   scope,

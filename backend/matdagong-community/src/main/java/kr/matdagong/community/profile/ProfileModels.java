@@ -26,19 +26,19 @@ public final class ProfileModels {
     private static final String NICKNAME_REQUIRED = "맛객 닉네임을 입력해 주세요.";
     private static final String NICKNAME_TOO_LONG = "닉네임은 " + MAX_NICKNAME_LENGTH + "자 이하로 입력해 주세요.";
     private static final String FOCUS_REQUIRED = "관심 분야를 선택해 주세요.";
-    /** VISIT을 뺀 분류별 한도의 합(10+5+5+10+5+10+5)입니다. 애너테이션 값이라 상수로 둡니다. */
-    static final int MAX_NON_VISIT_TAGS = 50;
+    /** VISIT을 뺀 분류별 한도의 합(5+5+5+10+10+10)입니다. 애너테이션 값이라 상수로 둡니다. */
+    static final int MAX_NON_VISIT_TAGS = 45;
 
     private ProfileModels() {}
 
-    /** 맛객의 관심 분야입니다. DB의 taster_focus·preference_focus 값과 같습니다. */
+    /** 맛객의 관심 분야(취향 태그 분야)입니다. DB의 taster_focus 값과 같습니다. */
     public enum FoodFocus {
         RESTAURANT,
         CAFE_DESSERT,
         BOTH;
 
         /**
-         * 이 분야에서 고를 수 있는 태그 분류입니다. 여행·뷰·이럴 때(TRAVEL·MOOD·OCCASION)는 어느 분야에서나 고르고,
+         * 이 분야에서 고를 수 있는 태그 분류입니다. 여행·뷰·"누구와 · 언제"(TRAVEL·MOOD·OCCASION)는 어느 분야에서나 고르고,
          * 매장 이용(VISIT)은 피하고 싶은 조건에만 씁니다. 화면 기록하기의 FoodKind도 같은 묶음을 씁니다.
          */
         public Set<TasteTagGroup> allowedGroups() {
@@ -50,11 +50,7 @@ public final class ProfileModels {
                         TasteTagGroup.MOOD,
                         TasteTagGroup.OCCASION);
                 case CAFE_DESSERT -> EnumSet.of(
-                        TasteTagGroup.CAFE,
-                        TasteTagGroup.DESSERT,
-                        TasteTagGroup.TRAVEL,
-                        TasteTagGroup.MOOD,
-                        TasteTagGroup.OCCASION);
+                        TasteTagGroup.CAFE, TasteTagGroup.TRAVEL, TasteTagGroup.MOOD, TasteTagGroup.OCCASION);
                 case BOTH -> EnumSet.complementOf(EnumSet.of(TasteTagGroup.VISIT));
             };
         }
@@ -67,13 +63,7 @@ public final class ProfileModels {
         BOTH
     }
 
-    /** user_preference_tags.preference_type 값입니다. LIKE는 추천에 반영하고 AVOID는 추천에서 뺍니다. */
-    enum PreferenceType {
-        LIKE,
-        AVOID
-    }
-
-    /** 닉네임 미리 확인 응답입니다. 화면 services/community.ts checkNicknameAvailable과 맞춥니다. */
+    /** 닉네임 미리 확인 응답입니다. 화면 services/profile.ts checkNicknameAvailable과 맞춥니다. */
     public record NicknameAvailability(boolean available) {}
 
     public record EnsureProfileRequest(
@@ -97,7 +87,8 @@ public final class ProfileModels {
     }
 
     /**
-     * 프로필 수정 요청입니다. 화면은 분야·활동 방식을 늘 보냅니다. 닉네임·소개·활동 지역의 앞뒤 공백은 검증 전에
+     * 프로필 수정 요청입니다. 화면은 분야·활동 방식을 늘 보냅니다. 취향 태그(profileTags)는 맛객 프로필에 보이고 맛객 취향 %에도
+     * 쓰이며(공개 스타일과 추천 취향을 V50에서 하나로 합침), 피하고 싶은 조건(excludedTags)만 나만 보는 설정입니다. 닉네임·소개·활동 지역의 앞뒤 공백은 검증 전에
      * 지웁니다(소개·활동 지역이 공백뿐이면 비움). 소개 300자는 화면 useProfileForm의 MAX_INTRO_LENGTH와 맞춥니다. 태그 목록
      * 길이는 형식만 막고, 분류별 한도(TasteTagGroup.maxSelections)와 사전에 있는 태그인지는 UserProfileService가
      * 확인합니다.
@@ -107,12 +98,10 @@ public final class ProfileModels {
                     String nickname,
             @Size(max = 300, message = "소개는 300자 이하로 입력해 주세요.") String intro,
             @NotNull(message = FOCUS_REQUIRED) FoodFocus tasterFocus,
-            @NotNull(message = FOCUS_REQUIRED) FoodFocus preferenceFocus,
             @NotNull(message = "활동 방식을 선택해 주세요.") ActivityScope activityScope,
             @Size(max = MAX_ACTIVITY_REGIONS, message = "활동 지역은 최대 3곳까지 고를 수 있어요.")
                     List<@Size(max = 50, message = "활동 지역은 50자 이하로 입력해 주세요.") String> activityRegions,
             @Size(max = MAX_NON_VISIT_TAGS) List<@NotBlank @Size(max = 30) String> profileTags,
-            @Size(max = MAX_NON_VISIT_TAGS) List<@NotBlank @Size(max = 30) String> preferenceTags,
             @Size(max = 5, message = "피하고 싶은 조건은 최대 5개까지 선택할 수 있어요.")
                     List<@NotBlank @Size(max = 30) String> excludedTags) {
         public UpdateProfileRequest {
@@ -135,18 +124,16 @@ public final class ProfileModels {
             int avatarVariant,
             List<String> profileCoverUrls,
             FoodFocus tasterFocus,
-            FoodFocus preferenceFocus,
             ActivityScope activityScope,
             List<String> activityRegions,
             String intro,
             List<String> profileTags,
-            List<String> preferenceTags,
             List<String> excludedTags,
             boolean hiddenByReports) {}
 
     /**
      * 소셜 프로필 사진 가져오기 요청입니다. 주소는 공통 로그인 가입 상태의 profileImageUrl(dagong-auth, 1000자까지)이고,
-     * 화면 services/community.ts importSocialAvatar와 맞춥니다.
+     * 화면 services/profile.ts importSocialAvatar와 맞춥니다.
      */
     public record SocialAvatarRequest(@NotBlank @Size(max = 1000) String imageUrl) {}
 

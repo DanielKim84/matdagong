@@ -44,8 +44,7 @@ class WithdrawalServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 탈퇴하면_내_프로필과_구독_알림_요청_기록을_모두_지운다() throws Exception {
         jdbc.update("INSERT INTO user_profile_tags (account_id, tag_id) SELECT ?, tag_id FROM taste_tags LIMIT 1", ME);
-        jdbc.update(
-                "INSERT INTO user_preference_tags (account_id, tag_id) SELECT ?, tag_id FROM taste_tags LIMIT 1", ME);
+        jdbc.update("INSERT INTO user_excluded_tags (account_id, tag_id) SELECT ?, tag_id FROM taste_tags LIMIT 1", ME);
         covers.addCovers(ME, List.of(new MockMultipartFile("files", "cover.png", "image/png", PNG)));
         new TasteTagRequestService(jdbc)
                 .create(ME, new TagRequest(TagRequestType.TAG, "새 태그", TasteTagGroup.TASTE, null));
@@ -67,7 +66,7 @@ class WithdrawalServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 .isZero();
         assertThat(count("SELECT count(*) FROM user_profile_tags WHERE account_id = ?", ME))
                 .isZero();
-        assertThat(count("SELECT count(*) FROM user_preference_tags WHERE account_id = ?", ME))
+        assertThat(count("SELECT count(*) FROM user_excluded_tags WHERE account_id = ?", ME))
                 .isZero();
         assertThat(count("SELECT count(*) FROM user_profile_cover_photos WHERE account_id = ?", ME))
                 .isZero();

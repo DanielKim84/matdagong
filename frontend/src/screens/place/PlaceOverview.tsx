@@ -1,5 +1,5 @@
 import { placeNeighborhood, type Place } from "../../models/place";
-import { categoryLabel, formatDistance } from "../../utils/format";
+import { formatDistance, mainCategory } from "../../utils/format";
 
 /**
  * 이름 아래 붙이는 나와의 관계 뱃지입니다. 내 지도·모음의 세 갈래(가볼 곳 · 가본 곳 · 공유 중)와 같은 뜻을
@@ -46,7 +46,7 @@ export default function PlaceOverview({
   distance: number | null;
   statuses: PlaceStatus[];
 }) {
-  const meta = [categoryLabel(place.category), formatDistance(distance), placeNeighborhood(place)].filter(Boolean);
+  const meta = [mainCategory(place.category), formatDistance(distance), placeNeighborhood(place)].filter(Boolean);
 
   return (
     <header className="r-place-title">

@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import GroupIcon, { tagGroupLook } from "../components/GroupIcon";
 import Icon from "../components/Icon";
+import Sheet from "../components/Sheet";
 import SubScreen from "../components/SubScreen";
+import { EmptyState } from "../components/ui";
 import type { TagRequest, TagRequestInput } from "../models/community";
 import { TASTE_TAG_GROUP_LABELS, TASTE_TAG_GROUPS, type TasteTagGroup } from "../models/tasteTags";
 import { errorMessage } from "../utils/errorMessage";
+import { formatDotDate } from "../utils/format";
 
 // 이름 30자는 커뮤니티 모듈 TasteTagModels.TagRequest의 검증과 같은 값입니다(DB tag_name VARCHAR(30)).
 // 설명은 서버가 300자까지 받지만 보드 17-04처럼 화면에서는 100자까지 받습니다.
@@ -17,12 +21,19 @@ const STATUS_LABELS: Record<TagRequest["status"], string> = {
   APPROVED: "적용 완료",
   REJECTED: "미반영",
 };
+/** 자세히 보기에서 관리자 메모가 없을 때 상태별로 보여 줄 안내입니다. */
+const STATUS_NOTES: Record<TagRequest["status"], string> = {
+  PENDING: "관리자가 확인하고 있어요. 검토가 끝나면 이곳에서 결과를 볼 수 있어요.",
+  APPROVED: "태그 목록에 추가됐어요. 이제 태그 고르기에서 고를 수 있어요.",
+  REJECTED: "이번에는 태그 목록에 넣지 않기로 했어요.",
+};
 /** 매장 이용 정보(VISIT)는 태그 제안에서 고르지 않습니다. */
 const GROUPS = TASTE_TAG_GROUPS.map((group) => group.id).filter((group) => group !== "VISIT");
 
 /**
- * 태그 제안(보드 17-04, 전체 화면): 음식 사진 띠 위 "새로운 태그를 제안해 주세요.", 분류 칩, 태그명 · 설명(선택, 0/100),
- * "태그 제안하기", 내 제안(분류 알약 · 태그명 · 검토 상태 알약)입니다. 프로필 편집의 추천 취향에서 엽니다.
+ * 태그 제안(보드 17-04, 전체 화면): 둥근 음식 사진 카드 위 "새로운 태그를 제안해 주세요.", 분류 칩(앞에 분류 색 원 아이콘),
+ * 태그명 · 설명(선택, 0/100), "태그 제안하기", 내 제안(분류 알약 · 태그명 · 검토 상태 알약 · >)입니다.
+ * 내 제안 줄을 누르면 자세히 보기 시트(분류 · 상태 · 제안한 날 · 설명 · 검토 결과)가 열립니다. 프로필 편집의 취향 태그에서 엽니다.
  * 제안은 관리자가 검토한 뒤 사전에 넣습니다(바로 등록되지 않음).
  */
 export default function TasteTagRequestScreen({
@@ -43,6 +54,7 @@ export default function TasteTagRequestScreen({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [opened, setOpened] = useState<TagRequest | null>(null);
 
   useEffect(() => {
     // 화면을 닫은 뒤 도착한 응답이 상태를 바꾸지 않게 합니다.
@@ -126,6 +138,7 @@ export default function TasteTagRequestScreen({
               onClick={() => setTagGroup(group)}
               disabled={isSending}
             >
+              <GroupIcon look={tagGroupLook(group)} />
               {TASTE_TAG_GROUP_LABELS[group]}
             </button>
           ))}
@@ -192,22 +205,78 @@ export default function TasteTagRequestScreen({
             </button>
           </p>
         )}
-        {!isLoading && !hasHistoryError && !requests.length && <p className="r-muted">아직 제안한 태그가 없어요.</p>}
+        {!isLoading && !hasHistoryError && !requests.length && (
+          <EmptyState
+            icon="tag"
+            title="아직 제안한 태그가 없어요"
+            message="제안한 태그는 이곳에서 검토 상태를 볼 수 있어요."
+            className="r-card"
+          />
+        )}
         {requests.length > 0 && (
           <ul>
             {requests.slice(0, HISTORY_LIMIT).map((item) => (
               <li key={item.requestId}>
-                <em>{item.requestType === "TAG" ? TASTE_TAG_GROUP_LABELS[item.tagGroup] : "매장 이용"}</em>
-                <b>{item.tagName}</b>
-                <span className={`r-tag-request__status is-${item.status.toLowerCase()}`}>
-                  {STATUS_LABELS[item.status]}
-                </span>
-                <Icon name="chevron" />
+                <button type="button" onClick={() => setOpened(item)} aria-label={`${item.tagName} 제안 자세히 보기`}>
+                  <em>{groupLabelOf(item)}</em>
+                  <b>{item.tagName}</b>
+                  <span className={`r-tag-request__status is-${item.status.toLowerCase()}`}>
+                    {STATUS_LABELS[item.status]}
+                  </span>
+                  <Icon name="chevron" />
+                </button>
               </li>
             ))}
           </ul>
         )}
       </section>
+      {/* 전체 화면 바탕(.r-subscreen-backdrop, z-index 95)이 시트(90)보다 위라, body로 빼지 않고 이 화면 안에 그려 그 위에 띄웁니다. */}
+      {opened && <RequestDetailSheet request={opened} onClose={() => setOpened(null)} />}
     </SubScreen>
+  );
+}
+
+function groupLabelOf(request: TagRequest): string {
+  return request.requestType === "TAG" ? TASTE_TAG_GROUP_LABELS[request.tagGroup] : "매장 이용";
+}
+
+/** 내 제안 자세히 보기: "#태그명" 제목 아래 분류(색 원 아이콘) · 상태 · 제안한 날, 내가 쓴 설명, 검토 결과(관리자 메모나 상태 안내) */
+function RequestDetailSheet({ request, onClose }: { request: TagRequest; onClose: () => void }) {
+  const reviewedAt = formatDotDate(request.reviewedAt);
+  return (
+    <Sheet title={`#${request.tagName}`} onClose={onClose} className="r-tag-request-detail">
+      <dl>
+        <div>
+          <dt>분류</dt>
+          <dd>
+            <GroupIcon look={tagGroupLook(request.tagGroup)} />
+            {groupLabelOf(request)}
+          </dd>
+        </div>
+        <div>
+          <dt>상태</dt>
+          <dd>
+            <span className={`r-tag-request__status is-${request.status.toLowerCase()}`}>
+              {STATUS_LABELS[request.status]}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>제안한 날</dt>
+          <dd>{formatDotDate(request.requestedAt)}</dd>
+        </div>
+      </dl>
+      <section>
+        <h3>내가 쓴 설명</h3>
+        <p className={request.reason ? "" : "r-muted"}>{request.reason ?? "설명을 적지 않았어요."}</p>
+      </section>
+      <section>
+        <h3>검토 결과{reviewedAt && <small>{reviewedAt}</small>}</h3>
+        <p>{request.reviewNote ?? STATUS_NOTES[request.status]}</p>
+      </section>
+      <button type="button" className="r-button r-button--primary r-button--block" onClick={onClose}>
+        확인
+      </button>
+    </Sheet>
   );
 }

@@ -221,8 +221,8 @@ class PlaceRecordContentWriter {
     }
 
     /**
-     * 태그의 분류(tagGroups)입니다. 분류가 없거나 모르는 값, 매장 이용(VISIT)이면 400입니다. 분류마다 뜻이 달라(예: 카페 종류와
-     * 디저트·빵) 서버가 짐작해 채우면 잘못 묶이고, 매장 이용은 visitConditions로 따로 받기 때문입니다.
+     * 태그의 분류(tagGroups)입니다. 분류가 없거나 모르는 값, 매장 이용(VISIT)이면 400입니다. 분류마다 뜻이 달라(예: 카페·디저트와
+     * 맛·특징) 서버가 짐작해 채우면 잘못 묶이고, 매장 이용은 visitConditions로 따로 받기 때문입니다.
      */
     private static TasteTagGroup tagGroupOf(String tag, Map<String, String> tagGroups) {
         TasteTagGroup group = TasteTagGroup.fromName(tagGroups == null ? null : tagGroups.get(tag));

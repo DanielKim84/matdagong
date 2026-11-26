@@ -17,12 +17,9 @@
   font-size: 13px;
   line-height: 1.6;
 }
-/* 글자 목록(설정·지갑). 흰 카드 안이면 좌우 여백을 둡니다. */
+/* 글자 목록(계정 설정) */
 .r-me-list {
   padding: 0;
-}
-.r-card.r-me-list {
-  padding: 0 16px;
 }
 /* me 화면의 빈 화면(EmptyState className="r-me-empty")만 아이콘·버튼 간격을 조금 띄웁니다. */
 .r-me-empty .r-badge-icon {
@@ -189,7 +186,7 @@
   color: var(--color-muted);
   font-size: 12px;
 }
-.r-me-week__days small.r-me-calendar__weekdays .is-sunday {
+.r-me-week__days small.is-sunday {
   color: var(--color-primary);
 }
 .r-me-week__days b {
@@ -325,6 +322,16 @@
   border-bottom: 1px solid var(--color-line);
   padding: 12px 0;
 }
+.r-collection-rows--cards {
+  gap: 10px;
+}
+.r-collection-rows--cards .r-collection-row {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 10px 12px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 5%, transparent);
+}
 .r-collection-row__main {
   display: flex;
   min-width: 0;
@@ -444,12 +451,12 @@
   height: 72px;
 }
 /* 공개 범위 고르기: 공개는 흰 알약, 나만 보기는 연한 코랄 알약(보드 13-04) */
-.r-collection-row__visibility select {
+.r-collection-row__visibility .r-select-chip__button {
   min-width: 104px;
   background: var(--brand-50);
   color: var(--brand-700);
 }
-.r-collection-row__visibility.is-public select {
+.r-collection-row__visibility.is-public .r-select-chip__button {
   background: var(--color-surface);
   color: var(--color-ink);
 }
@@ -506,9 +513,9 @@
 }
 .r-me-calendar__weekdays {
   margin: 4px 0 6px;
-  color: var(--neutral-700);
+  color: var(--color-muted);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .r-me-calendar__grid {
   row-gap: 4px;
@@ -690,10 +697,30 @@
   height: 16px;
   flex: none;
 }
-/* 알림 줄: 왼쪽 코랄 아이콘 · 이름과 설명 · 오른쪽 스위치(보드 17-02) */
+/* 알림 줄: 왼쪽 코랄 아이콘 · 이름과 두 줄 설명 · 오른쪽 큰 스위치(보드 17-02). 줄 높이를 넉넉히 두고 설명은 자르지 않습니다. */
+.r-me-setting.r-me-setting--alert {
+  min-height: 104px;
+  gap: 16px;
+  padding: 18px 0;
+}
+.r-me-setting--alert .r-row__copy {
+  gap: 6px;
+}
+.r-me-setting--alert .r-row__copy b {
+  font-size: 18px;
+  font-weight: 800;
+}
+.r-me-setting--alert .r-row__copy small {
+  max-width: 220px;
+  color: var(--neutral-700);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: normal;
+  word-break: keep-all;
+}
 .r-me-setting--alert > .icon {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   flex: none;
   align-self: flex-start;
   margin-top: 4px;
@@ -898,13 +925,15 @@
 }
 .r-me-withdraw-screen__box ul {
   margin: 10px 0 0;
-  padding-left: 20px;
+  padding-left: 48px;
   color: var(--neutral-700);
   font-size: 14px;
   line-height: 1.8;
 }
 .r-me-withdraw-screen__box p {
   margin: 8px 0 0;
+  /* 제목 글자(아이콘 22px + 간격 8px) 아래로 맞춥니다(보드 18-04). */
+  padding-left: 30px;
   color: var(--neutral-700);
   font-size: 14px;
   line-height: 1.6;
@@ -924,7 +953,7 @@
 }
 .r-me-policy__doc h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 800;
 }
 .r-me-policy__summary {
@@ -932,16 +961,16 @@
   color: var(--color-muted);
   font-size: 14px;
 }
+/* 조항마다 구분선 없이 큰 조항 제목 아래 본문(보드 17-03) */
 .r-me-policy__doc section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-line);
+  gap: 8px;
+  padding-top: 6px;
 }
 .r-me-policy__doc h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 800;
 }
 .r-me-policy__doc p,
@@ -960,7 +989,7 @@
   padding-left: 18px;
 }
 .r-me-policy__doc li::marker {
-  color: var(--color-primary);
+  color: var(--color-ink);
 }
 
 /* 신고가 쌓여 가려졌을 때 나 화면 맨 위 안내 */

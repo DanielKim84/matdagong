@@ -21,7 +21,7 @@ class TasteMatchTest {
     void 분류마다_겹친_비율을_같은_무게로_평균_낸다() {
         MyTaste me = new MyTaste(FoodFocus.BOTH, RESTAURANT_AND_CAFE_LIKES);
 
-        // 음식 종류 1/2, 맛·메뉴 1/1, 카페 종류 0/1 → (0.5 + 1 + 0) / 3
+        // 음식 종류 1/2, 맛·특징 1/1, 카페·디저트 0/1 → (0.5 + 1 + 0) / 3
         assertThat(TasteMatch.percent(me, FoodFocus.BOTH, List.of("한식", "매콤·얼큰")))
                 .isEqualTo(50);
     }
@@ -32,21 +32,21 @@ class TasteMatchTest {
 
         assertThat(TasteMatch.percent(me, FoodFocus.CAFE_DESSERT, List.of("커피 맛집")))
                 .isEqualTo(100);
-        // 식당 맛객: 음식 종류 1/2, 맛·메뉴 0/1 → 25
+        // 식당 맛객: 음식 종류 1/2, 맛·특징 0/1 → 25
         assertThat(TasteMatch.percent(me, FoodFocus.RESTAURANT, List.of("한식", "커피 맛집")))
                 .isEqualTo(25);
     }
 
     @Test
     void 내가_분야를_정했으면_분야_일치를_분류_하나처럼_넣는다() {
-        MyTaste me = new MyTaste(FoodFocus.CAFE_DESSERT, Map.of(TasteTagGroup.CAFE, Set.of("커피 맛집", "로스터리")));
+        MyTaste me = new MyTaste(FoodFocus.CAFE_DESSERT, Map.of(TasteTagGroup.CAFE, Set.of("커피 맛집", "빵 맛집")));
 
-        // 카페 종류 1/2 + 분야 일치 1 → 75
+        // 카페·디저트 1/2 + 분야 일치 1 → 75
         assertThat(TasteMatch.percent(me, FoodFocus.CAFE_DESSERT, List.of("커피 맛집")))
                 .isEqualTo(75);
         // 맛객 분야가 BOTH면 분야는 맞는 것으로 봅니다.
         assertThat(TasteMatch.percent(me, FoodFocus.BOTH, List.of("커피 맛집"))).isEqualTo(75);
-        // 식당 맛객은 카페 종류를 세지 않고 분야도 달라 0입니다.
+        // 식당 맛객은 카페·디저트를 세지 않고 분야도 달라 0입니다.
         assertThat(TasteMatch.percent(me, FoodFocus.RESTAURANT, List.of("커피 맛집")))
                 .isZero();
     }
@@ -55,7 +55,7 @@ class TasteMatchTest {
     void 셀_분류가_없으면_null이다() {
         assertThat(TasteMatch.percent(new MyTaste(FoodFocus.BOTH, Map.of()), FoodFocus.BOTH, List.of("한식")))
                 .isNull();
-        MyTaste cafeOnly = new MyTaste(FoodFocus.BOTH, Map.of(TasteTagGroup.DESSERT, Set.of("소금빵")));
+        MyTaste cafeOnly = new MyTaste(FoodFocus.BOTH, Map.of(TasteTagGroup.CAFE, Set.of("빵 맛집")));
         assertThat(TasteMatch.percent(cafeOnly, FoodFocus.RESTAURANT, List.of("한식")))
                 .isNull();
     }

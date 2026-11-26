@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 다른 맛객 목록을 나와의 취향 일치율, 구독자 수 순서로 보여 주고, 같은 맛집 경험이 있으면 신뢰 %를 함께 붙입니다.
- * 취향 일치율은 SQL로 재료(내 좋아요 태그, 맛객 분야·프로필 태그)만 읽고 TasteMatch가 계산합니다.
+ * 취향 일치율은 SQL로 재료(내 취향 태그·분야, 맛객 분야·취향 태그)만 읽고 TasteMatch가 계산합니다.
  * 신고가 쌓여 가려진 맛객은 목록에서 뺍니다.
  */
 @Service
@@ -47,8 +47,6 @@ public class TasterService {
     public List<TasterView> tasters(UUID currentAccountId, Map<UUID, TrustStats> trustStats) {
         subscriptions.expireEndedSubscriptions();
         MyTaste myTaste = myTaste(currentAccountId);
-        Set<String> myLikedTags = new LinkedHashSet<>();
-        myTaste.likedTags().values().forEach(myLikedTags::addAll);
         List<TasterView> views = jdbc.query(
                 """
                 SELECT p.account_id, p.nickname, p.avatar_variant, p.taster_focus,
@@ -61,7 +59,7 @@ public class TasterService {
                 ORDER BY subscriber_count DESC, p.nickname
                 """
                         .formatted(
-                                ProfileQueries.HAS_AVATAR,
+                                ProfileQueries.AVATAR_VERSION,
                                 ProfileQueries.COVER_PHOTO_IDS,
                                 ProfileQueries.PROFILE_TAG_NAMES,
                                 ProfileQueries.hiddenByReports("p.account_id")),
@@ -84,7 +82,6 @@ public class TasterService {
                             rs.getString("intro"),
                             rs.getInt("subscriber_count"),
                             profileTags,
-                            profileTags.stream().filter(myLikedTags::contains).toList(),
                             tasteMatch == null ? 0 : tasteMatch,
                             trust == null ? null : trust.score(),
                             trust == null ? null : trust.level());
@@ -97,34 +94,32 @@ public class TasterService {
     }
 
     /**
-     * 내 추천 분야와 분류별 좋아요 태그를 한 번에 읽습니다. 프로필이 없으면 행이 없어 분야는 BOTH, 태그는 없습니다.
-     * 좋아요 태그가 없으면 프로필 한 행만 오고 태그 칼럼은 NULL입니다(LEFT JOIN).
+     * 내 분야와 분류별 취향 태그(맛객 프로필에 보이는 것과 같음)를 한 번에 읽습니다. 프로필이 없으면 행이 없어 분야는 BOTH,
+     * 태그는 없습니다. 취향 태그가 없으면 프로필 한 행만 오고 태그 칼럼은 NULL입니다(LEFT JOIN).
      */
     private MyTaste myTaste(UUID accountId) {
-        List<LikedTagRow> rows = jdbc.query(
+        List<MyTagRow> rows = jdbc.query(
                 """
-                SELECT p.preference_focus, tag.tag_group, tag.tag_name
+                SELECT p.taster_focus, tag.tag_group, tag.tag_name
                 FROM user_profiles p
-                LEFT JOIN user_preference_tags selected
-                  ON selected.account_id = p.account_id AND selected.preference_type = 'LIKE'
+                LEFT JOIN user_profile_tags selected ON selected.account_id = p.account_id
                 LEFT JOIN taste_tags tag ON tag.tag_id = selected.tag_id
                 WHERE p.account_id = ?
                 """,
-                (rs, row) -> new LikedTagRow(
-                        FoodFocus.valueOf(rs.getString("preference_focus")),
+                (rs, row) -> new MyTagRow(
+                        FoodFocus.valueOf(rs.getString("taster_focus")),
                         rs.getString("tag_group"),
                         rs.getString("tag_name")),
                 accountId);
-        Map<TasteTagGroup, Set<String>> likedTags = new EnumMap<>(TasteTagGroup.class);
-        for (LikedTagRow row : rows) {
+        Map<TasteTagGroup, Set<String>> tags = new EnumMap<>(TasteTagGroup.class);
+        for (MyTagRow row : rows) {
             if (row.tagGroup() == null) continue;
-            likedTags
-                    .computeIfAbsent(TasteTagGroup.valueOf(row.tagGroup()), group -> new LinkedHashSet<>())
+            tags.computeIfAbsent(TasteTagGroup.valueOf(row.tagGroup()), group -> new LinkedHashSet<>())
                     .add(row.tagName());
         }
-        return new MyTaste(rows.isEmpty() ? FoodFocus.BOTH : rows.get(0).preferenceFocus(), likedTags);
+        return new MyTaste(rows.isEmpty() ? FoodFocus.BOTH : rows.get(0).focus(), tags);
     }
 
-    /** 내 프로필 한 행에 좋아요 태그를 붙인 조회 결과입니다. 좋아요 태그가 없으면 tagGroup·tagName이 null입니다. */
-    private record LikedTagRow(FoodFocus preferenceFocus, String tagGroup, String tagName) {}
+    /** 내 프로필 한 행에 취향 태그를 붙인 조회 결과입니다. 취향 태그가 없으면 tagGroup·tagName이 null입니다. */
+    private record MyTagRow(FoodFocus focus, String tagGroup, String tagName) {}
 }

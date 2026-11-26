@@ -36,7 +36,7 @@ public class WithdrawalService {
         jdbc.update("DELETE FROM taste_tag_requests WHERE account_id = ?", accountId);
         // 내가 낸 신고는 신고한 사람 쪽 외래 키가 없어 직접 지웁니다. 나를 향한 신고·처리 상태는 프로필과 함께 CASCADE로 지워집니다.
         jdbc.update("DELETE FROM taster_reports WHERE reporter_account_id = ?", accountId);
-        // 취향 태그(user_profile_tags·user_preference_tags)와 배경 사진(user_profile_cover_photos)은 CASCADE로 함께 지워집니다.
+        // 취향 태그(user_profile_tags·user_excluded_tags)와 배경 사진(user_profile_cover_photos)은 CASCADE로 함께 지워집니다.
         jdbc.update("DELETE FROM user_profiles WHERE account_id = ?", accountId);
     }
 

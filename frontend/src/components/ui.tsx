@@ -97,7 +97,8 @@ export function NotificationButton() {
 
 /**
  * 탭 전환입니다. 선택 상태는 aria-selected로 표시합니다.
- * 기본은 회색 틀 안 알약(보드 06-02 "추천순 | 가까운 순"), underline은 글자 아래 코랄 밑줄 탭(보드 05-02 "시/도 선택 | 구/군 선택")입니다.
+ * 기본은 흰 테두리 틀 안 칸(보드 06-02 "추천순 | 가까운 순", 17-03), pills는 떨어진 알약 칸(보드 14-03),
+ * underline은 글자 아래 코랄 밑줄 탭(보드 05-02 "시/도 선택 | 구/군 선택")입니다.
  */
 export function Segmented<T extends string>({
   value,
@@ -110,11 +111,11 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
   label: string;
-  variant?: "pill" | "underline";
+  variant?: "pill" | "pills" | "underline";
 }) {
   return (
     <div
-      className={`r-segmented ${variant === "underline" ? "r-segmented--underline" : ""}`}
+      className={`r-segmented ${variant === "pill" ? "" : `r-segmented--${variant}`}`}
       role="tablist"
       aria-label={label}
     >

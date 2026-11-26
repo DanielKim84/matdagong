@@ -117,21 +117,11 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
   }
 
   async function saveProfile(changes: ProfileChanges) {
-    // 부가 맛객 목록을 새로 읽지 못해도 저장된 프로필은 화면 상태에 즉시 반영합니다.
+    // 저장된 프로필은 화면 상태에 바로 반영하고 저장 완료를 알립니다. 취향이 바뀌면 달라지는 맛객 목록(취향 %)·구독 정보는
+    // 원격 DB라 다시 받는 데 시간이 걸려, 기다리지 않고 뒤에서 받습니다(못 받아도 다음에 화면을 열 때 다시 받음).
     setMyProfile(await saveMyProfile(accessToken, changes));
-    let isRefreshFailed = false;
-    try {
-      await refreshCommunity();
-    } catch {
-      isRefreshFailed = true;
-    }
-    notify({
-      kind: "success",
-      title: "변경 내용을 저장했어요",
-      message: isRefreshFailed
-        ? "프로필과 취향은 저장됐어요. 다른 화면 정보는 잠시 후 다시 불러와요."
-        : "프로필과 추천 취향에 반영했어요.",
-    });
+    notify({ kind: "success", title: "변경 내용을 저장했어요", message: "프로필과 취향 태그에 반영했어요." });
+    refreshCommunity().catch(() => undefined);
   }
 
   return {

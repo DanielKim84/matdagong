@@ -34,7 +34,7 @@ function placeFromKakao(result: KakaoPlaceResult): Place {
     providerCode: KAKAO_PROVIDER_CODE,
     providerPlaceId: result.id,
     name: result.place_name,
-    // 저장된 가게처럼 카카오 분류 글자 그대로 둡니다(화면은 categoryLabel로 줄여 보여 줌).
+    // 저장된 가게처럼 카카오 분류 글자 그대로 둡니다(화면은 mainCategory·shortCategory로 줄여 보여 줌).
     category: result.category_name,
     address: kakaoPlaceAddress(result),
     roadAddress: result.road_address_name || null,

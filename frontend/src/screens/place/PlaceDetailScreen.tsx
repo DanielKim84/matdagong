@@ -13,6 +13,7 @@ import PlaceInfo from "./PlaceInfo";
 import PlaceMenus from "./PlaceMenus";
 import PlaceOverview, { placeStatuses } from "./PlaceOverview";
 import PlaceRecordMenu from "./PlaceRecordMenu";
+import PlaceHours from "./PlaceHours";
 import PlaceTasterLead from "./PlaceTasterLead";
 import PlaceTasterRecord from "./PlaceTasterRecord";
 import PlaceTasterSwitcher from "./PlaceTasterSwitcher";
@@ -156,6 +157,7 @@ function PlaceDetail({ place }: { place: Place }) {
           })}
         />
         {records[0] && <PlaceTasterLead record={records[0]} />}
+        <PlaceHours />
 
         <section className="r-place-section r-place-records" aria-labelledby="place-records-title">
           <div className="r-place-records__head">

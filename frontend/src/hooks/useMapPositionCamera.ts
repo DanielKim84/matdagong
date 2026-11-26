@@ -3,7 +3,8 @@ import { fitMapToRadius } from "../components/mapFit";
 import type { RadiusView } from "../models/map";
 import type { Coordinates } from "../utils/geo";
 
-const MY_LOCATION_RADIUS_METERS = 500;
+/** "내 위치로 보기"에서 지도를 맞추는 반경(걸어서 갈 만한 거리)입니다. 발견 지도(DiscoverScreen)도 같은 값을 씁니다. */
+export const MY_LOCATION_RADIUS_METERS = 500;
 
 /** 위치 확인·반경 선택 때 지도 카메라를 한 번만 이동합니다. */
 export function useMapPositionCamera({

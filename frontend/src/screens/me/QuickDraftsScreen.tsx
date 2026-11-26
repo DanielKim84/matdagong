@@ -4,7 +4,7 @@ import Icon from "../../components/Icon";
 import { EmptyState, PageIntro, Segmented, Skeleton, TopBar } from "../../components/ui";
 import { kakaoPlaceFromQuickDraft, type QuickPlaceDraft } from "../../services/places";
 import { isCafeCategory, placeNeighborhood } from "../../models/place";
-import { DAY_MS, categoryLabel, startOfDay } from "../../utils/format";
+import { DAY_MS, mainCategory, startOfDay } from "../../utils/format";
 import { STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
 import { formatDay } from "./diary";
 import { useQuickPlaceDrafts } from "./useQuickPlaceDrafts";
@@ -58,6 +58,7 @@ export default function QuickDraftsScreen() {
         ) : drafts.length ? (
           <>
             <Segmented<DateGroup>
+              variant="pills"
               label="저장한 날"
               value={current}
               onChange={setTab}
@@ -111,7 +112,7 @@ function DraftRow({
 }) {
   const isCafe = isCafeCategory(draft.category);
   const meta = [
-    draft.category ? categoryLabel(draft.category).split(" · ")[0] : "",
+    draft.category ? mainCategory(draft.category) : "",
     placeNeighborhood({ address: draft.address ?? "", lotAddress: null }),
   ]
     .filter(Boolean)

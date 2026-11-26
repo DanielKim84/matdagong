@@ -10,7 +10,9 @@ import { cancelMembership } from "../../services/auth";
 import { deleteMyMatdagongData } from "../../services/community";
 import type { NotificationSettings } from "../../models/community";
 import { LOGIN_PROVIDERS } from "../../models/loginProviders";
+import { accountIdFromAccessToken } from "../../utils/accessToken";
 import { errorMessage } from "../../utils/errorMessage";
+import { onboardingCompletedKey, removeStorage } from "../../utils/storage";
 import { useNotificationSettings } from "./useNotificationSettings";
 
 // code는 인증 서버가 알려 주는 소셜 제공자 코드입니다. 공통 로그인 화면(dagong-auth LoginPage)과 같은 제공자만 둡니다.
@@ -64,7 +66,7 @@ export default function AccountSettingsScreen() {
   /**
    * 맛다공 탈퇴: 맛다공 서버의 데이터(장소 기록 → 커뮤니티 순서로 서버가 지움) → 공통 로그인의 맛다공 가입 정보 순서로 지운 뒤
    * 로그아웃합니다. 두 곳 모두 이미 지운 것을 다시 지워도 괜찮게 만들어, 중간에 실패하면 같은 버튼으로 다시 시도하면 됩니다.
-   * 공통 계정(소셜 연결)은 다른 다공 서비스가 함께 쓰므로 남깁니다. 무엇이 지워지는지는 탈퇴 확인 화면(18-04)이 먼저 보여 줍니다.
+   * 공통 계정(소셜 연결)은 다른 다공 서비스가 함께 쓰므로 남기고, 이 브라우저의 소개 완료 표시는 지웁니다. 무엇이 지워지는지는 탈퇴 확인 화면(18-04)이 먼저 보여 줍니다.
    */
   async function withdraw() {
     if (isWithdrawing) return;
@@ -72,6 +74,8 @@ export default function AccountSettingsScreen() {
     try {
       await deleteMyMatdagongData(app.accessToken);
       await cancelMembership(app.accessToken);
+      // 같은 공통 계정으로 다시 가입하면 처음처럼 서비스 소개부터 보이도록 이 계정의 소개 완료 표시를 지웁니다(app/startupView).
+      removeStorage(onboardingCompletedKey(accountIdFromAccessToken(app.accessToken)), "local");
     } catch (cause) {
       setIsWithdrawing(false);
       app.actions.notify({
@@ -88,7 +92,18 @@ export default function AccountSettingsScreen() {
     { icon: "user", label: "프로필 정보", onClick: () => go("profile-edit") },
     { icon: "bell", label: "알림 설정", onClick: () => setOpen("alerts") },
     { icon: "book", label: "이용약관 · 개인정보", onClick: () => go("policy", "terms") },
-    { icon: "info", label: "맛다공 앱 소개", onClick: () => go("intro") },
+    // 서비스 소개(다공·맛다공 운영 정보)는 보드 17-01 자리만 두고 내용은 준비 중입니다.
+    {
+      icon: "info",
+      label: "서비스 소개",
+      onClick: () =>
+        app.actions.notify({
+          kind: "info",
+          title: "서비스 소개는 준비 중이에요",
+          message: "곧 이곳에서 맛다공을 소개해 드릴게요.",
+        }),
+    },
+    { icon: "help", label: "맛다공 앱 소개", onClick: () => go("intro") },
   ];
 
   return (
@@ -125,7 +140,8 @@ export default function AccountSettingsScreen() {
             {LOGIN_PROVIDERS.map((provider) => (
               <div className="r-row r-me-setting" key={provider.key}>
                 <span className={`r-me-provider r-me-provider--${provider.key}`} aria-hidden="true">
-                  {provider.mark}
+                  {/* 카카오는 보드 17-01처럼 검은 말풍선, 네이버는 N 글자입니다. */}
+                  {provider.key === "kakao" ? <Icon name="message" filled /> : provider.mark}
                 </span>
                 <span className="r-me-setting__label">{provider.label} 계정</span>
                 {app.loginProviders.includes(provider.code) ? (
@@ -209,11 +225,12 @@ export default function AccountSettingsScreen() {
       {open === "withdraw" && (
         <SubScreen
           title="맛다공 탈퇴"
+          isTitleHidden
           onClose={() => setOpen(null)}
           className="r-me-withdraw-screen"
           footer={
             <>
-              <button type="button" className="r-button r-button--secondary" onClick={() => setOpen(null)}>
+              <button type="button" className="r-button r-button--muted" onClick={() => setOpen(null)}>
                 취소
               </button>
               <button

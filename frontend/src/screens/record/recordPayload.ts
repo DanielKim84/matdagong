@@ -49,7 +49,7 @@ export function buildNewPlace(input: RecordPayloadInput): NewPlace {
     providerPhone: selectedPlace.phone || undefined,
     providerUrl: selectedPlace.place_url || undefined,
     name: input.name.trim(),
-    // 분류는 카카오가 준 글자("음식점 > 한식 > 국밥") 그대로 저장하고, 화면에서만 categoryLabel로 줄여 보여 줍니다.
+    // 분류는 카카오가 준 글자("음식점 > 한식 > 국밥") 그대로 저장하고, 화면에서만 mainCategory·shortCategory로 줄여 보여 줍니다.
     category: selectedPlace.category_name || "음식점",
     address: input.address.trim(),
     ...input.coordinates,

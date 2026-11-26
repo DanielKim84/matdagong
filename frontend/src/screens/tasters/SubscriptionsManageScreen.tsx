@@ -48,7 +48,7 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
               <Icon name="chevron" />
             </button>
             {app.subscriptions.length > 0 && (
-              <div className="r-chips" role="group" aria-label="구독 종류">
+              <div className="r-chips r-chips--soft" role="group" aria-label="구독 종류">
                 {FILTERS.map((option) => (
                   <button
                     key={option.value}

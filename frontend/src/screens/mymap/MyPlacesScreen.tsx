@@ -7,7 +7,7 @@ import { EmptyState } from "../../components/ui";
 import { placeNeighborhood, placePhoto, type Place } from "../../models/place";
 import { searchKakaoPlaces } from "../../services/kakao";
 import { errorMessage } from "../../utils/errorMessage";
-import { categoryLabel, formatDistance, formatNumber } from "../../utils/format";
+import { formatDistance, formatNumber, mainCategory } from "../../utils/format";
 import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../../utils/geo";
 import { knownPlaceOf, MY_PLACE_CATEGORY_LABELS, myLeadTaster, type MyPlaceCategory } from "./myMapModel";
 import type { PlaceContext } from "../discover/discoverModel";
@@ -91,7 +91,7 @@ export default function MyPlacesScreen({
           name: result.place_name,
           place: known,
           meta: [
-            categoryLabel(result.category_name),
+            mainCategory(result.category_name),
             placeNeighborhood({ address: kakaoPlaceAddress(result), lotAddress: null }),
             distance(kakaoPlaceCoordinates(result)),
           ]
@@ -107,14 +107,24 @@ export default function MyPlacesScreen({
           key: place.id,
           name: place.name,
           place,
-          meta: [categoryLabel(place.category), placeNeighborhood(place), distance(place)].filter(Boolean).join(" · "),
+          meta: [mainCategory(place.category), placeNeighborhood(place), distance(place)].filter(Boolean).join(" · "),
           badge: { label: MY_PLACE_CATEGORY_LABELS[category], category },
           onSelect: () => onOpenPlace(place),
         };
       });
 
   return (
-    <SubScreen title="장소 검색" onClose={onClose} className="r-my-places">
+    <SubScreen
+      title="장소 검색"
+      onClose={onClose}
+      className="r-my-places"
+      // 보드 06-04처럼 목록 위에는 결과 수만 두고, 마커 안내는 막대 오른쪽 ⓘ 버튼으로 엽니다.
+      right={
+        <button type="button" className="r-icon-button" onClick={onMarkerGuide} aria-label="지도 마커 안내">
+          <Icon name="info" />
+        </button>
+      }
+    >
       <form className="r-search-field" role="search" onSubmit={(event) => void search(event)}>
         <Icon name="search" />
         <span className="visually-hidden">가게 검색</span>
@@ -136,11 +146,6 @@ export default function MyPlacesScreen({
         <span>
           {isSearching ? "찾는 중…" : results ? `전체 장소 결과 ${rows.length}곳` : `내 장소 ${rows.length}곳`}
         </span>
-        {!results && (
-          <button type="button" className="r-text-button" onClick={onMarkerGuide}>
-            마커 안내
-          </button>
-        )}
       </p>
       {error && (
         <p className="r-error-box" role="alert">

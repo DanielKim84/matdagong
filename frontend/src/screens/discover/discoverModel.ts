@@ -2,7 +2,7 @@ import { isMyTaster, placeNeighborhood, type Place, type Taster, type VisitCondi
 import type { TasteTagGroup } from "../../models/tasteTags";
 import type { TasteTag } from "../../models/community";
 import { compareByTrust, isTrustedTaster } from "../../models/trust";
-import { categoryLabel, formatDistance } from "../../utils/format";
+import { formatDistance, mainCategory } from "../../utils/format";
 import { distanceMeters, type Coordinates } from "../../utils/geo";
 
 /**
@@ -22,7 +22,7 @@ export type DiscoverFilters = {
   scope: Scope;
   /** 취향 사전의 큰 음식 종류 태그 하나. 빈 문자열이면 전체 */
   cuisine: string;
-  /** 맛객 기록의 탐색 태그(여행·드라이브·뷰·분위기·이럴 때). 모두 맞아야 보입니다. */
+  /** 맛객 기록의 탐색 태그(여행·나들이·뷰·분위기). 모두 맞아야 보입니다. */
   tags: string[];
   /** 방문해 확인한 매장 정보. 모두 맞아야 보입니다. */
   conditions: VisitCondition[];
@@ -38,14 +38,13 @@ export const SCOPE_OPTIONS: { value: Scope; label: string; sheetLabel: string }[
 ];
 
 /**
- * 필터로 고를 만한 매장 이용 정보입니다. 찾아갈 이유가 되는 것만 두고, 피하는 조건(주차 불가·노키즈존·불친절 등)은
- * 거르기 조건으로 쓰지 않습니다(그건 추천 취향의 "피하고 싶은 조건"이 맡음).
+ * 필터로 고를 만한 매장 이용 정보입니다. 찾아갈 이유가 되는 것만 두고, 피하는 조건(주차 어려움·노키즈존·불친절 등)은
+ * 거르기 조건으로 쓰지 않습니다(그건 취향 태그의 "피하고 싶은 조건"이 맡음).
  */
 export const FILTER_CONDITIONS: VisitCondition[] = [
   "주차 편리",
   "예약 권장",
   "늦게까지 영업",
-  "24시간 영업",
   "반려동물 동반",
   "아이 의자 있음",
   "단체석·룸",
@@ -55,7 +54,8 @@ export const FILTER_CONDITIONS: VisitCondition[] = [
 ];
 
 /** 음식 종류는 별도 한 칸으로 고르고, 나머지 탐색 태그는 시트의 묶음으로 보여 줍니다. */
-export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD", "OCCASION"];
+/** 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와 · 언제는 기록·프로필에서만 씀). */
+export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD"];
 
 /** 이전 필터 이름이 세션에 남아 있으면 현재 취향 사전에 있는 선택만 살립니다. */
 export function normalizeDiscoverFilters(filters: DiscoverFilters, tasteTags: TasteTag[]): DiscoverFilters {
@@ -149,7 +149,7 @@ function distanceTo(place: Place, ctx: PlaceContext): number | null {
 
 /** 목록·카드의 "음식 종류 · 거리 · 동네" 한 줄입니다(보드 05-01). */
 export function placeSummary(place: Place, ctx: PlaceContext): string {
-  return [categoryLabel(place.category), formatDistance(distanceTo(place, ctx)), placeNeighborhood(place)]
+  return [mainCategory(place.category), formatDistance(distanceTo(place, ctx)), placeNeighborhood(place)]
     .filter(Boolean)
     .join(" · ");
 }

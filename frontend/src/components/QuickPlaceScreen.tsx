@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
 import { useAppData } from "../app/AppData";
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
+import { usePlacePager } from "../hooks/usePlacePager";
 import { useRegionName } from "../hooks/useRegionName";
 import { ApiError } from "../services/http";
-import { findNearbyEateries } from "../services/kakao";
+import { nearbyEateryPager } from "../services/kakao";
 import { MY_ACTIVITY_CHANGED_EVENT, checkQuickPlaceDuplicate, saveQuickPlaceDraft } from "../services/places";
-import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS, placeNeighborhood } from "../models/place";
+import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
-import { formatDistance, shortCategory } from "../utils/format";
-import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates } from "../utils/geo";
+import { formatDistance } from "../utils/format";
+import { distanceMeters, kakaoPlaceCoordinates } from "../utils/geo";
 import Icon from "./Icon";
+import KakaoPlaceList from "./KakaoPlaceList";
 import { useNotificationDialog } from "./NotificationDialog";
 import SubScreen from "./SubScreen";
 
 /**
  * 빠른 저장(보드 12-04, 전체 화면): 위 바 "빠른 저장"과 오른쪽 (i), 큰 제목과 설명, 연한 코랄 "현재 위치: 동네" 줄(고른 가게까지 거리),
- * "근처 장소"(지금 위치 1km 안 음식점·카페, 고르기 동그라미), "방문 확인" 체크, 아래 "저장하기"입니다.
+ * "근처 장소"(지금 위치 1km 안 음식점·카페를 가까운 순으로, 기록하기 1단계와 같은 KakaoPlaceList에 고르기 동그라미,
+ * 끝에 닿으면 더 불러옴), "방문 확인" 체크, 아래 "저장하기"입니다.
  * 장소만 먼저 임시 저장하고, 사진과 추천 이유는 기록하기의 "임시 저장한 장소 이어서 쓰기"로 나중에 완성합니다.
  * 기록하기와 같은 기준(VISIT_RADIUS_METERS)으로 지금 위치 근처 가게만 저장합니다. 화면을 열면 바로 위치를 확인합니다.
  */
@@ -26,7 +29,8 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
     `현재 위치 ${VISIT_RADIUS_LABEL} 안의 장소만 저장할 수 있어요.`,
   );
   const region = useRegionName(location);
-  const [places, setPlaces] = useState<KakaoPlaceResult[]>([]);
+  const nearby = usePlacePager();
+  const places = nearby.places;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hasVisited, setHasVisited] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -37,22 +41,16 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     if (!location) return;
-    let active = true;
     setError("");
-    findNearbyEateries(location, VISIT_RADIUS_METERS).then(
-      (nearby) => {
-        if (!active) return;
-        setPlaces(nearby);
-        if (!nearby.length)
-          setError(`${VISIT_RADIUS_LABEL} 안에서 가게를 찾지 못했어요. 가게 근처에서 다시 열어 주세요.`);
-      },
-      (cause: unknown) => {
-        if (active) setError(errorMessage(cause, "근처 장소를 찾지 못했어요."));
-      },
-    );
-    return () => {
-      active = false;
-    };
+    nearby
+      .start(() => nearbyEateryPager(location, VISIT_RADIUS_METERS))
+      .then(
+        (first) => {
+          if (first && !first.length)
+            setError(`${VISIT_RADIUS_LABEL} 안에서 가게를 찾지 못했어요. 가게 근처에서 다시 열어 주세요.`);
+        },
+        (cause: unknown) => setError(errorMessage(cause, "근처 장소를 찾지 못했어요.")),
+      );
   }, [location]);
 
   function explain() {
@@ -156,45 +154,30 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      {places.length > 0 && (
-        <section className="r-quick-screen__part" aria-labelledby="quick-nearby-title">
-          <h3 id="quick-nearby-title">근처 장소</h3>
-          <div className="r-record-results" role="radiogroup" aria-label="근처 장소">
-            {places.map((place) => {
-              const isOn = place.id === selectedId;
-              return (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={isOn}
-                  key={place.id}
-                  className={`r-record-result ${isOn ? "is-on" : ""}`}
-                  onClick={() => setSelectedId(place.id)}
-                >
-                  <span className="r-record-result__thumb" aria-hidden="true">
-                    <Icon name={/카페|디저트|베이커리/.test(place.category_name) ? "coffee" : "fork"} />
-                  </span>
-                  <span className="r-record-result__copy">
-                    <b>{place.place_name}</b>
-                    <small>
-                      {[
-                        shortCategory(place.category_name),
-                        placeNeighborhood({ address: kakaoPlaceAddress(place), lotAddress: null }),
-                        formatDistance(distanceTo(place)),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
-                  </span>
-                  <span className="r-quick-screen__radio" aria-hidden="true">
-                    <Icon name="check" />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      {/* 위치를 몰라 근처 가게가 없어도 보드 12-04처럼 "근처 장소" 자리는 두고 짧은 안내를 남깁니다. */}
+      <section className="r-quick-screen__part" aria-labelledby="quick-nearby-title">
+        <h3 id="quick-nearby-title">근처 장소</h3>
+        {places.length === 0 ? (
+          <p className="r-muted r-quick-screen__empty">지금 위치 {VISIT_RADIUS_LABEL} 안의 가게가 여기에 보여요.</p>
+        ) : (
+          <KakaoPlaceList
+            label="근처 장소"
+            caption={`지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운 순`}
+            places={places}
+            selectedId={selectedId}
+            onSelect={(place) => setSelectedId(place.id)}
+            location={location}
+            hasMore={nearby.hasMore}
+            isLoadingMore={nearby.isLoadingMore}
+            onLoadMore={() => void nearby.loadMore()}
+            trailing={
+              <span className="r-quick-screen__radio" aria-hidden="true">
+                <Icon name="check" />
+              </span>
+            }
+          />
+        )}
+      </section>
 
       <section className="r-quick-screen__part" aria-labelledby="quick-visit-title">
         <h3 id="quick-visit-title">방문 확인</h3>

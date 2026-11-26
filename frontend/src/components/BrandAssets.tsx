@@ -45,7 +45,7 @@ export function Avatar({
   return (
     <span className={`avatar ${className}`} role="img" aria-label={`${name} 프로필`}>
       {displayedSrc ? (
-        <img src={displayedSrc} alt="" onError={() => setFailedImage(displayedSrc)} />
+        <img src={displayedSrc} alt="" loading="lazy" decoding="async" onError={() => setFailedImage(displayedSrc)} />
       ) : (
         <svg
           className="brand-art avatar-character"
@@ -83,7 +83,7 @@ export function ProfileCover({ src }: { src: string }) {
       </svg>
     );
   }
-  return <img src={src} alt="" />;
+  return <img src={src} alt="" loading="lazy" decoding="async" />;
 }
 
 /**

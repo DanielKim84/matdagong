@@ -62,13 +62,13 @@ export type MyProfile = {
   avatarVariant: number;
   profileCoverUrls: string[];
   tasterFocus: FoodFocus;
-  preferenceFocus: FoodFocus;
   activityScope: ActivityScope;
   /** 활동 지역(최대 MAX_ACTIVITY_REGIONS곳, 고른 순서). 여행 위주면 빈 목록입니다. */
   activityRegions: string[];
   intro: string | null;
+  /** 취향 태그(분야 tasterFocus). 맛객 프로필에 보이고 맛객 취향 %에도 씁니다(옛 공개 스타일과 추천 취향을 하나로 합침). */
   profileTags: string[];
-  preferenceTags: string[];
+  /** 나만 보는 피하고 싶은 조건(매장 이용 태그). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다. */
   excludedTags: string[];
   /** 신고가 쌓여 자동으로 가려졌으면 true. 다른 맛객에게 프로필·기록이 보이지 않고 새 기록을 남길 수 없습니다. */
   hiddenByReports: boolean;
@@ -89,7 +89,7 @@ export type ActivityScope = "LOCAL" | "TRAVEL" | "BOTH";
 export type TasteTag = {
   name: string;
   /** 태그 분류. 커뮤니티 모듈 TasteTagGroup과 같은 값이며, 순서·이름·한도는 models/tasteTags.ts에 둡니다. */
-  tagGroup: "CUISINE" | "TASTE" | "CAFE" | "DESSERT" | "TRAVEL" | "MOOD" | "OCCASION" | "VISIT";
+  tagGroup: "CUISINE" | "TASTE" | "CAFE" | "TRAVEL" | "MOOD" | "OCCASION" | "VISIT";
 };
 
 /** 태그·매장 이용 정보 제안입니다. 길이 한도는 TasteTagRequestScreen과 커뮤니티 모듈 TasteTagModels.TagRequest가 같습니다. */
@@ -99,13 +99,20 @@ export type TagRequestInput = {
   tagGroup: TasteTag["tagGroup"];
   reason: string;
 };
-/** 내 제안 한 줄입니다. status는 커뮤니티 모듈 TagRequestStatus, DB taste_tag_requests.request_st와 같은 값입니다. */
+/**
+ * 내 제안 한 건입니다. 커뮤니티 모듈 TasteTagModels.TagRequestView와 같은 모양입니다(이유·검토 메모·검토 시각은 없으면 null).
+ * status는 커뮤니티 모듈 TagRequestStatus, DB taste_tag_requests.request_st와 같은 값입니다.
+ */
 export type TagRequest = {
   requestType: "TAG" | "PLACE_INFO";
   requestId: string;
   tagName: string;
   tagGroup: TasteTag["tagGroup"];
   status: "PENDING" | "APPROVED" | "REJECTED";
+  reason: string | null;
+  reviewNote: string | null;
+  requestedAt: string;
+  reviewedAt: string | null;
 };
 
 /** 프로필 설정 화면이 저장을 요청할 때 넘기는 변경 내용입니다(사진 파일·삭제 표시 포함). */
@@ -120,7 +127,5 @@ export type ProfileChanges = {
   tasterFocus: FoodFocus;
   activityScope: ActivityScope;
   activityRegions: string[];
-  preferenceFocus: FoodFocus;
-  preferenceTags: string[];
   excludedTags: string[];
 };

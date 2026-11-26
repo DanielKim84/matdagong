@@ -11,8 +11,12 @@ import java.util.UUID;
 public final class ProfileMediaUrls {
     private ProfileMediaUrls() {}
 
-    public static String avatar(UUID accountId) {
-        return "/media/profiles/%s/avatar".formatted(accountId);
+    /**
+     * 프로필 사진 주소입니다. version(사진을 바꾼 시각, 초)을 ?v=로 붙여 사진을 바꾸면 주소가 달라지게 합니다.
+     * ProfileMediaController가 사진을 오래 캐시하므로, 버전 없이 같은 주소를 쓰면 바꾼 사진이 보이지 않습니다.
+     */
+    public static String avatar(UUID accountId, long version) {
+        return "/media/profiles/%s/avatar?v=%d".formatted(accountId, version);
     }
 
     public static String coverPhoto(UUID accountId, UUID photoId) {

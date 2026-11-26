@@ -1,11 +1,16 @@
+import HashTag from "../../components/HashTag";
 import Icon from "../../components/Icon";
+import TasteScore from "../../components/TasteScore";
+import TasterAvatar from "../../components/TasterAvatar";
 
 /*
  * 서비스 소개(IntroScreen) 쪽마다 사진 아래에 겹쳐 두는 앱 모양 예시 카드입니다(H안 내용).
  * 사람·가게·숫자는 예시이고 그림으로만 쓰므로 IntroScreen이 읽기 도구에서 숨깁니다(aria-hidden).
  * 사진은 public/assets/content/intro/에 둔 H안 보드 잘라 낸 파일입니다(파일 목록은 assets README).
  * 모양과 문구는 기준 그림(docs/ui/proposals/intro/H-flow-applied.png)을 따르고, 앱 규칙만 다르게 둡니다:
- * 별점 없음(4쪽), 가본 곳·기록이라는 앱 이름(2쪽), 비공개 대신 "나만 보기"(5쪽), "수익화 방향 시안" 대신 준비 중 안내(5쪽).
+ * 별점 없음(5쪽), 가본 곳·기록이라는 앱 이름과 실제 태그 사전의 태그·신뢰·취향 % 배지(2쪽), 같은 가게 재방문이 아니라 여러 맛집 방문(3쪽),
+ * 공개 범위 대신 나를 구독한 사람 요약(6쪽, 구독 관리 16-02와 같은 모양), "수익화 방향 시안" 대신 준비 중 안내(6쪽).
+ * H안에 없는 4쪽(믿는 맛객의 내 주변 맛집·카페로 바로 출발)은 같은 카드 틀로 더한 쪽입니다.
  */
 const PHOTO = "/assets/content/intro";
 
@@ -49,7 +54,10 @@ export function ReviewCards() {
   );
 }
 
-/** 2쪽: 취향이 비슷한 맛객 한 명(얼굴 · 이름 · 가본 곳·기록 수 · 취향 칩)과 그 맛객이 고른 곳 세 장입니다. */
+/**
+ * 2쪽: 취향이 비슷한 맛객 한 명(얼굴 · 이름 · 가본 곳·기록 수 · 신뢰·취향 % 배지 · 취향 태그)과 그 맛객이 고른 곳 세 장입니다.
+ * 태그는 태그 사전(커뮤니티 V49)에 있는 이름이고, 혼밥하는 사람이 많아 "누구와 · 언제"의 혼자 가기 좋은을 하나 넣습니다.
+ */
 export function TasterCard() {
   return (
     <div className="r-intro-card r-intro-taster">
@@ -63,12 +71,13 @@ export function TasterCard() {
             </i>
           </b>
           <small>가본 곳 127곳 · 기록 98개</small>
+          <TasteScore taster={{ trustScore: 92, trustLevel: "TRUSTED", matchScore: 87 }} />
         </span>
       </div>
       <div className="r-intro-taster__chips">
-        <span>한식 러버</span>
-        <span>매운맛 좋아요</span>
-        <span>가성비 중시</span>
+        <HashTag tag="한식" />
+        <HashTag tag="매콤·얼큰" />
+        <HashTag tag="혼자 가기 좋은" />
       </div>
       <div className="r-intro-line">
         <Icon name="people" />
@@ -85,12 +94,15 @@ export function TasterCard() {
 }
 
 const VISITS = [
-  { label: "첫 방문", date: "2024.10.12", photo: "visit-1.jpg" },
-  { label: "재방문", date: "2024.12.21", photo: "visit-2.jpg" },
-  { label: "3번째 방문", date: "2025.01.24", photo: "visit-3.jpg" },
+  { label: "첫 번째 맛집 방문", date: "2024.10.12", photo: "visit-1.jpg" },
+  { label: "두 번째 맛집 방문", date: "2024.12.21", photo: "visit-2.jpg" },
+  { label: "세 번째 맛집 방문", date: "2025.01.24", photo: "pick-1.jpg" },
 ];
 
-/** 3쪽: 왼쪽 세로 타임라인(앞 두 번은 빈 동그라미, 마지막은 코랄 체크)과 방문 줄, 코랄 방패 체크가 있는 신뢰 상자입니다. */
+/**
+ * 3쪽: 맛객 리스트의 서로 다른 맛집을 차례로 다녀온 기록입니다. 왼쪽 세로 타임라인(앞 두 곳은 빈 동그라미, 마지막은 코랄 체크)과
+ * 방문 줄, 코랄 방패 체크가 있는 신뢰 상자입니다.
+ */
 export function VisitCards() {
   return (
     <>
@@ -110,7 +122,7 @@ export function VisitCards() {
       <div className="r-intro-trust">
         <ShieldCheck />
         <b>
-          방문이 쌓일수록
+          좋은 방문 경험이 쌓일수록
           <br />더 신뢰할 수 있는 맛객!
         </b>
       </div>
@@ -118,7 +130,54 @@ export function VisitCards() {
   );
 }
 
-/** 4쪽: 지도에서 고른 가게 한 곳과 맛객 방문 기록 수입니다(별점은 앱 규칙대로 두지 않음). */
+const NEARBY = [
+  { name: "연남 닭갈비", meta: "한식 · 280m", photo: "nearby-dakgalbi.jpg" },
+  { name: "창가 카페 봄날", meta: "카페 · 450m", photo: "nearby-cafe.jpg" },
+];
+
+/**
+ * 4쪽(H안에 없는 쪽): 믿고 가는 맛객 한 명이 내 주변에 남긴 식당·카페 두 곳(사진 · 이름 · 분야·거리 · 코랄 길찾기 알약)과
+ * 3쪽 신뢰 상자와 같은 모양의 "후기 찾아볼 필요 없이 바로 출발" 상자입니다. 맛객이 믿을 만해진 뒤 무엇이 좋은지 보여 줍니다.
+ */
+export function NearbyCards() {
+  return (
+    <>
+      <div className="r-intro-card r-intro-nearby">
+        <div className="r-intro-nearby__head">
+          <img src={`${PHOTO}/taster-minji.jpg`} alt="" />
+          <b>믿고 가는 맛객 민지</b>
+          <TasteScore taster={{ trustScore: 92, trustLevel: "TRUSTED" }} />
+        </div>
+        <small className="r-intro-nearby__caption">내 주변에 다녀온 곳 2곳</small>
+        {NEARBY.map((place) => (
+          <div key={place.name} className="r-intro-nearby__row">
+            <img src={`${PHOTO}/${place.photo}`} alt="" />
+            <span>
+              <b>{place.name}</b>
+              <small>{place.meta}</small>
+            </span>
+            <em>
+              <Icon name="navigate" />
+              길찾기
+            </em>
+          </div>
+        ))}
+      </div>
+      <div className="r-intro-trust">
+        <i className="r-intro-trust__go">
+          <Icon name="navigate" />
+        </i>
+        <b>
+          후기 찾아볼 필요 없이
+          <br />
+          믿고 바로 출발!
+        </b>
+      </div>
+    </>
+  );
+}
+
+/** 5쪽: 지도에서 고른 가게 한 곳과 맛객 방문 기록 수입니다(별점은 앱 규칙대로 두지 않음). */
 export function PlaceCard() {
   return (
     <div className="r-intro-card r-intro-place">
@@ -144,30 +203,39 @@ export function PlaceCard() {
   );
 }
 
+const SUBSCRIBERS = [
+  { name: "맛객 하루", isPaid: true, avatarVariant: 2 },
+  { name: "맛객 서준", isPaid: false, avatarVariant: 5 },
+];
+
 /**
- * 5쪽: 연한 바탕 안 흰 줄 두 개로 된 공개 범위(공개 · 나만 보기)와 기록하기 → 구독자 → 구독 수익 흐름 카드,
- * 카드 아래 작은 회색 안내입니다. 유료 구독·정산은 아직 준비 중입니다.
+ * 6쪽: 나를 구독한 사람 요약(구독 관리의 연한 코랄 유료 · 회색 무료 구독자 수 상자와 구독자 줄, 보드 16-02와 같은 모양)과
+ * 기록하기 → 구독자 → 구독 수익 흐름 카드, 카드 아래 준비 중 안내입니다. 유료 구독·정산은 아직 준비 중입니다.
  */
 export function RecordCards() {
   return (
     <>
-      <div className="r-intro-card r-intro-visibility">
-        <div>
-          <Icon name="globe" />
-          <span>
-            <b>공개</b>
-            <small>누구나 볼 수 있어요</small>
+      <div className="r-intro-card r-intro-subscribers">
+        <b>
+          나를 구독한 사람 <small>총 128명</small>
+        </b>
+        <div className="r-intro-subscribers__summary">
+          <span className="is-paid">
+            <small>유료 구독자</small>
+            <strong>24명</strong>
           </span>
-          <i className="is-on" />
-        </div>
-        <div>
-          <Icon name="lock" />
           <span>
-            <b>나만 보기</b>
-            <small>나만 볼 수 있어요</small>
+            <small>무료 구독자</small>
+            <strong>104명</strong>
           </span>
-          <i />
         </div>
+        {SUBSCRIBERS.map((subscriber) => (
+          <div key={subscriber.name} className="r-intro-subscribers__row">
+            <TasterAvatar taster={{ tasterName: subscriber.name, avatarVariant: subscriber.avatarVariant }} />
+            <b>{subscriber.name}</b>
+            <em className={subscriber.isPaid ? "is-paid" : ""}>{subscriber.isPaid ? "유료 구독" : "무료 구독"}</em>
+          </div>
+        ))}
       </div>
       <div className="r-intro-card r-intro-flow">
         <div>

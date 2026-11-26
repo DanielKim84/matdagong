@@ -37,6 +37,14 @@ export function formatMonthDay(value?: string | number | Date | null): string {
   return time === null ? "" : new Date(time).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
 }
 
+/** "2025.03.31"처럼 점으로 나눈 날짜(기기 시간대)입니다. 읽을 수 없는 값은 빈 문자열입니다. */
+export function formatDotDate(value?: string | number | Date | null): string {
+  const time = parseTime(value);
+  if (time === null) return "";
+  const date = new Date(time);
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
+}
+
 /** "12,345". 숫자가 아니면 "0"입니다. */
 export function formatNumber(value?: number | null): string {
   return NUMBER_FORMAT.format(value != null && Number.isFinite(value) ? value : 0);
@@ -55,8 +63,13 @@ export function formatDistance(meters: number | null | undefined): string {
 }
 
 /** 가게 분류 이름입니다(shortCategory). 비어 있으면 "맛집"입니다. */
-export function categoryLabel(category?: string | null): string {
+function categoryLabel(category?: string | null): string {
   return shortCategory(category) || "맛집";
+}
+
+/** 줄·카드의 "한식 · 350m"처럼 분류 첫 단계만 쓸 때입니다(보드 06-01·09-01·13·14). 비어 있으면 "맛집"입니다. */
+export function mainCategory(category?: string | null): string {
+  return categoryLabel(category).split(" · ")[0];
 }
 
 /**

@@ -2,7 +2,7 @@ import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import PlaceCard from "../../components/PlaceCard";
 import { placeNeighborhood } from "../../models/place";
-import { categoryLabel } from "../../utils/format";
+import { mainCategory } from "../../utils/format";
 import { splitReason } from "../record/recordModel";
 import type { DiaryEntry } from "./diary";
 
@@ -17,7 +17,7 @@ export default function DiaryEntryCard({ entry }: { entry: DiaryEntry }) {
       photo={photo}
       meta={
         <>
-          {[categoryLabel(place.category).split(" · ")[0], placeNeighborhood(place)].filter(Boolean).join(" · ")}
+          {[mainCategory(place.category), placeNeighborhood(place)].filter(Boolean).join(" · ")}
           {!isPublic && <span className="r-tag r-place-card__private">나만 보기</span>}
         </>
       }

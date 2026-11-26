@@ -92,8 +92,7 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertStatus(
                 () -> callBlockedByUncommitted(
                         other -> other.update(INSERT_PROFILE, THIRD, "국밥러"),
-                        () -> profiles.updateProfile(
-                                SECOND, request("국밥러", FoodFocus.BOTH, List.of(), List.of(), List.of()))),
+                        () -> profiles.updateProfile(SECOND, request("국밥러", FoodFocus.BOTH, List.of(), List.of()))),
                 HttpStatus.CONFLICT,
                 UserProfileService.NICKNAME_TAKEN);
         assertThat(profiles.findProfile(SECOND).orElseThrow().nickname()).isEqualTo("냉면러");
@@ -106,21 +105,18 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         String cafe = tagName(TasteTagGroup.CAFE);
         String visit = tagName(TasteTagGroup.VISIT);
 
-        ProfileView updated = profiles.updateProfile(
-                FIRST, request("국밥러", FoodFocus.RESTAURANT, List.of(cuisine), List.of(cuisine), List.of(visit)));
+        ProfileView updated =
+                profiles.updateProfile(FIRST, request("국밥러", FoodFocus.RESTAURANT, List.of(cuisine), List.of(visit)));
 
         assertThat(updated.tasterFocus()).isEqualTo(FoodFocus.RESTAURANT);
         assertThat(updated.profileTags()).containsExactly(cuisine);
-        assertThat(updated.preferenceTags()).containsExactly(cuisine);
         assertThat(updated.excludedTags()).containsExactly(visit);
         assertStatus(
-                () -> profiles.updateProfile(
-                        FIRST, request("국밥러", FoodFocus.RESTAURANT, List.of(cafe), List.of(), List.of())),
+                () -> profiles.updateProfile(FIRST, request("국밥러", FoodFocus.RESTAURANT, List.of(cafe), List.of())),
                 HttpStatus.BAD_REQUEST,
                 "목록에 있는 취향 태그만 선택해 주세요.");
         assertStatus(
-                () -> profiles.updateProfile(
-                        FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of(), List.of(cuisine))),
+                () -> profiles.updateProfile(FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of(cuisine))),
                 HttpStatus.BAD_REQUEST,
                 "목록에 있는 취향 태그만 선택해 주세요.");
     }
@@ -128,42 +124,32 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 분류마다_정한_수까지만_고를_수_있다() {
         profiles.ensureProfile(FIRST, "국밥러");
-        List<String> tenCuisines = tagNames(TasteTagGroup.CUISINE, 10);
+        List<String> fiveCuisines = tagNames(TasteTagGroup.CUISINE, 5);
         List<String> sixTastes = tagNames(TasteTagGroup.TASTE, 6);
-        List<String> cafeAndTravel = List.of(tagName(TasteTagGroup.DESSERT), tagName(TasteTagGroup.TRAVEL));
+        List<String> cafeAndTravel = List.of(tagName(TasteTagGroup.CAFE), tagName(TasteTagGroup.TRAVEL));
 
-        ProfileView restaurant = profiles.updateProfile(
-                FIRST, request("국밥러", FoodFocus.RESTAURANT, tenCuisines, tenCuisines, List.of()));
-        ProfileView cafe = profiles.updateProfile(
-                FIRST, request("국밥러", FoodFocus.CAFE_DESSERT, cafeAndTravel, List.of(), List.of()));
+        ProfileView restaurant =
+                profiles.updateProfile(FIRST, request("국밥러", FoodFocus.RESTAURANT, fiveCuisines, List.of()));
+        ProfileView cafe =
+                profiles.updateProfile(FIRST, request("국밥러", FoodFocus.CAFE_DESSERT, cafeAndTravel, List.of()));
 
-        assertThat(restaurant.profileTags()).hasSize(10);
+        assertThat(restaurant.profileTags()).hasSize(5);
         assertThat(cafe.profileTags()).containsExactlyElementsOf(cafeAndTravel);
         assertStatus(
-                () -> profiles.updateProfile(
-                        FIRST, request("국밥러", FoodFocus.RESTAURANT, sixTastes, List.of(), List.of())),
+                () -> profiles.updateProfile(FIRST, request("국밥러", FoodFocus.RESTAURANT, sixTastes, List.of())),
                 HttpStatus.BAD_REQUEST,
-                "'맛·메뉴'에서는 최대 5개까지 선택할 수 있어요.");
+                "'맛·특징'에서는 최대 5개까지 선택할 수 있어요.");
     }
 
     @Test
     void 여행_위주_맛객은_활동_지역을_저장하지_않는다() {
         profiles.ensureProfile(FIRST, "국밥러");
 
-        ProfileView local =
-                profiles.updateProfile(FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of(), List.of()));
+        ProfileView local = profiles.updateProfile(FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of()));
         ProfileView travel = profiles.updateProfile(
                 FIRST,
                 new UpdateProfileRequest(
-                        "국밥러",
-                        null,
-                        FoodFocus.BOTH,
-                        FoodFocus.BOTH,
-                        ActivityScope.TRAVEL,
-                        List.of("마포"),
-                        List.of(),
-                        List.of(),
-                        List.of()));
+                        "국밥러", null, FoodFocus.BOTH, ActivityScope.TRAVEL, List.of("마포"), List.of(), List.of()));
 
         assertThat(local.activityRegions()).containsExactly("마포", "서울특별시");
         assertThat(travel.activityRegions()).isEmpty();
@@ -176,7 +162,7 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         profiles.ensureProfile(SECOND, "냉면러");
 
         assertStatus(
-                () -> profiles.updateProfile(SECOND, request("국밥러", FoodFocus.BOTH, List.of(), List.of(), List.of())),
+                () -> profiles.updateProfile(SECOND, request("국밥러", FoodFocus.BOTH, List.of(), List.of())),
                 HttpStatus.CONFLICT,
                 UserProfileService.NICKNAME_TAKEN);
     }
@@ -202,7 +188,7 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         TasteTagRequestService tagRequests = new TasteTagRequestService(jdbc);
 
         assertStatus(
-                () -> profiles.updateProfile(FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of(), List.of())),
+                () -> profiles.updateProfile(FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of())),
                 HttpStatus.CONFLICT,
                 ApiErrors.PROFILE_REQUIRED);
         assertStatus(() -> images.saveAvatar(FIRST, image), HttpStatus.CONFLICT, ApiErrors.PROFILE_REQUIRED);
@@ -269,17 +255,9 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     private static UpdateProfileRequest request(
-            String nickname, FoodFocus focus, List<String> profileTags, List<String> liked, List<String> excluded) {
+            String nickname, FoodFocus focus, List<String> profileTags, List<String> excluded) {
         return new UpdateProfileRequest(
-                nickname,
-                null,
-                focus,
-                focus,
-                ActivityScope.LOCAL,
-                List.of("마포", "서울특별시"),
-                profileTags,
-                liked,
-                excluded);
+                nickname, null, focus, ActivityScope.LOCAL, List.of("마포", "서울특별시"), profileTags, excluded);
     }
 
     static void assertStatus(ThrowingCallable call, HttpStatus status, String detail) {

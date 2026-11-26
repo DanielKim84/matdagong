@@ -84,6 +84,13 @@ export function showSignInError(): void {
   showPanel("auth-start-error", brandBlock(false), body, retry);
 }
 
+/** 가입 화면 기록 칸 표시입니다. 소개 → 가입을 기록 한 칸으로 올려, 가입 첫 단계에서 뒤로가기를 누르면 소개로 돌아갑니다. */
+const SIGNUP_STATE_KEY = "matdagongSignup";
+
+function isSignupEntry(): boolean {
+  return (window.history.state as Record<string, unknown> | null)?.[SIGNUP_STATE_KEY] === true;
+}
+
 /** 가입한 계정은 바로 앱을, 아직 가입하지 않은 계정은 서비스 소개(계정별 한 번)와 가입 화면을 먼저 그립니다. */
 export function renderMatdagong(root: HTMLElement, accessToken: string, membership: MembershipStatus): void {
   const reactRoot = createRoot(root);
@@ -103,9 +110,28 @@ export function renderMatdagong(root: HTMLElement, accessToken: string, membersh
     renderApp();
     return;
   }
+  // 소개·가입 단계는 주소를 바꾸지 않고 이동 기록만 쌓습니다(소개 쪽·가입 단계는 useHistoryStep, 소개 → 가입은 여기).
+  // 가입 기록 칸에서 뒤로 가면 소개를 다시 그리고, 앞으로 가기로 가입에 다시 들어오면 소개로 되돌립니다.
+  let isSignupShown = false;
+  const followHistory = () => {
+    if (isSignupShown && !isSignupEntry()) renderIntro();
+    else if (!isSignupShown && isSignupEntry()) window.history.back();
+  };
+  window.addEventListener("popstate", followHistory);
+  // 가입을 마치면 가입 기록 칸까지 되감고 앱을 그려, 앱에서 뒤로가기가 가입 화면 기록에 걸리지 않게 합니다.
+  const startApp = (displayName: string) => {
+    window.removeEventListener("popstate", followHistory);
+    if (!isSignupEntry()) {
+      renderApp(displayName);
+      return;
+    }
+    window.addEventListener("popstate", () => renderApp(displayName), { once: true });
+    window.history.back();
+  };
   // 서비스 소개는 공통 계정 UUID를 붙인 키로 계정별 한 번만 보여줍니다. 가입 1단계의 뒤로 버튼으로는 다시 볼 수 있습니다.
   const onboardingKey = onboardingCompletedKey(accountIdFromAccessToken(accessToken));
-  const renderIntro = () =>
+  const renderIntro = () => {
+    isSignupShown = false;
     reactRoot.render(
       <StrictMode>
         <IntroScreen
@@ -116,7 +142,11 @@ export function renderMatdagong(root: HTMLElement, accessToken: string, membersh
         />
       </StrictMode>,
     );
-  const renderSignup = () =>
+  };
+  const renderSignup = () => {
+    // 새로고침으로 이미 가입 기록 칸이면 그대로 쓰고, 아니면 한 칸 올립니다.
+    if (!isSignupEntry()) window.history.pushState({ ...(window.history.state ?? {}), [SIGNUP_STATE_KEY]: true }, "");
+    isSignupShown = true;
     reactRoot.render(
       <StrictMode>
         <SignupScreen
@@ -124,11 +154,12 @@ export function renderMatdagong(root: HTMLElement, accessToken: string, membersh
           displayName={membership.displayName ?? ""}
           email={membership.email ?? ""}
           profileImageUrl={membership.profileImageUrl}
-          onBack={renderIntro}
-          onComplete={renderApp}
+          onBack={() => window.history.back()}
+          onComplete={startApp}
         />
       </StrictMode>,
     );
+  };
   if (readStorage(onboardingKey, "local") === "true") renderSignup();
   else renderIntro();
 }

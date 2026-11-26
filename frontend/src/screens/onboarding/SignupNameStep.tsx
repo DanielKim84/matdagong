@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import NicknameCheckNote from "../../components/NicknameCheckNote";
 import StepProgress from "../../components/StepProgress";
+import { useFitZoom } from "../../hooks/useFitZoom";
 import { useNicknameCheck } from "../../hooks/useNicknameCheck";
 import { MAX_NICKNAME_LENGTH } from "../../models/community";
 
@@ -24,6 +25,7 @@ export default function SignupNameStep({
   onBack: () => void;
   onSubmit: (displayName: string) => void;
 }) {
+  const fitZoom = useFitZoom();
   const [displayName, setDisplayName] = useState(initialName);
   const nicknameCheck = useNicknameCheck(accessToken, displayName);
   const canSubmit = !!displayName.trim() && nicknameCheck !== "taken" && nicknameCheck !== "checking";
@@ -34,7 +36,7 @@ export default function SignupNameStep({
   }
 
   return (
-    <main className="r-screen r-onboarding r-onboarding-signup r-signup-step">
+    <main className="r-screen r-onboarding r-onboarding-signup r-signup-step" style={fitZoom}>
       <form className="r-onboarding-signup__form" onSubmit={submit} noValidate>
         <StepProgress
           step={1}

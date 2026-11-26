@@ -12,7 +12,7 @@ final class TasteTrust {
     static final int EXPERIENCE_WEIGHT = 50;
     /** 같은 맛집 태그 일치: 둘 다 기록한 맛집에서 고른 태그·매장 정보가 겹친 정도 */
     static final int TAG_WEIGHT = 30;
-    /** 취향·스타일 일치: 맛객 목록의 취향 %(추천 취향과 소개하는 맛집 분야) */
+    /** 취향 일치: 맛객 목록의 취향 %(내 취향 태그·분야와 그 맛객의 취향 태그·분야) */
     static final int TASTE_WEIGHT = 20;
     /** 표본이 적으면 퍼센트가 쉽게 100%가 되므로, 함께 다녀온 맛집이 이만큼 쌓여야 등급을 줍니다. */
     static final int MIN_SHARED_PLACES = 10;

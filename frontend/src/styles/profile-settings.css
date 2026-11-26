@@ -20,13 +20,13 @@
   flex: 1;
   flex-direction: column;
 }
-/* 프로필 편집 네 화면(보드 15)의 본문: 좌우 20px 안쪽에 묶음을 세로로 쌓습니다. */
+/* 프로필 편집 네 화면(보드 15)의 본문: 좌우 20px 안쪽에 묶음을 세로로 쌓고, 맨 위 안내 상자가 위 막대에 붙지 않게 16px 띄웁니다. */
 .profile-settings > form > .settings-panel {
   display: flex;
   flex-direction: column;
   gap: 18px;
   margin-bottom: 12px;
-  padding: 0 20px;
+  padding: 16px 20px 0;
 }
 
 /* 배경 사진 */
@@ -130,17 +130,6 @@
 
 .profile-edit-field {
   display: grid;
-}
-.profile-edit-field em {
-  font-style: normal;
-}
-.profile-edit-field > input,
-.profile-edit-field > textarea {
-  width: 100%;
-  font: inherit;
-}
-.profile-edit-field > textarea {
-  resize: vertical;
 }
 
 /* 분야·활동 범위 선택 카드 */

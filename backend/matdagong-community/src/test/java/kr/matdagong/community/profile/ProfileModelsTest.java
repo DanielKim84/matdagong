@@ -22,11 +22,7 @@ class ProfileModelsTest {
                         TasteTagGroup.OCCASION);
         assertThat(FoodFocus.CAFE_DESSERT.allowedGroups())
                 .containsExactlyInAnyOrder(
-                        TasteTagGroup.CAFE,
-                        TasteTagGroup.DESSERT,
-                        TasteTagGroup.TRAVEL,
-                        TasteTagGroup.MOOD,
-                        TasteTagGroup.OCCASION);
+                        TasteTagGroup.CAFE, TasteTagGroup.TRAVEL, TasteTagGroup.MOOD, TasteTagGroup.OCCASION);
         assertThat(FoodFocus.BOTH.allowedGroups()).isEqualTo(EnumSet.complementOf(EnumSet.of(TasteTagGroup.VISIT)));
     }
 
@@ -46,10 +42,8 @@ class ProfileModelsTest {
                 " 국밥러 ",
                 "  ",
                 FoodFocus.BOTH,
-                FoodFocus.BOTH,
                 ActivityScope.LOCAL,
                 Arrays.asList(" 서울 마포구 ", "  ", null, "서울 마포구", "부산광역시"),
-                List.of(),
                 List.of(),
                 List.of());
 

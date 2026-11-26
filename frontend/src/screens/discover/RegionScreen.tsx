@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import SubScreen from "../../components/SubScreen";
 import { Segmented } from "../../components/ui";
@@ -33,10 +33,13 @@ function districtsOf(sido: RegionData): string[] {
  * 구/군을 고르지 않고 선택하면 시/도 전체를 보여 줍니다. 고른 지역의 좌표는 부르는 쪽(DiscoverScreen)이 카카오 주소 검색으로 찾습니다.
  */
 export default function RegionScreen({
+  currentSido,
   onPick,
   onMyArea,
   onClose,
 }: {
+  /** 지금 지도 가운데의 시/도 이름(카카오 region_1depth_name). 있으면 그 시/도를 미리 골라 둡니다(보드 05-02 "서울"). */
+  currentSido?: string;
   onPick: (pick: RegionPick) => void;
   onMyArea: () => void;
   onClose: () => void;
@@ -47,6 +50,13 @@ export default function RegionScreen({
   const [step, setStep] = useState<Step>("sido");
   const [sido, setSido] = useState<RegionData | null>(null);
   const [district, setDistrict] = useState<string | null>(null);
+  // 목록이 늦게 와도, 아직 아무것도 고르지 않았으면 지금 지역의 시/도를 골라 둡니다(구/군 탭으로는 넘기지 않음).
+  useEffect(() => {
+    if (sido || !currentSido || !regions.length) return;
+    const short = shortSidoName(currentSido);
+    const found = regions.find((item) => item.name === currentSido || (short && shortSidoName(item.name) === short));
+    if (found) setSido(found);
+  }, [currentSido, regions, sido]);
   const text = keyword.replace(/\s+/g, "");
   // 지역명 검색: "마포"처럼 일부만 써도 시/도·구/군 이름에 들어 있으면 찾습니다.
   const matches = text

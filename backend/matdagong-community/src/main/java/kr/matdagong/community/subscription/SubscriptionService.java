@@ -75,7 +75,7 @@ public class SubscriptionService {
                 WHERE s.target_account_id = ? AND s.subscription_st = 'ACTIVE'
                 ORDER BY s.reg_dt DESC
                 """
-                        .formatted(ProfileQueries.HAS_AVATAR),
+                        .formatted(ProfileQueries.AVATAR_VERSION),
                 (rs, row) -> {
                     UUID subscriberId = rs.getObject("subscriber_id", UUID.class);
                     return new IncomingSubscriptionView(

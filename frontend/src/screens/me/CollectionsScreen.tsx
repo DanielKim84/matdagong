@@ -6,10 +6,10 @@ import PlaceThumb from "../../components/PlaceThumb";
 import SelectChip from "../../components/SelectChip";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { isMyTaster, placeNeighborhood, placePhoto, type Place } from "../../models/place";
-import { categoryLabel } from "../../utils/format";
-import { splitReason } from "../record/recordModel";
+import { mainCategory, formatDotDate } from "../../utils/format";
 import { MY_PLACE_CATEGORY_LABELS, type MyPlaceCategory } from "../mymap/myMapModel";
 import { useMyPlaceEntries } from "./myPlaceCollection";
+import { placeQuote } from "./placeQuote";
 import { useRecordVisibilityChange } from "./useRecordVisibilityChange";
 
 type Filter = "all" | MyPlaceCategory;
@@ -70,7 +70,7 @@ function filterOf(id: string): Filter {
 
 /** 가게 분류의 큰 이름(한식·카페 등)입니다. 분류 칩에 씁니다. */
 function cuisineOf(place: Place): string {
-  return categoryLabel(place.category).split(" · ")[0] ?? "";
+  return mainCategory(place.category);
 }
 
 /**
@@ -134,15 +134,9 @@ export default function CollectionsScreen() {
   const isLoadingFirst = app.isLoading && !entries.length;
 
   const myRecordOf = (place: Place) => place.tasters.find(isMyTaster);
-  const quoteOf = (place: Place) => {
-    const note = (myRecordOf(place) ?? place.tasters[0])?.note.trim() ?? "";
-    return splitReason(note).headline || note;
-  };
   const visitDateOf = (place: Place) => {
-    const at = myRecordOf(place)?.recordedAt;
-    if (!at) return "";
-    const date = new Date(at);
-    return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} 방문`;
+    const date = formatDotDate(myRecordOf(place)?.recordedAt);
+    return date ? `${date} 방문` : "";
   };
 
   return (
@@ -151,7 +145,7 @@ export default function CollectionsScreen() {
       <div className="r-me-body">
         <PageIntro title={`${title} ${count}곳`} message={COLLECTION_INTRO[filter]} icon={INTRO_ICONS[filter]} />
         {base.length > 0 && (
-          <div className="r-chips" role="group" aria-label={`${title} 거르기`}>
+          <div className="r-chips r-chips--soft" role="group" aria-label={`${title} 거르기`}>
             {chips.map((option) => (
               <button
                 key={option.value}
@@ -169,12 +163,15 @@ export default function CollectionsScreen() {
         {isLoadingFirst ? (
           <Skeleton shape="row" count={4} label="내 맛집을 불러오고 있어요…" />
         ) : shown.length ? (
-          <ul className="r-collection-rows">
+          // 가볼 곳·가본 곳은 줄마다 흰 카드(보드 13-02·13-03), 공유 중은 옅은 선으로 나눈 줄(13-04)입니다.
+          <ul
+            className={`r-collection-rows ${filter === "wish" || filter === "visited" ? "r-collection-rows--cards" : ""}`}
+          >
             {shown.map((entry) => {
               const { place, group, hasRecord } = entry;
               const photo = placePhoto(place, myRecordOf(place), app.photoFor(place.id));
               const meta = [cuisineOf(place), placeNeighborhood(place)].filter(Boolean).join(" · ");
-              const quote = quoteOf(place);
+              const quote = placeQuote(place);
               return (
                 <li key={place.id} className={`r-collection-row is-${group}`}>
                   <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
@@ -215,6 +212,7 @@ export default function CollectionsScreen() {
                       label={`${place.name} 공개 범위`}
                       className={`r-collection-row__visibility ${isPublic(entry) ? "is-public" : ""}`}
                       value={isPublic(entry) ? "public" : "private"}
+                      icon={isPublic(entry) ? "globe" : "lock"}
                       options={VISIBILITY_OPTIONS}
                       onChange={(next) => void applyChange([place.id], next === "public")}
                     />

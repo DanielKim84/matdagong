@@ -1,6 +1,7 @@
 /** 프로필·사진 저장 API입니다. 가입과 프로필 편집이 같은 저장 흐름을 사용합니다. */
 import type { ActivityScope, FoodFocus, MyProfile, ProfileChanges } from "../models/community";
 import { communityRequest as request } from "./communityRequest";
+import { shrinkImageFile } from "./photos";
 
 /** 닉네임을 쓸 수 있는지 미리 묻습니다(지금 내 닉네임은 쓸 수 있음). 응답은 커뮤니티 모듈 ProfileModels.NicknameAvailability입니다. */
 export async function checkNicknameAvailable(
@@ -29,10 +30,8 @@ export function updateMyProfile(
     nickname: string;
     intro: string;
     profileTags: string[];
-    preferenceTags: string[];
     excludedTags: string[];
     tasterFocus: FoodFocus;
-    preferenceFocus: FoodFocus;
     activityScope: ActivityScope;
     activityRegions: string[];
   },
@@ -43,10 +42,17 @@ export function updateMyProfile(
   });
 }
 
+/**
+ * 올리기 전 줄이는 크기(긴 변 px). 프로필 사진은 가장 크게 보여도 프로필 화면의 큰 원(약 100px)이라 고해상도 화면까지 넉넉히 512,
+ * 배경 사진은 앱 너비(최대 약 480px)의 큰 미리보기·넘겨 보기라 1440입니다.
+ */
+const AVATAR_EDGE_PX = 512;
+const COVER_EDGE_PX = 1440;
+
 /** 프로필 사진 한 장을 교체합니다(프로필 편집 저장, 가입 1단계에서 고른 사진). */
 export async function uploadProfileImage(accessToken: string, file: File): Promise<void> {
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", await shrinkImageFile(file, AVATAR_EDGE_PX));
   await request<void>("/users/me/profile/avatar", accessToken, {
     method: "PUT",
     body: form,
@@ -57,7 +63,8 @@ export async function uploadProfileImage(accessToken: string, file: File): Promi
 /** 배경 사진 여러 장을 기존 갤러리에 추가하고, 저장된 배경 사진 주소 목록을 돌려줍니다. */
 async function uploadProfileCovers(accessToken: string, files: File[]): Promise<string[]> {
   const form = new FormData();
-  files.forEach((file) => form.append("files", file));
+  const shrunk = await Promise.all(files.map((file) => shrinkImageFile(file, COVER_EDGE_PX)));
+  shrunk.forEach((file) => form.append("files", file));
   return request<string[]>("/users/me/profile/covers", accessToken, {
     method: "POST",
     body: form,
@@ -93,7 +100,7 @@ async function removeProfileCoverPhoto(accessToken: string, photoId: string): Pr
 
 /**
  * 프로필 설정 화면의 변경 내용을 순서대로 저장하고, 화면 상태에 바로 쓸 프로필을 돌려줍니다.
- * 사진 업로드 응답에는 프로필 전체가 없으므로 바뀐 사진 주소만 직접 맞춥니다. 주소 형식(/media/profiles/<계정>/avatar,
+ * 사진 업로드 응답에는 프로필 전체가 없으므로 바뀐 사진 주소만 직접 맞춥니다. 주소 형식(/media/profiles/<계정>/avatar?v=<바꾼 시각>,
  * …/covers/<사진 ID>)은 커뮤니티 모듈 ProfileMediaUrls와 같게 둡니다.
  */
 export async function saveMyProfile(accessToken: string, changes: ProfileChanges): Promise<MyProfile> {
@@ -101,18 +108,15 @@ export async function saveMyProfile(accessToken: string, changes: ProfileChanges
     nickname: changes.nickname,
     intro: changes.intro,
     profileTags: changes.profileTags,
-    preferenceTags: changes.preferenceTags,
     excludedTags: changes.excludedTags,
     tasterFocus: changes.tasterFocus,
-    preferenceFocus: changes.preferenceFocus,
     activityScope: changes.activityScope,
     activityRegions: changes.activityRegions,
   });
   if (changes.avatarFile) await uploadProfileImage(accessToken, changes.avatarFile);
   else if (changes.shouldRemoveAvatar) await removeProfileAvatar(accessToken);
-  for (const photoId of changes.removedCoverPhotoIds) {
-    await removeProfileCoverPhoto(accessToken, photoId);
-  }
+  // 지울 배경 사진은 한 장씩 기다리지 않고 함께 보냅니다(원격 DB라 한 장마다 기다리면 느림).
+  await Promise.all(changes.removedCoverPhotoIds.map((photoId) => removeProfileCoverPhoto(accessToken, photoId)));
   const savedCoverUrls = changes.coverFiles?.length
     ? await uploadProfileCovers(accessToken, changes.coverFiles)
     : undefined;
@@ -125,7 +129,7 @@ export async function saveMyProfile(accessToken: string, changes: ProfileChanges
     profileImgUrl: changes.shouldRemoveAvatar
       ? null
       : changes.avatarFile
-        ? `/media/profiles/${savedProfile.accountId}/avatar`
+        ? `/media/profiles/${savedProfile.accountId}/avatar?v=${Math.floor(Date.now() / 1000)}`
         : savedProfile.profileImgUrl,
     profileCoverUrls: updatedCoverUrls,
   };

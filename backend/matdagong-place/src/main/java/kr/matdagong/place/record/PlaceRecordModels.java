@@ -23,10 +23,10 @@ public final class PlaceRecordModels {
     /** 5MB 사진의 base64 data URL 길이에 여유를 둔 값입니다. 실제 바이트 수는 디코딩 후 다시 확인합니다. */
     public static final int MAX_PHOTO_CHARS = 7_000_000;
     /**
-     * 기록 하나의 태그 수 한도입니다. 기록은 식당 또는 카페 한 분야라, 그 분야 분류별 한도(TasteTagGroup.maxSelections)의
-     * 합(10+5+5+10+5)과 같습니다.
+     * 기록 하나의 태그 수 한도입니다. 기록은 식당 또는 카페 한 분야라, 더 많은 식당 분야의 분류별 한도
+     * (TasteTagGroup.maxSelections: 음식 종류 5 + 맛·특징 5 + 여행 10 + 뷰 10 + "누구와 · 언제" 10)의 합과 같습니다.
      */
-    private static final int MAX_RECORD_TAGS = 35;
+    private static final int MAX_RECORD_TAGS = 40;
 
     /**
      * 기록에 남길 수 있는 매장 이용 조건 이름입니다. 커뮤니티 태그 사전의 매장 이용(VISIT) 태그, 화면 models/place.ts의
@@ -35,13 +35,11 @@ public final class PlaceRecordModels {
      */
     public static final Set<String> VISIT_CONDITIONS = Set.of(
             "주차 편리",
-            "주차 공간 협소",
-            "주차 불가",
+            "주차 어려움",
             "예약 권장",
             "웨이팅 있는 곳",
             "브레이크타임 있음",
             "늦게까지 영업",
-            "24시간 영업",
             "반려동물 동반",
             "노키즈존",
             "아이 의자 있음",
@@ -64,7 +62,7 @@ public final class PlaceRecordModels {
      * @param tags 태그와 방문 조건은 DB 칼럼(VARCHAR(40)) 길이에 맞춥니다. 빈 값은 저장할 때 건너뜁니다.
      * @param tagGroups 태그 이름 → 분류(TasteTagGroup 이름, VISIT 제외). 태그마다 있어야 하고, 없으면 400입니다.
      * @param visitConditions 매장 이용 조건입니다. VISIT_CONDITIONS에 있는 이름만 받고, 다른 이름이 있으면 400입니다.
-     *     12개 한도는 화면에서 하나만 고르는 묶음(주차·영업 시간·응대 경험)을 하나씩 고르고 나머지를 모두 고른 수입니다.
+     *     5개 한도는 매장 이용 분류 한도(TasteTagGroup.VISIT)와 화면 recordModel.ts의 MAX_VISIT_CONDITIONS와 같습니다.
      * @param photos 새 사진은 base64 data URL로, 수정할 때 유지할 사진은 조회 응답의 /media 주소(서명 포함)를 그대로
      *     보냅니다. 메뉴 사진도 같습니다.
      * @param deviceLocation 새 맛집 기록은 다녀온 근거가 되므로 기기 위치가 가게 1km 안이어야 합니다. 다녀온 곳 기록, 내 기록
@@ -94,7 +92,7 @@ public final class PlaceRecordModels {
             @Valid @Size(max = 5, message = "메뉴는 최대 5개까지 등록할 수 있어요.") List<MenuInput> menus,
             @Size(max = MAX_RECORD_TAGS) List<@Size(max = 40) String> tags,
             @Size(max = MAX_RECORD_TAGS) Map<@Size(max = 40) String, @Size(max = 20) String> tagGroups,
-            @Size(max = 12) List<@Size(max = 40) String> visitConditions,
+            @Size(max = 5) List<@Size(max = 40) String> visitConditions,
             @NotEmpty(message = "사진을 한 장 이상 등록해 주세요.") @Size(max = 10, message = "사진은 최대 10장까지 등록할 수 있어요.")
                     List<@NotBlank @Size(max = MAX_PHOTO_CHARS) String> photos,
             @Valid DeviceLocation deviceLocation) {

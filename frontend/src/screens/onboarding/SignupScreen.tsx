@@ -5,6 +5,7 @@ import { registerMembership } from "../../services/auth";
 import { ApiError } from "../../services/http";
 import { ensureMyProfile, importSocialAvatar, updateMyProfile, uploadProfileImage } from "../../services/profile";
 import { useAvatarDraft } from "../../hooks/useAvatarDraft";
+import { useHistoryStep } from "../../hooks/useHistoryStep";
 import { getTasteTags } from "../../services/community";
 import { MAX_NICKNAME_LENGTH, type FoodFocus, type TasteTag } from "../../models/community";
 import { filterTagsForFocus } from "../../models/tasteTags";
@@ -15,7 +16,8 @@ import SignupNameStep from "./SignupNameStep";
 import SignupPhotoField from "./SignupPhotoField";
 import SignupTasteStep from "./SignupTasteStep";
 
-type Step = "name" | "taste" | "match";
+/** 가입 단계 순서입니다. 단계마다 이동 기록을 쌓아 휴대폰·브라우저 뒤로가기도 앞 단계로 돌아갑니다(useHistoryStep). */
+const STEPS = ["name", "taste", "match"] as const;
 
 /**
  * 닉네임 칸에 미리 채울 이름입니다. 네이버는 별명을 정하지 않은 계정에 "hosu****"처럼 가린 아이디를 주므로,
@@ -42,23 +44,26 @@ export default function SignupScreen({
   email: string;
   /** 로그인한 카카오·네이버 계정의 프로필 사진 주소. 사진 제공에 동의하지 않았으면 null입니다. */
   profileImageUrl: string | null;
-  /** 1단계의 뒤로 버튼(보드 04-02): 서비스 소개로 돌아갑니다. */
+  /** 1단계의 뒤로 버튼(보드 04-02): 서비스 소개로 돌아갑니다(app/startupView가 브라우저 뒤로가기와 같은 길로 맞춤). */
   onBack: () => void;
   /** 가입을 마치면 정한 닉네임과 함께 부릅니다(앱이 그 이름으로 시작). */
   onComplete: (displayName: string) => void;
 }) {
-  const [step, setStep] = useState<Step>("name");
   const [displayName, setDisplayName] = useState(() => suggestedNickname(initialName));
   // 프로필 사진은 소셜 사진으로 시작하고, 1단계에서 다른 사진을 고르거나(avatarDraft) 기본 캐릭터로 되돌릴 수 있습니다.
   const [usesSocialPhoto, setUsesSocialPhoto] = useState(!!profileImageUrl);
   const [error, setError] = useState("");
+  // 뒤로 가면 뒤 단계의 오류 문구는 지웁니다.
+  const { step: stepIndex, move, finish } = useHistoryStep("signup", STEPS.length - 1, () => setError(""));
+  const step = STEPS[stepIndex];
   const avatarDraft = useAvatarDraft(setError);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [tasteTags, setTasteTags] = useState<TasteTag[]>([]);
   const [tagsState, setTagsState] = useState<LoadState>("loading");
-  // 찾는 분야는 처음에 모든 분야로 두고, 고르면 그 분야의 태그 분류만 보여 줍니다. 설정에서 다시 바꿀 수 있습니다.
-  const [preferenceFocus, setPreferenceFocus] = useState<FoodFocus>("BOTH");
-  const [preferenceTags, setPreferenceTags] = useState<string[]>([]);
+  // 찾는 분야는 처음에 모든 분야로 두고, 고르면 그 분야의 태그 분류만 보여 줍니다. 분야를 바꿔도 고른 태그는 지우지 않고
+  // 저장할 때 그 분야 것만 보냅니다(프로필 편집의 취향 태그와 같은 규칙). 나중에 프로필 편집의 취향 태그에서 바꿀 수 있습니다.
+  const [tasteFocus, setTasteFocus] = useState<FoodFocus>("BOTH");
+  const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [isMembershipComplete, setIsMembershipComplete] = useState(false);
 
   useEffect(() => {
@@ -96,12 +101,11 @@ export default function SignupScreen({
       await updateMyProfile(accessToken, {
         nickname: displayName.trim(),
         intro: profile.intro ?? "",
-        profileTags: profile.profileTags,
-        tasterFocus: profile.tasterFocus,
+        // 고른 취향 태그가 맛객 프로필에 보이는 태그이자 맛객 취향 %에 쓰는 태그입니다(하나로 합침).
+        profileTags: filterTagsForFocus(tags, tasteFocus, tasteTags),
+        tasterFocus: tasteFocus,
         activityScope: profile.activityScope,
         activityRegions: profile.activityRegions,
-        preferenceFocus,
-        preferenceTags: filterTagsForFocus(tags, preferenceFocus, tasteTags),
         excludedTags: profile.excludedTags,
       }).catch((cause: unknown) => {
         throw cause instanceof ApiError && cause.status === 409 ? new NicknameTakenError() : cause;
@@ -115,8 +119,7 @@ export default function SignupScreen({
       return true;
     } catch (cause) {
       if (cause instanceof NicknameTakenError) {
-        setError(`${NICKNAME_TAKEN_MESSAGE} 다른 이름을 정해 주세요.`);
-        setStep("name");
+        move(-1, () => setError(`${NICKNAME_TAKEN_MESSAGE} 다른 이름을 정해 주세요.`));
         return false;
       }
       setError(errorMessage(cause, RETRY_LATER_MESSAGE));
@@ -133,13 +136,13 @@ export default function SignupScreen({
       return;
     }
     setError("");
-    setStep("taste");
+    move(1);
   }
 
   async function submitTaste(tags: string[]) {
     if (!(await finishSignup(tags))) return;
     // 취향을 고르지 않았어도 3단계로 가서 많이 찾는 맛객을 추천합니다(loadRecommendations).
-    setStep("match");
+    move(1);
   }
 
   if (step === "name") {
@@ -179,20 +182,13 @@ export default function SignupScreen({
       <SignupTasteStep
         tasteTags={tasteTags}
         tagsState={tagsState}
-        focus={preferenceFocus}
-        onFocusChange={(focus) => {
-          setPreferenceFocus(focus);
-          // 숨겨지는 분류의 태그는 고른 목록에서도 뺍니다(프로필 편집과 같은 규칙).
-          setPreferenceTags((current) => filterTagsForFocus(current, focus, tasteTags));
-        }}
-        value={preferenceTags}
-        onChange={setPreferenceTags}
+        focus={tasteFocus}
+        onFocusChange={setTasteFocus}
+        value={pickedTags}
+        onChange={setPickedTags}
         error={error}
         isSubmitting={isSubmitting}
-        onBack={() => {
-          setError("");
-          setStep("name");
-        }}
+        onBack={() => move(-1)}
         onSubmit={(tags) => void submitTaste(tags)}
       />
     );
@@ -201,11 +197,9 @@ export default function SignupScreen({
   return (
     <SignupMatchStep
       accessToken={accessToken}
-      onBack={() => {
-        setError("");
-        setStep("taste");
-      }}
-      onComplete={() => onComplete(displayName.trim())}
+      tasteTags={tasteTags}
+      onBack={() => move(-1)}
+      onComplete={() => finish(() => onComplete(displayName.trim()))}
     />
   );
 }

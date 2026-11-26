@@ -44,14 +44,15 @@ export function recordActions(context: Context) {
     const isEditing = route.screen === "register" && !!route.id;
     try {
       const created = await createPlaceRecord(accessToken, place);
-      // 수정은 새 알림을 만들지 않으므로 알림 저장 실패로 보지 않습니다.
-      let isNotificationSaved = true;
+      // 새 기록 알림은 저장 완료를 늦추지 않도록 기다리지 않고 만들고, 실패했을 때만 따로 알립니다(수정은 알림을 만들지 않음).
       if (!isEditing) {
-        try {
-          context.addNotification(await createPlaceRegisteredNotification(accessToken, created.id));
-        } catch {
-          isNotificationSaved = false;
-        }
+        createPlaceRegisteredNotification(accessToken, created.id).then(context.addNotification, () =>
+          notify({
+            kind: "error",
+            title: "맛집은 등록했지만 알림 저장에 실패했어요",
+            message: "맛집 기록은 저장됐어요. 알림함에는 다시 표시되지 않을 수 있어요.",
+          }),
+        );
       }
       context.setMyPlaceRecords((current) => [created, ...current.filter((item) => item.id !== created.id)]);
       // 내 기록이 있는 곳은 하트·별로였던 곳으로 두지 않아 서버가 둘 다 지웠습니다. 같은 맛집 맛객과의 신뢰도 달라집니다.
@@ -67,13 +68,6 @@ export function recordActions(context: Context) {
         go("map", "", true);
         go("place", created.id);
         notify({ kind: "success", title: "맛집 내용을 수정했어요", message: "변경한 내용을 저장했어요." });
-      } else if (!isNotificationSaved) {
-        // 새 기록은 부른 화면이 완료 화면을 그리므로 알림 저장에 실패했을 때만 따로 알립니다.
-        notify({
-          kind: "error",
-          title: "맛집은 등록했지만 알림 저장에 실패했어요",
-          message: "맛집 기록은 저장됐어요. 알림함에는 다시 표시되지 않을 수 있어요.",
-        });
       }
       return created;
     } catch (cause) {

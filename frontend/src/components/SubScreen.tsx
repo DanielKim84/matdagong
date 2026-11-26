@@ -16,10 +16,13 @@ export default function SubScreen({
   right,
   footer,
   intro,
+  isTitleHidden = false,
   children,
   className = "",
 }: {
   title: string;
+  /** 바에 제목 없이 뒤로 버튼만 둡니다(보드 18-04 탈퇴 확인처럼 본문이 큰 제목을 따로 가질 때). 제목은 화면 읽기용으로 남습니다. */
+  isTitleHidden?: boolean;
   /** 큰 제목 아래 설명. 주면 제목을 바 가운데 대신 본문 위에 크게 둡니다. */
   intro?: ReactNode;
   onClose: () => void;
@@ -37,11 +40,11 @@ export default function SubScreen({
       backdropClassName="r-subscreen-backdrop"
       className={`r-subscreen ${className}`}
       header={
-        <header className={`r-topbar r-topbar--center r-subscreen__bar ${intro ? "is-plain" : ""}`}>
+        <header className={`r-topbar r-topbar--center r-subscreen__bar ${intro || isTitleHidden ? "is-plain" : ""}`}>
           <button type="button" className="r-icon-button" onClick={onClose} aria-label="이전 화면으로 돌아가기">
             <Icon name="back" />
           </button>
-          {intro ? <span className="r-topbar__fill" aria-hidden="true" /> : <h1>{title}</h1>}
+          {intro || isTitleHidden ? <span className="r-topbar__fill" aria-hidden="true" /> : <h1>{title}</h1>}
           {right ?? <span className="r-topbar__spacer" aria-hidden="true" />}
         </header>
       }

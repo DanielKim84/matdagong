@@ -36,20 +36,18 @@ export function placeNeighborhood(place: Pick<Place, "lotAddress" | "address">):
 }
 
 /**
- * 맛객이 직접 다녀와 확인한 매장 이용 정보입니다. 커뮤니티 DB의 VISIT 태그 이름(V39)과 반드시 같아야 합니다.
+ * 맛객이 직접 다녀와 확인한 매장 이용 정보입니다. 커뮤니티 DB의 VISIT 태그 이름(V49)과 반드시 같아야 합니다.
  * app/enrichPlaces가 내 "피하고 싶은 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
  * 기록하기에서 하나만 고르는 묶음을 나누려고 화면에도 이름을 둡니다. 장소 모듈 PlaceRecordModels.VISIT_CONDITIONS와
  * 함께 고칩니다.
  */
 const VISIT_CONDITIONS = [
   "주차 편리",
-  "주차 공간 협소",
-  "주차 불가",
+  "주차 어려움",
   "예약 권장",
   "웨이팅 있는 곳",
   "브레이크타임 있음",
   "늦게까지 영업",
-  "24시간 영업",
   "반려동물 동반",
   "노키즈존",
   "아이 의자 있음",
@@ -67,13 +65,12 @@ export const VISIT_CONDITION_GROUPS: {
   isExclusive: boolean;
   conditions: VisitCondition[];
 }[] = [
-  { title: "주차", isExclusive: true, conditions: ["주차 편리", "주차 공간 협소", "주차 불가"] },
-  { title: "영업 시간", isExclusive: true, conditions: ["늦게까지 영업", "24시간 영업"] },
+  { title: "주차", isExclusive: true, conditions: ["주차 편리", "주차 어려움"] },
   { title: "응대 경험", isExclusive: true, conditions: ["친절 경험", "불친절 경험"] },
   {
     title: "이용 안내",
     isExclusive: false,
-    conditions: ["예약 권장", "웨이팅 있는 곳", "브레이크타임 있음", "포장 가능"],
+    conditions: ["예약 권장", "웨이팅 있는 곳", "브레이크타임 있음", "늦게까지 영업", "포장 가능"],
   },
   {
     title: "함께 가기",
@@ -82,10 +79,9 @@ export const VISIT_CONDITION_GROUPS: {
   },
 ];
 
-/** 추천 취향의 "피하고 싶은 조건"으로 고를 수 있는 매장 이용 정보입니다. 화면에서만 거릅니다. */
+/** 취향 태그의 "피하고 싶은 조건"으로 고를 수 있는 매장 이용 정보입니다. 화면에서만 거릅니다. */
 export const AVOIDABLE_VISIT_CONDITIONS: readonly VisitCondition[] = [
-  "주차 공간 협소",
-  "주차 불가",
+  "주차 어려움",
   "웨이팅 있는 곳",
   "브레이크타임 있음",
   "노키즈존",
@@ -123,7 +119,6 @@ export type Taster = {
   /** 기록을 남긴 시각(ISO-8601). 커뮤니티 프로필로 만든 맛객에는 없습니다. */
   recordedAt?: string | null;
   profileTags?: string[];
-  matchedTags?: string[];
   matchScore?: number;
   /** 같은 맛집 경험으로 쌓인 나와의 신뢰 %. 함께 다녀온 맛집이 없으면 null이고 취향 %를 대신 보여 줍니다. */
   trustScore?: number | null;

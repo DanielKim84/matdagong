@@ -26,6 +26,9 @@ export default function PlaceMiniMap({ place, className = "" }: { place: Place; 
         const pin = document.createElement("span");
         pin.className = "r-place-map-pin";
         pin.setAttribute("aria-hidden", "true");
+        // 보드 09-04처럼 코랄 물방울 핀 안에 흰 포크(Icon의 fork와 같은 선)를 그립니다. 고정된 그림이라 innerHTML로 넣습니다.
+        pin.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v6a3 3 0 0 0 6 0V2M7 2v20M20 22V2c-5 3-5 10 0 10"/></svg>';
         overlay = new maps.CustomOverlay({ map, position: center, content: pin, yAnchor: 1 });
         requestAnimationFrame(() => {
           map.relayout();

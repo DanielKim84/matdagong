@@ -7,7 +7,7 @@
 | `matdagong-api` | 서버 시작점(`kr.matdagong.MatdagongApplication`), 보안(`SecurityConfig`), 오류 응답(`ApiExceptionHandler`), 로그인 중인 토큰 확인(`ActiveLoginFilter`), 탈퇴(`WithdrawalController`), 설정(`application.yml`) | 예 |
 | `matdagong-place` | 장소 모듈 — 맛집·기록·하트·다녀온 곳·별로였던 곳·빠른 저장·최근 본 곳·제보, 장소 DB | 아니요 |
 | `matdagong-community` | 커뮤니티 모듈 — 프로필·취향·맛객 목록·구독·알림·태그 제안·맛객 신고, 커뮤니티 DB | 아니요 |
-| `matdagong-common` | 공통 코드 — 토큰 검증·주소 허용 정책·ProblemDetail 오류 응답·RestClient 생성·이미지 형식 검사·JDBC 도우미·취향 태그 분류, 두 모듈이 서로 묻는 인터페이스(`module` 패키지) | 아니요 |
+| `matdagong-common` | 공통 코드 — 로그인 계정 읽기(`AuthenticatedAccount`)·공통 오류(`ApiErrors`)·RestClient 생성·이미지 형식 검사·JDBC 도우미·글자 다듬기·취향 태그 분류, 두 모듈이 서로 묻는 인터페이스(`module` 패키지). 토큰 검증·ProblemDetail 오류 응답은 `matdagong-api`(`SecurityConfig`·`ApiExceptionHandler`)에 있습니다 | 아니요 |
 
 - **모듈 경계**: 장소·커뮤니티 모듈은 서로의 코드를 직접 부르지 않습니다(Gradle 의존도 없음). 장소 모듈이 맛객 정보를 물을 때는 `TasterDirectory`(커뮤니티가 구현), 커뮤니티 모듈이 기록 정보를 물을 때는 `PlaceDirectory`(장소가 구현)를 씁니다. 두 모듈에 걸친 것(탈퇴처럼 둘 다 지워야 하는 것)만 `matdagong-api`에 둡니다.
 - **로그인 확인**: `ActiveLoginFilter`가 `/api/v1/**` 요청마다 그 토큰이 아직 로그인 중인지 공통 인증 서버에 물어(토큰별 30초 기억), 다른 기기 로그인·로그아웃·탈퇴로 끝난 토큰을 401로 막습니다. 토큰 서명은 `SecurityConfig`가 확인합니다.
@@ -64,7 +64,7 @@ kr.matdagong.common/               # (matdagong-common) 공통 코드
 ├─ media/           # 이미지 머리 바이트 검사
 ├─ jdbc/            # timestamptz 읽기(JdbcTimes), 배열 칼럼 읽기(JdbcArrays), LIKE 검색어 이스케이프(LikePatterns)
 ├─ text/            # 글자 다듬기(Texts)
-└─ tag/             # 취향 태그 분류(CUISINE·TASTE·CAFE·DESSERT·TRAVEL·MOOD·OCCASION·VISIT)와 분류별 고를 수 있는 수
+└─ tag/             # 취향 태그 분류(CUISINE·TASTE·CAFE·TRAVEL·MOOD·OCCASION·VISIT)와 분류별 고를 수 있는 수
                     # testFixtures: EmbeddedPostgresTestSupport(DB 통합 테스트 지원), SchemaDocumentation
 
 kr.matdagong.community/            # (matdagong-community)

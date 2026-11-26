@@ -5,8 +5,8 @@
  */
 
 /**
- * 앱 전체 저장소 키입니다. 새 키는 `matdagong.<영역>.<이름>` 형식으로 만듭니다.
- * 이미 쓰고 있는 키 문자열은 저장된 데이터를 계속 읽을 수 있도록 바꾸지 않습니다.
+ * 앱 전체 저장소 키입니다. 키는 `matdagong.<영역>.<이름>` 형식이고 이름은 소문자·하이픈(kebab)으로 씁니다.
+ * 출시 전이라 옛 키를 읽어 주는 호환 코드는 두지 않습니다(키를 바꾸면 그 값은 새로 시작).
  */
 export const STORAGE_KEYS = {
   /** session: 로그인 토큰과 만료 시각(ms) */
@@ -29,11 +29,11 @@ export const STORAGE_KEYS = {
   /** session: 발견 화면의 조건·시트 높이·정렬 */
   discoverState: "matdagong.discover.state",
   /** session: 화면 이동 뒤 복원할 지도 중심·배율 */
-  mapCamera: "matdagong.map.camera.v2",
+  mapCamera: "matdagong.map.camera",
   /** session: 맛집 상세에서 돌아올 때 복원할 지도 카드 선택 */
   mapReturn: "matdagong.map.return",
   /** local: 맛객별로 마지막으로 본 스토리 기록 시각 */
-  feedStorySeen: "matdagong.feed.storySeen",
+  feedStorySeen: "matdagong.feed.story-seen",
 } as const;
 
 /** local: 계정별 첫 소개·가입 완료 표시 */

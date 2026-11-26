@@ -4,7 +4,7 @@ import Icon from "../../components/Icon";
 import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { placeNeighborhood, placePhoto, type Place } from "../../models/place";
-import { categoryLabel } from "../../utils/format";
+import { mainCategory } from "../../utils/format";
 
 /**
  * 별로였던 곳(#disliked, 보드 14-04): 하트를 풀며 '다녀왔는데 별로였어요'를 고른 곳입니다. 발견·내 지도의 지도에는 마커가 없고,
@@ -47,9 +47,7 @@ export default function DislikedPlacesScreen() {
                   <span className="r-collection-row__copy">
                     <b>{place.name}</b>
                     <small>
-                      {[categoryLabel(place.category).split(" · ")[0], placeNeighborhood(place)]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {[mainCategory(place.category), placeNeighborhood(place)].filter(Boolean).join(" · ")}
                     </small>
                     <em className="is-disliked">별로였어요</em>
                   </span>

@@ -32,9 +32,9 @@ export default function TasteTagPicker({
   groups: readonly TasteTagGroup[];
   /** 분류를 줄+시트로 접지 않고 모두 펼칩니다. */
   inline?: boolean;
-  /** inline 칩 앞에 #을 붙일지(기록하기 3단계 보드 11-03은 #한식, 가입 2단계 04-03은 # 없이) */
+  /** inline 칩 앞에 코랄 #을 붙일지(취향 태그는 모두 #, 매장 이용 조건만 # 없이) */
   hasHash?: boolean;
-  /** inline 제목 앞에 분류 아이콘을 붙일지(프로필 편집 공개 스타일 태그 보드 15-03) */
+  /** inline 제목 앞에 "더 고르기" 분류 줄과 같은 색 원 안 분류 아이콘(GroupIcon)을 둘지(가입 2단계, 프로필 편집, 기록하기) */
   hasIcon?: boolean;
 }) {
   const [openGroup, setOpenGroup] = useState<TasteTagGroup | null>(null);
@@ -53,7 +53,7 @@ export default function TasteTagPicker({
         {sections.map((section) => (
           <section key={section.id} className="r-taste-picker__group" aria-label={section.label}>
             <h3 className="r-taste-picker__inline-title">
-              {hasIcon && <Icon name={tagGroupLook(section.id).icon} />}
+              {hasIcon && <GroupIcon look={tagGroupLook(section.id)} />}
               {section.label}
               <span>
                 <em>{section.names.filter((name) => value.includes(name)).length}</em> / {section.limit}
@@ -154,7 +154,7 @@ function TagChips({
   section: PickerSection;
   value: string[];
   onToggle: (name: string) => void;
-  /** 칩 앞에 # 표시를 붙일지(가입 2단계 펼침 칩은 보드대로 # 없이) */
+  /** 칩 앞에 # 표시를 붙일지(분류 하나뿐인 피하고 싶은 조건 칩은 # 없이) */
   hasHash?: boolean;
 }) {
   const isFull = section.names.filter((name) => value.includes(name)).length >= section.limit;

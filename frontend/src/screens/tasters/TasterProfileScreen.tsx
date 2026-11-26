@@ -27,7 +27,7 @@ import {
 
 /**
  * 맛객 프로필(#profile/<accountId>, 보드 01-03·08-03·08-04): 둥글게 깎인 배경 사진 위 큰 얼굴 · 이름 · 소개,
- * 구독하기 버튼, 신뢰·취향·구독자 한 줄, 활동 지역·주요 분야 상자, 추천 맛집(목록·지도), 공개 스타일(묶음별 태그) 순서입니다.
+ * 구독하기 버튼, 신뢰·취향·구독자 한 줄, 활동 지역·주요 분야 상자, 추천 맛집(가로 사진 칸), 취향 태그(묶음별 태그) 순서입니다.
  */
 export default function TasterProfileScreen() {
   const app = useAppData();
@@ -74,7 +74,6 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
     ? recordsOf(app.myRecords, app.isMyTasterId)
     : recordsOf(app.places, (id) => id === taster.tasterId);
   const subscription = app.subscriptions.find((item) => item.targetAccountId === taster.tasterId);
-  const matched = taster.matchedTags ?? [];
   const hasScores = !isOwn && (taster.matchScore != null || taster.trustScore != null);
   const area = activityLabel(taster);
   const focus = focusLabel(taster.tasterFocus);
@@ -136,14 +135,15 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
         </dl>
 
         <section className="r-tasters-section" aria-labelledby="taster-records-title">
-          <SectionHead title={`추천 맛집 ${formatNumber(records.length)}곳`} titleId="taster-records-title" />
+          <SectionHead title={`추천 맛집 ${formatNumber(records.length)}곳`} titleId="taster-records-title">
+            <Icon name="chevron" />
+          </SectionHead>
           <TasterRecords records={records} isOwn={isOwn} />
         </section>
 
         <section className="r-tasters-section" aria-labelledby="taster-style-title">
-          <SectionHead title="공개 스타일" titleId="taster-style-title" />
-          {/* 내 프로필은 나와 비교할 대상이 아니므로 "나와 같아요" 표시를 두지 않습니다. */}
-          <TasteGroups tags={tagsOf(taster)} matched={isOwn ? undefined : matched} />
+          <SectionHead title="취향 태그" titleId="taster-style-title" />
+          <TasteGroups tags={tagsOf(taster)} regions={taster.activityRegions ?? []} />
         </section>
 
         {!isOwn && (

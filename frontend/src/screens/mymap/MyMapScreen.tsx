@@ -173,7 +173,6 @@ export default function MyMapScreen() {
 
       {focusedPlace && (
         <section className="r-discover__list" aria-label="지도에서 고른 곳">
-          <p className="r-discover__focus-hint">지도에서 고른 곳이에요. 마커나 이 줄을 한 번 더 누르면 상세로 가요.</p>
           <MyMapPlaceList
             places={[focusedPlace]}
             categories={categories}

@@ -45,6 +45,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* 단계 표시 줄과 제목 사이를 보드 11처럼 띄웁니다. */
+  padding-top: 12px;
 }
 .r-record-title h1 {
   margin: 0;
@@ -149,7 +151,40 @@
   flex-direction: column;
   gap: 8px;
 }
-/* 가게 줄: 왼쪽 사진 칸(카카오 장소는 사진이 없어 분류 기호) · 이름 · "분류 · 거리 · 동네", 고른 줄은 연한 코랄 테두리·바탕 */
+/* 카카오 가게 목록(components/KakaoPlaceList): 위 "지금 위치 1km 안 · 가까운 순" 한 줄, 끝의 "가게 더 보기"(닿으면 자동으로 불러옴)와 끝 안내 */
+.r-kakao-places {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.r-kakao-places__caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--neutral-700);
+  font-size: 13px;
+  font-weight: 700;
+}
+.r-kakao-places__caption .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--color-primary);
+}
+.r-kakao-places__more {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 8px;
+}
+.r-kakao-places__end {
+  margin: 0;
+  padding: 4px 0 8px;
+  color: var(--color-muted);
+  font-size: 13px;
+  text-align: center;
+}
+/* 가게 줄: 왼쪽 사진 칸(맛다공에 기록된 가게면 그 사진, 아니면 분류 기호 — 카카오 검색은 사진을 주지 않음) · 이름 ·
+   "분류 · 거리 · 동네", 고른 줄은 연한 코랄 테두리·바탕 */
 .r-record-result {
   display: flex;
   width: 100%;
@@ -174,9 +209,15 @@
   height: 64px;
   flex: none;
   place-items: center;
+  overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--neutral-100);
   color: var(--neutral-400);
+}
+.r-record-result__thumb > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .r-record-result__thumb .icon {
   width: 24px;
@@ -263,9 +304,6 @@
   width: 18px;
   height: 18px;
   color: var(--color-muted);
-}
-.r-record-location.is-ready > .icon {
-  color: var(--color-success-text);
 }
 .r-record-location span {
   flex: 1;
@@ -366,7 +404,7 @@
   opacity: 0.6;
 }
 
-/* 메뉴 입력: 연한 코랄 상자, 머리줄 "메뉴 입력 (최대 5개)" · 코랄 테두리 "+ 메뉴 추가" 알약 */
+/* 대표 메뉴: 연한 코랄 상자, 머리줄 "대표 메뉴 (최대 5개 · …)" · 코랄 테두리 "+ 메뉴 추가" 알약 */
 .r-record-menus {
   display: flex;
   flex-direction: column;
@@ -729,14 +767,6 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.r-record-check__tags span {
-  border-radius: var(--radius-pill);
-  background: var(--brand-50);
-  padding: 5px 12px;
-  color: var(--brand-700);
-  font-size: 13px;
-  font-weight: 700;
-}
 
 /* 내 기록 수정(보드 12-03): 카드 없이 이름표 아래 사진 · 메뉴 줄 · 이유 칸 · 태그 줄 */
 .r-record-step--edit {
@@ -823,7 +853,16 @@
   gap: 8px;
 }
 .r-record-edit-tags .r-record-check__tags {
+  min-width: 0;
   flex: 1;
+  /* 보드 12-03처럼 태그는 한 줄만 보이고 나머지는 > 로 들어가 봅니다. */
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+/* 수정 화면의 가게 카드는 테두리 없는 회색 상자(보드 12-03) */
+.r-record-step--edit .r-record-check--place {
+  border-color: transparent;
+  background: var(--neutral-50);
 }
 .r-record-edit-tags small {
   flex: 1;
@@ -1109,6 +1148,10 @@
   background: var(--color-primary);
   color: var(--on-strong);
 }
+.r-quick-screen__empty {
+  margin: 0;
+  font-size: 14px;
+}
 .r-quick-screen__visit {
   display: flex;
   min-height: 56px;
@@ -1118,7 +1161,7 @@
   border-radius: var(--radius-control);
   padding: 0 16px;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
 }
 .r-quick-screen__visit input {

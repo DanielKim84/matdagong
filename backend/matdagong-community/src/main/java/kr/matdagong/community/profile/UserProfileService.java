@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 로그인한 계정의 맛다공 프로필과 공개용 프로필 태그·추천용 취향 태그를 저장·조회합니다. */
+/** 로그인한 계정의 맛다공 프로필과 취향 태그(공개 · 맛객 취향 %에 씀)·피하고 싶은 조건(나만 봄)을 저장·조회합니다. */
 @Service
 public class UserProfileService {
     public static final String NICKNAME_TAKEN = "이미 사용 중인 닉네임이에요.";
@@ -66,25 +66,24 @@ public class UserProfileService {
         throw nicknameTaken();
     }
 
-    /** 프로필과 배경 사진·태그 세 종류·가림 여부를 한 번에 읽습니다. 태그는 태그 사전 순서(sort_order)입니다. */
+    /** 프로필과 배경 사진·취향 태그·피하고 싶은 조건·가림 여부를 한 번에 읽습니다. 태그는 태그 사전 순서(sort_order)입니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public Optional<ProfileView> findProfile(UUID accountId) {
         return jdbc
                 .query(
                         """
                         SELECT p.nickname, %s,
-                               p.avatar_variant, p.taster_focus, p.preference_focus, p.activity_scope,
-                               p.activity_regions, p.intro, %s, %s, %s, %s,
+                               p.avatar_variant, p.taster_focus, p.activity_scope,
+                               p.activity_regions, p.intro, %s, %s, %s,
                                %s AS hidden_by_reports
                         FROM user_profiles p
                         WHERE p.account_id = ?
                         """
                                 .formatted(
-                                        ProfileQueries.HAS_AVATAR,
+                                        ProfileQueries.AVATAR_VERSION,
                                         ProfileQueries.COVER_PHOTO_IDS,
                                         ProfileQueries.PROFILE_TAG_NAMES,
-                                        ProfileQueries.preferenceTagNames("LIKE", "preference_tags"),
-                                        ProfileQueries.preferenceTagNames("AVOID", "excluded_tags"),
+                                        ProfileQueries.EXCLUDED_TAG_NAMES,
                                         ProfileQueries.hiddenByReports("p.account_id")),
                         (rs, row) -> {
                             List<String> coverUrls = ProfileQueries.coverUrls(rs, accountId);
@@ -95,12 +94,10 @@ public class UserProfileService {
                                     rs.getInt("avatar_variant"),
                                     coverUrls,
                                     FoodFocus.valueOf(rs.getString("taster_focus")),
-                                    FoodFocus.valueOf(rs.getString("preference_focus")),
                                     ActivityScope.valueOf(rs.getString("activity_scope")),
                                     JdbcArrays.strings(rs, "activity_regions"),
                                     rs.getString("intro"),
                                     JdbcArrays.strings(rs, "profile_tags"),
-                                    JdbcArrays.strings(rs, "preference_tags"),
                                     JdbcArrays.strings(rs, "excluded_tags"),
                                     rs.getBoolean("hidden_by_reports"));
                         },
@@ -109,7 +106,7 @@ public class UserProfileService {
                 .findFirst();
     }
 
-    /** 프로필과 두 종류의 태그를 함께 저장합니다. 검증 실패 시 모든 변경을 되돌립니다. */
+    /** 프로필과 취향 태그·피하고 싶은 조건을 함께 저장합니다. 검증 실패 시 모든 변경을 되돌립니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public ProfileView updateProfile(UUID accountId, UpdateProfileRequest request) {
         if (isNicknameTaken(request.nickname(), accountId)) throw nicknameTaken();
@@ -118,14 +115,13 @@ public class UserProfileService {
             updated = jdbc.update(
                     """
                     UPDATE user_profiles
-                    SET nickname = ?, intro = ?, taster_focus = ?, preference_focus = ?,
+                    SET nickname = ?, intro = ?, taster_focus = ?,
                         activity_scope = ?, activity_regions = ?::varchar[], upd_dt = now()
                     WHERE account_id = ?
                     """,
                     request.nickname(),
                     request.intro(),
                     request.tasterFocus().name(),
-                    request.preferenceFocus().name(),
                     request.activityScope().name(),
                     // 여행 위주 맛객은 한 지역에 묶이지 않으므로 활동 지역을 저장하지 않습니다(DB 제약 ck_user_profiles_activity_regions).
                     (request.activityScope() == ActivityScope.TRAVEL ? List.<String>of() : request.activityRegions())
@@ -136,9 +132,8 @@ public class UserProfileService {
             throw nicknameTaken();
         }
         if (updated == 0) throw ApiErrors.profileRequired();
-        // 프로필 태그는 공개용, 선호 태그는 추천 전용이므로 각 관계를 독립적으로 교체합니다.
         replaceProfileTags(accountId, request.profileTags(), request.tasterFocus());
-        replacePreferences(accountId, request.preferenceTags(), request.excludedTags(), request.preferenceFocus());
+        replaceExcludedTags(accountId, request.excludedTags());
         return findProfile(accountId).orElseThrow();
     }
 
@@ -156,30 +151,19 @@ public class UserProfileService {
                 tagNames.toArray(String[]::new));
     }
 
-    private void replacePreferences(UUID accountId, List<String> liked, List<String> excluded, FoodFocus focus) {
-        List<String> likedTags = cleanTagNames(liked);
-        List<String> excludedTags = cleanTagNames(excluded);
-        if (likedTags.stream().anyMatch(excludedTags::contains)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "같은 태그를 선호와 제외에 함께 등록할 수 없어요.");
-        }
-        validateTagNames(likedTags, focus.allowedGroups());
-        // 피하고 싶은 조건은 매장 이용(VISIT) 분류만 고를 수 있습니다.
+    /** 피하고 싶은 조건은 매장 이용(VISIT) 분류만 고를 수 있습니다. 취향 태그는 VISIT을 고를 수 없어 둘이 겹치지 않습니다. */
+    private void replaceExcludedTags(UUID accountId, List<String> requestedTags) {
+        List<String> excludedTags = cleanTagNames(requestedTags);
         validateTagNames(excludedTags, Set.of(TasteTagGroup.VISIT));
 
-        jdbc.update("DELETE FROM user_preference_tags WHERE account_id = ?", accountId);
-        insertPreferenceTags(accountId, likedTags, PreferenceType.LIKE);
-        insertPreferenceTags(accountId, excludedTags, PreferenceType.AVOID);
-    }
-
-    private void insertPreferenceTags(UUID accountId, List<String> tagNames, PreferenceType type) {
+        jdbc.update("DELETE FROM user_excluded_tags WHERE account_id = ?", accountId);
         jdbc.update(
                 """
-                INSERT INTO user_preference_tags (account_id, tag_id, preference_type)
-                SELECT ?, tag_id, ? FROM taste_tags WHERE tag_name = ANY(?::text[])
+                INSERT INTO user_excluded_tags (account_id, tag_id)
+                SELECT ?, tag_id FROM taste_tags WHERE tag_name = ANY(?::text[])
                 """,
                 accountId,
-                type.name(),
-                tagNames.toArray(String[]::new));
+                excludedTags.toArray(String[]::new));
     }
 
     /** 빈 이름을 빼고 앞뒤 공백을 지운 뒤, 같은 이름은 처음 한 번만 남깁니다. */

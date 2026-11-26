@@ -9,7 +9,7 @@ const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
 /**
  * 2단계 · 사진과 메뉴(보드 11-02): 위쪽 큰 사진 넘기기(첫 장에 코랄 "대표 사진", 아래 점, 끝에 사진 추가 칸),
- * 그 아래 연한 코랄 상자 "메뉴 입력 (최대 5개)"와 "+ 메뉴 추가", 메뉴마다 왼쪽 사진 · 메뉴명 · 가격(선택) · 메뉴 사진 칸입니다.
+ * 그 아래 연한 코랄 상자 "대표 메뉴 (최대 5개 · 추천하고 싶은 것만)"와 "+ 메뉴 추가", 메뉴마다 왼쪽 사진 · 메뉴명 · 가격(선택) · 메뉴 사진 칸입니다.
  * 대표가 아닌 사진을 누르면 대표 사진으로 바꿉니다.
  */
 export default function MediaStep({ form }: { form: RecordForm }) {
@@ -41,7 +41,9 @@ export default function MediaStep({ form }: { form: RecordForm }) {
 
   return (
     <section className="r-record-step" aria-label="사진과 메뉴">
-      <RecordStepTitle lead="이곳을 잘 보여주는 사진과 메뉴를 입력해 주세요.">2 · 사진과 메뉴</RecordStepTitle>
+      <RecordStepTitle lead="이곳을 잘 보여주는 사진과 추천하고 싶은 대표 메뉴를 남겨 주세요.">
+        2 · 사진과 메뉴
+      </RecordStepTitle>
 
       <div className="r-record-cover">
         <div
@@ -100,7 +102,7 @@ export default function MediaStep({ form }: { form: RecordForm }) {
       <div className="r-record-menus">
         <div className="r-record-menus__head">
           <b>
-            메뉴 입력 <small>(최대 {MAX_MENUS}개)</small>
+            대표 메뉴 <small>(최대 {MAX_MENUS}개 · 추천하고 싶은 것만)</small>
           </b>
           {menus.length < MAX_MENUS && (
             <button type="button" className="r-record-menus__add" onClick={form.addMenu}>

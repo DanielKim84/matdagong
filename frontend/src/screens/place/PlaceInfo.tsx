@@ -84,8 +84,11 @@ export default function PlaceInfo({ place, conditions }: { place: Place; conditi
             맛객이 남긴 이용 정보
           </h2>
           <div className="r-place-conditions">
+            {/* 매장 이용 조건은 태그 칩(ui.css .r-hashtag)과 같은 모양에 # 없이 둡니다. */}
             {conditions.map((condition) => (
-              <span key={condition}>{condition}</span>
+              <span key={condition} className="r-hashtag">
+                {condition}
+              </span>
             ))}
           </div>
         </section>

@@ -5,9 +5,9 @@ import { EmptyState, PageIntro, SectionHead, TopBar } from "../../components/ui"
 
 // 포인트는 충전하지 않고 활동(유료 구독 수익 등)으로만 쌓입니다. 쌓인 포인트를 쓰는 방법들입니다(보드 16-04 세 칸).
 const PENDING_ACTIONS: { label: string; icon: IconName }[] = [
-  { label: "교환하기", icon: "undo" },
+  { label: "교환하기", icon: "swap" },
   { label: "후원하기", icon: "heart" },
-  { label: "구독료 사용", icon: "bookmark" },
+  { label: "구독료 사용", icon: "gift" },
 ];
 
 type HistoryFilter = "all" | "plus" | "minus";
@@ -64,7 +64,7 @@ export default function WalletScreen() {
 
         <section className="r-me-section">
           <SectionHead title="포인트 내역">
-            <div className="r-chips" role="group" aria-label="내역 거르기">
+            <div className="r-chips r-chips--soft" role="group" aria-label="내역 거르기">
               {HISTORY_FILTERS.map((option) => (
                 <button
                   key={option.value}

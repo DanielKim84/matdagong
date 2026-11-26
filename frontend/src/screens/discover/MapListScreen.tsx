@@ -32,16 +32,23 @@ export default function MapListScreen({
   onClose: () => void;
 }) {
   return (
-    <SubScreen title="지도에 보이는 곳" onClose={onClose} className="r-map-list">
+    <SubScreen
+      title="지도에 보이는 곳"
+      onClose={onClose}
+      className="r-map-list"
+      // 보드 06-02는 막대 오른쪽이 비어 있어, 마커 안내(05-04)는 눈에 띄지 않는 ⓘ 버튼 하나로만 둡니다.
+      right={
+        <button type="button" className="r-icon-button" onClick={onMarkerGuide} aria-label="정렬과 마커 안내">
+          <Icon name="info" />
+        </button>
+      }
+    >
       <SortToggle sort={sort} canSortByDistance={canSortByDistance} onSortChange={onSortChange} />
       <p className="r-map-list__count">
         <Icon name="pin" />
         <span>
           지도의 이 지역{region ? `(${region})` : ""} 기록 {places.length}곳
         </span>
-        <button type="button" className="r-text-button" onClick={onMarkerGuide}>
-          마커 안내
-        </button>
       </p>
       <DiscoverPlaceList places={places} ctx={ctx} onOpen={onOpen} />
     </SubScreen>

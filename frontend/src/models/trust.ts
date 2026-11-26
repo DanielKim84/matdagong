@@ -6,12 +6,6 @@ import type { Taster } from "./place";
  */
 export type TrustLevel = "LEARNING" | "NORMAL" | "TRUSTED" | "DIFFERENT";
 
-/** 등급마다 화면에 쓰는 이름입니다. 나머지 등급은 따로 이름을 보여 주지 않습니다. */
-const TRUST_LEVEL_LABELS: Partial<Record<TrustLevel, string>> = {
-  TRUSTED: "믿고 가는 맛객",
-  DIFFERENT: "입맛이 다른 편",
-};
-
 export type TrustTaster = Pick<Taster, "trustScore" | "trustLevel" | "matchScore">;
 
 /** 지도 핀 별 표식과 목록 앞자리에 쓰는 '믿고 가는 맛객'(신뢰 80% 이상, 함께 다녀온 맛집 10곳 이상)인지 확인합니다. */
@@ -29,11 +23,9 @@ export function compareByTrust(left: TrustTaster, right: TrustTaster): number {
 }
 
 /**
- * 글자 하나로만 보여 줄 자리(맛집 상세의 맛객 고르기 줄 등)의 점수입니다. 입맛이 다른 편이면 그 이름을, 아니면 같은 맛집 경험이 있을 때 "신뢰 N%", 없을 때 "취향 N%"를 돌려줍니다.
- * 칩으로 보여 줄 때는 신뢰·취향을 나란히 두는 TasteScore를 씁니다. 보여 줄 값이 없으면 빈 문자열입니다.
+ * 맛객 추천·검색 목록(보드 08-01·08-02)이 이름 아래·옆에 쓰는 "취향 N%"입니다. 프로필 취향이 겹치지 않으면 빈 문자열입니다.
+ * 신뢰 %는 맛객 프로필(08-03)과 맛집 상세에서 TasteScore로 나란히 보여 줍니다.
  */
-export function tasteScoreLabel(taster: TrustTaster): string {
-  if (taster.trustLevel === "DIFFERENT") return TRUST_LEVEL_LABELS.DIFFERENT ?? "";
-  if (taster.trustScore != null) return `신뢰 ${taster.trustScore}%`;
+export function matchScoreLabel(taster: TrustTaster): string {
   return taster.matchScore ? `취향 ${taster.matchScore}%` : "";
 }

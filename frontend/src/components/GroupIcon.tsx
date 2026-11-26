@@ -2,7 +2,7 @@ import { isTasteTagGroup, type TasteTagGroup } from "../models/tasteTags";
 import Icon, { type IconName } from "./Icon";
 
 /** 묶음 머리의 연한 색 원 색입니다. ui.css의 .r-group-icon--<tone>과 짝입니다. */
-type GroupTone = "amber" | "green" | "clay" | "berry" | "blue" | "teal" | "brand" | "slate" | "neutral";
+type GroupTone = "amber" | "green" | "clay" | "blue" | "teal" | "brand" | "slate" | "neutral";
 type GroupLook = { icon: IconName; tone: GroupTone };
 
 /**
@@ -13,7 +13,6 @@ const TAG_GROUP_LOOKS: Record<TasteTagGroup, GroupLook> = {
   CUISINE: { icon: "fork", tone: "amber" },
   TASTE: { icon: "sparkle", tone: "green" },
   CAFE: { icon: "coffee", tone: "clay" },
-  DESSERT: { icon: "cake", tone: "berry" },
   TRAVEL: { icon: "car", tone: "blue" },
   MOOD: { icon: "view", tone: "teal" },
   OCCASION: { icon: "people", tone: "brand" },

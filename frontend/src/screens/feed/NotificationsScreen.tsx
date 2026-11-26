@@ -2,10 +2,8 @@ import { useMemo } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon, { type IconName } from "../../components/Icon";
-import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
 import type { UserNotification } from "../../models/community";
-import { placePhoto, type Place } from "../../models/place";
 import { DAY_MS, formatRelativeTime, parseTime, startOfDay } from "../../utils/format";
 
 type NotificationGroup = { label: string; items: UserNotification[] };
@@ -60,14 +58,6 @@ export default function NotificationsScreen() {
   const { items } = notificationFeed;
   const groups = useMemo(() => groupByDate(items), [items]);
 
-  // 장소 알림에는 그 장소의 기록 사진을 작게 붙입니다.
-  const placeById = useMemo(() => {
-    const map = new Map<string, Place>();
-    for (const place of [...app.places, ...app.myRecords, ...app.privatePlaces])
-      if (!map.has(place.id)) map.set(place.id, place);
-    return map;
-  }, [app.places, app.myRecords, app.privatePlaces]);
-
   return (
     <main className="r-screen r-feed-noti">
       <TopBar title="알림" fallback="feed" />
@@ -105,9 +95,6 @@ export default function NotificationsScreen() {
                     const kind = describeKind(item);
                     const openTarget = resolveTarget(item);
                     const isUnread = !item.readAt;
-                    const place =
-                      item.targetType === "PLACE" && item.targetId ? placeById.get(item.targetId) : undefined;
-                    const photo = place && placePhoto(place);
                     return (
                       <li
                         className={`r-feed-noti__item${isUnread ? " is-unread" : " is-read"}`}
@@ -130,7 +117,6 @@ export default function NotificationsScreen() {
                             {item.message && <span>{item.message}</span>}
                             <time dateTime={item.createdAt}>{formatRelativeTime(item.createdAt)}</time>
                           </span>
-                          {place && photo && <PlaceThumb place={place} photo={photo} className="r-feed-noti__thumb" />}
                           {isUnread && <i className="r-feed-noti__dot" aria-hidden="true" />}
                           <Icon name="chevron" />
                         </button>

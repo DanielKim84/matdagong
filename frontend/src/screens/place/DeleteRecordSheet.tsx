@@ -33,7 +33,7 @@ export default function DeleteRecordSheet({
       </p>
       {!isPrivate && (
         <button type="button" className="r-delete-sheet__private" onClick={onMakePrivate}>
-          <Icon name="view" />
+          <Icon name="eye" />
           <span>
             <b>나만 보기로 변경하기</b>
             <small>기록을 삭제하지 않고, 나만 볼 수 있어요.</small>
@@ -42,7 +42,7 @@ export default function DeleteRecordSheet({
         </button>
       )}
       <div className="r-choice-sheet__actions">
-        <button type="button" className="r-button r-button--secondary" onClick={onClose}>
+        <button type="button" className="r-button r-button--muted" onClick={onClose}>
           취소
         </button>
         <button type="button" className="r-button r-button--primary" onClick={onDelete}>

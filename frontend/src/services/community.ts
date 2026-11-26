@@ -29,7 +29,6 @@ type TasterResponse = {
   intro: string | null;
   subscriberCount: number;
   profileTags: string[];
-  matchedTags: string[];
   matchScore: number;
   trustScore: number | null;
   trustLevel: TrustLevel | null;
@@ -52,7 +51,6 @@ export async function getTasters(accessToken: string): Promise<Taster[]> {
     intro: taster.intro ?? undefined,
     subscriberCount: taster.subscriberCount,
     profileTags: taster.profileTags,
-    matchedTags: taster.matchedTags,
     matchScore: taster.matchScore,
     trustScore: taster.trustScore,
     trustLevel: taster.trustLevel,

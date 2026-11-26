@@ -6,9 +6,10 @@ import MapCanvas from "../../components/MapCanvas";
 import { EmptyState, TopBar, type EmptyStateProps } from "../../components/ui";
 import type { CenterRequest, FitRequest, MapMe, RadiusView } from "../../models/map";
 import type { Place } from "../../models/place";
-import { findRegionCenter } from "../../services/kakao";
+import { findRegionCenter, regionAt } from "../../services/kakao";
 import type { Coordinates } from "../../utils/geo";
 import { useLocationPermission } from "../../hooks/useLocationPermission";
+import { MY_LOCATION_RADIUS_METERS } from "../../hooks/useMapPositionCamera";
 import { clearMapReturn, hasSavedMapCamera, prepareMapReturn, readMapReturn } from "../../utils/mapCamera";
 import DiscoverSearchPanel from "./DiscoverSearchPanel";
 import DiscoverPlaceList from "./DiscoverPlaceList";
@@ -52,8 +53,8 @@ export default function DiscoverScreen() {
   const [device, setDevice] = useState<Coordinates | null>(null);
   const [bounds, setBounds] = useState<VisibleBounds | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(mapReturn?.placeId ?? null);
-  // 내 위치를 가운데 두고 걸어서 갈 만한 반경(500m)으로 지도를 맞추는 요청입니다. "내 위치로 보기"마다 번호를 바꿉니다.
-  const [radiusView, setRadiusView] = useState<RadiusView | null>({ meters: 500, requestId: 1 });
+  // 내 위치를 가운데 두고 걸어서 갈 만한 반경(MY_LOCATION_RADIUS_METERS, 500m)으로 지도를 맞추는 요청입니다. "내 위치로 보기"마다 번호를 바꿉니다.
+  const [radiusView, setRadiusView] = useState<RadiusView | null>({ meters: MY_LOCATION_RADIUS_METERS, requestId: 1 });
   const nextRadiusRequestId = useRef(1);
   // 검색 결과가 모두 보이게 지도를 맞추는 요청입니다. 검색 결과가 지금 보는 지역 밖에 있어도 바로 찾을 수 있게 합니다.
   const [searchFit, setSearchFit] = useState<FitRequest | null>(null);
@@ -80,6 +81,20 @@ export default function DiscoverScreen() {
     ? { latitude: (bounds.south + bounds.north) / 2, longitude: (bounds.west + bounds.east) / 2 }
     : device;
   const region = useRegionName(mapCenter);
+  // 지역 선택을 열 때만 지금 지도 가운데의 시/도를 찾아 미리 골라 둡니다(보드 05-02).
+  const [centerSido, setCenterSido] = useState("");
+  const centerKey = mapCenter ? `${mapCenter.latitude.toFixed(3)},${mapCenter.longitude.toFixed(3)}` : "";
+  useEffect(() => {
+    if (!isRegionOpen || !centerKey) return;
+    const [latitude, longitude] = centerKey.split(",").map(Number);
+    let active = true;
+    void regionAt({ latitude, longitude }).then((found) => {
+      if (active) setCenterSido(found.sido);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isRegionOpen, centerKey]);
   const focusedPlace = focusedId ? filtered.find((place) => place.id === focusedId) : undefined;
 
   useEffect(() => saveStoredState({ filters, sort }), [filters, sort]);
@@ -152,7 +167,10 @@ export default function DiscoverScreen() {
   function showMyArea() {
     setIsRegionOpen(false);
     setFocusedId(null);
-    setRadiusView((current) => ({ meters: current?.meters ?? 500, requestId: ++nextRadiusRequestId.current }));
+    setRadiusView((current) => ({
+      meters: current?.meters ?? MY_LOCATION_RADIUS_METERS,
+      requestId: ++nextRadiusRequestId.current,
+    }));
   }
   /** 지역 선택: 고른 시/도·구/군의 가운데를 카카오 주소 검색으로 찾아 그 배율로 지도를 옮깁니다. 못 찾으면 알리고 화면을 그대로 둡니다. */
   async function showRegion(pick: RegionPick) {
@@ -230,7 +248,8 @@ export default function DiscoverScreen() {
             onClick={() => setIsRegionOpen(true)}
             aria-label="지역 선택"
           >
-            <Icon name="pin" />
+            {/* 위치를 쓸 수 없을 때는 보드 18-01처럼 핀 없이 동네 이름만 둡니다. */}
+            {!isLocationDenied && <Icon name="pin" />}
             {region || "내 주변"}
             <Icon name="chevron-down" />
           </button>
@@ -275,9 +294,6 @@ export default function DiscoverScreen() {
       </div>
 
       <section className="r-discover__list" aria-label={showsMap ? "지도에 보이는 맛집" : "검색 결과"}>
-        {focusedPlace && showsMap && (
-          <p className="r-discover__focus-hint">지도에서 고른 곳이에요. 마커나 이 줄을 한 번 더 누르면 상세로 가요.</p>
-        )}
         {fallbackView ??
           (showsMap ? (
             <>
@@ -318,6 +334,7 @@ export default function DiscoverScreen() {
       {isMarkerGuideOpen && <MarkerGuideScreen me={me} onClose={() => setIsMarkerGuideOpen(false)} />}
       {isRegionOpen && (
         <RegionScreen
+          currentSido={centerSido}
           onPick={(pick) => void showRegion(pick)}
           onMyArea={showMyArea}
           onClose={() => setIsRegionOpen(false)}

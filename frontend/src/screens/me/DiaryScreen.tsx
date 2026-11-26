@@ -18,18 +18,20 @@ import { useDiaryEntries } from "./useDiaryEntries";
 
 /**
  * 기록 달력(#diary/<연-월>, 보드 14-01): 뒤로 버튼 옆 큰 "기록 달력"과 한 줄 설명, 카드 안 "< 2025년 3월 >"와 날짜(기록한 날은 연한
- * 코랄 원, 고른 날은 코랄 원), 아래 "3월 21일 (금)의 기록 N개" 띠와 기록 줄입니다. 날을 고르지 않으면 그 달 기록 전부를 보여 줍니다.
+ * 코랄 원, 고른 날은 코랄 원), 아래 "3월 21일 (금)의 기록 N개" 띠와 기록 줄입니다. 처음에는 그 달 가장 최근 기록한 날을 고르고,
+ * 고른 날을 다시 누르면 그 달 기록 전부를 보여 줍니다.
  * 보던 달은 주소에 담아(이동 기록은 늘리지 않고 바꿈) 상세에 다녀와도 그 달로 돌아옵니다. 날짜가 없는 기록은 맨 아래에 따로 둡니다.
  */
 export default function DiaryScreen({ routeId }: { routeId: string }) {
   const { year, month } = parseDiaryRoute(routeId);
-  const [selected, setSelected] = useState<string | null>(null);
+  // undefined면 그 달의 가장 최근 기록한 날을 고른 것처럼 보여 줍니다(보드 14-01). null은 그 달 기록 전부입니다.
+  const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const entries = useDiaryEntries();
   const byDay = useMemo(() => entriesByDay(entries), [entries]);
   const undated = entries.filter((entry) => !entry.date);
 
   function moveMonth(step: number) {
-    setSelected(null);
+    setSelected(undefined);
     const next = new Date(year, month + step, 1);
     go("diary", formatDiaryRoute({ year: next.getFullYear(), month: next.getMonth() }), true);
   }
@@ -60,7 +62,7 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
             entries={entries}
             selected={selected}
             onMonth={moveMonth}
-            onSelect={(key) => setSelected((current) => (current === key ? null : key))}
+            onSelect={setSelected}
           />
         )}
         {undated.length > 0 && (
@@ -89,9 +91,10 @@ function CalendarView({
   month: number;
   byDay: Map<string, DiaryEntry[]>;
   entries: DiaryEntry[];
-  selected: string | null;
+  selected: string | null | undefined;
   onMonth: (step: number) => void;
-  onSelect: (key: string) => void;
+  /** 고른 날(같은 날을 다시 누르면 null: 그 달 전부) */
+  onSelect: (key: string | null) => void;
 }) {
   const today = new Date();
   const todayKey = dayKey(today);
@@ -99,8 +102,13 @@ function CalendarView({
   const leading = new Date(year, month, 1).getDay();
   const days = new Date(year, month + 1, 0).getDate();
   const monthEntries = entriesInMonth(entries, year, month);
-  const selectedEntries = selected ? (byDay.get(selected) ?? []) : [];
-  const selectedDate = selected ? (selectedEntries[0]?.date ?? null) : null;
+  const latestDate = monthEntries.reduce<Date | null>(
+    (latest, entry) => (entry.date && (!latest || entry.date > latest) ? entry.date : latest),
+    null,
+  );
+  const active = selected === undefined ? (latestDate ? dayKey(latestDate) : null) : selected;
+  const selectedEntries = active ? (byDay.get(active) ?? []) : [];
+  const selectedDate = active ? (selectedEntries[0]?.date ?? null) : null;
   const shown = selectedDate ? selectedEntries : monthEntries;
 
   return (
@@ -139,7 +147,7 @@ function CalendarView({
             const key = dayKey(date);
             const dayEntries = byDay.get(key);
             const state = `${date.getDay() === 0 ? " is-sunday" : ""}${key === todayKey ? " is-today" : ""}${
-              key === selected ? " is-selected" : ""
+              key === active ? " is-selected" : ""
             }`;
             if (!dayEntries)
               return (
@@ -152,9 +160,9 @@ function CalendarView({
                 type="button"
                 key={key}
                 className={`r-me-day is-recorded${state}`}
-                aria-pressed={key === selected}
+                aria-pressed={key === active}
                 aria-label={`${formatDay(date)} 기록 ${dayEntries.length}곳`}
-                onClick={() => onSelect(key)}
+                onClick={() => onSelect(key === active ? null : key)}
               >
                 {index + 1}
               </button>

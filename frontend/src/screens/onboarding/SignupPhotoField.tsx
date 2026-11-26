@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import { Avatar } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
-import { IMAGE_ACCEPT, MAX_IMAGE_SIZE_LABEL } from "../../utils/profileImages";
+import { IMAGE_ACCEPT } from "../../utils/profileImages";
 
 /**
  * 가입 1단계의 프로필 사진 고르기(보드 04-02): 가운데 큰 사진(오른쪽 아래 카메라)을 눌러 다른 사진을 고르고,
- * 카카오·네이버 사진을 받았으면 아래 카드의 "소셜 프로필 사진 사용" 스위치(켜면 소셜 사진, 끄면 기본 사진)나
+ * 아래 카드의 "소셜 프로필 사진 사용" 스위치(켜면 소셜 사진, 끄면 기본 사진)나
  * "소셜 사진으로 사용하기 / 기본 사진으로 변경하기"로 고릅니다(공통 고르기 줄 .r-option).
  * 다른 사진을 고르면 "고른 사진으로 사용하기" 줄이 더해지고, 언제든 소셜 사진으로 돌아갈 수 있습니다. 실제 저장은 가입을 마칠 때 합니다.
  */
@@ -61,55 +61,46 @@ export default function SignupPhotoField({
           event.target.value = "";
         }}
       />
-      {hasSocialPhoto ? (
-        <div className="r-card r-signup-photo__choices">
-          <div className="r-signup-photo__choices-head">
-            <Icon name="user" />
-            <span>
-              <b>소셜 프로필 사진 사용</b>
-              <small>연결된 소셜의 사진을 사용할 수 있어요.</small>
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isSocialPhoto}
-              aria-label="소셜 프로필 사진 사용"
-              className={`r-me-switch ${isSocialPhoto ? "is-on" : ""}`}
-              onClick={isSocialPhoto ? onRemove : onUseSocialPhoto}
-            >
-              <span />
-            </button>
-          </div>
-          <div className="r-options" role="radiogroup" aria-label="프로필 사진">
-            {choices.map((choice) => (
-              <button
-                key={choice.key}
-                type="button"
-                role="radio"
-                aria-checked={choice.isOn}
-                className={`r-option ${choice.isOn ? "is-on" : ""}`}
-                onClick={choice.onPick}
-              >
-                <span className="r-option__radio" aria-hidden="true" />
-                <b>{choice.label}</b>
-                {choice.key === "default" && <Avatar src={null} name={name || "맛객"} />}
-              </button>
-            ))}
-          </div>
+      {/* 보드 04-02처럼 소셜 사진 카드는 늘 둡니다. 받은 소셜 사진이 없으면 소셜 쪽만 꺼 두고 기본·고른 사진으로 씁니다. */}
+      <div className="r-card r-signup-photo__choices">
+        <div className="r-signup-photo__choices-head">
+          <Icon name="user" />
+          <span>
+            <b>소셜 프로필 사진 사용</b>
+            <small>
+              {hasSocialPhoto ? "연결된 소셜의 사진을 사용할 수 있어요." : "연결된 소셜에서 받은 사진이 없어요."}
+            </small>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isSocialPhoto}
+            aria-label="소셜 프로필 사진 사용"
+            disabled={!hasSocialPhoto}
+            className={`r-me-switch ${isSocialPhoto ? "is-on" : ""}`}
+            onClick={isSocialPhoto ? onRemove : onUseSocialPhoto}
+          >
+            <span />
+          </button>
         </div>
-      ) : (
-        <small className="r-signup-photo__hint">
-          사진을 눌러 바꿀 수 있어요 · {MAX_IMAGE_SIZE_LABEL} 이하
-          {src && (
-            <>
-              {" · "}
-              <button className="r-signup-photo__reset" type="button" onClick={onRemove}>
-                기본 사진으로
-              </button>
-            </>
-          )}
-        </small>
-      )}
+        <div className="r-options" role="radiogroup" aria-label="프로필 사진">
+          {choices.map((choice) => (
+            <button
+              key={choice.key}
+              type="button"
+              role="radio"
+              aria-checked={choice.isOn}
+              disabled={choice.key === "social" && !hasSocialPhoto}
+              className={`r-option ${choice.isOn ? "is-on" : ""}`}
+              onClick={choice.onPick}
+            >
+              <span className="r-option__radio" aria-hidden="true" />
+              <b>{choice.label}</b>
+              {choice.key === "default" && <Avatar src={null} name={name || "맛객"} />}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

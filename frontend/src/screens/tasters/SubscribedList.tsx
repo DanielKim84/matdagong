@@ -9,7 +9,7 @@ import TasterAvatar from "../../components/TasterAvatar";
 import type { ActiveSubscription } from "../../models/community";
 import type { Taster } from "../../models/place";
 import Icon from "../../components/Icon";
-import { formatMonthDay } from "../../utils/format";
+import { formatMonthDay, formatDotDate } from "../../utils/format";
 import { confirmCancelSubscription, daysLeft, planLabel, subscribedTaster } from "./tasterData";
 
 /**
@@ -54,7 +54,7 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
                     <em className={isFree ? "is-free" : "is-paid"}>{isFree ? "무료 구독" : "유료 구독"}</em>
                     <em className="is-active">활성</em>
                   </span>
-                  {!isFree && subscription.endAt && <small>만료: {formatDate(subscription.endAt)}</small>}
+                  {!isFree && subscription.endAt && <small>만료: {formatDotDate(subscription.endAt)}</small>}
                 </span>
                 <Icon name="chevron" />
               </button>
@@ -71,12 +71,6 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
       )}
     </>
   );
-}
-
-/** "2025.03.31"처럼 점으로 나눈 날짜입니다(보드 16-01 만료일). */
-function formatDate(value: string): string {
-  const date = new Date(value);
-  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
 }
 
 /** 구독 한 건의 관리 시트: 남은 기간, 프로필 보기, 기간 연장(준비 중), 해지 */

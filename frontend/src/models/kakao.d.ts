@@ -92,12 +92,12 @@ declare global {
         Places: new () => {
           keywordSearch(
             keyword: string,
-            callback: (results: KakaoPlaceResult[], status: string) => void,
+            callback: KakaoPlacesCallback,
             options?: { size?: number; location?: MapCoordinate; radius?: number },
           ): void;
           categorySearch(
             categoryCode: string,
-            callback: (results: KakaoPlaceResult[], status: string) => void,
+            callback: KakaoPlacesCallback,
             options: { location: MapCoordinate; radius: number; size?: number; sort?: string },
           ): void;
         };
@@ -109,6 +109,9 @@ declare global {
       };
     };
   }
+  /** 장소 검색 결과의 다음 쪽 넘기기. nextPage()는 처음 넘긴 callback을 다음 쪽 결과로 다시 부릅니다(최대 3쪽). */
+  type KakaoPagination = { hasNextPage: boolean; nextPage(): void };
+  type KakaoPlacesCallback = (results: KakaoPlaceResult[], status: string, pagination?: KakaoPagination) => void;
   interface Window {
     kakao?: Kakao;
   }

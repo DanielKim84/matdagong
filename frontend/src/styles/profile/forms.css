@@ -56,10 +56,11 @@
   margin: 8px 16px 0;
   padding: 4px;
 }
-/* 보드 15-02처럼 세로로 긴 큰 썸네일(넷째 칸 사진 추가까지 한 화면에 보임) */
+/* 위 큰 미리보기(.profile-edit-cover)와 같은 가로 3:2 썸네일이라 사진이 어떻게 잘리는지 작은 줄에서도 같게 보입니다.
+   보드 15-02의 세로로 긴 칸은 큰 사진과 모양이 달라 바꿨습니다(셋째 칸까지 보이고 나머지는 옆으로 넘김). */
 .profile-settings .profile-edit-cover-thumbnail {
-  width: 84px;
-  height: 116px;
+  width: 114px;
+  height: 76px;
 }
 .profile-settings .profile-edit-cover-thumbnail-preview {
   border: 0;
@@ -89,69 +90,15 @@
   font-size: 13px;
   font-weight: 700;
 }
-.profile-settings .profile-edit-field em {
-  display: inline-flex;
-  height: 22px;
-  align-items: center;
-  margin-left: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--brand-50);
-  padding: 0 8px;
-  color: var(--brand-700);
-  font-size: 12px;
-  font-weight: 700;
-}
 .profile-settings .profile-edit-field > span > small {
   margin-left: 6px;
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 500;
 }
-.profile-settings .profile-edit-field > input,
-.profile-settings .profile-edit-field > textarea {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  padding: 0 16px;
-  color: var(--color-ink);
-  font-size: 15px;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.profile-settings .profile-edit-field > input {
-  height: 52px;
-  min-height: 52px;
-}
-.profile-settings .profile-edit-field > textarea {
-  min-height: 120px;
-  padding: 14px 16px;
-  line-height: 1.6;
-}
 .profile-settings .profile-edit-field input::placeholder,
 .profile-settings .profile-edit-field textarea::placeholder {
   color: var(--color-muted);
-}
-.profile-settings .profile-edit-field > input:focus,
-.profile-settings .profile-edit-field > textarea:focus {
-  border-color: var(--brand-400);
-  outline: none;
-  box-shadow: var(--forms-focus-ring);
-}
-.profile-settings .profile-edit-field > small {
-  color: var(--color-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.profile-settings .copy-taste-notice {
-  margin: -8px 0 0;
-  border-radius: var(--radius-md);
-  background: var(--color-canvas);
-  padding: 10px 14px;
-  color: var(--color-success-text);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 /* 찾는 분야 카드(FoodFocusPicker): 가입 2단계(보드 04-03). 프로필 편집은 작은 칩 줄(.food-focus-chips)입니다. */
@@ -291,9 +238,6 @@
   box-shadow: 0 6px 16px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
-/* ═════════════ 태그·매장 정보 제안(시트 안 내용) ═════════════ */
-/* 분류 이름 앞 분류 아이콘(GroupIcon)은 알약 높이에 맞춰 조금 작게 둡니다. */
-
 /* ═════════════ 프로필 편집 네 화면(보드 15) ═════════════ */
 
 /* 맨 위 안내 상자: 공개(지구본) · 나만 보기(자물쇠). 연한 코랄 바탕에 코랄 아이콘·제목 */
@@ -396,6 +340,8 @@
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: 15px;
+  /* 라벨의 굵은 글씨를 물려받지 않게 입력 글자는 보통 굵기로 둡니다(보드 15-01). */
+  font-weight: 500;
 }
 .profile-settings .profile-edit-input > input {
   height: 52px;
@@ -442,7 +388,7 @@
   height: 16px;
 }
 
-/* 15-01 아래 하위 화면으로 가는 줄(배경 사진 · 공개 스타일 태그 · 추천 취향) */
+/* 15-01 아래 하위 화면으로 가는 줄(배경 사진 · 취향 태그) */
 .profile-settings .profile-edit-links {
   margin: 0;
   padding: 0 16px;
@@ -525,13 +471,14 @@
 }
 .profile-settings .profile-edit-cover-thumbnail-add {
   display: flex;
-  width: 84px;
-  height: 116px;
+  /* 사진 칸(.profile-edit-cover-thumbnail)과 같은 크기 */
+  width: 114px;
+  height: 76px;
   flex: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   border: 0;
   border-radius: var(--radius-md);
   background: var(--neutral-50);
@@ -546,7 +493,7 @@
   color: var(--color-ink);
 }
 
-/* 15-03·15-04 맨 위 작은 분야 칩 줄(FoodFocusPicker chips): 왼쪽 이름표 "분야", 오른쪽 칩 */
+/* 취향 태그(15-03·15-04를 합친 화면) 맨 위 작은 분야 칩 줄(FoodFocusPicker chips): 왼쪽 이름표 "분야", 오른쪽 칩 */
 .profile-settings .food-focus-chips {
   display: flex;
   align-items: center;
@@ -562,7 +509,7 @@
   width: 16px;
   height: 16px;
 }
-/* 오른쪽에 붙는 흰 테두리 알약(15-03 "추천 취향에서 가져오기", 15-04 "태그 제안받기") */
+/* 오른쪽에 붙는 흰 테두리 알약(취향 태그의 "태그 고르기 · 태그 제안받기") */
 .profile-settings .profile-edit-pill {
   display: flex;
   min-height: var(--pill-height);
@@ -582,17 +529,20 @@
   width: 16px;
   height: 16px;
 }
-/* 15-03 펼친 분류 제목: 아이콘 · 이름 왼쪽, "2/10" 오른쪽 */
-.profile-settings .r-taste-picker__inline-title > span {
-  margin-left: auto;
-  font-size: 16px;
-  font-weight: 700;
-}
-/* 15-04 묶음: 카드 없이 하트·금지 아이콘 제목과 회색 설명, 아래 오른쪽 "태그 제안받기", 묶음 사이 가는 선 */
+/* 취향 태그 묶음(취향 태그 · 피하고 싶은 조건): 카드 없이 하트·금지 아이콘 제목과 회색 설명, 아래 오른쪽 알약, 묶음 사이 가는 선 */
 .profile-settings .taste-settings-block {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+/* 고른 태그 아래 "태그 고르기 · 태그 제안받기" 알약을 오른쪽에 나란히 */
+.profile-settings .taste-settings-block__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.profile-settings .taste-settings-block__actions .profile-edit-pill {
+  align-self: auto;
 }
 .profile-settings .taste-settings-block + .taste-settings-block {
   border-top: 1px solid var(--color-line);
@@ -620,14 +570,16 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.profile-settings .taste-settings-block .r-taste-picker__group {
-  padding: 14px 0;
+/* 고른 태그: 맛객 프로필 "취향 태그"(tasters.css .r-tasters-style)와 같은 분류별 줄을 기록하기 확인의 태그 카드처럼 흰 카드에 담습니다. */
+.profile-settings .taste-settings-picked {
+  margin: 6px 0 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 2px 14px;
 }
-.profile-settings .taste-settings-block .r-taste-picker__inline-title {
-  font-size: 16px;
-}
-.profile-settings .taste-settings-block .r-taste-picker.is-single {
-  padding: 10px 0 4px;
+.profile-settings .taste-settings-picked .r-tasters-style > div {
+  padding: 12px 0;
 }
 
 /* 15-01 활동 지역: 제목 "활동 지역 (i)"와 오른쪽 "최대 3개 선택", 고른 지역 칩 한 줄(누르면 빼기)과 끝의 ›, 아래 작은 활동 범위 칩 */
@@ -719,22 +671,29 @@
 }
 
 /* ── 태그 제안(보드 17-04, TasteTagRequestScreen 전체 화면) ──
-   음식 사진 띠 위 흰 큰 글, 이름표가 왼쪽에 붙은 분류 칩 · 태그명 줄, 설명 칸(오른쪽 아래 글자 수), 제안하기, 내 제안 줄 */
+   네 모서리가 둥근 음식 사진 카드 위 흰 큰 글, 이름표가 왼쪽에 붙은 분류 칩(앞에 분류 색 원 아이콘) · 태그명 줄,
+   설명 칸(오른쪽 아래 글자 수), 제안하기, 누르면 자세히 보기가 열리는 내 제안 줄 */
 .r-tag-request .r-subscreen__body {
   gap: 16px;
-  padding-top: 0;
 }
+/* 위 막대에 붙여 위만 직각이면 어색해서, 본문 여백 안에 떨어진 카드로 네 모서리를 함께 둥글게 둡니다. */
 .r-tag-request__banner {
   position: relative;
   height: 160px;
+  flex: none;
   overflow: hidden;
-  margin: 0 -20px;
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  border-radius: var(--radius-card);
+  background: var(--clay-800);
 }
+/* 보드 17-04처럼 그릇 전체가 오른쪽에 보이게 정사각 사진을 배너보다 크게 오른쪽에 두고, 왼쪽은 어둡게 덮어 글을 얹습니다. */
 .r-tag-request__banner img {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  top: 50%;
+  right: -16px;
+  width: 230px;
+  height: 230px;
   object-fit: cover;
+  transform: translateY(-50%);
 }
 .r-tag-request__banner::after {
   position: absolute;
@@ -770,6 +729,16 @@
 .r-tag-request__row .r-chips {
   min-width: 0;
   flex: 1;
+}
+/* 분류 칩 앞 색 원 아이콘(GroupIcon, 태그 고르기 분류 제목과 같은 색)을 칩 높이에 맞춰 작게 */
+.r-tag-request__row .r-chip .r-group-icon {
+  width: 24px;
+  height: 24px;
+  margin-left: -8px;
+}
+.r-tag-request__row .r-chip .r-group-icon .icon {
+  width: 14px;
+  height: 14px;
 }
 .r-tag-request__label {
   flex: none;
@@ -834,11 +803,18 @@
   padding: 0 14px;
   list-style: none;
 }
-.r-tag-request__history li {
+.r-tag-request__history li > button {
   display: flex;
+  width: 100%;
   min-height: 52px;
   align-items: center;
   gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  text-align: left;
 }
 .r-tag-request__history li + li {
   border-top: 1px solid var(--color-line);
@@ -858,7 +834,7 @@
   flex: 1;
   font-size: 15px;
 }
-.r-tag-request__history li > .icon {
+.r-tag-request__history li > button > .icon {
   width: 16px;
   height: 16px;
   flex: none;
@@ -883,4 +859,66 @@
 .r-tag-request__status.is-rejected {
   background: var(--neutral-100);
   color: var(--neutral-700);
+}
+/* 내 제안 자세히 보기 시트: 분류 · 상태 · 제안한 날 줄, 내가 쓴 설명, 검토 결과(오른쪽 작은 검토 날짜), 확인 */
+.r-tag-request-detail dl {
+  display: flex;
+  margin: 0 0 16px;
+  flex-direction: column;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: 0 14px;
+}
+.r-tag-request-detail dl > div {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.r-tag-request-detail dl > div + div {
+  border-top: 1px solid var(--color-line);
+}
+.r-tag-request-detail dt {
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.r-tag-request-detail dd {
+  display: flex;
+  margin: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.r-tag-request-detail dd .r-group-icon {
+  width: 26px;
+  height: 26px;
+}
+.r-tag-request-detail section {
+  margin-bottom: 16px;
+}
+.r-tag-request-detail h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.r-tag-request-detail h3 small {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.r-tag-request-detail p {
+  margin: 0;
+  border-radius: var(--radius-md);
+  background: var(--neutral-50);
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
 }

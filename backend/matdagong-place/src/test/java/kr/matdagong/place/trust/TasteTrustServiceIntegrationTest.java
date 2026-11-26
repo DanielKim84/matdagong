@@ -53,7 +53,7 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 신뢰_재료는_어느_쪽에서_물어도_같다() {
         UUID first = place("1");
         UUID second = place("2");
-        record(TASTER, first, "PUBLIC", "국물이 진한", "혼밥");
+        record(TASTER, first, "PUBLIC", "국물이 진한", "혼자 가기 좋은");
         record(ME, first, "PRIVATE", "국물이 진한");
         record(ME, second, "PUBLIC");
         record(TASTER, second, "PUBLIC");
@@ -86,10 +86,10 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 태그_일치는_둘_다_기록한_맛집만_비교하고_계정마다_따로_평균낸다() {
         UUID first = place("1");
         UUID second = place("2");
-        record(ME, first, "PUBLIC", "국물이 진한", "혼밥");
+        record(ME, first, "PUBLIC", "국물이 진한", "혼자 가기 좋은");
         record(ME, second, "PUBLIC", "커피 맛집");
-        record(TASTER, first, "PUBLIC", "국물이 진한", "혼밥");
-        record(TASTER, second, "PUBLIC", "디저트 카페");
+        record(TASTER, first, "PUBLIC", "국물이 진한", "혼자 가기 좋은");
+        record(TASTER, second, "PUBLIC", "디저트·케이크");
         record(OTHER, first, "PUBLIC");
 
         assertThat(trust.statsFor(ME))

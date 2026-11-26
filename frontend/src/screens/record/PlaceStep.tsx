@@ -1,36 +1,38 @@
 import { useState } from "react";
 import Icon from "../../components/Icon";
-import SearchHighlight from "../../components/SearchHighlight";
+import KakaoPlaceList from "../../components/KakaoPlaceList";
 import { EmptyState } from "../../components/ui";
-import { placeNeighborhood, VISIT_RADIUS_LABEL } from "../../models/place";
-import { formatDistance, shortCategory } from "../../utils/format";
-import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates } from "../../utils/geo";
+import { VISIT_RADIUS_LABEL } from "../../models/place";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
 /**
- * 1단계 · 장소 선택(보드 11-01): 회색 검색창 "가게 이름을 검색해 보세요", 그 아래 가게 줄(사진 칸 · 이름 · "분류 · 거리 · 동네").
- * 검색어가 없으면 지금 위치 근처 음식점·카페를, 있으면 1km 안 검색 결과를 보여 주고, 고른 줄은 연한 코랄로 표시합니다(다음으로 넘어감).
+ * 1단계 · 장소 선택(보드 11-01): 회색 검색창 "1km 안 가게 이름을 검색해 보세요", 그 아래 가게 목록(KakaoPlaceList: 어떤 목록인지 한 줄,
+ * 사진 칸 · 이름 · "분류 · 거리 · 동네", 끝에 닿으면 더 불러옴). 검색어가 없으면 지금 위치 근처 음식점·카페를 가까운 순으로,
+ * 있으면 1km 안 검색 결과를 보여 주고, 고른 줄은 연한 코랄로 표시합니다(다음으로 넘어감).
  */
 export default function PlaceStep({ form }: { form: RecordForm }) {
   const [isDraftsOpen, setIsDraftsOpen] = useState(false);
   const { selectedPlace, location } = form;
   const query = form.placeSearch.trim();
-  const listed = query ? form.placeResults : form.nearbyPlaces;
+  const list = query ? form.placeResults : form.nearbyPlaces;
+  const listed = list.places;
   // 고른 가게가 지금 목록에 없으면(임시 저장에서 고름 등) 맨 위에 붙여 무엇을 골랐는지 보이게 합니다.
   const rows =
     selectedPlace && !listed.some((result) => result.id === selectedPlace.id) ? [selectedPlace, ...listed] : listed;
 
   return (
     <section className="r-record-step" aria-label="장소 고르기">
-      <RecordStepTitle lead="직접 다녀온 가게를 선택해 주세요.">1 · 장소 선택</RecordStepTitle>
+      <RecordStepTitle lead={`직접 다녀온 가게를 선택해 주세요. 지금 위치 ${VISIT_RADIUS_LABEL} 안의 가게만 보여요.`}>
+        1 · 장소 선택
+      </RecordStepTitle>
 
       <label className="r-record-search">
         <Icon name="search" />
         <span className="visually-hidden">가게 이름 검색</span>
         <input
           value={form.placeSearch}
-          placeholder="가게 이름을 검색해 보세요"
+          placeholder={`${VISIT_RADIUS_LABEL} 안 가게 이름을 검색해 보세요`}
           enterKeyHint="search"
           autoComplete="off"
           onChange={(event) => form.changePlaceSearch(event.target.value)}
@@ -49,42 +51,24 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
       </label>
 
       {rows.length > 0 && (
-        <div className="r-record-results" role="radiogroup" aria-label={query ? "검색 결과" : "지금 있는 곳 근처"}>
-          {rows.map((result) => {
-            const isOn = selectedPlace?.id === result.id;
-            return (
-              <button
-                type="button"
-                role="radio"
-                aria-checked={isOn}
-                className={`r-record-result ${isOn ? "is-on" : ""}`}
-                key={result.id}
-                onClick={() => form.choosePlace(result)}
-              >
-                <span className="r-record-result__thumb" aria-hidden="true">
-                  <Icon name={/카페|디저트|베이커리/.test(result.category_name) ? "coffee" : "fork"} />
-                </span>
-                <span className="r-record-result__copy">
-                  <b>
-                    <SearchHighlight text={result.place_name} query={query} />
-                  </b>
-                  <small>
-                    {[
-                      shortCategory(result.category_name),
-                      location ? formatDistance(distanceMeters(location, kakaoPlaceCoordinates(result))) : "",
-                      placeNeighborhood({ address: kakaoPlaceAddress(result), lotAddress: null }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <KakaoPlaceList
+          label={query ? "검색 결과" : "지금 있는 곳 근처"}
+          caption={
+            query ? `지금 위치 ${VISIT_RADIUS_LABEL} 안 검색 결과` : `지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운 순`
+          }
+          places={rows}
+          selectedId={selectedPlace?.id ?? null}
+          onSelect={form.choosePlace}
+          location={location}
+          query={query}
+          hasMore={list.hasMore}
+          isLoadingMore={list.isLoadingMore}
+          onLoadMore={() => void list.loadMore()}
+          endNote={query ? "" : "찾는 가게가 안 보이면 위에서 이름으로 검색해 보세요."}
+        />
       )}
 
-      {query && form.hasSearched && !form.isSearchingPlaces && !form.placeResults.length && (
+      {query && form.hasSearched && !form.isSearchingPlaces && !form.placeResults.places.length && (
         <EmptyState
           className="r-record-empty"
           title={`${VISIT_RADIUS_LABEL} 안에서 ‘${query}’을(를) 찾지 못했어요`}

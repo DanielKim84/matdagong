@@ -1,3 +1,4 @@
+import HashTag from "../../components/HashTag";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatWon } from "../../utils/format";
 import { REASON_MAX, recordPlaceMeta, summaryHeadline, type RecordStep } from "./recordModel";
@@ -14,14 +15,15 @@ function CardHead({
   onEdit,
   editLabel = "수정",
 }: {
-  icon: IconName;
+  /** 제목 앞 아이콘. 수정 화면(보드 12-03)은 아이콘 없이 씁니다. */
+  icon?: IconName;
   title: string;
   onEdit?: () => void;
   editLabel?: string;
 }) {
   return (
     <div className="r-record-check__head">
-      <Icon name={icon} />
+      {icon && <Icon name={icon} />}
       <b>{title}</b>
       {onEdit && (
         <button type="button" className="r-record-check__edit" onClick={onEdit} aria-label={`${title} ${editLabel}`}>
@@ -42,7 +44,7 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
   const headline = summaryHeadline(form.headline, form.reason);
   const meta = recordPlaceMeta(form.selectedPlace?.category_name, form.address);
   const menus = form.menus.filter((item) => item.name.trim());
-  const tags = [...form.tags, ...form.visitConditions];
+  const hasTags = form.tags.length + form.visitConditions.length > 0;
   const canEditPlace = form.steps.includes("place");
 
   const placeCard = (
@@ -67,10 +69,16 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
     </div>
   );
 
-  const tagChips = tags.length > 0 && (
+  // 취향 태그는 공용 # 칩(HashTag), 매장 이용 조건은 같은 칩에 # 없이 둡니다(맛집 상세와 같음).
+  const tagChips = hasTags && (
     <div className="r-record-check__tags">
-      {tags.map((tag) => (
-        <span key={tag}>{tag}</span>
+      {form.tags.map((tag) => (
+        <HashTag key={tag} tag={tag} />
+      ))}
+      {form.visitConditions.map((condition) => (
+        <span key={condition} className="r-hashtag">
+          {condition}
+        </span>
       ))}
     </div>
   );
@@ -85,12 +93,7 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
         {placeCard}
 
         <div className="r-record-edit-part">
-          <CardHead
-            icon="image"
-            title={`사진 (${form.photos.length}장)`}
-            onEdit={() => onEdit("media")}
-            editLabel="사진 변경"
-          />
+          <CardHead title={`사진 (${form.photos.length}장)`} onEdit={() => onEdit("media")} editLabel="사진 변경" />
           {form.photos.length > 0 && (
             <div className="r-record-check__photos is-wide">
               {form.photos.slice(0, PREVIEW_PHOTO_LIMIT).map((photo, index) => (

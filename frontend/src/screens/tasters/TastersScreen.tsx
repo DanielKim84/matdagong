@@ -73,7 +73,14 @@ export default function TastersScreen() {
 
   return (
     <main className="r-screen r-tasters">
-      <TopBar title="맛다공 맛객" isBrand />
+      {/* 검색 중에는 로고 대신 "맛객 검색" 큰 제목을 둡니다(보드 08-02). */}
+      {keyword ? (
+        <header className="r-topbar r-topbar--brand">
+          <h1 className="r-tasters-search-title">맛객 검색</h1>
+        </header>
+      ) : (
+        <TopBar title="맛다공 맛객" isBrand />
+      )}
 
       <div className="r-tasters-body">
         <label className="r-search-field">
@@ -101,7 +108,7 @@ export default function TastersScreen() {
           <section className="r-tasters-section" aria-label="검색 결과">
             <SectionHead title={`검색 결과 ${searchResults.length}명`} />
             {searchResults.length ? (
-              <TasterRows tasters={searchResults} stats={stats} />
+              <TasterRows tasters={searchResults} variant="search" />
             ) : (
               <EmptyState title="맞는 맛객을 찾지 못했어요" message="다른 닉네임이나 지역, 취향 태그로 찾아보세요." />
             )}
@@ -118,7 +125,7 @@ export default function TastersScreen() {
         ) : (
           <>
             <h2 className="r-home-title">나와 잘 맞을 맛객을 추천해요</h2>
-            <div className="r-chips" role="toolbar" aria-label="맛객 조건">
+            <div className="r-chips r-chips--tint" role="toolbar" aria-label="맛객 조건">
               <SelectChip label="정렬" value={sort} options={SORT_OPTIONS} onChange={resetting(setSort)} />
               <TasterFocusChip focus={focus} onFocusChange={resetting(setFocus)} />
               <TasterRegionButton
@@ -141,7 +148,7 @@ export default function TastersScreen() {
             ) : list.length ? (
               <>
                 <RecommendCard taster={list[0]} />
-                {list.length > 1 && <TasterRows tasters={list.slice(1, limit)} stats={stats} />}
+                {list.length > 1 && <TasterRows tasters={list.slice(1, limit)} variant="recommend" />}
                 {list.length > limit && (
                   <button
                     type="button"

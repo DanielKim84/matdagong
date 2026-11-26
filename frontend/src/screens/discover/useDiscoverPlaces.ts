@@ -46,7 +46,7 @@ export function useDiscoverPlaces({
     () => tasteTags.filter((tag) => tag.tagGroup === "CUISINE").map((tag) => tag.name),
     [tasteTags],
   );
-  // 필터의 나머지 태그 묶음(여행·드라이브·뷰·분위기·이럴 때)은 이 지역에서 많이 쓰인 순으로 보여 줍니다.
+  // 필터의 나머지 태그 묶음(여행·나들이·뷰·분위기)은 이 지역에서 많이 쓰인 순으로 보여 줍니다.
   const tagSections = useMemo(
     () =>
       FILTER_TAG_GROUPS.map((group) => ({

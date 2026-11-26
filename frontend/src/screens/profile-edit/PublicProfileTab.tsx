@@ -18,7 +18,7 @@ const ACTIVITY_SCOPE_OPTIONS: { value: ActivityScope; label: string; icon: IconN
 
 /**
  * 공개 프로필 편집(보드 15-01): 공개 안내 → 큰 프로필 사진 → 닉네임 · 소개 → 활동 지역("활동 지역 (i) · 최대 3개 선택" 제목,
- * 고른 지역 칩 한 줄과 끝의 ›(지역 추가 시트), 그 아래 작게 활동 범위 칩) → 배경 사진 · 공개 스타일 태그 · 추천 취향 화면으로 가는 줄입니다.
+ * 고른 지역 칩 한 줄과 끝의 ›(지역 추가 시트), 그 아래 작게 활동 범위 칩) → 배경 사진 · 취향 태그 화면으로 가는 줄입니다.
  * 보드처럼 지역 칩에 ×를 두지 않고 칩을 누르면 빠집니다. (i)를 누르면 그 방법을 알려 줍니다.
  */
 export default function PublicProfileTab({ form }: { form: ProfileForm }) {
@@ -29,12 +29,11 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
   const rows: { view: ProfileView; icon: IconName; label: string; meta: string }[] = [
     { view: "cover", icon: "image", label: "배경 사진", meta: `${coverCount}/${MAX_COVER_COUNT}` },
     {
-      view: "style",
+      view: "taste",
       icon: "tag",
-      label: "공개 스타일 태그",
-      meta: form.profileTags.length ? `${form.profileTags.length}개` : "선택",
+      label: "취향 태그",
+      meta: form.tasteTags.length ? `${form.tasteTags.length}개` : "선택",
     },
-    { view: "taste", icon: "lock", label: "추천 취향·제외 조건", meta: "나만 보기" },
   ];
 
   return (
@@ -153,7 +152,7 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
         />
       )}
 
-      {/* 배경 사진·공개 스타일·추천 취향은 각자 화면(보드 15-02~04)에서 고칩니다. 고친 내용은 저장 전까지 이 화면에도 남습니다. */}
+      {/* 배경 사진·취향 태그는 각자 화면(보드 15-02, 15-03·04를 합친 취향 태그)에서 고칩니다. 고친 내용은 저장 전까지 이 화면에도 남습니다. */}
       <ul className="r-card profile-edit-links">
         {rows.map((row) => (
           <li key={row.view}>

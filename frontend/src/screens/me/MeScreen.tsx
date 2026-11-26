@@ -92,7 +92,7 @@ export default function MeScreen() {
           {STAT_CARDS.map((card) => (
             <li key={card.category}>
               <button type="button" className={`is-${card.category}`} onClick={() => go("saved", card.category)}>
-                <Icon name={card.icon} filled={card.icon === "heart"} />
+                <Icon name={card.icon} />
                 <b>{MY_PLACE_CATEGORY_LABELS[card.category]}</b>
                 <span>
                   {formatNumber(places.filter((entry) => entry.group === card.category).length)}곳

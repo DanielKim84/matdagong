@@ -23,7 +23,7 @@ export default function LocationDeniedCard({
         <Icon name="info" />
         <span>
           <b>일부 기능이 제한돼요</b>
-          <small>가까운 순 정렬, 가게에서 빠른 저장 등은 위치 권한을 켠 뒤 쓸 수 있어요.</small>
+          <small>다녀온 곳 체크, 방문 기반 추천 등은 위치 권한을 켠 후 이용할 수 있어요.</small>
         </span>
       </div>
       <div className="r-location-denied__actions">

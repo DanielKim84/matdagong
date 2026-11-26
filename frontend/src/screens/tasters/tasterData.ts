@@ -11,7 +11,7 @@ import { profileCoverFor } from "../../utils/profileMedia";
 /** 맛객이 남긴 기록 하나: 장소와 그 장소에 남긴 맛객의 글 */
 export type TasterRecord = { place: Place; entry: Taster };
 
-export type TasterStats = { count: number };
+type TasterStats = { count: number };
 
 export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
 
@@ -38,7 +38,7 @@ export function myAreaLabel(profile: Pick<MyProfile, "activityScope" | "activity
 export type BrowseSort = "SUBSCRIBERS" | "TASTE" | "RECORDS";
 
 /** "내 주변"으로 볼 거리(m). 이 안에 공개 기록이 있는 맛객을 내 주변 맛객으로 봅니다. */
-export const NEARBY_RADIUS_METERS = 5_000;
+const NEARBY_RADIUS_METERS = 5_000;
 export const NEARBY_RADIUS_KM = NEARBY_RADIUS_METERS / 1000;
 
 /** 맛객 둘러보기에서 한 번에 보여 주는 수. "더 보기"도 이만큼씩 늘립니다. */
@@ -111,7 +111,7 @@ function scopeRecordCounts(scope: TasterScope, context: ScopeContext): Map<strin
  * 이 맛객이 범위에 드는지. 내 지역은 내 활동 지역 중 한 곳에 기록이 있거나, 맛객의 활동 지역 중 한 곳이 내 활동 지역과 겹치는
  * 맛객(여행 위주 제외)입니다. "서울"처럼 넓게 고른 지역은 그 안의 "마포구"와도 겹칩니다(models/region의 regionsOverlap).
  */
-export function isInScope(
+function isInScope(
   taster: Taster,
   scope: TasterScope,
   counts: Map<string, number> | undefined,
@@ -174,7 +174,7 @@ export function searchTasters(tasters: Taster[], keyword: string): Taster[] {
 }
 
 /** 목록 줄의 "기록 N곳"입니다. 지도에 받은 공개 장소에서 센 수이고, 받은 기록이 없으면 0입니다. */
-export function recordCountOf(taster: Taster, stats: Map<string, TasterStats>): number {
+function recordCountOf(taster: Taster, stats: Map<string, TasterStats>): number {
   return stats.get(taster.tasterId)?.count ?? 0;
 }
 

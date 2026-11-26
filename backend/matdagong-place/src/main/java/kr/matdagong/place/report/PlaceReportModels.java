@@ -17,7 +17,7 @@ public final class PlaceReportModels {
         OTHER
     }
 
-    /** 설명 500자는 화면 PlaceReportSheet의 MEMO_MAX, DB place_reports.memo(VARCHAR(500))와 맞춥니다. */
+    /** 설명 500자는 DB place_reports.memo(VARCHAR(500)) 한도입니다. 화면 PlaceReportScreen은 더 짧게(MEMO_MAX 300자) 받습니다. */
     public record PlaceReportRequest(
             @NotNull(message = "제보 이유를 골라 주세요.") PlaceReportReason reason,
             @Size(max = 500, message = "설명은 500자까지 쓸 수 있어요.") String memo) {}
