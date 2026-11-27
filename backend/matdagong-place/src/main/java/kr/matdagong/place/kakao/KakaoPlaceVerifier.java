@@ -54,6 +54,11 @@ public class KakaoPlaceVerifier {
         }
     }
 
+    /** 빠른 저장·맛집 기록·가볼 곳 저장 요청의 가게를 확인합니다. 외부 호출이라 컨트롤러가 DB 트랜잭션 전에 부릅니다. */
+    public PlaceInfo verify(SubmittedPlaceRequest request) {
+        return verify(request.providerCode(), request.providerPlaceId(), request.submittedPlace());
+    }
+
     /**
      * 카카오에서 같은 장소를 찾으면 카카오 값을, 카카오 장소가 아니거나 카카오 API를 쓸 수 없으면 요청 값(submitted)을
      * 그대로 반환합니다. 카카오가 정상 응답했는데 장소가 없으면 조작되었거나 오래된 정보로 보고 등록을 거부합니다.

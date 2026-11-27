@@ -81,10 +81,25 @@ export function getSubscriptions(accessToken: string): Promise<ActiveSubscriptio
   return request("/subscriptions", accessToken);
 }
 
+/** 무료 구독을 바로 끝냅니다. 유료 구독은 서버가 409로 막으므로 updateSubscriptionRenewal로 해지 예약합니다. */
 export async function cancelSubscription(accessToken: string, subscriptionId: string): Promise<void> {
   await request<void>(`/subscriptions/${encodeURIComponent(subscriptionId)}`, accessToken, {
     method: "DELETE",
-    errorMessage: "구독을 취소하지 못했어요.",
+    errorMessage: "구독을 해지하지 못했어요.",
+  });
+}
+
+/** 유료 구독의 자동 연장을 끄거나(해지 예약, freeAfterEnd면 끝난 뒤 무료 구독으로 이어 감) 다시 켭니다(해지 예약 취소). */
+export async function updateSubscriptionRenewal(
+  accessToken: string,
+  subscriptionId: string,
+  autoRenew: boolean,
+  freeAfterEnd: boolean,
+): Promise<void> {
+  await request<void>(`/subscriptions/${encodeURIComponent(subscriptionId)}/renewal`, accessToken, {
+    method: "PUT",
+    body: JSON.stringify({ autoRenew, freeAfterEnd }),
+    errorMessage: "구독을 바꾸지 못했어요.",
   });
 }
 

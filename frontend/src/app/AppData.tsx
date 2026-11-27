@@ -19,7 +19,6 @@ export type NoticeKind = "info" | "success" | "error";
 export type AppNotice = { kind: NoticeKind; title: string; message: string };
 /** 서버가 이유를 알려 주지 않은 실패 안내의 기본 문구입니다. */
 export const RETRY_LATER_MESSAGE = "잠시 후 다시 시도해 주세요.";
-export type AccountRole = "ADMIN" | "SUPER_TASTER" | "TASTER" | "USER";
 
 /**
  * 화면들이 함께 쓰는 앱 데이터와 동작입니다. App이 서버에서 불러온 상태를 모아 넘기고,
@@ -32,7 +31,6 @@ export type AppData = {
   myProfile: MyProfile | null;
   /** 화면에 보일 내 이름(맛객 닉네임 우선) */
   nickname: string;
-  accountRole: AccountRole;
 
   /** 지도·목록에 보일 공개 장소(취향에서 제외한 조건은 빠짐). 작성자 정보는 커뮤니티 프로필로 맞춰져 있습니다. */
   places: Place[];
@@ -98,8 +96,12 @@ export type AppData = {
     saveWishPlace: (place: KakaoPlaceResult) => Promise<Place>;
     openSubscription: (tasterId: string) => void;
     closeSubscription: () => void;
-    cancelSubscriptionById: (subscriptionId: string) => Promise<void>;
-    cancelTasterSubscription: (tasterId: string) => Promise<void>;
+    /** 무료 구독은 바로 해지하고, 유료 구독은 해지 예약합니다(freeAfterEnd면 끝나고 무료로 이어 감). 묻는 창은 tasterData의 askEndSubscription입니다. */
+    endSubscription: (subscription: ActiveSubscription, freeAfterEnd: boolean) => Promise<void>;
+    /** 유료 구독의 해지 예약을 취소합니다(자동 연장 다시 켬). */
+    resumeSubscription: (subscription: ActiveSubscription) => Promise<void>;
+    /** 무료로 구독 중인 맛객을 유료로 바꿉니다(무료 자리가 빔, 정식 결제 전 0원). 묻는 창은 tasterData의 confirmUpgradeToPaid입니다. */
+    upgradeToPaid: (subscription: ActiveSubscription) => Promise<void>;
     /** 맛객을 신고합니다. 기록에서 신고했으면 placeId를 넘깁니다. 실패하면 오류를 던집니다. */
     reportTaster: (tasterId: string, reason: TasterReportReason, memo: string, placeId?: string) => Promise<void>;
     /** 저장된 장소를 돌려줍니다. 새 기록은 부른 화면이 완료 화면을 그리고, 수정은 저장 뒤 상세로 옮깁니다. */

@@ -1,4 +1,4 @@
-/** 맛객 탭·맛객 프로필·구독 관리가 함께 쓰는 맛객 목록 계산, 표시 문구, 구독 해지 확인입니다. */
+/** 맛객 탭·맛객 프로필·구독 관리가 함께 쓰는 맛객 목록 계산, 표시 문구, 구독 해지(예약)·예약 취소 확인입니다. */
 import type { useNotificationDialog } from "../../components/NotificationDialog";
 import type { ActiveSubscription, MyProfile } from "../../models/community";
 import type { Place, Taster } from "../../models/place";
@@ -21,7 +21,6 @@ export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
  */
 export type TasterScope = "ALL" | "NEARBY" | "MY_AREA" | "TRAVEL";
 
-/** 범위를 거를 때 필요한 값. 내 주변은 position, 내 지역은 myArea가 있어야 거를 수 있습니다. */
 /**
  * 범위를 거를 때 필요한 값. 내 주변은 position, 내 지역은 myAreas(내 활동 지역 목록)가 있어야 거를 수 있습니다.
  * myArea는 화면 문구에 쓰는 내 지역 이름("마포구 · 연남동")이고, 활동 지역이 없으면 null입니다.
@@ -222,12 +221,19 @@ export function daysLeft(endAt: string | null): number | null {
   return Math.max(0, Math.ceil((end - Date.now()) / DAY_MS));
 }
 
-/** "무료 · 기간 제한 없음", "유료 3개월 · 1월 29일까지 (D-12)" */
-export function planLabel(subscription: Pick<ActiveSubscription, "subscriptionType" | "termMonths" | "endAt">): string {
+/**
+ * "무료 · 기간 제한 없음", "유료 1개월 · 12월 27일 자동 연장", 해지 예약이면 "유료 1개월 · 12월 27일까지 (D-12)".
+ * 정식 결제 전(0원) 유료 구독은 "유료 1개월 · 지금은 무료 · …"입니다.
+ */
+export function planLabel(
+  subscription: Pick<ActiveSubscription, "subscriptionType" | "termMonths" | "endAt" | "autoRenew" | "priceAmount">,
+): string {
   if (subscription.subscriptionType === "FREE") return "무료 · 기간 제한 없음";
+  const term = `유료 ${subscription.termMonths ?? 0}개월${subscription.priceAmount === 0 ? " · 지금은 무료" : ""}`;
+  if (!subscription.endAt) return term;
+  if (subscription.autoRenew) return `${term} · ${formatMonthDay(subscription.endAt)} 자동 연장`;
   const left = daysLeft(subscription.endAt);
-  const until = subscription.endAt ? ` · ${formatMonthDay(subscription.endAt)}까지` : "";
-  return `유료 ${subscription.termMonths ?? 0}개월${until}${left !== null ? ` (D-${left})` : ""}`;
+  return `${term} · ${formatMonthDay(subscription.endAt)}까지${left !== null ? ` (D-${left})` : ""}`;
 }
 
 /** 구독한 맛객의 프로필입니다. 맛객 목록에 없는 계정이면 구독 기록의 이름과 기본 그림으로 채웁니다. */
@@ -266,21 +272,77 @@ export function tasterFromProfile(profile: MyProfile, nickname: string, subscrib
 
 type ConfirmDialog = ReturnType<typeof useNotificationDialog>["confirm"];
 
-/** 구독 해지 확인 창. 유료 구독이면 원래 종료 예정일을 함께 보여 줍니다. 해지하기로 하면 true입니다. */
-export function confirmCancelSubscription(
+/** 해지 예약한 유료 구독인지(종료일까지 이용하고 끝남). */
+export function isEndReserved(subscription: Pick<ActiveSubscription, "subscriptionType" | "autoRenew">): boolean {
+  return subscription.subscriptionType === "PAID" && !subscription.autoRenew;
+}
+
+/**
+ * 무료 구독을 유료로 바꿀지 묻습니다(구독 관리 시트). 유료로 바꾸면 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수
+ * 있습니다. 정식 결제 전이라 0원이고 1개월씩 자동 연장됩니다(PRELAUNCH_PAID_TERM_MONTHS).
+ */
+export function confirmUpgradeToPaid(confirm: ConfirmDialog, tasterName: string): Promise<boolean> {
+  return confirm({
+    title: "유료 구독으로 바꿀까요?",
+    message: `${tasterName} 맛객을 유료로 구독하면 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수 있어요. 정식 결제 전까지는 무료이고 1개월마다 자동 연장돼요.`,
+    tone: "info",
+    confirmLabel: "유료로 바꾸기",
+  });
+}
+
+/** 해지 예약 취소를 묻습니다(맛객 프로필의 "구독 중"과 구독 관리 시트가 같이 씀). 취소하기로 하면 true입니다. */
+export function confirmResumeSubscription(confirm: ConfirmDialog, tasterName: string): Promise<boolean> {
+  return confirm({
+    title: "해지 예약을 취소할까요?",
+    message: `${tasterName} 맛객 유료 구독이 같은 기간으로 다시 자동 연장돼요.`,
+    tone: "info",
+    confirmLabel: "예약 취소",
+  });
+}
+
+/**
+ * 구독 해지를 묻습니다(맛객 프로필의 "구독 중"과 구독 관리 시트가 같이 씀). 해지하지 않으면 null입니다.
+ * - 무료 구독: 바로 끝난다고 묻습니다.
+ * - 유료 구독: 결제한 구독료는 환불하지 않아 바로 끝내지 않고 해지 예약(다음 자동 결제만 멈춤, 종료일까지 이용)으로 묻고,
+ *   이어서 "끝나면 무료 구독으로 이어 갈까요?"를 묻습니다. 무료 구독은 한 명만이라 다른 맛객을 무료로 구독 중이면 그 구독이
+ *   종료일에 풀린다고 알려 줍니다(서버 SubscriptionService.expireEndedSubscriptions가 바꿈).
+ */
+export async function askEndSubscription(
   confirm: ConfirmDialog,
   tasterName: string,
-  subscription?: Pick<ActiveSubscription, "subscriptionType" | "endAt">,
-): Promise<boolean> {
-  const paidEnd =
-    subscription?.subscriptionType === "PAID" && subscription.endAt ? formatMonthDay(subscription.endAt) : null;
-  return confirm({
-    title: paidEnd ? "유료 구독을 해지할까요?" : "구독을 해지할까요?",
-    message: paidEnd
-      ? "지금 해지하면 남은 기간과 관계없이 구독이 바로 끝나요."
-      : `${tasterName} 맛객의 새 기록 알림과 구독 피드 표시가 멈춰요.`,
-    ...(paidEnd ? { detail: { label: "원래 종료 예정일", value: paidEnd } } : {}),
+  subscription: Pick<ActiveSubscription, "subscriptionType" | "endAt" | "priceAmount">,
+  currentFree?: Pick<ActiveSubscription, "targetNickname">,
+): Promise<{ freeAfterEnd: boolean } | null> {
+  if (subscription.subscriptionType === "FREE" || !subscription.endAt) {
+    const isAccepted = await confirm({
+      title: "구독을 해지할까요?",
+      message: `${tasterName} 맛객의 새 기록 알림과 구독 피드 표시가 멈춰요.`,
+      tone: "danger",
+      confirmLabel: "구독 해지",
+    });
+    return isAccepted ? { freeAfterEnd: false } : null;
+  }
+  const endDay = formatMonthDay(subscription.endAt);
+  const isReserved = await confirm({
+    title: "유료 구독을 해지할까요?",
+    // 정식 결제 전(0원) 구독은 낸 돈이 없어 환불 안내를 빼습니다.
+    message:
+      subscription.priceAmount > 0
+        ? "다음 자동 결제만 멈추고, 이용 종료일까지는 그대로 이용할 수 있어요. 결제한 구독료는 환불되지 않아요."
+        : "다음 자동 연장만 멈추고, 이용 종료일까지는 그대로 이용할 수 있어요.",
+    detail: { label: "이용 종료일", value: endDay },
     tone: "danger",
-    confirmLabel: "구독 해지",
+    confirmLabel: "해지 예약",
   });
+  if (!isReserved) return null;
+  const freeAfterEnd = await confirm({
+    title: "끝나면 무료 구독으로 이어 갈까요?",
+    message: currentFree
+      ? `지금 ${currentFree.targetNickname} 맛객을 무료로 구독 중이에요. 무료 구독은 한 명만이라 ${endDay}에 ${currentFree.targetNickname} 맛객의 무료 구독을 풀고 ${tasterName} 맛객을 무료로 이어 가요.`
+      : `${endDay} 뒤에도 ${tasterName} 맛객의 공개 콘텐츠를 계속 받아볼 수 있어요.`,
+    tone: "info",
+    confirmLabel: "무료로 이어 가기",
+    cancelLabel: "이어 가지 않기",
+  });
+  return { freeAfterEnd };
 }

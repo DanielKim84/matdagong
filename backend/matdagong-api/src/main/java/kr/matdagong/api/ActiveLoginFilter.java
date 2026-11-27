@@ -43,9 +43,8 @@ public class ActiveLoginFilter extends OncePerRequestFilter {
     private static final String BEARER = "Bearer ";
     /** 기억해 둔 답이 이만큼 쌓이면 만료된 것을 정리합니다. */
     private static final int CLEANUP_SIZE = 10_000;
-    /** 인증 서버가 늦으면 요청 전체가 붙잡히지 않도록 짧게 기다립니다. */
+    // 인증 서버가 늦으면 요청 전체가 붙잡히지 않도록 연결·응답 모두 짧게 기다립니다.
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
-
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
 
     private final RestClient authServer;

@@ -52,8 +52,8 @@
   word-break: keep-all;
 }
 .r-info-note .icon {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   flex: none;
   margin-top: 2px;
   color: var(--color-muted);
@@ -599,21 +599,21 @@
 }
 .r-location-denied__icon {
   display: grid;
-  width: 72px;
-  height: 72px;
+  width: 88px;
+  height: 88px;
   place-items: center;
   border-radius: 50%;
   background: var(--brand-50);
   color: var(--color-primary);
 }
 .r-location-denied__icon .icon {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
 }
 .r-location-denied h2 {
   margin: 4px 0 0;
   color: var(--color-ink);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
 }
 .r-location-denied > p {

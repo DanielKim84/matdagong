@@ -46,7 +46,7 @@ export const SCOPE_OPTIONS: { value: Scope; label: string; sheetLabel: string }[
 
 /**
  * 필터로 고를 만한 매장 이용 정보입니다. 태그 사전에서 찾아가는 이유가 될 수 있는 것(visitRole SEEK·BOTH)만 사전 순서로 두고,
- * 피하는 이유(주차 어려움·노키즈존·불친절 등)는 거르기 조건으로 쓰지 않습니다(그건 프로필 편집의 "피하고 싶은 매장 이용 조건"이 맡음).
+ * 피하는 이유(주차 어려움·노키즈존·불친절 등)는 거르기 조건으로 쓰지 않습니다(그건 프로필 편집의 "피하고 싶은 조건"이 맡음).
  */
 export function filterConditionsOf(tasteTags: TasteTag[]): VisitCondition[] {
   return tasteTags
@@ -173,6 +173,10 @@ export function isInBounds(place: Place, bounds: VisibleBounds | null): boolean 
   );
 }
 
+/**
+ * 필터(맛객 관계 · 음식 종류 · 취향 태그 · 매장 이용)에 맞는 장소인지 봅니다. 태그·매장 이용은 고른 관계의 기록(scopedPlace)만 보고,
+ * 고른 것을 모두 가져야 맞습니다.
+ */
 export function matchesFilters(place: Place, filters: DiscoverFilters, ctx: PlaceContext): boolean {
   if (filters.scope === "subscribed" && !isSubscribedPlace(place, ctx)) return false;
   if (filters.scope === "unsubscribed" && !isUnsubscribedPlace(place, ctx)) return false;

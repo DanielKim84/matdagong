@@ -30,7 +30,7 @@ const STATUS_NOTES: Record<TagRequest["status"], string> = {
 /** 취향 태그 제안에서 고르는 분류입니다. 매장 이용(VISIT)은 매장 이용 조건 제안(PLACE_INFO)으로 따로 받습니다. */
 const GROUPS = TASTE_TAG_GROUPS.map((group) => group.id).filter((group) => group !== "VISIT");
 
-/** 제안 종류: 취향 태그(프로필 편집의 취향 태그에서 엶) · 매장 이용 조건(피하고 싶은 매장 이용 조건에서 엶) */
+/** 제안 종류: 취향 태그(프로필 편집의 취향 태그에서 엶) · 매장 이용 조건(피하고 싶은 조건에서 엶) */
 export type TagRequestKind = TagRequestInput["requestType"];
 
 /** 종류마다 다른 문구입니다. 매장 이용 조건은 분류가 하나(VISIT)라 분류 칩을 고르지 않습니다. */
@@ -80,7 +80,7 @@ const COPY: Record<
  * 태그 제안(보드 17-04, 전체 화면): 둥근 음식 사진 카드 위 "새로운 태그를 제안해 주세요.", 분류 칩(앞에 분류 색 원 아이콘),
  * 태그명 · 설명(선택, 0/100), "태그 제안하기", 내 제안(분류 알약 · 태그명 · 검토 상태 알약 · >)입니다.
  * 내 제안 줄을 누르면 자세히 보기 시트(분류 · 상태 · 제안한 날 · 설명 · 검토 결과)가 열립니다.
- * 프로필 편집의 취향 태그에서 kind="TAG"(취향 태그)로, 피하고 싶은 매장 이용 조건에서 kind="PLACE_INFO"(매장 이용 조건, 분류는 매장 이용 하나)로
+ * 프로필 편집의 취향 태그에서 kind="TAG"(취향 태그)로, 피하고 싶은 조건에서 kind="PLACE_INFO"(매장 이용 조건, 분류는 매장 이용 하나)로
  * 엽니다. 종류마다 문구가 다르고 내 제안도 그 종류만 보여 줍니다. 제안은 관리자가 검토한 뒤 사전에 넣습니다(바로 등록되지 않음).
  */
 export default function TasteTagRequestScreen({

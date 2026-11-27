@@ -17,7 +17,6 @@ import {
 } from "../services/places";
 import { MY_TASTER_ID, type Place, type Taster } from "../models/place";
 import { accountIdFromAccessToken } from "../utils/accessToken";
-import { accountRole } from "./accountRole";
 import { AppDataContext, RETRY_LATER_MESSAGE, type AppData, type AppNotice, type NoticeKind } from "./AppData";
 import { enrichPlaces } from "./enrichPlaces";
 import LikeChoiceSheet from "./LikeChoiceSheet";
@@ -197,7 +196,6 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     loginProviders,
     myProfile,
     nickname: myProfile?.nickname ?? displayName,
-    accountRole: accountRole(accessToken, views.hasPublicRecord),
     places: views.places,
     privatePlaces: views.privatePlaces,
     myRecords: views.myRecords,
@@ -236,8 +234,9 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
       undoDislike: likeChoice.undoDislike,
       openSubscription,
       closeSubscription: () => setSubscriptionTarget(null),
-      cancelSubscriptionById: community.cancelSubscriptionById,
-      cancelTasterSubscription: community.cancelTasterSubscription,
+      endSubscription: community.endSubscription,
+      resumeSubscription: community.resumeSubscription,
+      upgradeToPaid: community.upgradeToPaid,
       reportTaster: community.reportTaster,
       register: records.register,
       changeOwnRecordVisibility: records.changeOwnRecordVisibility,

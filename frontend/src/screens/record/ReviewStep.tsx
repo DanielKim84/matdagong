@@ -1,8 +1,8 @@
 import HashTag from "../../components/HashTag";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatWon } from "../../utils/format";
-import { REASON_MAX, recordPlaceMeta, summaryHeadline, type RecordStep } from "./recordModel";
 import TasteGroups from "../tasters/TasteGroups";
+import { REASON_MAX, recordPlaceMeta, summaryHeadline, type RecordStep } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 

@@ -85,12 +85,7 @@
 .profile-edit-cover-thumbnails {
   display: flex;
   overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
   overscroll-behavior-x: contain;
-}
-.profile-edit-cover-thumbnails::-webkit-scrollbar {
-  display: none;
 }
 .profile-edit-cover-thumbnail {
   position: relative;
@@ -231,7 +226,7 @@
   width: 14px;
   height: 14px;
   flex: none;
-  color: var(--brand-500);
+  color: var(--color-primary);
 }
 .region-picker-menu > small {
   padding: 10px;

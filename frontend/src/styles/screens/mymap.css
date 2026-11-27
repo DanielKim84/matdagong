@@ -32,10 +32,10 @@
 }
 /* 범위 칩(전체 · 가볼 곳 · 가본 곳 · 공유 중) */
 .r-mymap__scopes {
-  padding: 0 16px 12px;
+  padding: 0 16px;
 }
 
-/* 지도 아래 가볼 곳 · 가본 곳 · 내 기록 세 칸 */
+/* 지도 아래 가볼 곳 · 가본 곳 · 공유 중 세 칸 */
 .r-mymap__stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -101,7 +101,7 @@
 .r-mymap-tag.is-wish {
   border-color: var(--brand-200);
   background: var(--brand-50);
-  color: var(--brand-700);
+  color: var(--color-primary);
 }
 .r-mymap-tag.is-visited {
   border-color: var(--visited-200);
@@ -141,7 +141,7 @@
   text-align: left;
 }
 .r-mymap__all span {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 .r-mymap__all > .icon:last-child {
@@ -179,8 +179,8 @@
   padding: 12px 0;
 }
 .r-my-places__thumb {
-  width: 96px;
-  height: 72px;
+  width: 112px;
+  height: 84px;
   flex: none;
   border-radius: var(--radius-sm);
 }
@@ -218,13 +218,13 @@
 }
 .r-my-places__copy small {
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: 15px;
 }
 .r-my-places__copy em {
   border: 1px solid var(--neutral-150);
   border-radius: var(--radius-pill);
   background: var(--neutral-50);
-  padding: 2px 10px;
+  padding: 4px 10px;
   color: var(--neutral-700);
   font-size: 12px;
   font-style: normal;

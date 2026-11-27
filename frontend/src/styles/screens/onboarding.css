@@ -42,6 +42,10 @@
   background: linear-gradient(transparent, var(--color-canvas) 18px);
   padding: 18px 24px calc(28px + env(safe-area-inset-bottom));
 }
+/* 보드 03·04: 소개·가입 아래 버튼 글자는 공용 버튼보다 크게 */
+.r-onboarding-footer .r-button {
+  font-size: 18px;
+}
 
 @keyframes r-onboarding-in {
   from {
@@ -276,7 +280,7 @@
   border: 1px solid var(--color-line);
   border-radius: 18px;
   background: var(--color-surface);
-  padding: 12px 14px;
+  padding: 10px 14px;
   box-shadow: 0 6px 18px color-mix(in srgb, var(--shadow-color) 7%, transparent);
 }
 .r-intro-card img {
@@ -289,7 +293,7 @@
   align-items: center;
   gap: 5px;
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 .r-intro-card small {
@@ -329,7 +333,7 @@
   border-top: 1px solid var(--color-line);
   padding-top: 10px;
   color: var(--color-ink);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
 .r-intro-line > .icon:first-child {
@@ -357,8 +361,8 @@
   gap: 12px;
 }
 .r-intro-review img {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   border-radius: 12px;
 }
 .r-intro-review > span {
@@ -413,12 +417,12 @@
   gap: 12px;
 }
 .r-intro-taster__head img {
-  width: 58px;
-  height: 58px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
 }
 .r-intro-taster__head b {
-  font-size: 17px;
+  font-size: 20px;
 }
 .r-intro-taster__chips {
   display: flex;
@@ -429,11 +433,11 @@
 .r-intro-taster__head .r-scores {
   margin-top: 6px;
 }
-/* 카드 안이라 앱 태그(HashTag)를 한 단계 작게 씁니다. */
+/* 카드 안 태그(HashTag) 크기는 보드 03-02에 맞춥니다. */
 .r-intro-taster__chips .r-hashtag {
-  min-height: 28px;
+  min-height: 34px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .r-intro-taster__picks {
   display: grid;
@@ -443,7 +447,7 @@
 }
 .r-intro-taster__picks img {
   width: 100%;
-  height: 62px;
+  height: 70px;
   border-radius: 12px;
 }
 
@@ -508,8 +512,8 @@
   stroke-width: 3;
 }
 .r-intro-visits__row img {
-  width: 64px;
-  height: 44px;
+  width: 80px;
+  height: 50px;
   border-radius: 10px;
 }
 .r-intro-visits__row > .icon {
@@ -548,7 +552,7 @@
 }
 .r-intro-trust b {
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   line-height: 1.45;
 }
@@ -633,12 +637,12 @@
   gap: 12px;
 }
 .r-intro-place__head img {
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   border-radius: 12px;
 }
 .r-intro-place__head b {
-  font-size: 17px;
+  font-size: 20px;
 }
 .r-intro-place__head > .icon {
   align-self: flex-start;
@@ -748,7 +752,7 @@
   height: 22px;
   fill: currentColor;
 }
-/* 흐름 카드 아래 작은 회색 안내(유료 구독·정산 준비 중) */
+/* 흐름 카드 아래 작은 회색 안내(유료 구독은 지금 무료, 정산 준비 중) */
 /* 흐린 사진 위에 놓이므로 반투명 흰 알약 바탕과 진한 글씨로 읽히게 합니다. */
 .r-intro-soon {
   align-self: center;
@@ -916,8 +920,8 @@
 }
 /* "기본 사진으로 변경하기" 줄 오른쪽 작은 기본 캐릭터 미리보기 */
 .r-signup-photo__choices .r-option > .avatar {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   margin-left: auto;
 }
 
@@ -930,6 +934,11 @@
   font-weight: 800;
 }
 
+/* 가입 취향 고르기 묶음 제목(공용 ui.css .r-taste-picker__inline-title, 보드 04-03) */
+.r-onboarding .r-taste-picker__inline-title {
+  font-size: 20px;
+}
+
 /* 닉네임 입력 */
 .r-onboarding-field {
   display: flex;
@@ -938,7 +947,7 @@
 }
 .r-onboarding-field label {
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
 }
 .r-onboarding-field label span {

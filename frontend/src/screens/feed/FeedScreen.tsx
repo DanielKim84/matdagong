@@ -144,7 +144,7 @@ export default function FeedScreen() {
 
       <section className="r-feed-list" aria-label={tab === "subscribed" ? "구독한 맛객의 기록" : "맛객들의 최신 기록"}>
         {isLoading ? (
-          <Skeleton shape="card" count={2} label="기록을 불러오고 있어요." className="r-feed-skeletons" />
+          <Skeleton shape="card" count={2} label="기록을 불러오고 있어요…" className="r-feed-skeletons" />
         ) : hasError ? (
           <EmptyState
             tone="error"

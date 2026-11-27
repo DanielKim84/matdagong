@@ -8,6 +8,7 @@ import { isKakaoPlace, isRecord, readStorage, readStorageJson, removeStorage, ST
 /** 맛집 상세의 '내 기록 남기기'가 넘기는 가게입니다. 방문 근거는 상세 화면이 넘기기 전에 확인합니다. */
 type PlaceDetailHandoff = { place: KakaoPlaceResult };
 
+/** 다른 화면이 넘긴 장소가 있는지 꺼내지 않고 봅니다. 있으면 로그인 만료로 보관한 입력을 되살리지 않습니다. */
 export function hasPlaceHandoff(): boolean {
   return (
     !!readStorage(STORAGE_KEYS.quickPlaceHandoff, "session") ||

@@ -79,26 +79,21 @@ p {
     border: 1px solid var(--neutral-300);
     /* 앱 밖에서 그리는 시작 화면 틀(onboarding.css의 #root > .r-onboarding)과 같은 반경입니다. */
     border-radius: var(--radius-card);
+    /* 틀을 고정 위치의 기준으로 삼아 하단 탭·하단 동작 바가 브라우저 바닥이 아니라 틀 바닥에 붙게 합니다. */
+    transform: translateZ(0);
   }
   .screen-content {
     height: 100%;
     overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--neutral-300) transparent;
   }
 }
 
-/* 화면 크기와 브라우저에 상관없이 앱의 스크롤바 트랙을 표시하지 않습니다. */
-html,
-body,
-.app-view,
-.screen-content {
+/* 앱처럼 어디에도 스크롤 막대를 그리지 않습니다(페이지·하위 화면·시트·대화상자·가로로 넘기는 칩 줄·드롭다운 모두).
+   스크롤 자체는 그대로 되고, 화면 CSS는 overflow만 정하면 됩니다(요소마다 scrollbar 규칙을 따로 두지 않음). */
+* {
   scrollbar-width: none;
 }
-html::-webkit-scrollbar,
-body::-webkit-scrollbar,
-.app-view::-webkit-scrollbar,
-.screen-content::-webkit-scrollbar {
+*::-webkit-scrollbar {
   display: none;
 }
 /* 모달이 열리면 뒤 화면의 문서와 내부 패널 스크롤도 함께 멈춥니다. 화면 CSS의 overflow보다 항상 우선해야 합니다. */
@@ -351,7 +346,7 @@ html.is-page-locked .screen-content {
   stroke-linejoin: round;
 }
 .map-category-marker--liked .map-category-marker-glyph {
-  color: var(--brand-600);
+  color: var(--color-primary);
 }
 .map-category-marker--visited .map-category-marker-glyph {
   color: var(--visited-600);
@@ -368,7 +363,7 @@ html.is-page-locked .screen-content {
   place-items: center;
   border: 3px solid var(--neutral-0);
   border-radius: 50%;
-  /* 흰 숫자가 읽히도록 주요 버튼과 같은 600 단계(400은 대비 2.75) */
+  /* 흰 숫자 바탕은 주요 버튼과 같은 강조색입니다(400처럼 옅은 단계는 흰 글자 대비가 낮음). */
   background: var(--color-primary);
   box-shadow: 0 3px 12px color-mix(in srgb, var(--shadow-color) 25%, transparent);
   color: var(--on-strong);
@@ -467,8 +462,7 @@ html.is-page-locked .screen-content {
   object-fit: cover;
   object-position: 50% 50%;
 }
-.taster-map-marker-badge,
-.taster-map-marker-preview > i {
+.taster-map-marker-badge {
   position: absolute;
   top: 0;
   right: 0;
@@ -479,19 +473,11 @@ html.is-page-locked .screen-content {
   border: 1.5px solid var(--neutral-0);
   border-radius: 50%;
   background: var(--clay-50);
-  color: var(--brand-500);
+  color: var(--color-primary);
   font-size: 10px;
   font-style: normal;
   font-weight: 800;
   line-height: 1;
-}
-.taster-map-marker-badge--subscribed {
-  background: var(--neutral-0);
-  color: var(--brand-500);
-}
-.taster-map-marker-badge--own {
-  background: var(--neutral-0);
-  color: var(--shared-500);
 }
 /*
  * 구독하지 않은 믿고 가는 맛객(신뢰 80% 이상)의 기록: 오른쪽 위 주황 별. 다른 표식보다 조금 크고 진해서 먼저 눈에 띕니다.
@@ -517,7 +503,7 @@ html.is-page-locked .screen-content {
 }
 /* 나만 보는 내 기록(가본 곳): 가본 곳 색 핀에 맞춘 자물쇠 표식 */
 .taster-map-marker.is-private .taster-map-marker-badge,
-.taster-map-marker-badge.is-private {
+.taster-map-marker-preview.is-private .taster-map-marker-badge {
   top: -2px;
   right: -2px;
   width: 19px;

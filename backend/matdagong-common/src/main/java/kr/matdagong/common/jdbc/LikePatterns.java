@@ -13,7 +13,7 @@ public final class LikePatterns {
     }
 
     /** 이스케이프 문자(\)를 먼저 바꿔야 뒤에서 붙인 \ 가 다시 바뀌지 않습니다. */
-    public static String escape(String keyword) {
+    static String escape(String keyword) {
         return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import kr.matdagong.place.kakao.KakaoPlaceVerifier;
-import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import kr.matdagong.place.profile.AuthorProfiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -50,7 +49,7 @@ public class PlaceRecordController {
     @PostMapping
     public PlaceView create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreatePlaceRecordRequest request) {
         UUID accountId = AuthenticatedAccount.id(jwt);
-        return records.createRecord(accountId, profiles.findMine(accountId), verifiedPlace(request), request);
+        return records.createRecord(accountId, profiles.findMine(accountId), kakaoPlaces.verify(request), request);
     }
 
     /** 내 기록 여러 곳을 한 번에 공개하거나 나만 보기로 바꿉니다. */
@@ -68,9 +67,5 @@ public class PlaceRecordController {
         if (!records.deleteRecord(AuthenticatedAccount.id(jwt), placeId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "지울 내 기록이 없어요.");
         }
-    }
-
-    private PlaceInfo verifiedPlace(CreatePlaceRecordRequest request) {
-        return kakaoPlaces.verify(request.providerCode(), request.providerPlaceId(), request.submittedPlace());
     }
 }

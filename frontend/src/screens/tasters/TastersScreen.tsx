@@ -114,7 +114,7 @@ export default function TastersScreen() {
             )}
           </section>
         ) : isFirstLoad ? (
-          <Skeleton shape="row" count={4} label="맛객을 불러오고 있어요." />
+          <Skeleton shape="row" count={4} label="맛객을 불러오고 있어요…" />
         ) : app.error && !app.tasters.length ? (
           <EmptyState
             tone="error"

@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
-import { go } from "../../app/navigation";
-import Icon from "../../components/Icon";
 import { PageIntro, Skeleton, TopBar } from "../../components/ui";
 import IncomingList from "./IncomingList";
 import SubscribedList from "./SubscribedList";
@@ -24,7 +22,7 @@ const INTRO: Record<Tab, { title: string; message: string }> = {
 /**
  * 구독 관리(보드 16-01 #subscriptions, 16-02 #subscriptions/incoming): 두 화면은 따로 된 화면이고 큰 제목과 설명 아래
  * 내가 구독한 맛객은 전체 · 무료 · 유료 칩과 맛객 줄, 나를 구독한 사람은 유료·무료 구독자 수 상자와 줄입니다.
- * 내가 구독한 맛객 화면 위쪽 작은 줄로 나를 구독한 사람 화면을 엽니다. 보드의 "만료됨" 칩은 서버가 끝난 구독을 주지 않아 아직 두지 않습니다.
+ * 두 화면 모두 나 탭 바로 가기 줄에서 따로 엽니다(나를 구독한 사람은 알림의 "새 구독자"에서도 엶). 보드의 "만료됨" 칩은 서버가 끝난 구독을 주지 않아 아직 두지 않습니다.
  */
 export default function SubscriptionsManageScreen({ routeId }: { routeId: string }) {
   const app = useAppData();
@@ -33,20 +31,14 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
 
   return (
     <main className="r-screen r-tasters-manage">
-      <TopBar title={INTRO[tab].title} fallback={tab === "incoming" ? "subscriptions" : "my"} />
+      <TopBar title={INTRO[tab].title} fallback="my" />
       <div className="r-tasters-body">
         <PageIntro title={INTRO[tab].title} message={INTRO[tab].message} />
 
         {app.isLoading && !app.subscriptions.length && !app.incomingSubscriptions.length ? (
-          <Skeleton shape="row" count={3} label="구독 정보를 불러오고 있어요." />
+          <Skeleton shape="row" count={3} label="구독 정보를 불러오고 있어요…" />
         ) : tab === "subscribed" ? (
           <>
-            <button type="button" className="r-tasters-incoming-link" onClick={() => go("subscriptions", "incoming")}>
-              <Icon name="people" />
-              <span>나를 구독한 사람</span>
-              <b>{app.incomingSubscriptions.length}명</b>
-              <Icon name="chevron" />
-            </button>
             {app.subscriptions.length > 0 && (
               <div className="r-chips r-chips--soft" role="group" aria-label="구독 종류">
                 {FILTERS.map((option) => (

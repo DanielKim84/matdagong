@@ -13,7 +13,7 @@ type PickerSection = TasteTagGroupInfo & { names: string[] };
  * 취향 태그 고르기의 공통 모양입니다(가입 취향 단계, 프로필 편집, 기록하기).
  * 넘긴 분류만 사전 순서대로 한 줄씩 두고(아이콘·이름·고른 태그·"N/한도"), 줄을 누르면 아래에서 시트가 올라와
  * 그 분류의 태그를 모두 보여 줍니다. 접어 둔 칩이 없어 보이는 태그 안에서만 고르는 일이 없고, 첫 화면은 분류 수만큼만 깁니다.
- * 분류가 하나뿐이면(피하고 싶은 매장 이용 조건) 제목은 화면이 달고 여기서는 칩만 바로 보여 줍니다. 칩은 매장 이용까지 모두 태그라 앞에 코랄 #을 붙입니다. 한도를 채우면 남은 칩을 막고 짧게 알립니다.
+ * 분류가 하나뿐이면(피하고 싶은 조건) 제목은 화면이 달고 여기서는 칩만 바로 보여 줍니다. 칩은 매장 이용까지 모두 태그라 앞에 코랄 #을 붙입니다. 한도를 채우면 남은 칩을 막고 짧게 알립니다.
  * inline이면 분류마다 "음식 종류 2/10" 제목과 칩을 시트 없이 모두 펼치고 분류 사이를 선으로 나눕니다(가입 2단계 04-03, 기록하기 11-03, 프로필 편집 15-03·15-04).
  */
 export default function TasteTagPicker({
@@ -27,7 +27,7 @@ export default function TasteTagPicker({
   options: TasteTag[];
   value: string[];
   onChange: (tags: string[]) => void;
-  /** 보여 줄 분류. 보통 groupsForFocus(분야)이고, 피하고 싶은 매장 이용 조건은 ["VISIT"]입니다. */
+  /** 보여 줄 분류. 보통 groupsForFocus(분야)이고, 피하고 싶은 조건은 ["VISIT"]입니다. */
   groups: readonly TasteTagGroup[];
   /** 분류를 줄+시트로 접지 않고 모두 펼칩니다. */
   inline?: boolean;

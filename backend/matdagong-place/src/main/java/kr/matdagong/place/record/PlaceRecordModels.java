@@ -14,14 +14,13 @@ import java.util.Map;
 import java.util.Set;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
 import kr.matdagong.place.catalog.PlaceModels.RecordVisibility;
-import kr.matdagong.place.kakao.KakaoPlaceVerifier;
-import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
+import kr.matdagong.place.kakao.SubmittedPlaceRequest;
 import kr.matdagong.place.location.DeviceLocation;
 
 /** 맛집 기록 저장·공개 범위 변경 API의 요청·응답 자료형입니다. */
 public final class PlaceRecordModels {
     /** 5MB 사진의 base64 data URL 길이에 여유를 둔 값입니다. 실제 바이트 수는 디코딩 후 다시 확인합니다. */
-    public static final int MAX_PHOTO_CHARS = 7_000_000;
+    private static final int MAX_PHOTO_CHARS = 7_000_000;
     /**
      * 기록 하나의 태그 수 한도입니다. 기록은 식당 또는 카페 한 분야라, 더 많은 식당 분야의 분류별 한도
      * (TasteTagGroup.maxSelections: 음식 종류 5 + 맛·특징 5 + 여행 10 + 뷰 10 + "누구와 · 언제" 10)의 합과 같습니다.
@@ -62,7 +61,7 @@ public final class PlaceRecordModels {
      * @param tags 태그와 방문 조건은 DB 칼럼(VARCHAR(40)) 길이에 맞춥니다. 빈 값은 저장할 때 건너뜁니다.
      * @param tagGroups 태그 이름 → 분류(TasteTagGroup 이름, VISIT 제외). 태그마다 있어야 하고, 없으면 400입니다.
      * @param visitConditions 매장 이용 조건입니다. VISIT_CONDITIONS에 있는 이름만 받고, 다른 이름이 있으면 400입니다.
-     *     5개 한도는 매장 이용 분류 한도(TasteTagGroup.VISIT)와 화면 recordModel.ts의 MAX_VISIT_CONDITIONS와 같습니다.
+     *     5개 한도는 화면 recordModel.ts의 MAX_VISIT_CONDITIONS와 같습니다(프로필의 피하고 싶은 조건 한도 TasteTagGroup.VISIT 10개와는 따로).
      * @param photos 새 사진은 base64 data URL로, 수정할 때 유지할 사진은 조회 응답의 /media 주소(서명 포함)를 그대로
      *     보냅니다. 메뉴 사진도 같습니다.
      * @param deviceLocation 새 맛집 기록은 다녀온 근거가 되므로 기기 위치가 가게 1km 안이어야 합니다. 다녀온 곳 기록, 내 기록
@@ -95,21 +94,8 @@ public final class PlaceRecordModels {
             @Size(max = 5) List<@Size(max = 40) String> visitConditions,
             @NotEmpty(message = "사진을 한 장 이상 등록해 주세요.") @Size(max = 10, message = "사진은 최대 10장까지 등록할 수 있어요.")
                     List<@NotBlank @Size(max = MAX_PHOTO_CHARS) String> photos,
-            @Valid DeviceLocation deviceLocation) {
-        /** 카카오 확인 전, 요청 본문에 담겨 온 가게 기본정보입니다. 상세 주소는 카카오 장소 페이지 형식만 남깁니다. */
-        public PlaceInfo submittedPlace() {
-            return new PlaceInfo(
-                    placeName,
-                    address,
-                    latitude,
-                    longitude,
-                    providerPhone,
-                    KakaoPlaceVerifier.safeUrl(providerUrl),
-                    roadAddress,
-                    lotAddress,
-                    false);
-        }
-    }
+            @Valid DeviceLocation deviceLocation)
+            implements SubmittedPlaceRequest {}
 
     public record MenuInput(
             @NotBlank(message = "메뉴 이름을 입력해 주세요.") @Size(max = 30, message = "메뉴 이름은 30자 이하로 입력해 주세요.") String name,

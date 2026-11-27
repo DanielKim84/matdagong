@@ -120,13 +120,26 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
         runUpdate(markNotificationRead(accessToken, item.notificationId), "알림을 읽음 처리하지 못했어요");
     },
     markAllRead: () => runUpdate(markAllNotificationsRead(accessToken), "알림을 읽음 처리하지 못했어요"),
-    remove: (id: string) => runUpdate(deleteNotification(accessToken, id), "알림을 삭제하지 못했어요"),
+    /** 알림 하나를 바로 목록에서 빼고(밀어서 지우기가 끊기지 않게) 서버에 지웁니다. 실패하면 서버 목록으로 되돌립니다. */
+    remove: (id: string) => {
+      setFeed((current) => {
+        const removed = current.items.find((item) => item.notificationId === id);
+        return {
+          items: current.items.filter((item) => item.notificationId !== id),
+          unreadCount: Math.max(0, current.unreadCount - (removed && !removed.readAt ? 1 : 0)),
+        };
+      });
+      void deleteNotification(accessToken, id).catch((cause: unknown) => {
+        void refresh();
+        notify({ kind: "error", title: "알림을 지우지 못했어요", message: errorMessage(cause, RETRY_LATER_MESSAGE) });
+      });
+    },
     removeAll: async () => {
       const isAccepted = await confirm({
-        title: "알림을 모두 삭제할까요?",
-        message: "삭제한 알림은 다시 확인할 수 없어요.",
+        title: "알림을 모두 지울까요?",
+        message: "지운 알림은 다시 볼 수 없어요.",
         tone: "danger",
-        confirmLabel: "모두 삭제",
+        confirmLabel: "모두 지우기",
       });
       if (!isAccepted) return;
       try {
@@ -135,8 +148,8 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
       } catch (cause) {
         notify({
           kind: "error",
-          title: "알림을 모두 삭제하지 못했어요",
-          message: errorMessage(cause, "알림을 삭제하지 못했어요."),
+          title: "알림을 모두 지우지 못했어요",
+          message: errorMessage(cause, RETRY_LATER_MESSAGE),
         });
       }
     },

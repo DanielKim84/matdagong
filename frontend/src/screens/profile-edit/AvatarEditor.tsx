@@ -15,7 +15,7 @@ export default function AvatarEditor({ form }: { form: ProfileForm }) {
   async function resetToCharacter() {
     const isConfirmed = await confirm({
       title: "프로필 사진을 삭제할까요?",
-      message: "등록한 프로필 사진이 삭제되고 기본 캐릭터로 바뀝니다.",
+      message: "등록한 프로필 사진이 삭제되고 기본 캐릭터로 바뀌어요.",
       confirmLabel: "삭제할게요",
       tone: "danger",
     });

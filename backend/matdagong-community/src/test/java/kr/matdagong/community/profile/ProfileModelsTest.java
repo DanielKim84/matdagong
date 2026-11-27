@@ -37,6 +37,11 @@ class ProfileModelsTest {
     }
 
     @Test
+    void 피하고_싶은_조건_한도는_매장_이용_분류의_한도와_같다() {
+        assertThat(MAX_EXCLUDED_TAGS).isEqualTo(TasteTagGroup.VISIT.maxSelections());
+    }
+
+    @Test
     void 수정_요청은_닉네임과_활동_지역의_공백을_정리하고_빈_지역과_겹친_지역을_빼고_공백뿐인_소개는_비운다() {
         UpdateProfileRequest request = new UpdateProfileRequest(
                 " 국밥러 ",

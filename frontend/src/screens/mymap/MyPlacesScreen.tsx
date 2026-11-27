@@ -4,13 +4,13 @@ import Icon from "../../components/Icon";
 import PlaceThumb from "../../components/PlaceThumb";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState } from "../../components/ui";
-import { placeNeighborhood, placePhoto, type Place } from "../../models/place";
 import { searchKakaoPlaces } from "../../services/kakao";
+import { placeNeighborhood, placePhoto, type Place } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
 import { formatDistance, formatNumber, mainCategory } from "../../utils/format";
 import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../../utils/geo";
-import { knownPlaceOf, MY_PLACE_CATEGORY_LABELS, myLeadTaster, type MyPlaceCategory } from "./myMapModel";
 import type { PlaceContext } from "../discover/discoverModel";
+import { knownPlaceOf, MY_PLACE_CATEGORY_LABELS, myLeadTaster, type MyPlaceCategory } from "./myMapModel";
 
 const SEARCH_MIN_LENGTH = 2;
 

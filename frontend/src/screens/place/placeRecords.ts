@@ -21,6 +21,7 @@ export type PlacePhoto = {
   menuPrice?: number;
 };
 
+/** 이름이 있는 추천 메뉴만 돌려줍니다(빈 줄로 저장된 메뉴는 상세에 그리지 않음). */
 export function recordMenus(record: PlaceRecord): RecommendedMenu[] {
   return (record.menus ?? []).filter((menu) => menu.name?.trim());
 }

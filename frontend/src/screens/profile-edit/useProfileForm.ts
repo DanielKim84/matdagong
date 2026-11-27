@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { RETRY_LATER_MESSAGE } from "../../app/AppData";
 import { NICKNAME_TAKEN_MESSAGE } from "../../components/NicknameCheckNote";
+import { useAvatarDraft } from "../../hooks/useAvatarDraft";
 import { useNicknameCheck } from "../../hooks/useNicknameCheck";
+import { useRegionCatalog } from "../../hooks/useRegionCatalog";
 import {
   MAX_ACTIVITY_REGIONS,
   MAX_NICKNAME_LENGTH,
@@ -13,12 +15,10 @@ import {
 } from "../../models/community";
 import { filterTagsForFocus, isAvoidableVisitTag, replaceVisibleTags } from "../../models/tasteTags";
 import { errorMessage } from "../../utils/errorMessage";
-import { useAvatarDraft } from "../../hooks/useAvatarDraft";
 import { useCoverDraft } from "./useCoverDraft";
-import { useRegionCatalog } from "../../hooks/useRegionCatalog";
 
 /**
- * 프로필 편집의 네 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03·15-04를 합침) · 피하고 싶은 매장 이용 조건.
+ * 프로필 편집의 네 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03·15-04를 합침) · 피하고 싶은 조건.
  * 주소 #profile-edit/<view>로 오가며, 한 폼(useProfileForm)을 함께 써서 어느 화면에서 저장해도 전부 한 번에 저장합니다.
  * 하위 화면에서 저장하지 않고 나가면 그 화면에서 바꾼 것만 저장된 값으로 되돌립니다(discardView).
  */
@@ -44,7 +44,7 @@ export function useProfileForm({
   const { regions, hasCatalogError } = useRegionCatalog();
   const avatar = useAvatarDraft(onError);
   const cover = useCoverDraft(profile, onError);
-  // 매장 이용(VISIT)을 뺀 분류는 취향 태그로 고릅니다. 피하고 싶은 매장 이용 조건은 매장 이용 태그 중 피하는 이유가 될 수 있는 것만
+  // 매장 이용(VISIT)을 뺀 분류는 취향 태그로 고릅니다. 피하고 싶은 조건은 매장 이용 태그 중 피하는 이유가 될 수 있는 것만
   // (태그 사전의 visitRole AVOID·BOTH, 예: 주차 어려움·반려동물 동반) 보여 주고, 주차 편리·친절 경험처럼 찾아가는 이유는 뺍니다.
   // 새 매장 이용 태그도 사전에 역할을 함께 넣으므로 화면이 이름을 보고 나누지 않습니다(서버도 같은 기준으로 다시 확인).
   const positiveOptions = options.filter((tag) => tag.tagGroup !== "VISIT");

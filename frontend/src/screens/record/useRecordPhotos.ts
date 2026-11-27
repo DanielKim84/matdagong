@@ -46,7 +46,7 @@ export function useRecordPhotos({
   async function removePhotoAt(index: number) {
     const isConfirmed = await confirm({
       title: "사진을 삭제할까요?",
-      message: `사진 ${index + 1}가 등록할 사진 목록에서 제외됩니다.`,
+      message: `${index + 1}번째 사진을 올릴 사진 목록에서 빼요.`,
       confirmLabel: "삭제할게요",
       tone: "danger",
     });

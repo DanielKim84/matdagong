@@ -249,7 +249,7 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         jdbc.update(INSERT_PROFILE, accountId, nickname);
     }
 
-    /** 피하고 싶은 매장 이용 조건으로 고를 수 있는(visit_role AVOID·BOTH) 매장 이용 태그 하나입니다. */
+    /** 피하고 싶은 조건으로 고를 수 있는(visit_role AVOID·BOTH) 매장 이용 태그 하나입니다. */
     private static String avoidableVisitTag() {
         return jdbc.queryForObject(
                 "SELECT tag_name FROM taste_tags WHERE visit_role IN ('AVOID', 'BOTH') ORDER BY sort_order LIMIT 1",

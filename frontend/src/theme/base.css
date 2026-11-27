@@ -12,8 +12,10 @@
   --color-canvas: var(--neutral-0);
   --color-surface: var(--neutral-0);
   --color-surface-soft: var(--neutral-100);
-  --color-primary: var(--brand-600);
-  --color-primary-strong: var(--brand-700);
+  /* 강조색은 보드의 쨍한 코랄(brand-500 #ef365b) 하나입니다(버튼·고른 칩·강조 글자). 진한 빨강(600·700)은 칙칙해 보여 강조에 쓰지 않고,
+     primary-strong도 같은 코랄로 둡니다(연한 코랄 바탕 위 글자). 오류(--color-danger)는 뜻이 달라 600을 그대로 씁니다. */
+  --color-primary: var(--brand-500);
+  --color-primary-strong: var(--brand-500);
   --color-primary-soft: var(--brand-50);
   --color-danger: var(--brand-600);
   --color-success: var(--green-500);

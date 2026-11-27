@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
-import Icon, { type IconName } from "../../components/Icon";
+import Icon from "../../components/Icon";
 import MapCanvas from "../../components/MapCanvas";
 import RecordMenuButton from "../../components/RecordMenuButton";
 import { EmptyState } from "../../components/ui";
@@ -18,6 +18,7 @@ import MyMapPlaceList from "./MyMapPlaceList";
 import MyPlacesScreen from "./MyPlacesScreen";
 import {
   MY_MAP_SCOPES,
+  MY_PLACE_CATEGORY_ICONS,
   MY_PLACE_CATEGORY_LABELS,
   categoryOf,
   isInScope,
@@ -81,12 +82,11 @@ export default function MyMapScreen() {
     ? { name: app.myProfile.nickname, variant: app.myProfile.avatarVariant }
     : undefined;
   // 가볼 곳 · 가본 곳 · 공유 중 수(지도 범위와 상관없이 전체). 누르면 내 맛집 모음의 같은 칩(#saved/wish|visited|shared)으로 갑니다.
-  const STAT_ICONS: Record<MyPlaceCategory, IconName> = { wish: "heart", visited: "paw", shared: "shared" };
   const stats = (["wish", "visited", "shared"] as const).map((category) => ({
     category,
     label: MY_PLACE_CATEGORY_LABELS[category],
     count: entries.filter((entry) => isInScope(entry, category)).length,
-    icon: STAT_ICONS[category],
+    icon: MY_PLACE_CATEGORY_ICONS[category],
   }));
 
   function selectFromMap(place: Place) {

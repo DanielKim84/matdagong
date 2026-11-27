@@ -45,7 +45,7 @@
 .auth-start-brand__tagline {
   margin: 8px 0 0;
   color: var(--neutral-700);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -95,7 +95,7 @@
 .auth-start-message {
   margin: 10px 0 0;
   color: var(--neutral-700);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.65;
 }
@@ -154,7 +154,7 @@
 }
 .auth-start-error h2 {
   margin: 0 0 6px;
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 800;
 }
 .auth-start-retry {
@@ -165,7 +165,7 @@
   background: var(--color-primary);
   color: var(--on-strong);
   font: inherit;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
 }
 

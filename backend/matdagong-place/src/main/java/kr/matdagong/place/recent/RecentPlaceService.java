@@ -49,8 +49,8 @@ public class RecentPlaceService {
     /** 있는 장소인지 확인한 뒤 최근 본 목록에 기록하고, 오래되거나 넘친 항목을 지웁니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public void remember(UUID accountId, String placeIdValue) {
-        UUID placeId = PlaceIdentifiers.uuidOrNull(placeIdValue);
-        if (placeId == null || !exists(placeId)) {
+        UUID placeId = PlaceIdentifiers.existingOrNull(jdbc, placeIdValue);
+        if (placeId == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "최근 본 맛집을 찾을 수 없습니다.");
         }
         jdbc.update(
@@ -77,10 +77,5 @@ public class RecentPlaceService {
                 RETENTION_DAYS,
                 accountId,
                 MAX_RECENT_PLACES);
-    }
-
-    private boolean exists(UUID placeId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM restaurant_places WHERE place_id = ?)", Boolean.class, placeId));
     }
 }

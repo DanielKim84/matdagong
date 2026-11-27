@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { useAppData } from "../../app/AppData";
+import { go } from "../../app/navigation";
+import { useNotificationDialog } from "../../components/NotificationDialog";
+import Sheet from "../../components/Sheet";
+import TasterAvatar from "../../components/TasterAvatar";
+import type { ActiveSubscription } from "../../models/community";
+import type { Taster } from "../../models/place";
+import { formatMonthDay } from "../../utils/format";
+import {
+  askEndSubscription,
+  confirmResumeSubscription,
+  confirmUpgradeToPaid,
+  daysLeft,
+  isEndReserved,
+  planLabel,
+} from "./tasterData";
+
+/**
+ * 구독 한 건의 관리 시트. 내가 구독한 맛객 줄(SubscribedList)과 맛객 프로필의 "구독 중"(ProfileActionBar)이 같이 씁니다.
+ * - 무료: "유료 구독으로 바꾸기"(무료 자리가 비어 다른 맛객을 무료로 구독할 수 있음) · 구독 해지(바로 끝남)
+ * - 유료: 남은 기간과 다음 자동 연장일(해지 예약이면 이용 종료일) · 구독 해지(해지 예약) 또는 해지 예약 취소
+ * 유료 구독은 같은 개월 수로 자동 연장되므로 미리 기간을 늘리는 버튼은 두지 않습니다. 프로필에서 열면 "프로필 보기"는 뺍니다.
+ */
+export default function SubscriptionManageSheet({
+  subscription,
+  taster,
+  onClose,
+  hasProfileLink = true,
+}: {
+  subscription: ActiveSubscription;
+  taster: Taster;
+  onClose: () => void;
+  hasProfileLink?: boolean;
+}) {
+  const app = useAppData();
+  const { confirm } = useNotificationDialog();
+  const [isBusy, setIsBusy] = useState(false);
+  const remainingDays = daysLeft(subscription.endAt);
+  const isPaid = subscription.subscriptionType === "PAID";
+  const isReserved = isEndReserved(subscription);
+
+  async function end() {
+    const choice = await askEndSubscription(confirm, taster.tasterName, subscription, app.currentFreeSubscription);
+    if (choice) await whileBusy(() => app.actions.endSubscription(subscription, choice.freeAfterEnd));
+  }
+
+  async function resume() {
+    if (await confirmResumeSubscription(confirm, taster.tasterName)) {
+      await whileBusy(() => app.actions.resumeSubscription(subscription));
+    }
+  }
+
+  async function upgrade() {
+    if (await confirmUpgradeToPaid(confirm, taster.tasterName)) {
+      await whileBusy(() => app.actions.upgradeToPaid(subscription));
+    }
+  }
+
+  async function whileBusy(action: () => Promise<void>) {
+    setIsBusy(true);
+    try {
+      await action();
+      onClose();
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="구독 관리" onClose={onClose} className="r-tasters-manage-sheet">
+      <div className="r-tasters-manage-sheet__head">
+        <TasterAvatar taster={taster} className="r-tasters-avatar r-tasters-avatar--md" />
+        <span>
+          <b>{taster.tasterName}</b>
+          <small>{planLabel(subscription)}</small>
+        </span>
+      </div>
+      {isPaid && (
+        <div className="r-tasters-manage-sheet__term">
+          <span>남은 기간</span>
+          <b>{remainingDays !== null ? `${remainingDays}일` : "확인할 수 없음"}</b>
+          <small>
+            {formatMonthDay(subscription.startAt)} 시작
+            {subscription.endAt &&
+              (isReserved
+                ? ` · ${formatMonthDay(subscription.endAt)} 이용 종료(해지 예약)${subscription.freeAfterEnd ? " · 그 뒤 무료 구독" : ""}`
+                : ` · ${formatMonthDay(subscription.endAt)} 자동 연장`)}
+          </small>
+          {subscription.priceAmount === 0 && <small>정식 결제 전이라 지금은 무료로 이용해요.</small>}
+        </div>
+      )}
+      <div className="r-tasters-manage-sheet__actions">
+        {!isPaid && (
+          <button
+            type="button"
+            className="r-button r-button--primary r-button--block"
+            disabled={isBusy}
+            onClick={() => void upgrade()}
+          >
+            유료 구독으로 바꾸기
+          </button>
+        )}
+        {hasProfileLink && (
+          <button
+            type="button"
+            className="r-button r-button--secondary r-button--block"
+            onClick={() => go("profile", taster.tasterId)}
+          >
+            프로필 보기
+          </button>
+        )}
+        {isReserved ? (
+          <button
+            type="button"
+            className="r-button r-button--primary r-button--block"
+            disabled={isBusy}
+            onClick={() => void resume()}
+          >
+            {isBusy ? "처리하는 중…" : "해지 예약 취소"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="r-button r-button--soft r-button--block"
+            disabled={isBusy}
+            onClick={() => void end()}
+          >
+            {isBusy ? "처리하는 중…" : "구독 해지"}
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}

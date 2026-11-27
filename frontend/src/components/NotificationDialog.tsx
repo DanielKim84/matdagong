@@ -8,10 +8,12 @@ type NoticeTone = "danger" | "info" | "success" | "warning";
 type DialogOptions = {
   title: string;
   message: string;
-  /** 한 줄 값(예: 원래 종료 예정일)을 보여 주는 상자입니다. */
+  /** 한 줄 값(예: 유료 구독 해지 예약의 이용 종료일)을 보여 주는 상자입니다. */
   detail?: { label: string; value: string };
   tone?: NoticeTone;
   confirmLabel?: string;
+  /** 확인창의 왼쪽 버튼 글(기본 "취소"). 두 선택지 중 하나를 고르는 확인창(예: "이어 가지 않기")에서 바꿉니다. */
+  cancelLabel?: string;
 };
 type DialogMode = "confirm" | "alert";
 type DialogRequest = DialogOptions & { mode: DialogMode };
@@ -143,7 +145,7 @@ export function NotificationDialogProvider({ children }: { children: ReactNode }
               <div className={`r-dialog__actions${request.mode === "alert" ? " is-alert" : ""}`}>
                 {request.mode === "confirm" && (
                   <button ref={cancelButton} type="button" className="r-dialog__cancel" onClick={() => finish(false)}>
-                    취소
+                    {request.cancelLabel ?? "취소"}
                   </button>
                 )}
                 <button type="button" ref={acceptButton} className="r-dialog__accept" onClick={() => finish(true)}>

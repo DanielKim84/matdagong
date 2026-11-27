@@ -323,10 +323,6 @@
   display: flex;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-.r-record-cover__track::-webkit-scrollbar {
-  display: none;
 }
 .r-record-cover__slide {
   position: relative;
@@ -530,12 +526,13 @@
   color: var(--color-muted);
   font-style: normal;
 }
+/* 보드 11-02: 사진 넣기 칸. 사진을 넣은 뒤(삭제 버튼)에도 같은 크기라 줄이 흔들리지 않습니다. */
 .r-record-dish__photo-add,
 .r-record-dish__photo-remove {
   position: relative;
   display: grid;
-  width: 52px;
-  height: 52px;
+  width: 72px;
+  height: 54px;
   place-items: center;
   overflow: hidden;
   border: 1px dashed var(--neutral-300);
@@ -714,6 +711,10 @@
   color: var(--neutral-700);
   font-size: 13px;
 }
+/* 보드 12-03: 기록 수정 화면의 가게 이름은 조금 더 크게 */
+.r-record-step--edit .r-record-check__place b {
+  font-size: 20px;
+}
 .r-record-check__head {
   display: flex;
   align-items: center;
@@ -803,7 +804,7 @@
 }
 .r-record-edit-menu > img,
 .r-record-edit-menu .r-record-check__empty {
-  width: 72px;
+  width: 86px;
   height: 52px;
   border-radius: var(--radius-sm);
   object-fit: cover;
@@ -927,7 +928,7 @@
 }
 .r-record-done__top h1 {
   margin: 6px 0 0;
-  font-size: 28px;
+  font-size: 31px;
 }
 .r-record-done__status {
   display: flex;
@@ -938,21 +939,21 @@
 .r-record-done__status p {
   margin: 0;
   color: var(--neutral-700);
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.5;
   text-wrap: balance;
   word-break: keep-all;
 }
 .r-record-done__badge {
   display: inline-flex;
-  min-height: 32px;
+  min-height: 34px;
   align-items: center;
   gap: 5px;
   border-radius: var(--radius-pill);
   background: var(--brand-50);
   padding: 0 14px;
-  color: var(--brand-700);
-  font-size: 13px;
+  color: var(--color-primary);
+  font-size: 15px;
   font-weight: 800;
 }
 /* 흰 글자 대비(4.5:1)를 맞춘 주요 코랄(--color-primary)로 채웁니다. 관계 배지(.r-tag--mine)와 같은 색입니다. */
@@ -961,8 +962,8 @@
   color: var(--on-strong);
 }
 .r-record-done__badge .icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 /* 방금 남긴 기록 카드(보드 12-02): 위 줄은 사진 · 이름 · "분류 · 동네" · >, 아래 옅은 선 다음 "공개 범위" 줄 */
 .r-record-done__card {
@@ -1008,7 +1009,7 @@
 }
 .r-record-done__card small {
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: 15px;
 }
 .r-record-done__card > button > .icon {
   width: 20px;
@@ -1059,8 +1060,8 @@
   font-weight: 700;
 }
 .r-record-done__links .icon {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 .r-record-done__links .icon:last-child {
   margin-left: auto;

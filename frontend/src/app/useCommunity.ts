@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   cancelSubscription,
+  createSubscription,
   createTagRequest,
   getIncomingSubscriptions,
   getMyReportedTasters,
@@ -9,25 +10,28 @@ import {
   getTasteTags,
   getTasters,
   reportTaster,
+  updateSubscriptionRenewal,
 } from "../services/community";
 import { ApiError } from "../services/http";
 import { ensureMyProfile, saveMyProfile } from "../services/profile";
-import type {
-  ActiveSubscription,
-  IncomingSubscription,
-  MyProfile,
-  ProfileChanges,
-  TagRequestInput,
-  TasteTag,
-  TasterReportReason,
+import {
+  PRELAUNCH_PAID_TERM_MONTHS,
+  type ActiveSubscription,
+  type IncomingSubscription,
+  type MyProfile,
+  type ProfileChanges,
+  type TagRequestInput,
+  type TasteTag,
+  type TasterReportReason,
 } from "../models/community";
 import type { Taster } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
+import { formatMonthDay } from "../utils/format";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
 
 /**
  * 커뮤니티 상태(내 프로필, 맛객, 취향 태그, 구독, 내가 신고한 맛객)와 그 동작입니다.
- * 처음 그릴 때 한 번 불러오고, 프로필 저장·구독 취소 뒤 다시 맞춥니다.
+ * 처음 그릴 때 한 번 불러오고, 프로필 저장·구독 해지(예약) 뒤 다시 맞춥니다.
  */
 export function useCommunity(accessToken: string, displayName: string, notify: (notice: AppNotice) => void) {
   const [communityTasters, setCommunityTasters] = useState<Taster[]>([]);
@@ -85,20 +89,66 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
   const requestTag = useCallback((input: TagRequestInput) => createTagRequest(accessToken, input), [accessToken]);
   const loadTagRequests = useCallback(() => getMyTagRequests(accessToken), [accessToken]);
 
-  /** 맛객 프로필과 구독 목록의 구독 취소가 같은 안내와 새로고침을 쓰도록 한곳에서 처리합니다. */
-  async function cancelSubscriptionById(subscriptionId: string) {
+  /**
+   * 맛객 프로필과 구독 관리 시트의 해지가 같은 안내와 새로고침을 쓰도록 한곳에서 처리합니다(묻는 창은 tasterData의
+   * askEndSubscription). 무료 구독은 바로 끝내고, 유료 구독은 해지 예약(종료일까지 이용, freeAfterEnd면 끝나고 무료로 이어 감)합니다.
+   */
+  async function endSubscription(subscription: ActiveSubscription, freeAfterEnd: boolean) {
+    const isPaid = subscription.subscriptionType === "PAID" && !!subscription.endAt;
     try {
-      await cancelSubscription(accessToken, subscriptionId);
+      if (isPaid) await updateSubscriptionRenewal(accessToken, subscription.subscriptionId, false, freeAfterEnd);
+      else await cancelSubscription(accessToken, subscription.subscriptionId);
       setSubscriptions(await getSubscriptions(accessToken));
-      notify({ kind: "success", title: "구독을 취소했어요", message: "언제든 다시 구독할 수 있어요." });
+      notify(
+        isPaid
+          ? {
+              kind: "success",
+              title: "해지를 예약했어요",
+              message: `${formatMonthDay(subscription.endAt)}까지 이용할 수 있어요.${freeAfterEnd ? " 그 뒤에는 무료 구독으로 이어 가요." : ""}`,
+            }
+          : { kind: "success", title: "구독을 해지했어요", message: "언제든 다시 구독할 수 있어요." },
+      );
     } catch (cause) {
-      notify({ kind: "error", title: "구독을 취소하지 못했어요", message: errorMessage(cause, RETRY_LATER_MESSAGE) });
+      notify({ kind: "error", title: "구독을 해지하지 못했어요", message: errorMessage(cause, RETRY_LATER_MESSAGE) });
     }
   }
 
-  async function cancelTasterSubscription(tasterId: string) {
-    const subscription = subscriptions.find((item) => item.targetAccountId === tasterId);
-    if (subscription) await cancelSubscriptionById(subscription.subscriptionId);
+  /** 무료로 구독 중인 맛객을 유료로 바꿉니다(서버가 같은 구독을 유료로 바꿈, 무료 자리가 빔). 정식 결제 전이라 0원입니다. */
+  async function upgradeToPaid(subscription: ActiveSubscription) {
+    try {
+      await createSubscription(accessToken, subscription.targetAccountId, "PAID", PRELAUNCH_PAID_TERM_MONTHS);
+      setSubscriptions(await getSubscriptions(accessToken));
+      notify({
+        kind: "success",
+        title: "유료 구독으로 바꿨어요",
+        message: "정식 결제 전까지는 무료예요. 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수 있어요.",
+      });
+    } catch (cause) {
+      notify({
+        kind: "error",
+        title: "유료 구독으로 바꾸지 못했어요",
+        message: errorMessage(cause, RETRY_LATER_MESSAGE),
+      });
+    }
+  }
+
+  /** 유료 구독의 해지 예약을 취소해 자동 연장을 다시 켭니다(끝나고 무료로 이어 가기도 함께 풀림). */
+  async function resumeSubscription(subscription: ActiveSubscription) {
+    try {
+      await updateSubscriptionRenewal(accessToken, subscription.subscriptionId, true, false);
+      setSubscriptions(await getSubscriptions(accessToken));
+      notify({
+        kind: "success",
+        title: "해지 예약을 취소했어요",
+        message: `${formatMonthDay(subscription.endAt)}부터 같은 기간으로 자동 연장돼요.`,
+      });
+    } catch (cause) {
+      notify({
+        kind: "error",
+        title: "해지 예약을 취소하지 못했어요",
+        message: errorMessage(cause, RETRY_LATER_MESSAGE),
+      });
+    }
   }
 
   /**
@@ -135,8 +185,9 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
     reloadTasters,
     requestTag,
     loadTagRequests,
-    cancelSubscriptionById,
-    cancelTasterSubscription,
+    endSubscription,
+    resumeSubscription,
+    upgradeToPaid,
     reportTaster: reportTasterById,
     saveProfile,
   };

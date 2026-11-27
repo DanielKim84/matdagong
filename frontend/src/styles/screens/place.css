@@ -34,11 +34,7 @@
   height: clamp(240px, 70vw, 320px);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scrollbar-width: none;
   background: var(--neutral-100);
-}
-.r-place-hero__track::-webkit-scrollbar {
-  display: none;
 }
 .r-place-hero__slide {
   flex: 0 0 100%;
@@ -159,7 +155,7 @@
 }
 .r-place-pill.is-wish {
   background: var(--brand-50);
-  color: var(--brand-700);
+  color: var(--color-primary);
 }
 /* 별로였던 곳: 내 맛집이 아니므로 코랄 대신 차분한 회색으로 둡니다. */
 .r-place-pill.is-disliked {
@@ -220,8 +216,8 @@
   text-align: left;
 }
 .r-place-lead__who > .avatar {
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   flex: none;
 }
 .r-place-lead__name {
@@ -361,10 +357,10 @@
 .r-place-styles > li {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: 10px 14px;
 }
 .r-place-styles__head {
   display: flex;
@@ -378,7 +374,7 @@
 .r-place-styles__head em {
   margin-left: auto;
   color: var(--color-primary);
-  font-size: 14px;
+  font-size: 16px;
   font-style: normal;
   font-weight: 700;
 }
@@ -387,6 +383,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* 보드 09-01·09-02: 맛집 상세 태그 칩은 공용 칩보다 크게 */
+.r-place-styles__tags .r-hashtag,
+.r-place-conditions .r-hashtag {
+  font-size: 16px;
+}
+.r-place-conditions .r-hashtag {
+  min-height: 38px;
 }
 
 /* 대표 메뉴(보드 09-03): 메뉴마다 옅은 테두리 상자에 사진 · 이름 · 가격 · > */
@@ -421,8 +425,8 @@
 }
 .r-place-record__menus .r-place-record__menu-photo {
   display: grid;
-  width: 104px;
-  height: 76px;
+  width: 116px;
+  height: 80px;
   flex: none;
   place-items: center;
   background: var(--neutral-100);
@@ -452,7 +456,7 @@
 }
 .r-place-record__menu-text b {
   color: var(--neutral-700);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 500;
 }
 /* ── 맛집 사진(보드 09-03): 모든 맛객의 대표 사진을 둥근 큰 칸에서 넘깁니다(큰 사진 PlaceHero와 같은 부품). ── */
@@ -735,7 +739,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: 15px;
 }
 .r-place-hours li {
   display: inline-flex;
@@ -743,6 +747,6 @@
   gap: 6px;
 }
 .r-place-hours li .icon {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }

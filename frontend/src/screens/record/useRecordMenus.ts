@@ -64,7 +64,7 @@ export function useRecordMenus({
       hasContent &&
       !(await confirm({
         title: "메뉴를 삭제할까요?",
-        message: `‘${item.name.trim() || `메뉴 ${index + 1}`}’ 항목을 목록에서 삭제합니다.`,
+        message: `‘${item.name.trim() || `메뉴 ${index + 1}`}’ 항목을 목록에서 삭제해요.`,
         confirmLabel: "삭제할게요",
         tone: "danger",
       }))

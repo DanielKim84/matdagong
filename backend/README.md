@@ -2,12 +2,12 @@
 
 맛다공 API는 `matdagong-api` 하나로 실행합니다(포트 4845). 장소·커뮤니티는 그 안에서 도는 기능 모듈입니다.
 
-| Gradle 모듈 | 하는 일 | 실행 jar |
-| --- | --- | --- |
-| `matdagong-api` | 서버 시작점(`kr.matdagong.MatdagongApplication`), 보안(`SecurityConfig`), 오류 응답(`ApiExceptionHandler`), 로그인 중인 토큰 확인(`ActiveLoginFilter`), 탈퇴(`WithdrawalController`), 설정(`application.yml`) | 예 |
-| `matdagong-place` | 장소 모듈 — 맛집·기록·하트·다녀온 곳·별로였던 곳·빠른 저장·최근 본 곳·제보, 장소 DB | 아니요 |
-| `matdagong-community` | 커뮤니티 모듈 — 프로필·취향·맛객 목록·구독·알림·태그 제안·맛객 신고, 커뮤니티 DB | 아니요 |
-| `matdagong-common` | 공통 코드 — 로그인 계정 읽기(`AuthenticatedAccount`)·공통 오류(`ApiErrors`)·RestClient 생성·이미지 형식 검사·JDBC 도우미·글자 다듬기·취향 태그 분류, 두 모듈이 서로 묻는 인터페이스(`module` 패키지). 토큰 검증·ProblemDetail 오류 응답은 `matdagong-api`(`SecurityConfig`·`ApiExceptionHandler`)에 있습니다 | 아니요 |
+| Gradle 모듈           | 하는 일                                                                                                                                                                                                                                                                                                      | 실행 jar |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `matdagong-api`       | 서버 시작점(`kr.matdagong.MatdagongApplication`), 보안(`SecurityConfig`), 오류 응답(`ApiExceptionHandler`), 로그인 중인 토큰 확인(`ActiveLoginFilter`), 탈퇴(`WithdrawalController`), 설정(`application.yml`)                                                                                                | 예       |
+| `matdagong-place`     | 장소 모듈 — 맛집·기록·하트·다녀온 곳·별로였던 곳·빠른 저장·최근 본 곳·제보, 장소 DB                                                                                                                                                                                                                          | 아니요   |
+| `matdagong-community` | 커뮤니티 모듈 — 프로필·취향·맛객 목록·구독·알림·태그 제안·맛객 신고, 커뮤니티 DB                                                                                                                                                                                                                             | 아니요   |
+| `matdagong-common`    | 공통 코드 — 로그인 계정 읽기(`AuthenticatedAccount`)·공통 오류(`ApiErrors`)·RestClient 생성·이미지 형식 검사·JDBC 도우미·글자 다듬기·취향 태그 분류, 두 모듈이 서로 묻는 인터페이스(`module` 패키지). 토큰 검증·ProblemDetail 오류 응답은 `matdagong-api`(`SecurityConfig`·`ApiExceptionHandler`)에 있습니다 | 아니요   |
 
 - **모듈 경계**: 장소·커뮤니티 모듈은 서로의 코드를 직접 부르지 않습니다(Gradle 의존도 없음). 장소 모듈이 맛객 정보를 물을 때는 `TasterDirectory`(커뮤니티가 구현), 커뮤니티 모듈이 기록 정보를 물을 때는 `PlaceDirectory`(장소가 구현)를 씁니다. 두 모듈에 걸친 것(탈퇴처럼 둘 다 지워야 하는 것)만 `matdagong-api`에 둡니다.
 - **로그인 확인**: `ActiveLoginFilter`가 `/api/v1/**` 요청마다 그 토큰이 아직 로그인 중인지 공통 인증 서버에 물어(토큰별 30초 기억), 다른 기기 로그인·로그아웃·탈퇴로 끝난 토큰을 401로 막습니다. 토큰 서명은 `SecurityConfig`가 확인합니다.
@@ -42,7 +42,7 @@
   - 기록 사진은 data URL로 받아 DB에 저장하고, 응답에는 사진 주소만 담습니다. 비공개 기록 사진 주소에는 `PLACE_MEDIA_SIGNING_KEY`로 만든 만료 서명이 붙습니다.
 - **커뮤니티 모듈**: 프로필·이미지·취향·맛객 목록·구독·알림·태그 제안·맛객 신고, 탈퇴 때 커뮤니티 데이터 삭제, 장소 모듈에 주는 작성자 프로필·가려진 맛객(`TasterDirectoryAdapter`).
 
-**구독**: 무료 구독은 사용자당 한 명까지 유지하며 새 무료 구독을 신청하면 기존 무료 구독을 끝냅니다. 유료 구독은 1·3·6·12개월이고, 지금 요금은 개발 테스트용이라 결제 요청을 바로 성공 처리하고 회차 금액은 0원으로 기록합니다(화면은 유료 구독을 "준비 중"으로 막아 둠). 결제 대기(`PENDING`)·실패(`FAILED`) 회차 상태는 결제 연동을 위해 스키마에 남겨 두었습니다.
+**구독**: 무료 구독은 사용자당 한 명까지 유지하며 새 무료 구독을 신청하면 기존 무료 구독을 끝냅니다. 유료 구독은 1·3·6·12개월이고, 정식 결제 전이라 신청을 바로 성공 처리하고 회차 금액은 0원으로 기록합니다(화면은 1개월로 받음). 무료로 구독 중인 맛객을 유료로 신청하면 같은 구독을 유료로 바꿉니다. 유료 구독은 결제한 구독료를 환불하지 않으므로 바로 끝내지 않고 해지 예약(`PUT /api/v1/subscriptions/{id}/renewal`, `auto_renew` 끔)으로 종료일까지 쓰게 하고, 해지 예약 때 "끝나면 무료 구독으로 이어 가기"(`free_after_end`)를 고를 수 있습니다. `DELETE /api/v1/subscriptions/{id}`는 무료 구독만 바로 끝냅니다. 자동 연장이 켜진 유료 구독은 만료 때 같은 개월 수의 0원 회차를 이어 엽니다(결제를 붙이면 실제 결제로 바꿈). 결제 대기(`PENDING`)·실패(`FAILED`) 회차 상태는 결제 연동을 위해 스키마에 남겨 두었습니다.
 
 **태그 추가 요청**: `taste_tag_requests`에 저장합니다.
 
@@ -73,7 +73,7 @@ kr.matdagong.community/            # (matdagong-community)
 ├─ profile/         # 내 프로필·프로필 사진·배경 갤러리, 탈퇴 때 커뮤니티 데이터 지우기(WithdrawalService)
 ├─ tastetag/        # 취향 태그 목록, 태그 추가 제안
 ├─ taster/          # 맛객 목록과 취향 일치율(TasteMatch), 경험 신뢰(TasteTrust)
-├─ subscription/    # 구독 API·요금·회차 처리
+├─ subscription/    # 구독 API·이용 기간·회차·해지 예약 처리
 ├─ notification/    # 알림함·알림 설정 API, 맛집 등록 알림(장소 모듈에서 본인 기록 확인)
 └─ report/          # 맛객 신고, 신고 누적 처리, 가린 맛객 목록
 
@@ -92,7 +92,7 @@ kr.matdagong.place/                # (matdagong-place)
 ├─ report/          # 가게 정보 제보
 ├─ account/         # 탈퇴 때 내 장소 데이터 지우기(AccountDataService)
 ├─ media/           # 기록·메뉴 사진 응답, 사진 해석, 비공개 사진 주소 서명
-├─ kakao/           # 카카오 Local API 가게 정보 확인
+├─ kakao/           # 카카오 Local API 가게 정보 확인, 가게를 담아 오는 요청의 공통 칸(SubmittedPlaceRequest)
 ├─ profile/         # 작성자 프로필 확인(AuthorProfiles), 가린 맛객 ID(HiddenTasters) — 둘 다 TasterDirectory로 읽음
 └─ security/        # 장소 API 요청 본문 크기 제한(RequestSizeLimitFilter)
 ```

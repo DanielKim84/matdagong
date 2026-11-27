@@ -99,7 +99,10 @@ export function MyPositionMarker({ name, variant }: { name: string; variant: num
   );
 }
 
-/** 지도 마커 안내에서 실제 지도(MapCanvas)와 같은 모양의 맛객 핀을 보여줍니다. */
+/**
+ * 지도 마커 안내에서 실제 지도(MapCanvas)와 같은 모양의 맛객 핀을 보여줍니다. 표식 규칙은 지도 마커를 만드는
+ * components/mapMarkers.ts의 createPlaceMarker와 같습니다(고칠 때 함께 고침).
+ */
 export function TasterMapMarker({
   name,
   kind,
@@ -108,7 +111,7 @@ export function TasterMapMarker({
 }: {
   name: string;
   kind: "subscribed" | "other" | "own";
-  /** 나만 보는 내 기록(kind="own")이면 체크 대신 자물쇠 표식을 붙입니다. */
+  /** 나만 보는 내 기록(kind="own")이면 가본 곳 색 핀에 자물쇠 표식을 붙입니다. */
   isPrivate?: boolean;
   /**
    * 믿고 가는 맛객 표식(지도 마커와 같은 모양). 구독 중이면 하트 자리에 같은 색 별을 넣고,
@@ -117,9 +120,11 @@ export function TasterMapMarker({
   isTrusted?: boolean;
 }) {
   const variant = kind === "subscribed" ? 4 : 1;
+  const isPrivateOwn = kind === "own" && isPrivate;
+  const badgeSvg = isPrivateOwn ? LOCK_BADGE_SVG : kind === "subscribed" && isTrusted ? TRUST_BADGE_SVG : null;
   return (
     <span
-      className={`taster-map-marker-preview taster-map-marker--${kind}${kind === "own" && isPrivate ? " is-private" : ""}`}
+      className={`taster-map-marker-preview taster-map-marker--${kind}${isPrivateOwn ? " is-private" : ""}`}
       aria-label={name}
     >
       <svg className="taster-map-marker-shell" viewBox="0 0 43 53" aria-hidden="true">
@@ -128,15 +133,11 @@ export function TasterMapMarker({
       <span className="taster-map-marker-face">
         <Avatar name={name} variant={variant} />
       </span>
-      {(kind === "own" && isPrivate) || (kind === "subscribed" && isTrusted) ? (
-        <i
-          className={`taster-map-marker-badge taster-map-marker-badge--${kind}${isPrivate ? " is-private" : ""}`}
-          aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: isPrivate ? LOCK_BADGE_SVG : TRUST_BADGE_SVG }}
-        />
+      {badgeSvg ? (
+        <i className="taster-map-marker-badge" aria-hidden="true" dangerouslySetInnerHTML={{ __html: badgeSvg }} />
       ) : (
         kind === "subscribed" && (
-          <i className={`taster-map-marker-badge taster-map-marker-badge--${kind}`} aria-hidden="true">
+          <i className="taster-map-marker-badge" aria-hidden="true">
             ♥
           </i>
         )

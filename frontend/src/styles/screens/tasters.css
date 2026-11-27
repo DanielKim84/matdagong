@@ -40,8 +40,8 @@
   height: 48px;
 }
 .r-tasters-avatar--lg.avatar {
-  width: 58px;
-  height: 58px;
+  width: 72px;
+  height: 72px;
 }
 
 /* 큰 추천 카드(RecommendCard, 보드 08-01): 배경 사진 위 어두운 아래쪽에 "추천 맛객" · 이름 · 점수·지역 · 소개 */
@@ -83,9 +83,9 @@
   margin-bottom: 6px;
   border-radius: var(--radius-pill);
   background: var(--brand-50);
-  padding: 4px 10px;
+  padding: 6px 12px;
   color: var(--color-primary);
-  font-size: 12px;
+  font-size: 14px;
   font-style: normal;
   font-weight: 700;
 }
@@ -93,14 +93,14 @@
   font-size: 26px;
 }
 .r-tasters-feature__copy small {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.92;
 }
 .r-tasters-feature__copy > span {
   display: -webkit-box;
   overflow: hidden;
   margin-top: 4px;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -218,7 +218,7 @@
 }
 .r-tasters-row__copy > small {
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: 15px;
 }
 .r-tasters-row__intro {
   display: -webkit-box;
@@ -230,31 +230,6 @@
   -webkit-line-clamp: 2;
 }
 /* ── 구독 관리(보드 16-01·16-02) ── */
-/* 내가 구독한 맛객 화면 위쪽 "나를 구독한 사람 N명 >" 줄 */
-.r-tasters-incoming-link {
-  display: flex;
-  width: 100%;
-  min-height: 48px;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  padding: 0 14px;
-  color: var(--color-ink);
-  font-family: var(--font-body);
-}
-.r-tasters-incoming-link span {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 700;
-  text-align: left;
-}
-.r-tasters-incoming-link .icon {
-  width: 18px;
-  height: 18px;
-  color: var(--neutral-700);
-}
 /* 유료(연한 코랄)·무료(회색) 구독자 수 상자 */
 .r-tasters-incoming-summary {
   display: grid;
@@ -270,8 +245,8 @@
   background: var(--neutral-100);
   padding: 16px 10px;
 }
-.r-tasters-incoming-summary__paid {
-  background: var(--brand-100) !important;
+.r-tasters-incoming-summary > .r-tasters-incoming-summary__paid {
+  background: var(--brand-100);
 }
 .r-tasters-incoming-summary small {
   color: var(--neutral-700);
@@ -292,11 +267,29 @@
   font-size: 17px;
   font-weight: 800;
 }
-/* 구독 줄: 큰 얼굴 · 이름 · 알약(유료 코랄 · 무료 회색 · 활성 초록) · 만료일 · > */
+/*
+ * 구독 줄: 큰 얼굴 · 이름 · 알약(유료 코랄 · 무료 회색 · 활성 초록) · 유료면 "다음 결제"·"만료" 날짜 · >.
+ * 내가 구독한 맛객·나를 구독한 사람 줄(보드 16-01·16-02)이 같이 쓰고, 큰 얼굴(84px, 두 목록 같은 크기)과 넉넉한 줄 높이로 맛객 정보가 잘 보이게 합니다.
+ */
 .r-tasters-sub-row {
   width: 100%;
+  min-height: 104px;
+  gap: 16px;
   border-bottom: 1px solid var(--color-line);
-  padding: 12px 0;
+  padding: 14px 0;
+}
+.r-tasters-sub-row .r-tasters-avatar.avatar {
+  width: 84px;
+  height: 84px;
+}
+.r-tasters-sub-row .r-row__copy {
+  gap: 6px;
+}
+.r-tasters-sub-row .r-row__copy > b {
+  font-size: 18px;
+}
+.r-tasters-sub-row .r-row__copy > small {
+  font-size: 13px;
 }
 .r-tasters-sub-row:last-child {
   border-bottom: 0;
@@ -314,8 +307,8 @@
 }
 .r-tasters-sub-row__pills em {
   border-radius: var(--radius-pill);
-  padding: 3px 10px;
-  font-size: 12px;
+  padding: 4px 11px;
+  font-size: 13px;
   font-style: normal;
   font-weight: 700;
 }
@@ -561,10 +554,6 @@
   margin: 0 -20px;
   padding: 0 20px 4px;
   list-style: none;
-  scrollbar-width: none;
-}
-.r-tasters-picks::-webkit-scrollbar {
-  display: none;
 }
 .r-tasters-picks > li {
   width: 120px;
@@ -584,7 +573,7 @@
 }
 .r-tasters-picks__photo {
   width: 120px;
-  height: 104px;
+  height: 132px;
   border-radius: var(--radius-sm);
 }
 .r-tasters-picks span {
@@ -608,9 +597,9 @@
 .r-tasters-style > div {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   border-bottom: 1px solid var(--color-line);
-  padding: 14px 4px;
+  padding: 10px 4px;
 }
 .r-tasters-style > div:last-child {
   border-bottom: 0;
@@ -620,7 +609,7 @@
   align-items: center;
   gap: 10px;
   color: var(--color-ink);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
 }
 .r-tasters-style dd {
@@ -630,87 +619,74 @@
   margin: 0;
   padding-left: 40px;
 }
+/* 보드 08-04: 취향 태그 칩은 공용 칩보다 크게 */
+.r-tasters-style .r-hashtag {
+  min-height: 38px;
+  font-size: 16px;
+}
 
 /* ── 구독 선택(보드 16-03, SubscriptionOfferSheet 전체 화면) ──
-   맛객 배경 사진 위 흰 큰 글, 무료 · 유료(준비 중) 설명 줄, 아래 "무료로 구독하기"와 막아 둔 "유료 구독 (준비 중)" */
-.r-tasters-offer .r-subscreen__body {
-  padding-top: 0;
-}
+   보드에서 잘라 낸 둥근 사진(글이 사진 안에 있음), 큰 아이콘·글의 무료 · 유료 설명 줄,
+   아래 "무료로 구독하기"와 "유료로 구독하기 · 지금은 무료". 보드처럼 화면을 넉넉히 채웁니다. */
 .r-tasters-offer__cover {
-  position: relative;
-  height: 200px;
   overflow: hidden;
-  /* 보드 16-03처럼 둥근 카드 안 사진 */
+  /* 보드 16-03처럼 둥근 카드 안 사진(잘라 낸 사진 374×192 비율) */
+  aspect-ratio: 374 / 192;
   border-radius: var(--radius-card);
 }
-.r-tasters-offer__cover > img,
-.r-tasters-offer__cover > svg {
+.r-tasters-offer__cover > img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.r-tasters-offer__cover::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--shadow-color) 55%, transparent), transparent 75%);
-  content: "";
-}
-.r-tasters-offer__cover p {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  left: 20px;
-  margin: 0;
-  color: var(--on-strong);
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.4;
-  transform: translateY(-50%);
-}
 .r-tasters-offer__plans {
   display: flex;
   flex-direction: column;
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 .r-tasters-offer__plans li {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 18px;
   border-bottom: 1px solid var(--color-line);
-  padding: 18px 0;
+  padding: 20px 0;
 }
 .r-tasters-offer__plans li:last-child {
   border-bottom: 0;
 }
 .r-tasters-offer__icon {
   display: grid;
-  width: 52px;
-  height: 52px;
+  width: 64px;
+  height: 64px;
   flex: none;
   place-items: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--brand-50);
   color: var(--color-primary);
 }
 .r-tasters-offer__icon .icon {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
 }
 .r-tasters-offer__plans li > span:last-child {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  padding-top: 4px;
+  /* "구독할"이 "구 / 독할"로 끊기지 않게 낱말 단위로 줄을 바꿉니다. */
+  word-break: keep-all;
 }
 .r-tasters-offer__plans b {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 800;
 }
 .r-tasters-offer__plans small {
   color: var(--neutral-700);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.5;
 }
 .r-tasters-offer__buttons {
   display: flex;
@@ -718,11 +694,10 @@
   flex-direction: column;
   gap: 8px;
 }
-.r-tasters-offer__paid:disabled {
-  border: 0;
-  background: var(--neutral-100);
-  color: var(--neutral-500);
-  opacity: 1;
+/* 보드 16-03: 아래 두 버튼은 공용 버튼보다 크게 */
+.r-tasters-offer__buttons .r-button {
+  min-height: 54px;
+  font-size: 18px;
 }
 
 /* 맛객 프로필 맨 아래 신고하기(하단 고정 버튼 줄에 가리지 않게 본문 끝에 둡니다) */

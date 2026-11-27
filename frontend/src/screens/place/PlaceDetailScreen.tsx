@@ -38,7 +38,7 @@ export default function PlaceDetailScreen() {
       <main className="r-screen r-place-missing">
         <TopBar title="맛집 상세" fallback="home" />
         {app.isLoading ? (
-          <Skeleton shape="line" count={3} label="맛집을 불러오고 있어요." className="r-place-skeleton" />
+          <Skeleton shape="line" count={3} label="맛집을 불러오고 있어요…" className="r-place-skeleton" />
         ) : hasFailed ? (
           <EmptyState
             tone="error"
@@ -221,7 +221,7 @@ function PlaceDetail({ place }: { place: Place }) {
               disabled={isBusy}
             >
               <Icon name="pencil" />
-              {isBusy ? "확인하고 있어요…" : "내 기록 남기기"}
+              {isBusy ? "확인하는 중…" : "내 기록 남기기"}
             </button>
           )}
         </section>

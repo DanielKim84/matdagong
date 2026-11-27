@@ -14,7 +14,7 @@ const TITLES: Record<ProfileView, string> = {
   profile: "공개 프로필 편집",
   cover: "배경 사진 편집",
   taste: "취향 태그",
-  avoid: "피하고 싶은 매장 이용 조건",
+  avoid: "피하고 싶은 조건",
 };
 
 /**

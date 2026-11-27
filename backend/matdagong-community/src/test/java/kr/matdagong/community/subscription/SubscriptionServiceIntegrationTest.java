@@ -16,7 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 무료·유료 구독 신청, 무료 구독 교체, 만료 처리를 실제 스키마로 확인합니다. */
+/** 무료·유료 구독 신청, 무료 구독 교체, 무료 구독 해지, 유료 구독 해지 예약·무료로 이어 가기, 만료 처리를 실제 스키마로 확인합니다. */
 class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID ME = UUID.fromString("10000000-0000-0000-0000-000000000001");
     private static final UUID FIRST_TASTER = UUID.fromString("20000000-0000-0000-0000-000000000001");
@@ -113,21 +113,17 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 만료된_유료_회차는_목록에서_빠지고_같은_맛객을_다시_구독할_수_있다() {
+    void 해지_예약한_유료_회차는_만료되면_목록에서_빠지고_같은_맛객을_다시_구독할_수_있다() {
         service.subscribe(ME, paid(FIRST_TASTER));
         UUID first = only(service.subscriptions(ME)).subscriptionId();
+        service.updateRenewal(ME, first, new RenewalRequest(false, false));
         service.subscribe(ME, free(SECOND_TASTER, false));
         UUID free = service.subscriptions(ME).stream()
                 .filter(view -> view.targetAccountId().equals(SECOND_TASTER))
                 .findFirst()
                 .orElseThrow()
                 .subscriptionId();
-        jdbc.update(
-                """
-                UPDATE user_subscription_history
-                SET start_dt = now() - INTERVAL '2 months', end_dt = now() - INTERVAL '1 minute'
-                WHERE subscription_type = 'PAID'
-                """);
+        endPaidPeriods();
 
         // 끝난 유료 구독만 빠지고, 기간이 없는 무료 구독은 그대로 이용 중입니다.
         assertThat(service.subscriptions(ME))
@@ -147,14 +143,117 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 취소하면_구독이_끝나고_없는_구독은_404로_안내한다() {
+    void 자동_연장이_켜진_유료_구독은_만료_때_같은_개월_수의_0원_회차가_이어_열린다() {
         service.subscribe(ME, paid(FIRST_TASTER));
+        UUID paidId = only(service.subscriptions(ME)).subscriptionId();
+        endPaidPeriods();
+
+        assertThat(only(service.subscriptions(ME))).satisfies(view -> {
+            assertThat(view.subscriptionId()).isEqualTo(paidId);
+            assertThat(view.subscriptionType()).isEqualTo(SubscriptionType.PAID);
+            assertThat(view.termMonths()).isEqualTo(1);
+            assertThat(view.priceAmount()).isZero();
+            assertThat(view.endAt()).isAfter(java.time.Instant.now());
+        });
+        assertThat(activeHistoryCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 무료로_구독_중인_맛객을_유료로_신청하면_같은_구독이_유료로_바뀌고_무료_자리가_빈다() {
+        service.subscribe(ME, free(FIRST_TASTER, false));
+        UUID subscriptionId = only(service.subscriptions(ME)).subscriptionId();
+
+        service.subscribe(ME, paid(FIRST_TASTER));
+
+        assertThat(only(service.subscriptions(ME))).satisfies(view -> {
+            assertThat(view.subscriptionId()).isEqualTo(subscriptionId);
+            assertThat(view.subscriptionType()).isEqualTo(SubscriptionType.PAID);
+            assertThat(view.endAt()).isNotNull();
+        });
+        assertThat(activeHistoryCount()).isEqualTo(1);
+        // 무료 자리가 비어 다른 맛객을 교체 확인 없이 무료로 구독합니다. 이미 받던 맛객이라 새 구독자 알림은 한 번뿐입니다.
+        assertThat(service.subscribe(ME, free(SECOND_TASTER, false)).replacedFreeNickname())
+                .isNull();
+        assertThat(notifications.list(FIRST_TASTER).items()).hasSize(1);
+        assertStatus(() -> service.subscribe(ME, paid(FIRST_TASTER)), HttpStatus.CONFLICT, "이미 구독 중인 맛객입니다.");
+    }
+
+    @Test
+    void 무료_구독은_해지하면_바로_끝나고_없는_구독은_404로_안내한다() {
+        service.subscribe(ME, free(FIRST_TASTER, false));
         UUID subscriptionId = only(service.subscriptions(ME)).subscriptionId();
 
         service.cancelSubscription(ME, subscriptionId);
 
         assertThat(service.subscriptions(ME)).isEmpty();
-        assertStatus(() -> service.cancelSubscription(ME, subscriptionId), HttpStatus.NOT_FOUND, "취소할 구독을 찾을 수 없습니다.");
+        assertStatus(() -> service.cancelSubscription(ME, subscriptionId), HttpStatus.NOT_FOUND, "구독을 찾을 수 없습니다.");
+    }
+
+    @Test
+    void 유료_구독은_바로_해지하지_않고_해지_예약으로_종료일까지_이용하며_예약을_취소할_수_있다() {
+        service.subscribe(ME, paid(FIRST_TASTER));
+        UUID subscriptionId = only(service.subscriptions(ME)).subscriptionId();
+        assertThat(only(service.subscriptions(ME)).autoRenew()).isTrue();
+
+        assertStatus(
+                () -> service.cancelSubscription(ME, subscriptionId),
+                HttpStatus.CONFLICT,
+                "유료 구독은 해지 예약으로 끝나요. 종료일까지 이용할 수 있어요.");
+        service.updateRenewal(ME, subscriptionId, new RenewalRequest(false, false));
+
+        // 해지 예약해도 종료일까지는 그대로 이용 중입니다.
+        assertThat(only(service.subscriptions(ME))).satisfies(view -> {
+            assertThat(view.autoRenew()).isFalse();
+            assertThat(view.freeAfterEnd()).isFalse();
+        });
+        service.updateRenewal(ME, subscriptionId, new RenewalRequest(true, false));
+        assertThat(only(service.subscriptions(ME)).autoRenew()).isTrue();
+
+        assertStatus(
+                () -> service.updateRenewal(ME, subscriptionId, new RenewalRequest(true, true)),
+                HttpStatus.BAD_REQUEST,
+                "무료 구독으로 이어 가기는 해지 예약할 때만 고를 수 있어요.");
+        service.subscribe(ME, free(SECOND_TASTER, false));
+        UUID freeId = service.subscriptions(ME).stream()
+                .filter(view -> view.targetAccountId().equals(SECOND_TASTER))
+                .findFirst()
+                .orElseThrow()
+                .subscriptionId();
+        assertStatus(
+                () -> service.updateRenewal(ME, freeId, new RenewalRequest(false, false)),
+                HttpStatus.BAD_REQUEST,
+                "무료 구독은 기간이 없어 해지 예약 없이 바로 해지해요.");
+    }
+
+    @Test
+    void 끝나면_무료로_이어_가기를_고른_유료_구독은_만료_때_무료_구독으로_바뀌고_기존_무료_구독은_끝난다() {
+        service.subscribe(ME, paid(FIRST_TASTER));
+        UUID paidId = only(service.subscriptions(ME)).subscriptionId();
+        service.subscribe(ME, free(SECOND_TASTER, false));
+        service.updateRenewal(ME, paidId, new RenewalRequest(false, true));
+        endPaidPeriods();
+
+        // 무료 자리는 하나라 골목맛객이 무료로 이어 가고 면요리맛객 무료 구독은 끝납니다. 구독 행은 그대로 씁니다.
+        assertThat(only(service.subscriptions(ME))).satisfies(view -> {
+            assertThat(view.subscriptionId()).isEqualTo(paidId);
+            assertThat(view.subscriptionType()).isEqualTo(SubscriptionType.FREE);
+            assertThat(view.endAt()).isNull();
+            assertThat(view.autoRenew()).isTrue();
+            assertThat(view.freeAfterEnd()).isFalse();
+        });
+        assertThat(activeHistoryCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 새_무료_구독을_고르면_유료_구독에_걸어_둔_무료로_이어_가기가_풀린다() {
+        service.subscribe(ME, paid(FIRST_TASTER));
+        UUID paidId = only(service.subscriptions(ME)).subscriptionId();
+        service.updateRenewal(ME, paidId, new RenewalRequest(false, true));
+
+        service.subscribe(ME, free(SECOND_TASTER, false));
+        endPaidPeriods();
+
+        assertThat(only(service.subscriptions(ME)).targetAccountId()).isEqualTo(SECOND_TASTER);
     }
 
     private static SubscriptionView only(List<SubscriptionView> views) {
@@ -191,6 +290,16 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 """,
                 UUID.randomUUID(),
                 subscriptionId);
+    }
+
+    /** 유료 회차의 종료일을 지난 시각으로 옮깁니다. 다음 목록 조회가 만료를 처리합니다. */
+    private static void endPaidPeriods() {
+        jdbc.update(
+                """
+                UPDATE user_subscription_history
+                SET start_dt = now() - INTERVAL '2 months', end_dt = now() - INTERVAL '1 minute'
+                WHERE subscription_type = 'PAID' AND period_st = 'ACTIVE'
+                """);
     }
 
     private static int activeHistoryCount() {

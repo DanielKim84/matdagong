@@ -11,10 +11,12 @@ import { isKakaoPlace, readStorageJson, STORAGE_KEYS, writeStorageJson } from ".
 /** 맛다공에 없는 카카오 가게 상세 ID 앞에 붙입니다. */
 const KAKAO_PLACE_ID_PREFIX = "kakao:";
 
+/** 상세 주소의 ID가 맛다공에 없는 카카오 가게(kakao:<카카오 ID>)인지 봅니다. 그런 ID는 서버에 묻지 않습니다. */
 export function isKakaoOnlyPlaceId(id: string | undefined): boolean {
   return !!id?.startsWith(KAKAO_PLACE_ID_PREFIX);
 }
 
+/** 카카오 검색 결과를 탭 저장소에 두고 그 가게의 상세를 엽니다. */
 export function openKakaoPlace(result: KakaoPlaceResult) {
   writeStorageJson(STORAGE_KEYS.kakaoPlaceDetail, result, "session");
   go("place", `${KAKAO_PLACE_ID_PREFIX}${result.id}`);

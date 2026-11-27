@@ -24,6 +24,7 @@ type PlaceSources = {
   isMyTasterId: (tasterId: string) => boolean;
 };
 
+/** 장소마다 작성자 사진·캐릭터를 커뮤니티 프로필로 채우고, 내 기록 ID를 MY_TASTER_ID로 바꾸고, 맛객·구독 목록을 합칩니다. */
 export function enrichPlaces({
   places,
   myPlaceRecords,
@@ -73,7 +74,7 @@ export function enrichPlaces({
     };
   }
 
-  // 프로필 편집의 "피하고 싶은 매장 이용 조건"으로 고른 매장 조건(예: 노키즈존)이 있는 장소는 목록과 지도에서 뺍니다. 이름으로 비교하므로
+  // 프로필 편집의 "피하고 싶은 조건"으로 고른 매장 조건(예: 노키즈존)이 있는 장소는 목록과 지도에서 뺍니다. 이름으로 비교하므로
   // 제외 태그(커뮤니티 VISIT 태그)와 기록의 매장 이용 정보(models/place VISIT_CONDITIONS)는 같은 이름이어야 합니다.
   // 내가 직접 기록한 곳은 조건과 상관없이 남깁니다(내 다이어리에 있는데 지도에서 사라지지 않게).
   const excludedConditions = new Set(myProfile?.excludedTags ?? []);
@@ -128,8 +129,6 @@ export function enrichPlaces({
     tasterById,
     subscriptionIds,
     recommendedTasters,
-    /** 공개 기록이 하나라도 있으면 맛객으로 표시합니다. */
-    hasPublicRecord: registered.some((place) => place.tasters.some((taster) => taster.visibility === "PUBLIC")),
     /** 수정할 내 기록(#register/<id>)을 내 기록에서 찾습니다. */
     editablePlace: (id: string) => registered.find((place) => place.id === id),
     /** 목록 타일에는 내가 올린 사진을 우선 보여줍니다. 없으면 타일이 기본 이미지를 고릅니다. */

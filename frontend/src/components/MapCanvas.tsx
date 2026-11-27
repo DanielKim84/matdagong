@@ -4,10 +4,6 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MyPositionMarker } from "./BrandAssets";
-import Icon from "./Icon";
-import { fitMapToPlaces, offsetKakaoMapForVisibleArea } from "./mapFit";
-import { CLUSTER_LEVEL } from "./mapMarkers";
 import { useMapMarkers } from "../hooks/useMapMarkers";
 import { useMapPositionCamera } from "../hooks/useMapPositionCamera";
 import { useMyLocation } from "../hooks/useMyLocation";
@@ -17,6 +13,10 @@ import type { Place } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
 import type { Coordinates } from "../utils/geo";
 import { readMapCamera, saveMapCamera } from "../utils/mapCamera";
+import { MyPositionMarker } from "./BrandAssets";
+import Icon from "./Icon";
+import { fitMapToPlaces, offsetKakaoMapForVisibleArea } from "./mapFit";
+import { CLUSTER_LEVEL } from "./mapMarkers";
 
 const MAP_LOAD_ERROR = "지도를 불러오지 못했어요.";
 // 위치를 모를 때 처음 보여 줄 중심(서울)과 기본 배율입니다.

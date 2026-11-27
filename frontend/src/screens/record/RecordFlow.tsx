@@ -189,7 +189,7 @@ export default function RecordFlow({
             disabled={form.isBusy || form.isSaving}
             onClick={() => void save()}
           >
-            {form.isSaving ? "저장하고 있어요…" : form.isEditing ? "수정 저장" : "저장하기"}
+            {form.isSaving ? "저장하는 중…" : form.isEditing ? "수정 저장" : "저장하기"}
           </button>
         ) : (
           <button

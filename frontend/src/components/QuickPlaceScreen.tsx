@@ -121,7 +121,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
           disabled={!selected || !hasVisited || isBusy}
           onClick={() => void save()}
         >
-          {isBusy ? "저장하고 있어요…" : "저장하기"}
+          {isBusy ? "저장하는 중…" : "저장하기"}
         </button>
       }
     >

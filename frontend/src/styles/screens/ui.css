@@ -46,6 +46,13 @@
 .r-topbar--center {
   border-bottom: 1px solid var(--color-line);
 }
+/*
+ * 가운데 제목 위 바 아래 본문은 옅은 선에서 20px 띄워 시작합니다(큰 제목·칩·탭이 선에 붙어 보이지 않게).
+ * 나 탭 하위 목록(.r-me-body), 구독 관리(.r-tasters-body), 알림(.r-feed-noti__body)이 같고, 전체 화면 하위 화면(.r-subscreen__body)도 같은 20px입니다.
+ */
+.r-topbar--center ~ :is(.r-me-body, .r-tasters-body, .r-feed-noti__body) {
+  padding-top: 20px;
+}
 .r-topbar--center h1 {
   overflow: hidden;
   font-size: 19px;
@@ -216,7 +223,7 @@
   margin: 4px 2px 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 25px;
+  font-size: 27px;
   font-weight: 700;
   line-height: 1.35;
   word-break: keep-all;
@@ -235,8 +242,8 @@
   margin-top: 0;
 }
 .r-page-intro .r-home-title .icon {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   flex: none;
   color: var(--color-primary);
 }
@@ -280,8 +287,8 @@
   line-height: 1.45;
 }
 .r-option__radio {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
   border: 2px solid var(--neutral-300);
   border-radius: 50%;
@@ -363,7 +370,7 @@
 }
 .r-button--soft {
   background: var(--brand-50);
-  color: var(--brand-700);
+  color: var(--color-primary);
 }
 .r-button--block {
   width: 100%;
@@ -430,7 +437,7 @@
 .r-nickname-check.is-taken {
   color: var(--color-danger);
 }
-/* 글자만 있는 작은 버튼("모두 읽음", "다시 고르기") */
+/* 글자만 있는 작은 버튼("다시 확인", "되돌리기", "가게 더 보기") */
 .r-text-button {
   min-height: 44px;
   flex: none;
@@ -452,10 +459,6 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  scrollbar-width: none;
-}
-.r-chips::-webkit-scrollbar {
-  display: none;
 }
 .r-chips--wrap {
   flex-wrap: wrap;
@@ -535,7 +538,7 @@
 }
 /*
  * 색 역할(docs/ui/current-design.md "색 역할"):
- * - 선택(지금 고르는 칩): 연한 코랄 바탕과 진한 코랄 글씨 — .r-chip.is-on, .r-segmented
+ * - 선택(지금 고르는 칩): 연한 코랄 바탕과 코랄 글씨 — .r-chip.is-on, .r-segmented
  * - 나와의 관계(내 기록·내 맛집·구독 중·나와 같아요): 코랄 채움 — .r-tag--mine
  * - 상태 글자(나만 보기·수정 중·분류 등): 강조색 연한 바탕 — .r-tag (관계 배지보다 한 단계 옅음)
  * - 점수(신뢰 % 초록·취향 % 노랑, 나란히): .r-scores > .r-match (components/TasteScore)
@@ -550,7 +553,7 @@
   border-radius: var(--radius-pill);
   background: var(--brand-100);
   padding: 0 11px;
-  color: var(--brand-700);
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -569,8 +572,7 @@
  * ── 태그 하나(HashTag) ──
  * 취향 태그와 매장 이용 태그는 화면 어디서나 고르는 칩(TasteTagPicker, 보드 04-03)과 같은 모양입니다: 흰 바탕 · 회색 테두리 ·
  * 회색 글자, 앞에 코랄 #(맛객 프로필 취향 태그, 맛집 상세 "이런 스타일이에요"·이용 정보, 기록하기 확인, 소개 카드). 활동 지역처럼
- * 태그가 아닌 이름만 같은 칩에 #을 뺍니다. 나와 같은 취향(is-matched)만 관계 배지처럼 코랄로 채웁니다.
- * 상태 글자(나만 보기·수정 중 등)는 .r-tag를 씁니다.
+ * 태그가 아닌 이름만 같은 칩에 #을 뺍니다. 상태 글자(나만 보기·수정 중 등)는 .r-tag를 씁니다.
  */
 .r-hashtag {
   display: inline-flex;
@@ -588,7 +590,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
-/* 태그 앞 코랄 #. 고르는 칩(r-chip) 안에 넣는 #(HashMark)도 같고, 고른 칩에서는 글자와 같은 진한 코랄입니다. */
+/* 태그 앞 코랄 #. 고르는 칩(r-chip) 안에 넣는 #(HashMark)도 같고, 고른 칩에서는 글자와 같은 색입니다. */
 .r-hashtag__hash {
   color: var(--color-primary);
   font-style: normal;
@@ -596,16 +598,6 @@
 }
 .r-chip.is-on .r-hashtag__hash {
   color: inherit;
-}
-.r-hashtag.is-matched {
-  gap: 4px;
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--on-strong);
-}
-.r-hashtag .icon {
-  width: 13px;
-  height: 13px;
 }
 
 /*
@@ -943,7 +935,7 @@
 .photo-slide-indicators button.is-active > span {
   width: 10px;
   height: 10px;
-  background: var(--brand-500);
+  background: var(--color-primary);
   transform: scale(1.02);
 }
 
@@ -984,6 +976,7 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
+  font-size: 16px;
 }
 /* 누르면 앱 모양 목록이 펼쳐지는 알약 칩(components/SelectChip, 보드 05-01 "가까운 곳 ▾"·04-04 정렬) */
 .r-select-chip {
@@ -1109,12 +1102,12 @@
 }
 .r-match {
   display: inline-flex;
-  height: 24px;
+  height: 28px;
   align-items: center;
   gap: 3px;
   border-radius: 8px;
-  padding: 0 8px;
-  font-size: 12px;
+  padding: 0 10px;
+  font-size: 14px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1157,8 +1150,8 @@
   word-break: keep-all;
 }
 .r-choice-sheet .r-option > .icon {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   flex: none;
   color: var(--neutral-700);
 }
@@ -1297,8 +1290,8 @@
   text-align: left;
 }
 .r-place-card .r-place-card__thumb {
-  width: 112px;
-  height: 84px;
+  width: 120px;
+  height: 92px;
   flex: none;
   border-radius: var(--radius-sm);
 }
@@ -1324,7 +1317,7 @@
   gap: 6px;
   overflow: hidden;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1520,7 +1513,7 @@
   align-items: center;
 }
 .r-step-progress__steps li + li::before {
-  width: 22px;
+  width: 34px;
   height: 1px;
   background: var(--neutral-300);
   content: "";
@@ -1571,14 +1564,8 @@
   padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
 }
 
-/*
- * 넓은 화면에서는 앱이 둥근 틀(.app-view) 안에 그려집니다. 틀을 고정 위치의 기준으로 삼아
- * 하단 탭·하단 동작 바가 브라우저 바닥이 아니라 틀 바닥에 붙게 합니다.
- */
+/* 넓은 화면에서는 앱이 둥근 틀(app.css의 .app-view) 안에 그려집니다. */
 @media (min-width: 700px) {
-  .app-view {
-    transform: translateZ(0);
-  }
   /* 틀 높이는 창보다 32px 낮으므로 화면 최소 높이도 창(100dvh)이 아니라 틀에 맞춥니다. */
   .r-screen {
     min-height: 100%;
@@ -1659,7 +1646,7 @@
   background: var(--brand-50);
   padding: 10px;
   color: var(--color-primary);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-600) 24%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 24%, transparent);
 }
 .r-tabbar__tab--mymap {
   color: var(--color-primary-strong);
@@ -1686,7 +1673,7 @@
   font-family: var(--font-body);
   font-size: 15px;
   font-weight: 800;
-  box-shadow: 0 6px 14px color-mix(in srgb, var(--brand-600) 35%, transparent);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--color-primary) 35%, transparent);
 }
 .r-record-fab .icon {
   width: 22px;
@@ -1855,14 +1842,12 @@
   animation: r-dialog-backdrop-in 0.16s ease-out both;
 }
 .r-dialog {
-  --dialog-accent: var(--brand-500);
-  --dialog-soft: var(--brand-50);
+  --dialog-accent: var(--color-primary);
+  --dialog-soft: var(--color-primary-soft);
   width: min(100%, 360px);
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* 작은 화면에서 길어지면 스크롤되지만, 둥근 모서리를 가리는 스크롤 막대는 숨깁니다. */
-  scrollbar-width: none;
   border: 0;
   border-radius: var(--radius-sheet);
   background: var(--color-surface);
@@ -1958,7 +1943,7 @@
   transform: scale(0.98);
 }
 .r-dialog__actions > button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand-500) 28%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
   outline-offset: 2px;
 }
 .r-dialog__actions > .r-dialog__cancel {
@@ -2100,7 +2085,8 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 16px 20px 24px;
+  /* 위 바 아래 옅은 선에서 20px(.r-topbar--center 다음 본문과 같음) */
+  padding: 20px 20px 24px;
 }
 .r-subscreen__footer {
   position: sticky;

@@ -182,8 +182,7 @@ export default function AccountSettingsScreen() {
           <p className="r-me-alerts__notice">
             <Icon name="bell" />
             <span>
-              <b>원하는 알림을 선택해 받아보세요.</b>
-              꺼진 종류는 서버에서 알림을 만들지 않습니다.
+              <b>원하는 알림을 선택해 받아보세요.</b>끈 알림은 보내지 않아요. 언제든 다시 켤 수 있어요.
             </span>
           </p>
           <div className="r-me-list">
@@ -239,7 +238,7 @@ export default function AccountSettingsScreen() {
                 disabled={isWithdrawing}
                 onClick={() => void withdraw()}
               >
-                {isWithdrawing ? "탈퇴 처리 중…" : "탈퇴하기"}
+                {isWithdrawing ? "탈퇴하는 중…" : "탈퇴하기"}
               </button>
             </>
           }

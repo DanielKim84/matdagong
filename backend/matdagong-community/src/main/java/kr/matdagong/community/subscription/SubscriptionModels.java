@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
 
-/** 구독 신청, 현재 구독·구독자 API의 요청·응답 자료형입니다. */
+/** 구독 신청·해지·해지 예약, 현재 구독·구독자 API의 요청·응답 자료형입니다. */
 public final class SubscriptionModels {
     private SubscriptionModels() {}
 
@@ -25,6 +25,13 @@ public final class SubscriptionModels {
             Integer termMonths,
             boolean confirmFreeReplacement) {}
 
+    /**
+     * 내가 구독 중인 맛객 한 명입니다.
+     *
+     * @param autoRenew 유료 구독이 종료일에 같은 개월 수로 다시 결제되는지입니다. false면 해지 예약(종료일까지 이용)입니다. 무료는 늘 true입니다.
+     * @param freeAfterEnd 해지 예약한 유료 구독이 끝나면 무료 구독으로 이어 가는지입니다.
+     * @param priceAmount 지금 회차의 구독료(원)입니다. 정식 결제 전 유료 구독은 0원이라 화면이 "지금은 무료"로 보여 줍니다.
+     */
     public record SubscriptionView(
             UUID subscriptionId,
             UUID targetAccountId,
@@ -32,7 +39,18 @@ public final class SubscriptionModels {
             SubscriptionType subscriptionType,
             Integer termMonths,
             Instant startAt,
-            Instant endAt) {}
+            Instant endAt,
+            boolean autoRenew,
+            boolean freeAfterEnd,
+            long priceAmount) {}
+
+    /**
+     * 유료 구독의 자동 연장을 끄거나(해지 예약) 다시 켭니다(해지 취소).
+     *
+     * @param autoRenew false면 해지 예약, true면 해지 예약 취소입니다.
+     * @param freeAfterEnd 해지 예약할 때 끝나면 무료 구독으로 이어 갈지입니다. 자동 연장을 켤 때는 false여야 합니다.
+     */
+    public record RenewalRequest(@NotNull(message = "자동 연장 여부를 알려 주세요.") Boolean autoRenew, boolean freeAfterEnd) {}
 
     public record IncomingSubscriptionView(
             UUID subscriptionId,

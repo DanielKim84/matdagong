@@ -4,15 +4,16 @@ import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import MapCanvas from "../../components/MapCanvas";
 import { EmptyState, TopBar, type EmptyStateProps } from "../../components/ui";
-import type { CenterRequest, FitRequest, MapMe, RadiusView } from "../../models/map";
-import type { Place } from "../../models/place";
-import { findRegionCenter, regionAt } from "../../services/kakao";
-import type { Coordinates } from "../../utils/geo";
 import { useLocationPermission } from "../../hooks/useLocationPermission";
 import { MY_LOCATION_RADIUS_METERS } from "../../hooks/useMapPositionCamera";
+import { useRegionName } from "../../hooks/useRegionName";
+import { findRegionCenter, regionAt } from "../../services/kakao";
+import type { CenterRequest, FitRequest, MapMe, RadiusView } from "../../models/map";
+import type { Place } from "../../models/place";
+import type { Coordinates } from "../../utils/geo";
 import { clearMapReturn, hasSavedMapCamera, prepareMapReturn, readMapReturn } from "../../utils/mapCamera";
-import DiscoverSearchPanel from "./DiscoverSearchPanel";
 import DiscoverPlaceList from "./DiscoverPlaceList";
+import DiscoverSearchPanel from "./DiscoverSearchPanel";
 import FilterScreen from "./FilterScreen";
 import LocationDeniedCard from "./LocationDeniedCard";
 import MapListScreen from "./MapListScreen";
@@ -29,9 +30,8 @@ import {
   type VisibleBounds,
 } from "./discoverModel";
 import { loadStoredState, saveStoredState } from "./discoverStorage";
-import { useDiscoverPlaces } from "./useDiscoverPlaces";
-import { useRegionName } from "../../hooks/useRegionName";
 import { mapBoundsOf, markerVisibleBounds } from "./mapBounds";
+import { useDiscoverPlaces } from "./useDiscoverPlaces";
 
 /** 지도 바로 아래에 보여 줄 맛집 수입니다. 나머지는 "모두 보기"로 여는 지도 목록(보드 06-02)에서 봅니다. */
 const MAP_PREVIEW_COUNT = 5;

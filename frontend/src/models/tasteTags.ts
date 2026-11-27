@@ -33,7 +33,8 @@ export const TASTE_TAG_GROUPS: readonly TasteTagGroupInfo[] = [
     id: "VISIT",
     label: TASTE_TAG_GROUP_LABELS.VISIT,
     hint: "이 조건이 있는 맛집은 내 목록과 지도에서 빼요.",
-    limit: 5,
+    // 피하고 싶은 조건 한도(불편한 것은 원하는 만큼). 기록 한 건의 매장 이용은 record/recordModel.ts MAX_VISIT_CONDITIONS(5)로 따로 막습니다.
+    limit: 10,
   },
 ];
 
@@ -48,7 +49,7 @@ const GROUPS_BY_FOCUS: Record<FoodFocus, TasteTagGroup[]> = {
   BOTH: ["CUISINE", "TASTE", "CAFE", "TRAVEL", "MOOD", "OCCASION"],
 };
 
-/** 피하고 싶은 매장 이용 조건으로 고를 수 있는 태그(매장 이용 중 피하는 이유가 될 수 있는 것, visitRole AVOID·BOTH)인지 봅니다. */
+/** 피하고 싶은 조건으로 고를 수 있는 태그(매장 이용 중 피하는 이유가 될 수 있는 것, visitRole AVOID·BOTH)인지 봅니다. */
 export function isAvoidableVisitTag(tag: TasteTag): boolean {
   return tag.tagGroup === "VISIT" && (tag.visitRole === "AVOID" || tag.visitRole === "BOTH");
 }

@@ -52,6 +52,7 @@ function takeReturnHash(): string {
   return hash;
 }
 
+/** PKCE 값(verifier·state)을 탭 저장소에 남기고 공통 로그인 화면으로 보냅니다. 돌아오면 completeSignIn이 이어 받습니다. */
 export async function beginSignIn(): Promise<void> {
   const verifier = randomBase64Url(32);
   const state = randomBase64Url(32);

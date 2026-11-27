@@ -8,6 +8,12 @@ export const MAX_NICKNAME_LENGTH = 12;
 /** 활동 지역은 최대 3곳(프로필 편집 보드 15-01). 커뮤니티 모듈 ProfileModels.MAX_ACTIVITY_REGIONS·DB 제약(V45)과 같습니다. */
 export const MAX_ACTIVITY_REGIONS = 3;
 
+/**
+ * 내가 구독 중인 맛객 한 명입니다. 유료 구독은 고른 개월 수로 자동 연장되고(autoRenew), 해지하면 바로 끝나지 않고 해지 예약이
+ * 되어 종료일(endAt)까지 이용합니다(결제한 구독료는 환불하지 않음, docs/subscription-payment.md). freeAfterEnd는 해지 예약한
+ * 유료 구독이 끝나면 무료 구독으로 이어 가는지입니다. 무료 구독은 autoRenew true · freeAfterEnd false입니다.
+ * priceAmount는 지금 회차의 구독료(원)로, 정식 결제 전 유료 구독은 0원이라 "지금은 무료"로 보여 줍니다.
+ */
 export type ActiveSubscription = {
   subscriptionId: string;
   targetAccountId: string;
@@ -16,7 +22,15 @@ export type ActiveSubscription = {
   termMonths: number | null;
   startAt: string;
   endAt: string | null;
+  autoRenew: boolean;
+  freeAfterEnd: boolean;
+  priceAmount: number;
 };
+/**
+ * 정식 결제 전 유료 구독의 기간(개월). 0원이라 기간을 고르게 하지 않고 1개월씩 자동 연장합니다. 서버는 1·3·6·12개월을
+ * 받습니다(커뮤니티 모듈 SubscriptionPlans.PAID_TERMS). 결제를 붙일 때 구독 선택 화면에서 고르게 합니다.
+ */
+export const PRELAUNCH_PAID_TERM_MONTHS = 1;
 /** 구독 신청 결과입니다. 새 구독 내용은 신청 뒤 구독 목록을 다시 받아 씁니다. */
 export type SubscribeResult = {
   replacedFreeNickname: string | null;
@@ -68,7 +82,7 @@ export type MyProfile = {
   intro: string | null;
   /** 취향 태그(분야 tasterFocus). 맛객 프로필에 보이고 맛객 취향 %에도 씁니다(옛 공개 스타일과 추천 취향을 하나로 합침). */
   profileTags: string[];
-  /** 나만 보는 피하고 싶은 매장 이용 조건(매장 이용 태그). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다. */
+  /** 나만 보는 피하고 싶은 조건(매장 이용 태그). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다. */
   excludedTags: string[];
   /** 신고가 쌓여 자동으로 가려졌으면 true. 다른 맛객에게 프로필·기록이 보이지 않고 새 기록을 남길 수 없습니다. */
   hiddenByReports: boolean;
@@ -92,7 +106,7 @@ export type TasteTag = {
   tagGroup: "CUISINE" | "TASTE" | "CAFE" | "TRAVEL" | "MOOD" | "OCCASION" | "VISIT";
   /**
    * 매장 이용(VISIT) 태그의 역할(커뮤니티 TasteTagModels.VisitRole, DB taste_tags.visit_role). 다른 분류는 null입니다.
-   * SEEK(찾아가는 이유)는 발견 필터에만, AVOID(피하는 이유)는 피하고 싶은 매장 이용 조건에만, BOTH(사람마다 다름)는 두 곳 모두에 보입니다.
+   * SEEK(찾아가는 이유)는 발견 필터에만, AVOID(피하는 이유)는 피하고 싶은 조건에만, BOTH(사람마다 다름)는 두 곳 모두에 보입니다.
    * 기록하기의 매장 이용은 역할과 관계없이 모두 고릅니다.
    */
   visitRole?: "SEEK" | "AVOID" | "BOTH" | null;

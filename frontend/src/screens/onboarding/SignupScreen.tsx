@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { RETRY_LATER_MESSAGE } from "../../app/AppData";
 import { NICKNAME_TAKEN_MESSAGE } from "../../components/NicknameCheckNote";
-import { registerMembership } from "../../services/auth";
-import { ApiError } from "../../services/http";
-import { ensureMyProfile, importSocialAvatar, updateMyProfile, uploadProfileImage } from "../../services/profile";
 import { useAvatarDraft } from "../../hooks/useAvatarDraft";
 import { useHistoryStep } from "../../hooks/useHistoryStep";
+import { registerMembership } from "../../services/auth";
 import { getTasteTags } from "../../services/community";
+import { ApiError } from "../../services/http";
+import { ensureMyProfile, importSocialAvatar, updateMyProfile, uploadProfileImage } from "../../services/profile";
 import { MAX_NICKNAME_LENGTH, type FoodFocus, type TasteTag } from "../../models/community";
 import { filterTagsForFocus } from "../../models/tasteTags";
 import { errorMessage } from "../../utils/errorMessage";

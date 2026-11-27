@@ -25,8 +25,8 @@ public class PlaceReportService {
 
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public PlaceReportResponse report(UUID accountId, String placeIdValue, PlaceReportRequest request) {
-        UUID placeId = PlaceIdentifiers.uuidOrNull(placeIdValue);
-        if (placeId == null || !exists(placeId)) {
+        UUID placeId = PlaceIdentifiers.existingOrNull(jdbc, placeIdValue);
+        if (placeId == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "맛집 정보를 찾을 수 없어요.");
         }
         String memo = request.memo() == null ? "" : request.memo().trim();
@@ -46,10 +46,5 @@ public class PlaceReportService {
                 request.reason().name(),
                 memo);
         return new PlaceReportResponse(created == 0);
-    }
-
-    private boolean exists(UUID placeId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM restaurant_places WHERE place_id = ?)", Boolean.class, placeId));
     }
 }

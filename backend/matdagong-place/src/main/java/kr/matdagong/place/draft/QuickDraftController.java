@@ -6,7 +6,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import kr.matdagong.place.kakao.KakaoPlaceVerifier;
-import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -47,9 +46,7 @@ public class QuickDraftController {
     @PostMapping
     public QuickPlaceDraftView saveDraft(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody QuickPlaceDraftRequest request) {
-        PlaceInfo place =
-                kakaoPlaces.verify(request.providerCode(), request.providerPlaceId(), request.submittedPlace());
-        return drafts.saveDraft(AuthenticatedAccount.id(jwt), place, request);
+        return drafts.saveDraft(AuthenticatedAccount.id(jwt), kakaoPlaces.verify(request), request);
     }
 
     @DeleteMapping("/{providerPlaceId}")

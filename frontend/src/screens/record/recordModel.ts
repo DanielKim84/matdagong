@@ -1,5 +1,5 @@
 import type { FoodFocus } from "../../models/community";
-import { placeNeighborhood, type Taster } from "../../models/place";
+import { isCafeCategory, placeNeighborhood, type Taster } from "../../models/place";
 import { formatNumber, shortCategory } from "../../utils/format";
 
 /** 기록하기(RecordFlow) 단계·입력 한도와 입력 값 변환입니다. 단계 컴포넌트와 입력 훅이 함께 씁니다. */
@@ -8,7 +8,7 @@ import { formatNumber, shortCategory } from "../../utils/format";
 // 같은 값입니다. 사진·메뉴 수는 입력 보관(services/registerDraft.ts)도 맞춥니다. 함께 바꿉니다.
 export const MAX_PHOTOS = 10;
 export const MAX_MENUS = 5;
-/** 매장 이용 정보는 한 기록에 이만큼까지 고릅니다(보드 11-03 "1 / 5"). 화면에서만 막습니다. */
+/** 매장 이용 정보는 한 기록에 이만큼까지 고릅니다(보드 11-03 "1 / 5", 서버 PlaceRecordModels도 5). 프로필의 피하고 싶은 조건 한도(10)와는 따로입니다. */
 export const MAX_VISIT_CONDITIONS = 5;
 export const MENU_NAME_MAX = 30;
 /** 추천 이유 첫 줄(한 줄 요약) 길이입니다. 화면에서만 나눠 쓰고 서버는 추천 이유 전체(REASON_MAX)만 봅니다. */
@@ -48,6 +48,7 @@ export function recordPlaceMeta(categoryName: string | undefined, address: strin
     .join(" · ");
 }
 
+/** 한 줄 요약과 이야기를 서버가 받는 추천 이유 하나로 잇습니다(splitReason의 반대). */
 export function joinReason(headline: string, detail: string): string {
   return [headline.trim(), detail.trim()].filter(Boolean).join("\n");
 }
@@ -67,8 +68,10 @@ export function menuRowsFromRecord(record?: Taster): MenuRow[] {
   return rows.length ? rows : [emptyMenu()];
 }
 
+/**
+ * 기록하기 3단계에서 보여 줄 분야(식당·카페)입니다. 가게 분류가 카페 계열이거나(models/place의 isCafeCategory, 빠른 장소
+ * 기록의 그림과 같은 기준) 내 프로필 분야가 카페·디저트면 카페·디저트, 아니면 식당입니다.
+ */
 export function initialFoodKind(category: string | undefined, defaultFocus: FoodFocus): FoodKind {
-  return category?.includes("카페") || category?.includes("디저트") || defaultFocus === "CAFE_DESSERT"
-    ? "CAFE_DESSERT"
-    : "RESTAURANT";
+  return isCafeCategory(category) || defaultFocus === "CAFE_DESSERT" ? "CAFE_DESSERT" : "RESTAURANT";
 }

@@ -6,11 +6,11 @@ import type { TagRequestKind } from "../TasteTagRequestScreen";
 import EditNotice from "./EditNotice";
 import type { ProfileForm } from "./useProfileForm";
 
-/** 피하고 싶은 매장 이용 조건의 최대 수. 태그 사전의 매장 이용(VISIT) 분류 한도를 그대로 씁니다. */
+/** 피하고 싶은 조건의 최대 수. 태그 사전의 매장 이용(VISIT) 분류 한도를 그대로 씁니다. */
 const AVOID_LIMIT = TASTE_TAG_GROUPS.find((group) => group.id === "VISIT")?.limit ?? 5;
 
 /**
- * 피하고 싶은 매장 이용 조건(#profile-edit/avoid)입니다. 취향 태그(공개)와 달리 나만 보는 설정이라 화면을 따로 둡니다.
+ * 피하고 싶은 조건(#profile-edit/avoid)입니다. 취향 태그(공개)와 달리 나만 보는 설정이라 화면을 따로 둡니다.
  * 매장 이용 태그 중 피하는 이유가 될 수 있는 것(태그 사전 visitRole AVOID·BOTH)만 고릅니다. 기록하기 3단계·맛집 상세의
  * "매장 이용"과 같은 분류·같은 태그라(그래야 기록의 매장 이용 정보와 이름으로 맞춰 볼 수 있음, app/enrichPlaces), 분류 이름도 똑같이 "매장 이용"(같은 분류 아이콘)으로 보이고 화면 이름만 "피하고 싶은"을 붙입니다.
  * 자물쇠 안내 → "매장 이용 N/한도" 제목과 칩(흰 카드 안, 누르면 바로 고름) → "매장 이용 조건 제안하기"입니다.
@@ -23,7 +23,7 @@ export default function AvoidTagsTab({
   onRequestTag: (kind: TagRequestKind) => void;
 }) {
   return (
-    <section className="settings-panel taste-settings-panel r-soft-chips" aria-label="피하고 싶은 매장 이용 조건 설정">
+    <section className="settings-panel taste-settings-panel r-soft-chips" aria-label="피하고 싶은 조건 설정">
       <EditNotice
         icon="lock"
         title="나만 보는 설정입니다"

@@ -45,6 +45,7 @@ export function groupPlacesByCell(places: Place[], zoomLevel: number): PlaceGrou
   }));
 }
 
+/** 넓게 볼 때(CLUSTER_LEVEL 이상) 가까운 맛집을 묶어 수만 보여 주는 동그라미입니다. 누르면 할 일은 부르는 쪽이 붙입니다. */
 export function createClusterMarker(count: number): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";

@@ -152,7 +152,7 @@ public class UserProfileService {
     }
 
     /**
-     * 피하고 싶은 매장 이용 조건은 매장 이용(VISIT) 태그 중 피하는 이유가 될 수 있는 것(visit_role AVOID·BOTH, 커뮤니티 V52)만
+     * 피하고 싶은 조건은 매장 이용(VISIT) 태그 중 피하는 이유가 될 수 있는 것(visit_role AVOID·BOTH, 커뮤니티 V52)만
      * 고를 수 있습니다. 취향 태그는 VISIT을 고를 수 없어 둘이 겹치지 않습니다.
      */
     private void replaceExcludedTags(UUID accountId, List<String> requestedTags) {

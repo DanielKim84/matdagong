@@ -4,10 +4,11 @@ import Icon, { type IconName } from "../../components/Icon";
 import { EmptyState, PageIntro, SectionHead, TopBar } from "../../components/ui";
 
 // 포인트는 충전하지 않고 활동(유료 구독 수익 등)으로만 쌓입니다. 쌓인 포인트를 쓰는 방법들입니다(보드 16-04 세 칸).
+// 교환하기는 상품권 교환, 후원하기는 맛객·개발사 후원, 구독료 내기는 포인트로 유료 구독료를 내는 것입니다(docs/point-security.md).
 const PENDING_ACTIONS: { label: string; icon: IconName }[] = [
   { label: "교환하기", icon: "swap" },
   { label: "후원하기", icon: "heart" },
-  { label: "구독료 사용", icon: "gift" },
+  { label: "구독료 내기", icon: "crown" },
 ];
 
 type HistoryFilter = "all" | "plus" | "minus";
@@ -19,7 +20,7 @@ const HISTORY_FILTERS: { value: HistoryFilter; label: string }[] = [
 
 /**
  * 포인트 지갑(#wallet, 보드 16-04): 큰 제목과 설명, 연한 코랄 잔액 상자(동전 · 내 포인트 · 큰 숫자), 회색 "준비 중" 세 칸
- * (교환하기 · 후원하기 · 구독료 사용), "포인트 내역"과 전체 · 적립 · 사용 칩입니다.
+ * (교환하기 · 후원하기 · 구독료 내기), "포인트 내역"과 전체 · 적립 · 사용 칩입니다.
  * 포인트는 아직 없어(다공 공통 포인트 서버 dagong-point를 붙일 때 연결, docs/point-security.md) 서버를 부르지 않고
  * 잔액 0P와 "준비 중" 빈 내역만 보여 줍니다. 보드의 내역 줄(+·− 동그라미 · 제목 · 날짜 · 금액)은 서버를 붙일 때 그립니다.
  */

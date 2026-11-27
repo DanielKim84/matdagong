@@ -37,7 +37,7 @@ export function placeNeighborhood(place: Pick<Place, "lotAddress" | "address">):
 
 /**
  * 맛객이 직접 다녀와 확인한 매장 이용 정보입니다. 커뮤니티 DB의 VISIT 태그 이름(V49)과 반드시 같아야 합니다.
- * app/enrichPlaces가 내 "피하고 싶은 매장 이용 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
+ * app/enrichPlaces가 내 "피하고 싶은 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
  * 기록하기에서 하나만 고르는 묶음을 나누려고 화면에도 이름을 둡니다. 장소 모듈 PlaceRecordModels.VISIT_CONDITIONS와
  * 함께 고칩니다.
  */
@@ -210,7 +210,7 @@ export type Screen =
 
 /**
  * 장소의 대표 사진입니다. 고른 기록(대표 맛객)의 사진 → 그 장소의 다른 기록 사진 → 내 사진(useAppData().photoFor) 순서이고,
- * 모두 없으면 undefined입니다(PlaceThumb가 음식 그림으로 채움).
+ * 모두 없으면 undefined입니다(PlaceThumb가 fallback에 따라 음식 그림이나 "사진 없음" 칸으로 채움).
  */
 export function placePhoto(
   place: Pick<Place, "tasters">,

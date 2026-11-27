@@ -3,9 +3,9 @@ import GroupIcon, { tagGroupLook } from "../../components/GroupIcon";
 import { HashMark } from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import SubScreen from "../../components/SubScreen";
+import type { VisitCondition } from "../../models/place";
 import { TASTE_TAG_GROUP_LABELS, type TasteTagGroup } from "../../models/tasteTags";
 import { DEFAULT_FILTERS, SCOPE_OPTIONS, type DiscoverFilters } from "./discoverModel";
-import type { VisitCondition } from "../../models/place";
 
 function toggleItem<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];

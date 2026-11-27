@@ -81,7 +81,7 @@ export default function MediaStep({ form }: { form: RecordForm }) {
           {canAddPhoto && (
             <label className={`r-record-cover__slide r-record-cover__add ${form.isBusy ? "is-busy" : ""}`}>
               <Icon name="camera" />
-              <b>{form.isBusy ? "준비 중…" : photos.length ? "사진 더 추가" : "사진 추가"}</b>
+              <b>{form.isBusy ? "사진 준비 중…" : photos.length ? "사진 더 추가" : "사진 추가"}</b>
               <small>
                 {photos.length}/{MAX_PHOTOS}장 · 첫 사진이 대표 사진이 돼요
               </small>

@@ -1,3 +1,4 @@
+import type { IconName } from "../../components/Icon";
 import { isMyTaster, isSameKakaoPlace, type MapKind, type Place, type Taster } from "../../models/place";
 import { leadTaster, type PlaceContext } from "../discover/discoverModel";
 
@@ -18,6 +19,15 @@ export const MY_PLACE_CATEGORY_LABELS: Record<MyPlaceCategory, string> = {
   shared: "공유 중",
   visited: "가본 곳",
   wish: "가볼 곳",
+};
+/**
+ * 세 갈래의 아이콘(가볼 곳 하트 · 가본 곳 발바닥 · 공유 중 세 점)입니다. 내 지도 수 칸, 나 탭 숫자 카드, 내 맛집 모음이 같이 쓰고,
+ * 가볼 곳·가본 곳 지도 기호 마커(components/mapMarkerArt.ts의 SYMBOL_GLYPHS)도 같은 그림입니다.
+ */
+export const MY_PLACE_CATEGORY_ICONS: Record<MyPlaceCategory, IconName> = {
+  shared: "shared",
+  visited: "paw",
+  wish: "heart",
 };
 /** 위쪽 칩의 범위입니다. 전체 또는 세 갈래 중 하나입니다. */
 export type MyMapScope = "all" | MyPlaceCategory;
@@ -73,6 +83,7 @@ export function myMapPlaces({ myRecords, knownPlaces, likedPlaceIds, visitedPlac
   return [...entries.values()];
 }
 
+/** 위쪽 범위 칩(전체 또는 한 갈래)에 드는 장소인지 봅니다. */
 export function isInScope(entry: MyMapPlace, scope: MyMapScope): boolean {
   return scope === "all" || categoryOf(entry) === scope;
 }

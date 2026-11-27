@@ -27,9 +27,6 @@ public class WishController {
 
     @PostMapping
     public PlaceView save(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody WishPlaceRequest request) {
-        return wishes.save(
-                AuthenticatedAccount.id(jwt),
-                kakaoPlaces.verify(request.providerCode(), request.providerPlaceId(), request.submittedPlace()),
-                request);
+        return wishes.save(AuthenticatedAccount.id(jwt), kakaoPlaces.verify(request), request);
     }
 }

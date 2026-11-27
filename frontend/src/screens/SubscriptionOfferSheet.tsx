@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../app/AppData";
-import { ProfileCover } from "../components/BrandAssets";
 import Icon from "../components/Icon";
 import { useNotificationDialog } from "../components/NotificationDialog";
 import SubScreen from "../components/SubScreen";
 import { createSubscription } from "../services/community";
+import { PRELAUNCH_PAID_TERM_MONTHS } from "../models/community";
 import { errorMessage } from "../utils/errorMessage";
-import { coverOf } from "./tasters/tasterData";
 
 /**
- * 구독 선택(보드 16-03, 전체 화면): 맛객 배경 사진 위 "좋아하는 맛객을 구독하고 더 가까이 만나세요.", 무료 구독 · 유료 구독(준비 중) 설명 줄,
- * 아래 "무료로 구독하기"와 막아 둔 "유료 구독 (준비 중)"입니다. 구독할 맛객은 useAppData().subscriptionTarget입니다.
- * 무료 구독은 한 명만이라 이미 다른 맛객을 무료로 구독 중이면 바꿀지 먼저 묻습니다. 유료 구독은 결제를 붙일 때까지 막아 둡니다.
+ * 구독 선택(보드 16-03, 전체 화면): 보드와 같은 사진(오른쪽 인물 · 왼쪽 나무 배경 위 "좋아하는 맛객을 구독하고 더 가까이 만나세요.",
+ * 글이 사진에 들어 있어 화면 읽기용 글만 따로 둠), 큰 아이콘과 글의 무료 구독 · 유료 구독 설명 줄, 아래 "무료로 구독하기"와
+ * "유료로 구독하기 · 지금은 무료"입니다. 구독할 맛객은 useAppData().subscriptionTarget입니다.
+ * - 무료: 버튼은 언제나 "무료로 구독하기"이고, 무료 구독은 한 명만이라 이미 다른 맛객을 무료로 구독 중이면 누르는 순간 확인 창으로
+ *   "○○ 무료 구독을 풀고 △△를 무료로 구독할까요?"를 묻습니다(설명 줄·버튼 글은 바꾸지 않음).
+ * - 유료: 정식 결제 전이라 0원이고 기간을 고르지 않고 1개월씩 자동 연장합니다(PRELAUNCH_PAID_TERM_MONTHS, docs/subscription-payment.md).
+ *   보드는 "유료 구독 (준비 중)"으로 막아 두었지만, 무료 한 명 정책 때문에 여러 맛객을 구독할 수 없어 2026-11-27에 열었습니다.
  */
 export default function SubscriptionOfferSheet() {
   const { accessToken, subscriptionTarget, currentFreeSubscription, actions } = useAppData();
   const { confirm } = useNotificationDialog();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState<"FREE" | "PAID" | null>(null);
   const [error, setError] = useState("");
 
   if (!subscriptionTarget) return null;
@@ -25,22 +28,25 @@ export default function SubscriptionOfferSheet() {
   const isReplacingFree = !!currentFreeTasterId && currentFreeTasterId !== taster.tasterId;
   const freeName = currentFreeSubscription?.targetNickname ?? "기존 맛객";
 
-  async function subscribeFree() {
+  async function subscribe(type: "FREE" | "PAID") {
     let isReplacementConfirmed = false;
-    if (isReplacingFree) {
+    if (type === "FREE" && isReplacingFree) {
       const isAccepted = await confirm({
-        title: "무료 구독 맛객을 바꿀까요?",
-        message: `${freeName} 맛객의 무료 구독을 끝내고 ${taster.tasterName} 맛객을 무료로 구독해요.`,
+        title: "무료 구독은 한 명만 할 수 있어요",
+        message: `지금 ${freeName} 맛객을 무료로 구독 중이에요. ${freeName} 맛객의 무료 구독을 풀고 ${taster.tasterName} 맛객을 무료로 구독할까요? 둘 다 구독하려면 유료 구독(지금은 무료)을 골라 주세요.`,
         tone: "warning",
-        confirmLabel: "무료 구독 바꾸기",
+        confirmLabel: "바꿔서 구독하기",
       });
       if (!isAccepted) return;
       isReplacementConfirmed = true;
     }
-    setIsSubmitting(true);
+    setSubmitting(type);
     setError("");
     try {
-      const result = await createSubscription(accessToken, taster.tasterId, "FREE", null, isReplacementConfirmed);
+      const result =
+        type === "FREE"
+          ? await createSubscription(accessToken, taster.tasterId, "FREE", null, isReplacementConfirmed)
+          : await createSubscription(accessToken, taster.tasterId, "PAID", PRELAUNCH_PAID_TERM_MONTHS);
       actions.closeSubscription();
       void actions.refreshCommunity().catch((cause: unknown) =>
         actions.notify({
@@ -49,16 +55,24 @@ export default function SubscriptionOfferSheet() {
           message: errorMessage(cause, RETRY_LATER_MESSAGE),
         }),
       );
-      actions.notify({
-        kind: "success",
-        title: "무료 구독을 시작했어요",
-        message: result.replacedFreeNickname
-          ? `${result.replacedFreeNickname} 무료 구독이 종료되고 ${taster.tasterName} 구독으로 바뀌었어요.`
-          : `${taster.tasterName}의 맛집 소식을 받아볼 수 있어요.`,
-      });
+      actions.notify(
+        type === "PAID"
+          ? {
+              kind: "success",
+              title: "유료 구독을 시작했어요",
+              message: "정식 결제 전까지는 무료예요. 1개월마다 자동 연장돼요.",
+            }
+          : {
+              kind: "success",
+              title: "무료 구독을 시작했어요",
+              message: result.replacedFreeNickname
+                ? `${result.replacedFreeNickname} 무료 구독이 종료되고 ${taster.tasterName} 구독으로 바뀌었어요.`
+                : `${taster.tasterName}의 맛집 소식을 받아볼 수 있어요.`,
+            },
+      );
     } catch (cause) {
       setError(errorMessage(cause, "구독을 완료하지 못했어요."));
-      setIsSubmitting(false);
+      setSubmitting(null);
     }
   }
 
@@ -72,25 +86,26 @@ export default function SubscriptionOfferSheet() {
           <button
             type="button"
             className="r-button r-button--primary r-button--block"
-            disabled={isSubmitting}
-            onClick={() => void subscribeFree()}
+            disabled={submitting !== null}
+            onClick={() => void subscribe("FREE")}
           >
-            {isSubmitting ? "구독을 처리하고 있어요…" : isReplacingFree ? "무료 구독 바꾸기" : "무료로 구독하기"}
+            {submitting === "FREE" ? "구독하는 중…" : "무료로 구독하기"}
           </button>
-          <button type="button" className="r-button r-button--block r-tasters-offer__paid" disabled>
-            유료 구독 (준비 중)
+          <button
+            type="button"
+            className="r-button r-button--secondary r-button--block"
+            disabled={submitting !== null}
+            onClick={() => void subscribe("PAID")}
+          >
+            {submitting === "PAID" ? "구독하는 중…" : "유료로 구독하기 · 지금은 무료"}
           </button>
         </div>
       }
     >
+      {/* 보드 16-03에서 잘라 낸 사진(public/assets/content/subscription-offer.jpg)에 큰 글이 들어 있습니다. */}
       <div className="r-tasters-offer__cover">
-        <ProfileCover src={coverOf(taster)} />
-        <p className="r-display">
-          좋아하는
-          <br />
-          {taster.tasterName} 맛객을 구독하고
-          <br />더 가까이 만나세요.
-        </p>
+        <img src="/assets/content/subscription-offer.jpg" alt="" />
+        <p className="visually-hidden">좋아하는 {taster.tasterName} 맛객을 구독하고 더 가까이 만나세요.</p>
       </div>
 
       <ul className="r-tasters-offer__plans">
@@ -100,11 +115,7 @@ export default function SubscriptionOfferSheet() {
           </span>
           <span>
             <b>무료 구독</b>
-            <small>
-              {isReplacingFree
-                ? `지금은 ${freeName} 맛객을 무료로 구독 중이에요. 무료 구독은 한 명만이라 바꾸게 돼요.`
-                : "맛객의 공개된 콘텐츠를 계속 받아볼 수 있어요."}
-            </small>
+            <small>맛객의 공개된 콘텐츠를 계속 받아볼 수 있어요.</small>
           </span>
         </li>
         <li>
@@ -112,11 +123,11 @@ export default function SubscriptionOfferSheet() {
             <Icon name="crown" />
           </span>
           <span>
-            <b>유료 구독 (준비 중)</b>
+            <b>유료 구독</b>
             <small>
-              더 풍부한 구독 혜택을 준비하고 있어요.
+              무료 구독과 따로, 원하는 맛객을 모두 구독할 수 있어요.
               <br />
-              지금은 무료 구독으로 이용해 보세요!
+              정식 결제 전까지는 무료예요!
             </small>
           </span>
         </li>

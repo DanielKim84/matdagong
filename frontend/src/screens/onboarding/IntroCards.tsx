@@ -210,7 +210,7 @@ const SUBSCRIBERS = [
 
 /**
  * 6쪽: 나를 구독한 사람 요약(구독 관리의 연한 코랄 유료 · 회색 무료 구독자 수 상자와 구독자 줄, 보드 16-02와 같은 모양)과
- * 기록하기 → 구독자 → 구독 수익 흐름 카드, 카드 아래 준비 중 안내입니다. 유료 구독·정산은 아직 준비 중입니다.
+ * 기록하기 → 구독자 → 구독 수익 흐름 카드, 카드 아래 안내입니다. 유료 구독은 정식 결제 전까지 무료로 열려 있고 정산은 준비 중입니다.
  */
 export function RecordCards() {
   return (
@@ -261,7 +261,7 @@ export function RecordCards() {
           </span>
         </div>
       </div>
-      <small className="r-intro-soon">유료 구독과 정산은 준비 중이에요.</small>
+      <small className="r-intro-soon">유료 구독은 지금 무료, 정산은 준비 중이에요.</small>
     </>
   );
 }
