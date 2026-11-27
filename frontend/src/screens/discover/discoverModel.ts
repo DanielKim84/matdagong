@@ -1,5 +1,12 @@
-import { isMyTaster, placeNeighborhood, type Place, type Taster, type VisitCondition } from "../../models/place";
-import type { TasteTagGroup } from "../../models/tasteTags";
+import {
+  isMyTaster,
+  isVisitCondition,
+  placeNeighborhood,
+  type Place,
+  type Taster,
+  type VisitCondition,
+} from "../../models/place";
+import { isSeekableVisitTag, type TasteTagGroup } from "../../models/tasteTags";
 import type { TasteTag } from "../../models/community";
 import { compareByTrust, isTrustedTaster } from "../../models/trust";
 import { formatDistance, mainCategory } from "../../utils/format";
@@ -38,20 +45,15 @@ export const SCOPE_OPTIONS: { value: Scope; label: string; sheetLabel: string }[
 ];
 
 /**
- * 필터로 고를 만한 매장 이용 정보입니다. 찾아갈 이유가 되는 것만 두고, 피하는 조건(주차 어려움·노키즈존·불친절 등)은
- * 거르기 조건으로 쓰지 않습니다(그건 취향 태그의 "피하고 싶은 조건"이 맡음).
+ * 필터로 고를 만한 매장 이용 정보입니다. 태그 사전에서 찾아가는 이유가 될 수 있는 것(visitRole SEEK·BOTH)만 사전 순서로 두고,
+ * 피하는 이유(주차 어려움·노키즈존·불친절 등)는 거르기 조건으로 쓰지 않습니다(그건 프로필 편집의 "피하고 싶은 매장 이용 조건"이 맡음).
  */
-export const FILTER_CONDITIONS: VisitCondition[] = [
-  "주차 편리",
-  "예약 권장",
-  "늦게까지 영업",
-  "반려동물 동반",
-  "아이 의자 있음",
-  "단체석·룸",
-  "테라스·야외석",
-  "포장 가능",
-  "친절 경험",
-];
+export function filterConditionsOf(tasteTags: TasteTag[]): VisitCondition[] {
+  return tasteTags
+    .filter(isSeekableVisitTag)
+    .map((tag) => tag.name)
+    .filter(isVisitCondition);
+}
 
 /** 음식 종류는 별도 한 칸으로 고르고, 나머지 탐색 태그는 시트의 묶음으로 보여 줍니다. */
 /** 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와 · 언제는 기록·프로필에서만 씀). */
@@ -64,9 +66,15 @@ export function normalizeDiscoverFilters(filters: DiscoverFilters, tasteTags: Ta
   const exploreNames = new Set(
     tasteTags.filter((tag) => FILTER_TAG_GROUPS.includes(tag.tagGroup)).map((tag) => tag.name),
   );
+  const conditionNames = new Set<string>(filterConditionsOf(tasteTags));
   const cuisine = cuisineNames.has(filters.cuisine) ? filters.cuisine : "";
   const tags = filters.tags.filter((tag) => exploreNames.has(tag));
-  return cuisine === filters.cuisine && tags.length === filters.tags.length ? filters : { ...filters, cuisine, tags };
+  const conditions = filters.conditions.filter((condition) => conditionNames.has(condition));
+  return cuisine === filters.cuisine &&
+    tags.length === filters.tags.length &&
+    conditions.length === filters.conditions.length
+    ? filters
+    : { ...filters, cuisine, tags, conditions };
 }
 
 /** 화면이 장소를 판단할 때 쓰는 계정 관계입니다. */

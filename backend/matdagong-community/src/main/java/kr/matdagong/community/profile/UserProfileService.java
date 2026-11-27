@@ -151,10 +151,22 @@ public class UserProfileService {
                 tagNames.toArray(String[]::new));
     }
 
-    /** 피하고 싶은 조건은 매장 이용(VISIT) 분류만 고를 수 있습니다. 취향 태그는 VISIT을 고를 수 없어 둘이 겹치지 않습니다. */
+    /**
+     * 피하고 싶은 매장 이용 조건은 매장 이용(VISIT) 태그 중 피하는 이유가 될 수 있는 것(visit_role AVOID·BOTH, 커뮤니티 V52)만
+     * 고를 수 있습니다. 취향 태그는 VISIT을 고를 수 없어 둘이 겹치지 않습니다.
+     */
     private void replaceExcludedTags(UUID accountId, List<String> requestedTags) {
         List<String> excludedTags = cleanTagNames(requestedTags);
         validateTagNames(excludedTags, Set.of(TasteTagGroup.VISIT));
+        if (!excludedTags.isEmpty()) {
+            Integer avoidable = jdbc.queryForObject(
+                    "SELECT count(*) FROM taste_tags WHERE tag_name = ANY(?::text[]) AND visit_role IN ('AVOID', 'BOTH')",
+                    Integer.class,
+                    (Object) excludedTags.toArray(String[]::new));
+            if (avoidable == null || avoidable != excludedTags.size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "피할 수 있는 매장 이용 조건만 골라 주세요.");
+            }
+        }
 
         jdbc.update("DELETE FROM user_excluded_tags WHERE account_id = ?", accountId);
         jdbc.update(

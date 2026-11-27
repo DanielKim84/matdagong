@@ -529,7 +529,7 @@
   width: 16px;
   height: 16px;
 }
-/* 취향 태그 묶음(취향 태그 · 피하고 싶은 조건): 카드 없이 하트·금지 아이콘 제목과 회색 설명, 아래 오른쪽 알약, 묶음 사이 가는 선 */
+/* 취향 태그 묶음(취향 태그 · 피하고 싶은 매장 이용 조건): 카드 없이 하트·금지 아이콘 제목과 회색 설명, 아래 오른쪽 알약, 묶음 사이 가는 선 */
 .profile-settings .taste-settings-block {
   display: flex;
   flex-direction: column;
@@ -570,16 +570,20 @@
   font-size: 13px;
   line-height: 1.5;
 }
-/* 고른 태그: 맛객 프로필 "취향 태그"(tasters.css .r-tasters-style)와 같은 분류별 줄을 기록하기 확인의 태그 카드처럼 흰 카드에 담습니다. */
-.profile-settings .taste-settings-picked {
-  margin: 6px 0 8px;
+/* 취향 태그: 분류 줄(TasteTagPicker 줄+시트)은 가입 2단계 "더 고르기"와 같은 모양이고, 위아래만 띄웁니다. */
+.profile-settings .taste-settings-block .r-taste-picker {
+  margin: 6px 0 4px;
+}
+/* 피하고 싶은 매장 이용 조건: 매장 이용 태그 칩을 흰 카드 안에 바로 펼쳐 누르면 바로 고릅니다. */
+.profile-settings .taste-settings-avoid {
+  margin: 6px 0 4px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-surface);
-  padding: 2px 14px;
+  padding: 14px;
 }
-.profile-settings .taste-settings-picked .r-tasters-style > div {
-  padding: 12px 0;
+.profile-settings .taste-settings-avoid .r-taste-picker {
+  margin: 0;
 }
 
 /* 15-01 활동 지역: 제목 "활동 지역 (i)"와 오른쪽 "최대 3개 선택", 고른 지역 칩 한 줄(누르면 빼기)과 끝의 ›, 아래 작은 활동 범위 칩 */

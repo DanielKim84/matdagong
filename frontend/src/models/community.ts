@@ -68,7 +68,7 @@ export type MyProfile = {
   intro: string | null;
   /** 취향 태그(분야 tasterFocus). 맛객 프로필에 보이고 맛객 취향 %에도 씁니다(옛 공개 스타일과 추천 취향을 하나로 합침). */
   profileTags: string[];
-  /** 나만 보는 피하고 싶은 조건(매장 이용 태그). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다. */
+  /** 나만 보는 피하고 싶은 매장 이용 조건(매장 이용 태그). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다. */
   excludedTags: string[];
   /** 신고가 쌓여 자동으로 가려졌으면 true. 다른 맛객에게 프로필·기록이 보이지 않고 새 기록을 남길 수 없습니다. */
   hiddenByReports: boolean;
@@ -90,6 +90,12 @@ export type TasteTag = {
   name: string;
   /** 태그 분류. 커뮤니티 모듈 TasteTagGroup과 같은 값이며, 순서·이름·한도는 models/tasteTags.ts에 둡니다. */
   tagGroup: "CUISINE" | "TASTE" | "CAFE" | "TRAVEL" | "MOOD" | "OCCASION" | "VISIT";
+  /**
+   * 매장 이용(VISIT) 태그의 역할(커뮤니티 TasteTagModels.VisitRole, DB taste_tags.visit_role). 다른 분류는 null입니다.
+   * SEEK(찾아가는 이유)는 발견 필터에만, AVOID(피하는 이유)는 피하고 싶은 매장 이용 조건에만, BOTH(사람마다 다름)는 두 곳 모두에 보입니다.
+   * 기록하기의 매장 이용은 역할과 관계없이 모두 고릅니다.
+   */
+  visitRole?: "SEEK" | "AVOID" | "BOTH" | null;
 };
 
 /** 태그·매장 이용 정보 제안입니다. 길이 한도는 TasteTagRequestScreen과 커뮤니티 모듈 TasteTagModels.TagRequest가 같습니다. */

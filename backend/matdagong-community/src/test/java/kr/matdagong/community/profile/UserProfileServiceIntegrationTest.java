@@ -103,7 +103,7 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         profiles.ensureProfile(FIRST, "국밥러");
         String cuisine = tagName(TasteTagGroup.CUISINE);
         String cafe = tagName(TasteTagGroup.CAFE);
-        String visit = tagName(TasteTagGroup.VISIT);
+        String visit = avoidableVisitTag();
 
         ProfileView updated =
                 profiles.updateProfile(FIRST, request("국밥러", FoodFocus.RESTAURANT, List.of(cuisine), List.of(visit)));
@@ -119,6 +119,13 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 () -> profiles.updateProfile(FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of(cuisine))),
                 HttpStatus.BAD_REQUEST,
                 "목록에 있는 취향 태그만 선택해 주세요.");
+        // 찾아가는 이유인 매장 이용 태그(visit_role SEEK, 예: 주차 편리)는 피하고 싶은 조건으로 고를 수 없습니다.
+        String seek = jdbc.queryForObject(
+                "SELECT tag_name FROM taste_tags WHERE visit_role = 'SEEK' ORDER BY sort_order LIMIT 1", String.class);
+        assertStatus(
+                () -> profiles.updateProfile(FIRST, request("국밥러", FoodFocus.BOTH, List.of(), List.of(seek))),
+                HttpStatus.BAD_REQUEST,
+                "피할 수 있는 매장 이용 조건만 골라 주세요.");
     }
 
     @Test
@@ -240,6 +247,13 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
     private static void insertProfile(UUID accountId, String nickname) {
         jdbc.update(INSERT_PROFILE, accountId, nickname);
+    }
+
+    /** 피하고 싶은 매장 이용 조건으로 고를 수 있는(visit_role AVOID·BOTH) 매장 이용 태그 하나입니다. */
+    private static String avoidableVisitTag() {
+        return jdbc.queryForObject(
+                "SELECT tag_name FROM taste_tags WHERE visit_role IN ('AVOID', 'BOTH') ORDER BY sort_order LIMIT 1",
+                String.class);
     }
 
     private static String tagName(TasteTagGroup group) {

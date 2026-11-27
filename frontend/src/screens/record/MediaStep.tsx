@@ -105,7 +105,8 @@ export default function MediaStep({ form }: { form: RecordForm }) {
             대표 메뉴 <small>(최대 {MAX_MENUS}개 · 추천하고 싶은 것만)</small>
           </b>
           {menus.length < MAX_MENUS && (
-            <button type="button" className="r-record-menus__add" onClick={form.addMenu}>
+            // 지금 줄에 메뉴 이름을 적어야 새 줄을 더할 수 있어, 그 전에는 흐리게 막습니다(useRecordMenus.canAddMenu).
+            <button type="button" className="r-record-menus__add" onClick={form.addMenu} disabled={!form.canAddMenu}>
               <Icon name="plus" />
               메뉴 추가
             </button>
@@ -140,7 +141,7 @@ export default function MediaStep({ form }: { form: RecordForm }) {
                     placeholder="예: 들기름국수"
                     onChange={(event) => form.updateMenu(index, { name: event.target.value })}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter" && index === menus.length - 1 && menus.length < MAX_MENUS) {
+                      if (event.key === "Enter" && index === menus.length - 1 && form.canAddMenu) {
                         event.preventDefault();
                         form.addMenu();
                       }

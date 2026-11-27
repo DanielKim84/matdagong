@@ -11,23 +11,23 @@ import {
   type ProfileChanges,
   type TasteTag,
 } from "../../models/community";
-import { AVOIDABLE_VISIT_CONDITIONS } from "../../models/place";
-import { filterTagsForFocus, replaceVisibleTags } from "../../models/tasteTags";
+import { filterTagsForFocus, isAvoidableVisitTag, replaceVisibleTags } from "../../models/tasteTags";
 import { errorMessage } from "../../utils/errorMessage";
 import { useAvatarDraft } from "../../hooks/useAvatarDraft";
 import { useCoverDraft } from "./useCoverDraft";
 import { useRegionCatalog } from "../../hooks/useRegionCatalog";
 
 /**
- * 프로필 편집의 세 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03·15-04를 합침).
+ * 프로필 편집의 네 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03·15-04를 합침) · 피하고 싶은 매장 이용 조건.
  * 주소 #profile-edit/<view>로 오가며, 한 폼(useProfileForm)을 함께 써서 어느 화면에서 저장해도 전부 한 번에 저장합니다.
+ * 하위 화면에서 저장하지 않고 나가면 그 화면에서 바꾼 것만 저장된 값으로 되돌립니다(discardView).
  */
-export type ProfileView = "profile" | "cover" | "taste";
+export type ProfileView = "profile" | "cover" | "taste" | "avoid";
 
 /** 소개 최대 글자 수. 커뮤니티 모듈 ProfileModels.UpdateProfileRequest의 intro 검증과 같습니다. */
 export const MAX_INTRO_LENGTH = 300;
 
-/** 프로필 편집 화면의 입력 상태와 저장 동작입니다. 세 화면(ProfileView)이 한 폼을 함께 저장합니다. */
+/** 프로필 편집 화면의 입력 상태와 저장 동작입니다. 네 화면(ProfileView)이 한 폼을 함께 저장합니다. */
 export function useProfileForm({
   accessToken,
   profile,
@@ -44,11 +44,11 @@ export function useProfileForm({
   const { regions, hasCatalogError } = useRegionCatalog();
   const avatar = useAvatarDraft(onError);
   const cover = useCoverDraft(profile, onError);
-  // 매장 이용(VISIT) 중 피할 만한 조건만 제외 태그로 고르게 하고, 나머지 분류는 취향 태그에 씁니다.
+  // 매장 이용(VISIT)을 뺀 분류는 취향 태그로 고릅니다. 피하고 싶은 매장 이용 조건은 매장 이용 태그 중 피하는 이유가 될 수 있는 것만
+  // (태그 사전의 visitRole AVOID·BOTH, 예: 주차 어려움·반려동물 동반) 보여 주고, 주차 편리·친절 경험처럼 찾아가는 이유는 뺍니다.
+  // 새 매장 이용 태그도 사전에 역할을 함께 넣으므로 화면이 이름을 보고 나누지 않습니다(서버도 같은 기준으로 다시 확인).
   const positiveOptions = options.filter((tag) => tag.tagGroup !== "VISIT");
-  const avoidOptions = options.filter(
-    (tag) => tag.tagGroup === "VISIT" && AVOIDABLE_VISIT_CONDITIONS.some((condition) => condition === tag.name),
-  );
+  const avoidOptions = options.filter(isAvoidableVisitTag);
   const [nickname, setNickname] = useState(profile.nickname);
   const [intro, setIntro] = useState(profile.intro ?? "");
   // 지금 내 닉네임은 묻지 않습니다. 겹치면 입력칸 아래에 알리고 저장을 막습니다(저장 요청도 서버에서 다시 확인).
@@ -82,10 +82,12 @@ export function useProfileForm({
     setProfileTags((current) => replaceVisibleTags(current, tags, tasterFocus, positiveOptions));
   }
 
+  /**
+   * 활동 범위만 바꾸고 고른 지역은 지우지 않습니다. 여행 위주면 지역을 숨기고 저장할 때 비우며(서버도 TRAVEL이면 저장하지 않음),
+   * 다시 지역 중심·둘 다로 돌아오면 고른 지역이 그대로 보입니다.
+   */
   function changeActivityScope(scope: ActivityScope) {
     setActivityScope(scope);
-    // 여행 위주는 한 지역에 묶이지 않아 지역을 비웁니다(서버도 TRAVEL이면 저장하지 않음).
-    if (scope === "TRAVEL") setActivityRegions([]);
   }
 
   /** 활동 지역 더하기: 같은 곳은 다시 넣지 않고 최대 MAX_ACTIVITY_REGIONS곳까지입니다. */
@@ -98,7 +100,20 @@ export function useProfileForm({
     setActivityRegions((current) => current.filter((item) => item !== region));
   }
 
-  /** 세 화면 어디서 눌러도 폼 전체를 저장합니다. 저장했으면 true라, 하위 화면은 저장 뒤 공개 프로필 화면으로 돌아갑니다. */
+  /**
+   * 하위 화면에서 저장하지 않고 나가면(뒤로 버튼·휴대폰 뒤로가기) 그 화면에서 바꾼 것을 마지막으로 저장된 값(profile)으로 되돌립니다.
+   * 다시 들어왔을 때 저장하지 않은 고친 내용이 남아 있으면, 저장된 것처럼 보였다가 나중에 사라져 헷갈리기 때문입니다.
+   */
+  function discardView(view: ProfileView) {
+    if (view === "cover") cover.reset();
+    if (view === "taste") {
+      setTasterFocus(profile.tasterFocus);
+      setProfileTags(profile.profileTags);
+    }
+    if (view === "avoid") setExcludedTags(profile.excludedTags);
+  }
+
+  /** 네 화면 어디서 눌러도 폼 전체를 저장합니다. 저장했으면 true라, 하위 화면은 저장 뒤 공개 프로필 화면으로 돌아갑니다. */
   async function submit(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
     if (!nickname.trim()) {
@@ -162,6 +177,7 @@ export function useProfileForm({
     removeActivityRegion,
     isSaving,
     submit,
+    discardView,
   };
 }
 

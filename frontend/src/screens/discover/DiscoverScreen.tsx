@@ -22,6 +22,7 @@ import {
   DEFAULT_FILTERS,
   detailFilterCount,
   isInBounds,
+  filterConditionsOf,
   normalizeDiscoverFilters,
   type DiscoverFilters,
   type SortOrder,
@@ -345,6 +346,7 @@ export default function DiscoverScreen() {
           initial={filters}
           cuisineOptions={cuisineOptions}
           tagSections={tagSections}
+          conditionOptions={filterConditionsOf(app.tasteTags)}
           onApply={(next) => {
             changeFilters(next);
             setIsFilterOpen(false);

@@ -38,7 +38,10 @@ public class TasteTagRequestService {
         this.jdbc = jdbc;
     }
 
-    /** 태그 제안은 이미 사전에 있는 이름(대소문자 무시)이면 409로 답합니다. 매장 이용 정보 제안은 그 확인을 하지 않습니다. */
+    /**
+     * 취향 태그 제안(TAG)과 매장 이용 조건 제안(PLACE_INFO, 화면의 피하고 싶은 조건에서 엶)을 받습니다. 둘 다 이미 사전에 있는
+     * 이름(대소문자 무시, 매장 이용 조건도 사전의 VISIT 태그)이면 409로 답합니다.
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public TagRequestView create(UUID accountId, TagRequest request) {
         TagRequestType requestType = request.requestType();
@@ -46,7 +49,7 @@ public class TasteTagRequestService {
         TasteTagGroup tagGroup = requestType == TagRequestType.PLACE_INFO ? TasteTagGroup.VISIT : request.tagGroup();
         String name = request.name();
         if (!ProfileQueries.exists(jdbc, accountId)) throw ApiErrors.profileRequired();
-        if (requestType == TagRequestType.TAG && isExistingTag(name)) {
+        if (isExistingTag(name)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 선택 목록에 있는 태그예요.");
         }
 

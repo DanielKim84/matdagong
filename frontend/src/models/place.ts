@@ -37,7 +37,7 @@ export function placeNeighborhood(place: Pick<Place, "lotAddress" | "address">):
 
 /**
  * 맛객이 직접 다녀와 확인한 매장 이용 정보입니다. 커뮤니티 DB의 VISIT 태그 이름(V49)과 반드시 같아야 합니다.
- * app/enrichPlaces가 내 "피하고 싶은 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
+ * app/enrichPlaces가 내 "피하고 싶은 매장 이용 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
  * 기록하기에서 하나만 고르는 묶음을 나누려고 화면에도 이름을 둡니다. 장소 모듈 PlaceRecordModels.VISIT_CONDITIONS와
  * 함께 고칩니다.
  */
@@ -77,15 +77,6 @@ export const VISIT_CONDITION_GROUPS: {
     isExclusive: false,
     conditions: ["반려동물 동반", "노키즈존", "아이 의자 있음", "단체석·룸", "테라스·야외석"],
   },
-];
-
-/** 취향 태그의 "피하고 싶은 조건"으로 고를 수 있는 매장 이용 정보입니다. 화면에서만 거릅니다. */
-export const AVOIDABLE_VISIT_CONDITIONS: readonly VisitCondition[] = [
-  "주차 어려움",
-  "웨이팅 있는 곳",
-  "브레이크타임 있음",
-  "노키즈존",
-  "불친절 경험",
 ];
 
 /** 저장해 둔 입력 등 외부 값에서 알려진 매장 이용 정보만 골라낼 때 씁니다. */

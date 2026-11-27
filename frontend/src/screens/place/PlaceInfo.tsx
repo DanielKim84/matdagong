@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import HashTag from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import type { Place } from "../../models/place";
 import { kakaoPlaceUrl, openDirections } from "../../utils/placeLinks";
@@ -84,11 +85,9 @@ export default function PlaceInfo({ place, conditions }: { place: Place; conditi
             맛객이 남긴 이용 정보
           </h2>
           <div className="r-place-conditions">
-            {/* 매장 이용 조건은 태그 칩(ui.css .r-hashtag)과 같은 모양에 # 없이 둡니다. */}
+            {/* 매장 이용 조건도 태그라 취향 태그와 같은 # 칩(HashTag)입니다. */}
             {conditions.map((condition) => (
-              <span key={condition} className="r-hashtag">
-                {condition}
-              </span>
+              <HashTag key={condition} tag={condition} />
             ))}
           </div>
         </section>

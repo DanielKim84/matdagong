@@ -73,7 +73,7 @@ export function enrichPlaces({
     };
   }
 
-  // 프로필 편집의 "피하고 싶은 조건"으로 고른 매장 조건(예: 노키즈존)이 있는 장소는 목록과 지도에서 뺍니다. 이름으로 비교하므로
+  // 프로필 편집의 "피하고 싶은 매장 이용 조건"으로 고른 매장 조건(예: 노키즈존)이 있는 장소는 목록과 지도에서 뺍니다. 이름으로 비교하므로
   // 제외 태그(커뮤니티 VISIT 태그)와 기록의 매장 이용 정보(models/place VISIT_CONDITIONS)는 같은 이름이어야 합니다.
   // 내가 직접 기록한 곳은 조건과 상관없이 남깁니다(내 다이어리에 있는데 지도에서 사라지지 않게).
   const excludedConditions = new Set(myProfile?.excludedTags ?? []);

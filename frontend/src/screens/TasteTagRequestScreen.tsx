@@ -27,20 +27,69 @@ const STATUS_NOTES: Record<TagRequest["status"], string> = {
   APPROVED: "태그 목록에 추가됐어요. 이제 태그 고르기에서 고를 수 있어요.",
   REJECTED: "이번에는 태그 목록에 넣지 않기로 했어요.",
 };
-/** 매장 이용 정보(VISIT)는 태그 제안에서 고르지 않습니다. */
+/** 취향 태그 제안에서 고르는 분류입니다. 매장 이용(VISIT)은 매장 이용 조건 제안(PLACE_INFO)으로 따로 받습니다. */
 const GROUPS = TASTE_TAG_GROUPS.map((group) => group.id).filter((group) => group !== "VISIT");
+
+/** 제안 종류: 취향 태그(프로필 편집의 취향 태그에서 엶) · 매장 이용 조건(피하고 싶은 매장 이용 조건에서 엶) */
+export type TagRequestKind = TagRequestInput["requestType"];
+
+/** 종류마다 다른 문구입니다. 매장 이용 조건은 분류가 하나(VISIT)라 분류 칩을 고르지 않습니다. */
+const COPY: Record<
+  TagRequestKind,
+  {
+    title: string;
+    photo: string;
+    heading: [string, string];
+    lead: [string, string];
+    nameLabel: string;
+    namePlaceholder: string;
+    reasonPlaceholder: string;
+    empty: string;
+    emptyTitle: string;
+    noun: string;
+  }
+> = {
+  TAG: {
+    title: "태그 제안",
+    photo: "/assets/content/intro/cold-noodles.jpg",
+    heading: ["새로운 태그를", "제안해 주세요."],
+    lead: ["더 다양한 맛집을 찾을 수 있도록", "원하는 태그를 알려주세요."],
+    nameLabel: "태그명",
+    namePlaceholder: "예: 막국수",
+    reasonPlaceholder: "이 태그가 어떤 의미인지 간단히 알려주세요.\n(예: 메밀로 만든 시원한 면 요리)",
+    empty: "추가하고 싶은 태그를 적어 주세요.",
+    emptyTitle: "아직 제안한 태그가 없어요",
+    noun: "태그",
+  },
+  PLACE_INFO: {
+    title: "매장 이용 조건 제안",
+    // 음식이 아니라 매장(자리·공간)에 관한 제안이라 빈 가게 안 사진을 둡니다.
+    photo: "/assets/content/intro/room.jpg",
+    heading: ["새로운 매장 이용 조건을", "제안해 주세요."],
+    lead: ["주차·예약·좌석처럼 가게를 고를 때", "알아 두면 좋은 조건을 알려주세요."],
+    nameLabel: "조건명",
+    namePlaceholder: "예: 콘센트 있음",
+    reasonPlaceholder: "어떤 가게에 붙이면 좋을지 간단히 알려주세요.\n(예: 노트북을 충전하며 오래 머물 수 있는 곳)",
+    empty: "추가하고 싶은 매장 이용 조건을 적어 주세요.",
+    emptyTitle: "아직 제안한 조건이 없어요",
+    noun: "조건",
+  },
+};
 
 /**
  * 태그 제안(보드 17-04, 전체 화면): 둥근 음식 사진 카드 위 "새로운 태그를 제안해 주세요.", 분류 칩(앞에 분류 색 원 아이콘),
  * 태그명 · 설명(선택, 0/100), "태그 제안하기", 내 제안(분류 알약 · 태그명 · 검토 상태 알약 · >)입니다.
- * 내 제안 줄을 누르면 자세히 보기 시트(분류 · 상태 · 제안한 날 · 설명 · 검토 결과)가 열립니다. 프로필 편집의 취향 태그에서 엽니다.
- * 제안은 관리자가 검토한 뒤 사전에 넣습니다(바로 등록되지 않음).
+ * 내 제안 줄을 누르면 자세히 보기 시트(분류 · 상태 · 제안한 날 · 설명 · 검토 결과)가 열립니다.
+ * 프로필 편집의 취향 태그에서 kind="TAG"(취향 태그)로, 피하고 싶은 매장 이용 조건에서 kind="PLACE_INFO"(매장 이용 조건, 분류는 매장 이용 하나)로
+ * 엽니다. 종류마다 문구가 다르고 내 제안도 그 종류만 보여 줍니다. 제안은 관리자가 검토한 뒤 사전에 넣습니다(바로 등록되지 않음).
  */
 export default function TasteTagRequestScreen({
+  kind,
   onClose,
   onRequest,
   onLoad,
 }: {
+  kind: TagRequestKind;
   onClose: () => void;
   onRequest: (input: TagRequestInput) => Promise<TagRequest>;
   onLoad: () => Promise<TagRequest[]>;
@@ -55,6 +104,9 @@ export default function TasteTagRequestScreen({
   const [notice, setNotice] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [opened, setOpened] = useState<TagRequest | null>(null);
+  const copy = COPY[kind];
+  const isPlaceInfo = kind === "PLACE_INFO";
+  const shownRequests = requests.filter((item) => item.requestType === kind);
 
   useEffect(() => {
     // 화면을 닫은 뒤 도착한 응답이 상태를 바꾸지 않게 합니다.
@@ -88,14 +140,19 @@ export default function TasteTagRequestScreen({
 
   async function submit() {
     if (!name.trim()) {
-      setError("추가하고 싶은 태그를 적어 주세요.");
+      setError(copy.empty);
       return;
     }
     setIsSending(true);
     setError("");
     setNotice("");
     try {
-      const saved = await onRequest({ requestType: "TAG", name: name.trim(), tagGroup, reason: reason.trim() });
+      const saved = await onRequest({
+        requestType: kind,
+        name: name.trim(),
+        tagGroup: isPlaceInfo ? "VISIT" : tagGroup,
+        reason: reason.trim(),
+      });
       setRequests((current) => [saved, ...current]);
       setNotice(`#${saved.tagName} 제안을 관리자 검토 목록에 담았어요.`);
       setName("");
@@ -108,19 +165,19 @@ export default function TasteTagRequestScreen({
   }
 
   return (
-    <SubScreen title="태그 제안" onClose={onClose} className="r-tag-request">
+    <SubScreen title={copy.title} onClose={onClose} className="r-tag-request">
       <div className="r-tag-request__banner">
-        <img src="/assets/content/intro/cold-noodles.jpg" alt="" />
+        <img src={copy.photo} alt="" />
         <p>
           <b className="r-display">
-            새로운 태그를
+            {copy.heading[0]}
             <br />
-            제안해 주세요.
+            {copy.heading[1]}
           </b>
           <small>
-            더 다양한 맛집을 찾을 수 있도록
+            {copy.lead[0]}
             <br />
-            원하는 태그를 알려주세요.
+            {copy.lead[1]}
           </small>
         </p>
       </div>
@@ -128,13 +185,13 @@ export default function TasteTagRequestScreen({
       <div className="r-tag-request__row">
         <span className="r-tag-request__label">분류</span>
         <div className="r-chips" role="radiogroup" aria-label="태그 분류">
-          {GROUPS.map((group) => (
+          {(isPlaceInfo ? (["VISIT"] as const) : GROUPS).map((group) => (
             <button
               key={group}
               type="button"
               role="radio"
-              aria-checked={tagGroup === group}
-              className={`r-chip ${tagGroup === group ? "is-on" : ""}`}
+              aria-checked={isPlaceInfo || tagGroup === group}
+              className={`r-chip ${isPlaceInfo || tagGroup === group ? "is-on" : ""}`}
               onClick={() => setTagGroup(group)}
               disabled={isSending}
             >
@@ -145,12 +202,12 @@ export default function TasteTagRequestScreen({
         </div>
       </div>
       <label className="r-tag-request__row">
-        <span className="r-tag-request__label">태그명</span>
+        <span className="r-tag-request__label">{copy.nameLabel}</span>
         <input
           value={name}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="off"
-          placeholder="예: 막국수"
+          placeholder={copy.namePlaceholder}
           onChange={(event) => setName(event.target.value)}
           disabled={isSending}
         />
@@ -162,7 +219,7 @@ export default function TasteTagRequestScreen({
             value={reason}
             maxLength={MAX_REASON_LENGTH}
             rows={3}
-            placeholder={"이 태그가 어떤 의미인지 간단히 알려주세요.\n(예: 메밀로 만든 시원한 면 요리)"}
+            placeholder={copy.reasonPlaceholder}
             onChange={(event) => setReason(event.target.value)}
             disabled={isSending}
           />
@@ -189,7 +246,7 @@ export default function TasteTagRequestScreen({
         onClick={() => void submit()}
       >
         <Icon name="pencil" />
-        {isSending ? "보내는 중…" : "태그 제안하기"}
+        {isSending ? "보내는 중…" : `${copy.noun} 제안하기`}
       </button>
 
       <section className="r-tag-request__history" aria-labelledby="tag-request-history-title">
@@ -205,17 +262,17 @@ export default function TasteTagRequestScreen({
             </button>
           </p>
         )}
-        {!isLoading && !hasHistoryError && !requests.length && (
+        {!isLoading && !hasHistoryError && !shownRequests.length && (
           <EmptyState
             icon="tag"
-            title="아직 제안한 태그가 없어요"
-            message="제안한 태그는 이곳에서 검토 상태를 볼 수 있어요."
+            title={copy.emptyTitle}
+            message={`제안한 ${copy.noun}은 이곳에서 검토 상태를 볼 수 있어요.`}
             className="r-card"
           />
         )}
-        {requests.length > 0 && (
+        {shownRequests.length > 0 && (
           <ul>
-            {requests.slice(0, HISTORY_LIMIT).map((item) => (
+            {shownRequests.slice(0, HISTORY_LIMIT).map((item) => (
               <li key={item.requestId}>
                 <button type="button" onClick={() => setOpened(item)} aria-label={`${item.tagName} 제안 자세히 보기`}>
                   <em>{groupLabelOf(item)}</em>

@@ -25,8 +25,18 @@ public final class TasteTagModels {
         REJECTED
     }
 
-    /** 태그 사전 한 줄입니다. 매장 이용 태그인지는 tagGroup == VISIT으로 구분합니다. */
-    public record TasteTagView(String name, TasteTagGroup tagGroup) {}
+    /**
+     * 매장 이용(VISIT) 태그의 역할입니다. DB taste_tags.visit_role 값과 같고, 화면 models/community.ts TasteTag.visitRole과 맞춥니다.
+     * SEEK는 찾아가는 이유(발견 필터), AVOID는 피하는 이유(피하고 싶은 매장 이용 조건), BOTH는 사람마다 달라 두 곳 모두에 씁니다.
+     */
+    public enum VisitRole {
+        SEEK,
+        AVOID,
+        BOTH
+    }
+
+    /** 태그 사전 한 줄입니다. 매장 이용 태그인지는 tagGroup == VISIT으로 구분하고, 매장 이용 태그만 visitRole이 있습니다(그 밖은 null). */
+    public record TasteTagView(String name, TasteTagGroup tagGroup, VisitRole visitRole) {}
 
     /**
      * 태그·매장 이용 정보 제안입니다. 이름의 앞뒤·연속 공백과 공백뿐인 이유는 검증 전에 정리합니다. 이름 30자는

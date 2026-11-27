@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
 import Icon from "../../components/Icon";
@@ -13,6 +13,7 @@ import ProfileActionBar from "./ProfileActionBar";
 import ProfileCoverGallery from "./ProfileCoverGallery";
 import TasteGroups from "./TasteGroups";
 import TasterRecords from "./TasterRecords";
+import TasterRecordsScreen from "./TasterRecordsScreen";
 import TasterReportButton from "./TasterReportButton";
 import {
   activityLabel,
@@ -27,7 +28,7 @@ import {
 
 /**
  * 맛객 프로필(#profile/<accountId>, 보드 01-03·08-03·08-04): 둥글게 깎인 배경 사진 위 큰 얼굴 · 이름 · 소개,
- * 구독하기 버튼, 신뢰·취향·구독자 한 줄, 활동 지역·주요 분야 상자, 추천 맛집(가로 사진 칸), 취향 태그(묶음별 태그) 순서입니다.
+ * 구독하기 버튼, 신뢰·취향·구독자 한 줄, 활동 지역·주요 분야 상자, 추천 맛집(가로 사진 칸, 제목 줄의 ›로 전체 목록 TasterRecordsScreen), 취향 태그(묶음별 태그) 순서입니다.
  */
 export default function TasterProfileScreen() {
   const app = useAppData();
@@ -66,6 +67,7 @@ export default function TasterProfileScreen() {
 function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
   const app = useAppData();
   const coverRef = useRef<HTMLDivElement>(null);
+  const [isRecordsOpen, setIsRecordsOpen] = useState(false);
   // 배경 사진이 화면 위로 지나가면 위쪽 바에 맛객 이름을 보여 줍니다.
   const isScrolled = useScrolledPast(coverRef);
 
@@ -136,7 +138,16 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
 
         <section className="r-tasters-section" aria-labelledby="taster-records-title">
           <SectionHead title={`추천 맛집 ${formatNumber(records.length)}곳`} titleId="taster-records-title">
-            <Icon name="chevron" />
+            {records.length > 0 && (
+              <button
+                type="button"
+                className="r-tasters-section__more"
+                aria-label="추천 맛집 전체 보기"
+                onClick={() => setIsRecordsOpen(true)}
+              >
+                <Icon name="chevron" />
+              </button>
+            )}
           </SectionHead>
           <TasterRecords records={records} isOwn={isOwn} />
         </section>
@@ -154,6 +165,14 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           />
         )}
       </div>
+      {isRecordsOpen && (
+        <TasterRecordsScreen
+          tasterName={taster.tasterName}
+          records={records}
+          isOwn={isOwn}
+          onClose={() => setIsRecordsOpen(false)}
+        />
+      )}
     </main>
   );
 }

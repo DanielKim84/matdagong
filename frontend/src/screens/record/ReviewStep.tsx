@@ -2,6 +2,7 @@ import HashTag from "../../components/HashTag";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatWon } from "../../utils/format";
 import { REASON_MAX, recordPlaceMeta, summaryHeadline, type RecordStep } from "./recordModel";
+import TasteGroups from "../tasters/TasteGroups";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
@@ -69,16 +70,11 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
     </div>
   );
 
-  // 취향 태그는 공용 # 칩(HashTag), 매장 이용 조건은 같은 칩에 # 없이 둡니다(맛집 상세와 같음).
+  // 수정 화면의 한 줄 요약: 취향 태그와 매장 이용을 같은 # 칩(HashTag)으로 이어 둡니다.
   const tagChips = hasTags && (
     <div className="r-record-check__tags">
-      {form.tags.map((tag) => (
+      {[...form.tags, ...form.visitConditions].map((tag) => (
         <HashTag key={tag} tag={tag} />
-      ))}
-      {form.visitConditions.map((condition) => (
-        <span key={condition} className="r-hashtag">
-          {condition}
-        </span>
       ))}
     </div>
   );
@@ -187,7 +183,12 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
 
       <div className="r-record-check">
         <CardHead icon="tag" title="태그" onEdit={() => onEdit("taste")} />
-        {tagChips || <p className="r-record-check__quote">고른 태그가 없어요.</p>}
+        {/* 최종 확인은 칩을 한데 늘어놓지 않고 맛객 프로필의 취향 태그처럼 분류별 줄(매장 이용은 맨 아래)로 묶습니다. */}
+        {hasTags ? (
+          <TasteGroups tags={[...form.tags, ...form.visitConditions]} regions={[]} />
+        ) : (
+          <p className="r-record-check__quote">고른 태그가 없어요.</p>
+        )}
       </div>
     </section>
   );

@@ -47,16 +47,9 @@ export function TasteGroupRows({
             {group.label}
           </dt>
           <dd>
-            {group.tags.map((tag) =>
-              // 매장 이용 조건(주차 편리 등)은 태그가 아니라 기록하기 확인 카드처럼 # 없이 둡니다.
-              group.key === "VISIT" ? (
-                <span key={tag} className="r-hashtag">
-                  {tag}
-                </span>
-              ) : (
-                <HashTag key={tag} tag={tag} />
-              ),
-            )}
+            {group.tags.map((tag) => (
+              <HashTag key={tag} tag={tag} />
+            ))}
           </dd>
         </div>
       ))}

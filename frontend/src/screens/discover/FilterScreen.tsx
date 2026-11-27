@@ -4,7 +4,8 @@ import { HashMark } from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import SubScreen from "../../components/SubScreen";
 import { TASTE_TAG_GROUP_LABELS, type TasteTagGroup } from "../../models/tasteTags";
-import { DEFAULT_FILTERS, FILTER_CONDITIONS, SCOPE_OPTIONS, type DiscoverFilters } from "./discoverModel";
+import { DEFAULT_FILTERS, SCOPE_OPTIONS, type DiscoverFilters } from "./discoverModel";
+import type { VisitCondition } from "../../models/place";
 
 function toggleItem<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -26,7 +27,7 @@ function FilterGroup({ title, group, children }: { title: string; group?: TasteT
   );
 }
 
-/** 고르는 칩 하나. 취향 태그면 hasHash로 앞에 코랄 #(태그 고르기 칩과 같음)을 붙입니다. */
+/** 고르는 칩 하나. 태그(음식 종류·취향·매장 이용)면 hasHash로 앞에 코랄 #(태그 고르기 칩과 같음)을 붙이고, 맛객 관계처럼 태그가 아닌 칩은 # 없이 둡니다. */
 function FilterChip({
   label,
   isOn,
@@ -55,6 +56,7 @@ export default function FilterScreen({
   initial,
   cuisineOptions,
   tagSections,
+  conditionOptions,
   onApply,
   onClose,
 }: {
@@ -62,6 +64,8 @@ export default function FilterScreen({
   cuisineOptions: string[];
   /** 취향 태그 묶음(여행·나들이·뷰·분위기). 태그는 이 근처에서 많이 쓰인 순입니다. */
   tagSections: { group: TasteTagGroup; tags: string[] }[];
+  /** 매장 이용 칩: 태그 사전의 찾아가는 이유가 될 수 있는 것(discoverModel filterConditionsOf) */
+  conditionOptions: VisitCondition[];
   onApply: (filters: DiscoverFilters) => void;
   onClose: () => void;
 }) {
@@ -113,6 +117,7 @@ export default function FilterScreen({
               <FilterChip
                 key={cuisine}
                 label={cuisine}
+                hasHash
                 isOn={draft.cuisine === cuisine}
                 onToggle={() => setDraft({ ...draft, cuisine: draft.cuisine === cuisine ? "" : cuisine })}
               />
@@ -139,10 +144,11 @@ export default function FilterScreen({
 
       <FilterGroup title="매장 이용" group="VISIT">
         <div className="r-chips r-chips--wrap" role="group" aria-label="매장 이용">
-          {FILTER_CONDITIONS.map((condition) => (
+          {conditionOptions.map((condition) => (
             <FilterChip
               key={condition}
               label={condition}
+              hasHash
               isOn={draft.conditions.includes(condition)}
               onToggle={() => setDraft({ ...draft, conditions: toggleItem(draft.conditions, condition) })}
             />

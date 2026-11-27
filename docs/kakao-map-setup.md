@@ -33,7 +33,7 @@ npm.cmd run dev
 ## 현재 연동 범위
 
 - Kakao Maps JavaScript SDK(`services` 라이브러리 포함)를 `services/kakao.ts`에서 불러옵니다. 지도는 `components/MapCanvas`가 그립니다.
-- 기록하기 1단계·빠른 저장의 검색 전 근처 목록은 SDK의 분류 검색(`categorySearch`, 음식점 FD6·카페 CE7, `nearbyEateryPager`)으로 지금 위치 1km 안 가게를 가까운 순으로, 기록하기의 이름 검색은 키워드 검색(`nearbyKeywordPager`)으로 받습니다. 둘 다 10곳씩 보여 주고 목록 끝에 닿으면 더 불러옵니다(`usePlacePager`, `KakaoPlaceList`). 기록하기에서 고른 가게는 목록 맨 위에 연한 코랄로 표시합니다(지금 목록에 없으면 맨 위에 붙임, `screens/record/PlaceStep.tsx`).
+- 기록하기 1단계·빠른 저장의 검색 전 근처 목록은 SDK의 분류 검색(`categorySearch`, 음식점 FD6·카페 CE7, `nearbyEateryPager`)으로 지금 위치 1km 안 가게를 가까운 순으로, 기록하기의 이름 검색은 키워드 검색(`nearbyKeywordPager`)으로 받습니다. 둘 다 10곳씩 보여 주고 목록 끝에 닿으면 더 불러옵니다(`usePlacePager`, `KakaoPlaceList`). 카카오 검색 한 번은 45곳(15곳 × 3쪽)까지라, 근처 목록은 원 검색이 45곳을 채우면 반경을 감싼 사각형을 4칸씩 나눠(칸이 45곳을 채우면 다시 나눔, 60m보다 작게는 나누지 않음) 가까운 칸부터 더 찾아 1km 끝까지 가까운 순으로 이어 받습니다(`categoryWithinRadius`). 기록하기에서 고른 가게는 목록 맨 위에 연한 코랄로 표시합니다(지금 목록에 없으면 맨 위에 붙임, `screens/record/PlaceStep.tsx`).
 - 내 지도 검색과 지역 이름으로 좌표 찾기는 지역 없이 키워드 검색(`searchKakaoPlaces`)의 첫 결과 몇 곳만 씁니다.
 - 장소 모듈(`matdagong-place`)이 반환한 위도·경도를 마커 위치로 사용합니다.
 - 마커를 누르면 발견과 내 지도 모두 아래 카드 중 그 장소로 넘어가고, 같은 마커를 한 번 더 누르면 맛집 상세로 갑니다(화면별 동작은 [현재 UI 기준](ui/current-design.md)).

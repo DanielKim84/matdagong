@@ -48,6 +48,16 @@ const GROUPS_BY_FOCUS: Record<FoodFocus, TasteTagGroup[]> = {
   BOTH: ["CUISINE", "TASTE", "CAFE", "TRAVEL", "MOOD", "OCCASION"],
 };
 
+/** 피하고 싶은 매장 이용 조건으로 고를 수 있는 태그(매장 이용 중 피하는 이유가 될 수 있는 것, visitRole AVOID·BOTH)인지 봅니다. */
+export function isAvoidableVisitTag(tag: TasteTag): boolean {
+  return tag.tagGroup === "VISIT" && (tag.visitRole === "AVOID" || tag.visitRole === "BOTH");
+}
+
+/** 발견 필터로 찾을 수 있는 태그(매장 이용 중 찾아가는 이유가 될 수 있는 것, visitRole SEEK·BOTH)인지 봅니다. */
+export function isSeekableVisitTag(tag: TasteTag): boolean {
+  return tag.tagGroup === "VISIT" && (tag.visitRole === "SEEK" || tag.visitRole === "BOTH");
+}
+
 /** 분야 선택과 태그 노출·저장 규칙이 화면마다 달라지지 않게 공통으로 씁니다. VISIT(매장 이용)는 들어 있지 않습니다. */
 export function groupsForFocus(focus: FoodFocus): TasteTagGroup[] {
   return GROUPS_BY_FOCUS[focus];

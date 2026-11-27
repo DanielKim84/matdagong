@@ -52,7 +52,10 @@ export type PlacePager = {
   readonly hasMore: boolean;
 };
 
-/** 카카오 장소 검색 한 갈래를 한 쪽씩 받습니다. 첫 next()가 검색을 시작하고, 그 뒤는 카카오 pagination.nextPage()로 넘깁니다. */
+/**
+ * 카카오 장소 검색 한 갈래를 한 쪽씩 받습니다. 첫 next()가 검색을 시작하고, 그 뒤는 카카오 pagination.nextPage()로 넘깁니다.
+ * total은 카카오가 알려 준 결과 수입니다(실제로 더 많아도 MAX_SEARCH_RESULTS에서 멈춤).
+ */
 function pagedSearch(services: KakaoServices, start: (callback: KakaoPlacesCallback) => void) {
   let pagination: KakaoPagination | undefined;
   let hasStarted = false;
@@ -70,6 +73,9 @@ function pagedSearch(services: KakaoServices, start: (callback: KakaoPlacesCallb
   return {
     get hasMore() {
       return !isDone;
+    },
+    get total() {
+      return pagination?.totalCount ?? 0;
     },
     next(): Promise<KakaoPlaceResult[]> {
       if (isDone) return Promise.resolve([]);
@@ -117,20 +123,151 @@ const EATERY_CATEGORY_CODES = ["FD6", "CE7"] as const;
 /**
  * 검색어 없이 지금 위치 radiusMeters 안의 음식점·카페를 가까운 순으로 이어 받는 넘김입니다
  * (기록하기 1단계·빠른 저장의 검색 전 근처 목록, 보드 11-01·12-04). 두 분류를 따로 가까운 순으로 받아 하나로 합칩니다.
+ * 카카오 검색 한 번은 45곳까지만 주므로 가게가 많은 곳에서는 원 검색만으로 수백 m 안에서 끝납니다. 그래서 원 검색이 모자라면
+ * 반경을 사각 칸으로 나눠 가까운 칸부터 더 찾아(categoryWithinRadius), 1km 끝까지 가까운 순으로 이어 받습니다.
  */
 export async function nearbyEateryPager(center: Coordinates, radiusMeters: number) {
   const { maps, services } = await placesServices();
   const searches = EATERY_CATEGORY_CODES.map((code) =>
-    pagedSearch(services, (callback) =>
-      new services.Places().categorySearch(code, callback, {
-        location: new maps.LatLng(center.latitude, center.longitude),
-        radius: radiusMeters,
-        size: PAGE_RESULT_SIZE,
-        sort: services.SortBy.DISTANCE,
-      }),
-    ),
+    categoryWithinRadius(maps, services, code, center, radiusMeters),
   );
   return mergedPager(searches, center, radiusMeters, true);
+}
+
+/** 카카오 장소 검색 한 번이 줄 수 있는 최대 결과 수(15곳 × 3쪽)입니다. 카카오가 알려 주는 전체 수(totalCount)도 이 값에서 멈추므로, 이만큼이면 더 있을 수 있다고 봅니다. */
+const MAX_SEARCH_RESULTS = 45;
+/** 이보다 작은 칸은 더 나누지 않습니다(그 안에 45곳이 넘으면 가까운 45곳만 받고, 나머지는 이름 검색으로 찾음). */
+const MIN_TILE_METERS = 60;
+/** 위도 1도의 거리(m). 경도 1도는 여기에 cos(위도)를 곱합니다. 칸을 나누는 데만 쓰는 근사값입니다. */
+const METERS_PER_LAT_DEGREE = 111_320;
+
+/** 사각 칸(도 단위)과 지금 위치에서 칸까지 가장 가까운·먼 거리(m)입니다. */
+type Tile = { south: number; west: number; north: number; east: number; near: number; far: number };
+
+/**
+ * 한 분류(code)의 가게를 지금 위치 radiusMeters 안에서 가까운 순으로 끝까지 이어 받는 갈래입니다(mergedPager가 두 분류를 섞음).
+ * 1) 먼저 원 검색(가까운 순 45곳)을 그대로 넘깁니다. 결과가 45곳 이하면 그것이 전부입니다.
+ * 2) 45곳을 채우면(더 있을 수 있음) 원 검색 마지막 가게 거리(covered) 안은 다 받은 것이라, 반경을 감싼 사각형을 4칸씩 나눠 그 바깥을 찾습니다.
+ *    칸 하나가 45곳을 채우면 다시 4칸으로 나눕니다. 다음으로 보여 줄 가게보다 가까울 수 있는 칸(칸까지 거리가 더 짧은 칸)을
+ *    모두 받아 본 뒤에만 그 가게를 넘겨, 더 받아도 이미 보여 준 줄 위로 더 가까운 가게가 끼어들지 않습니다.
+ */
+function categoryWithinRadius(
+  maps: NonNullable<Window["kakao"]>["maps"],
+  services: KakaoServices,
+  code: string,
+  center: Coordinates,
+  radiusMeters: number,
+) {
+  const distanceOf = (place: KakaoPlaceResult) => distanceMeters(center, kakaoPlaceCoordinates(place));
+  const metersPerLng = METERS_PER_LAT_DEGREE * Math.cos((center.latitude * Math.PI) / 180);
+  const circle = pagedSearch(services, (callback) =>
+    new services.Places().categorySearch(code, callback, {
+      location: new maps.LatLng(center.latitude, center.longitude),
+      radius: radiusMeters,
+      size: PAGE_RESULT_SIZE,
+      sort: services.SortBy.DISTANCE,
+    }),
+  );
+  let phase: "circle" | "tiles" | "done" = "circle";
+  let covered = 0;
+  let tiles: Tile[] = [];
+  const found: KakaoPlaceResult[] = [];
+
+  /** 칸까지 가장 가까운 거리와 가장 먼 모서리 거리를 붙여 칸을 만듭니다. */
+  function tileOf(south: number, west: number, north: number, east: number): Tile {
+    const nearest = {
+      latitude: Math.min(Math.max(center.latitude, south), north),
+      longitude: Math.min(Math.max(center.longitude, west), east),
+    };
+    const far = Math.max(
+      ...[south, north].flatMap((latitude) =>
+        [west, east].map((longitude) => distanceMeters(center, { latitude, longitude })),
+      ),
+    );
+    return { south, west, north, east, near: distanceMeters(center, nearest), far };
+  }
+  /** 칸을 4칸으로 나눕니다. 반경 밖이거나 원 검색으로 이미 다 받은 칸은 뺍니다. */
+  function split(tile: Tile): Tile[] {
+    const midLat = (tile.south + tile.north) / 2;
+    const midLng = (tile.west + tile.east) / 2;
+    return [
+      tileOf(tile.south, tile.west, midLat, midLng),
+      tileOf(tile.south, midLng, midLat, tile.east),
+      tileOf(midLat, tile.west, tile.north, midLng),
+      tileOf(midLat, midLng, tile.north, tile.east),
+    ].filter((child) => child.near <= radiusMeters && child.far > covered);
+  }
+  function startTiles() {
+    const latSpan = radiusMeters / METERS_PER_LAT_DEGREE;
+    const lngSpan = radiusMeters / metersPerLng;
+    const square = tileOf(
+      center.latitude - latSpan,
+      center.longitude - lngSpan,
+      center.latitude + latSpan,
+      center.longitude + lngSpan,
+    );
+    tiles = split(square);
+    phase = "tiles";
+  }
+  /** 칸 하나를 찾습니다. 45곳을 채우면(작은 칸이 아니면) 4칸으로 나눠 다시 찾을 목록에 넣습니다. */
+  async function fetchTile(tile: Tile) {
+    const search = pagedSearch(services, (callback) =>
+      new services.Places().categorySearch(code, callback, {
+        bounds: new maps.LatLngBounds(new maps.LatLng(tile.south, tile.west), new maps.LatLng(tile.north, tile.east)),
+        size: PAGE_RESULT_SIZE,
+      }),
+    );
+    const first = await search.next();
+    const heightMeters = (tile.north - tile.south) * METERS_PER_LAT_DEGREE;
+    if (search.total >= MAX_SEARCH_RESULTS && heightMeters > MIN_TILE_METERS) {
+      tiles.push(...split(tile));
+      return;
+    }
+    const results = [...first];
+    while (search.hasMore) results.push(...(await search.next()));
+    found.push(...results.filter((place) => distanceOf(place) > covered && distanceOf(place) <= radiusMeters));
+  }
+
+  return {
+    get hasMore() {
+      return phase !== "done";
+    },
+    async next(): Promise<KakaoPlaceResult[]> {
+      if (phase === "circle") {
+        const page = await circle.next();
+        if (page.length) covered = distanceOf(page[page.length - 1]);
+        if (!circle.hasMore) {
+          if (circle.total >= MAX_SEARCH_RESULTS) startTiles();
+          else phase = "done";
+        }
+        if (page.length || phase === "done") return page;
+      }
+      while (phase === "tiles") {
+        found.sort((left, right) => distanceOf(left) - distanceOf(right));
+        const nearestTile = tiles.length ? Math.min(...tiles.map((tile) => tile.near)) : Infinity;
+        const nextDistance = found.length ? distanceOf(found[0]) : Infinity;
+        if (nearestTile <= nextDistance && tiles.length) {
+          // 다음 가게보다 가까울 수 있는 칸을 한꺼번에 받습니다(모두 받아야 그 가게를 넘길 수 있음).
+          const bound = Math.min(nextDistance, nearestTile + MIN_TILE_METERS);
+          const due = tiles.filter((tile) => tile.near <= bound);
+          tiles = tiles.filter((tile) => tile.near > bound);
+          await Promise.all(due.map(fetchTile));
+          continue;
+        }
+        if (!found.length) {
+          phase = "done";
+          return [];
+        }
+        // 남은 칸보다 가까운 가게만 넘깁니다.
+        const page: KakaoPlaceResult[] = [];
+        while (found.length && page.length < PAGE_RESULT_SIZE && distanceOf(found[0]) <= nearestTile) {
+          page.push(found.shift()!);
+        }
+        if (page.length) return page;
+      }
+      return [];
+    },
+  };
 }
 
 /**
@@ -138,7 +275,7 @@ export async function nearbyEateryPager(center: Coordinates, radiusMeters: numbe
  * 더 받아도 이미 보여 준 줄 위로 가까운 가게가 끼어들지 않습니다. 반경 밖 가게와 겹치는 가게(같은 카카오 ID)는 뺍니다.
  */
 function mergedPager(
-  searches: ReturnType<typeof pagedSearch>[],
+  searches: { readonly hasMore: boolean; next(): Promise<KakaoPlaceResult[]> }[],
   center: Coordinates,
   radiusMeters: number,
   byDistance: boolean,

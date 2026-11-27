@@ -729,3 +729,26 @@
 .r-tasters-profile__report {
   align-self: center;
 }
+
+/* 추천 맛집 제목 줄 오른쪽 ›: 누르면 전체 목록(TasterRecordsScreen)을 엽니다. 손가락으로 누를 자리를 44px로 둡니다. */
+.r-tasters-section > .r-section-head > .r-tasters-section__more {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  margin-right: -12px;
+  color: var(--color-ink);
+}
+.r-tasters-section__more .icon {
+  width: 22px;
+  height: 22px;
+}
+/* 추천 맛집 전체 목록: 공용 맛집 카드(PlaceCard)를 세로로 */
+.r-taster-records-screen__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

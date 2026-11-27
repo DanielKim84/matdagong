@@ -79,7 +79,7 @@ declare global {
         },
       ) => MapInstance;
       LatLng: new (latitude: number, longitude: number) => MapCoordinate;
-      LatLngBounds: new () => MapBounds;
+      LatLngBounds: new (southWest?: MapCoordinate, northEast?: MapCoordinate) => MapBounds;
       CustomOverlay: new (options: {
         map: MapInstance;
         position: MapCoordinate;
@@ -98,7 +98,8 @@ declare global {
           categorySearch(
             categoryCode: string,
             callback: KakaoPlacesCallback,
-            options: { location: MapCoordinate; radius: number; size?: number; sort?: string },
+            /** location·radius(원) 또는 bounds(사각형) 안에서 찾습니다. bounds를 주면 location·radius는 쓰지 않습니다. */
+            options: { location?: MapCoordinate; radius?: number; bounds?: MapBounds; size?: number; sort?: string },
           ): void;
         };
         SortBy: { DISTANCE: string };
@@ -110,7 +111,7 @@ declare global {
     };
   }
   /** 장소 검색 결과의 다음 쪽 넘기기. nextPage()는 처음 넘긴 callback을 다음 쪽 결과로 다시 부릅니다(최대 3쪽). */
-  type KakaoPagination = { hasNextPage: boolean; nextPage(): void };
+  type KakaoPagination = { hasNextPage: boolean; totalCount: number; nextPage(): void };
   type KakaoPlacesCallback = (results: KakaoPlaceResult[], status: string, pagination?: KakaoPagination) => void;
   interface Window {
     kakao?: Kakao;

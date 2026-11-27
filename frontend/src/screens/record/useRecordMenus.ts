@@ -6,7 +6,10 @@ import type { Taster } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
 import { MAX_MENUS, emptyMenu, menuRowsFromRecord, type MenuRow } from "./recordModel";
 
-/** 추천 메뉴 줄(이름·가격·사진) 추가·수정·삭제입니다. 줄이 하나도 없으면 빈 줄 하나를 둡니다. */
+/**
+ * 대표 메뉴 줄(이름·가격·사진) 추가·수정·삭제입니다. 줄이 하나도 없으면 빈 줄 하나를 둡니다. 메뉴는 적지 않아도 되지만,
+ * 새 줄은 지금 있는 줄에 메뉴 이름을 모두 적었을 때만 더합니다(빈 줄이 쌓이지 않게, canAddMenu).
+ */
 export function useRecordMenus({
   draft,
   editRecord,
@@ -26,7 +29,13 @@ export function useRecordMenus({
     );
   });
 
+  const canAddMenu = menus.length < MAX_MENUS && menus.every((menu) => menu.name.trim());
+
   function addMenu() {
+    if (!menus.every((menu) => menu.name.trim())) {
+      setError("앞 메뉴 이름을 먼저 적어 주세요.");
+      return;
+    }
     if (menus.length >= MAX_MENUS) {
       setError(`대표 메뉴는 ${MAX_MENUS}개까지 추가할 수 있어요.`);
       return;
@@ -64,5 +73,5 @@ export function useRecordMenus({
     setMenus((current) => (current.length > 1 ? current.filter((_, rowIndex) => rowIndex !== index) : [emptyMenu()]));
   }
 
-  return { menus, addMenu, updateMenu, setMenuPhoto, removeMenu };
+  return { menus, canAddMenu, addMenu, updateMenu, setMenuPhoto, removeMenu };
 }

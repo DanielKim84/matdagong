@@ -1,19 +1,9 @@
-import type { VisitCondition } from "../../models/place";
+import { isVisitCondition, type VisitCondition } from "../../models/place";
 import { isRecord, readStorageJson, STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
-import {
-  DEFAULT_FILTERS,
-  FILTER_CONDITIONS,
-  SCOPE_OPTIONS,
-  type DiscoverFilters,
-  type SortOrder,
-} from "./discoverModel";
+import { DEFAULT_FILTERS, SCOPE_OPTIONS, type DiscoverFilters, type SortOrder } from "./discoverModel";
 
 /** 발견 화면이 탭 저장소(sessionStorage)에 남기는 화면 상태입니다. 상세 화면을 다녀와도 그대로 이어 봅니다. */
 type StoredState = { filters: DiscoverFilters; sort: SortOrder };
-
-function isFilterCondition(value: unknown): value is VisitCondition {
-  return FILTER_CONDITIONS.some((condition) => condition === value);
-}
 
 /** 고른 조건과 정렬을 되살립니다. 저장된 값은 알려진 값만 골라 씁니다. */
 export function loadStoredState(): StoredState {
@@ -25,7 +15,11 @@ export function loadStoredState(): StoredState {
       scope: SCOPE_OPTIONS.find((option) => option.value === filters.scope)?.value ?? "all",
       cuisine: typeof filters.cuisine === "string" ? filters.cuisine : "",
       tags: Array.isArray(filters.tags) ? filters.tags.filter((tag): tag is string => typeof tag === "string") : [],
-      conditions: Array.isArray(filters.conditions) ? filters.conditions.filter(isFilterCondition) : [],
+      conditions: Array.isArray(filters.conditions)
+        ? filters.conditions.filter(
+            (condition): condition is VisitCondition => typeof condition === "string" && isVisitCondition(condition),
+          )
+        : [],
     },
     sort: stored.sort === "distance" ? "distance" : "priority",
   };

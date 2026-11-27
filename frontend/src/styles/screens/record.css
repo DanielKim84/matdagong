@@ -447,6 +447,11 @@
   width: 16px;
   height: 16px;
 }
+/* 지금 줄에 메뉴 이름을 적기 전에는 흐리게 막습니다(useRecordMenus.canAddMenu). */
+.r-record-menus__add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 /* 메뉴 한 줄: 왼쪽 사진 칸, 오른쪽 이름표가 붙은 입력(메뉴명 · 가격(선택) · 메뉴 사진) */
 .r-record-dish {
   position: relative;

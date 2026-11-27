@@ -1,4 +1,5 @@
 import GroupIcon, { tagGroupLook } from "../../components/GroupIcon";
+import { HashMark } from "../../components/HashTag";
 import TasteTagPicker from "../../components/TasteTagPicker";
 import { VISIT_CONDITION_GROUPS } from "../../models/place";
 import { groupsForFocus } from "../../models/tasteTags";
@@ -27,7 +28,6 @@ export default function TasteStep({ form }: { form: RecordForm }) {
           onChange={form.setTags}
           groups={groupsForFocus(form.foodKind)}
           inline
-          hasHash
           hasIcon
         />
       ) : (
@@ -56,7 +56,8 @@ export default function TasteStep({ form }: { form: RecordForm }) {
                 disabled={!isOn && isVisitFull}
                 onClick={() => form.toggleVisitCondition(condition)}
               >
-                #{condition}
+                <HashMark />
+                {condition}
               </button>
             );
           })}

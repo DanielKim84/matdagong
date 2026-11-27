@@ -77,7 +77,6 @@ export default function SignupTasteStep({
                 onChange={onChange}
                 groups={firstGroups}
                 inline
-                hasHash
                 hasIcon
               />
             </section>

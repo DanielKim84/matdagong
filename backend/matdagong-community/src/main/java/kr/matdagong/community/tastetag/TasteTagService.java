@@ -21,9 +21,12 @@ public class TasteTagService {
     /** sort_order가 분류 시작값 + 순번이라, 이 순서 그대로 분류 순서와 분류 안 순서가 됩니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<TasteTagView> list() {
-        return jdbc.query(
-                "SELECT tag_name, tag_group FROM taste_tags ORDER BY sort_order",
-                (rs, row) ->
-                        new TasteTagView(rs.getString("tag_name"), TasteTagGroup.valueOf(rs.getString("tag_group"))));
+        return jdbc.query("SELECT tag_name, tag_group, visit_role FROM taste_tags ORDER BY sort_order", (rs, row) -> {
+            String visitRole = rs.getString("visit_role");
+            return new TasteTagView(
+                    rs.getString("tag_name"),
+                    TasteTagGroup.valueOf(rs.getString("tag_group")),
+                    visitRole == null ? null : VisitRole.valueOf(visitRole));
+        });
     }
 }
