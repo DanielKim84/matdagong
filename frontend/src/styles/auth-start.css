@@ -27,9 +27,9 @@
 }
 .auth-start-brand__symbol {
   display: block;
-  width: 152px;
-  height: 152px;
-  margin: -14px 0 -18px;
+  width: 188px;
+  height: 188px;
+  margin: -24px 0 -30px;
   /* 앱 아이콘 원본의 흰 바탕이 흰 화면과 어긋나 보이지 않게 곱하기로 겹칩니다. */
   mix-blend-mode: multiply;
 }
@@ -95,7 +95,7 @@
 .auth-start-message {
   margin: 10px 0 0;
   color: var(--neutral-700);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
   line-height: 1.65;
 }
@@ -105,7 +105,7 @@
   position: relative;
   display: block;
   width: 210px;
-  height: 6px;
+  height: 8px;
   overflow: hidden;
   margin: 22px auto 0;
   border-radius: var(--radius-pill);
@@ -146,7 +146,7 @@
   place-items: center;
   margin-bottom: 36px;
   border-radius: 50%;
-  background: var(--brand-50);
+  background: var(--brand-100);
   color: var(--color-primary);
   font-size: 60px;
   font-weight: 900;
@@ -159,13 +159,13 @@
 }
 .auth-start-retry {
   width: 100%;
-  min-height: 54px;
+  min-height: 56px;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--color-primary);
   color: var(--on-strong);
   font: inherit;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
 }
 

@@ -4,20 +4,21 @@
 
 ## 파일별 용도
 
-| 파일                                             | 용도                                                                          |
-| ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| [app-icon.png](app-icon.png)                     | 흰색 배경의 입체 A 아이콘 원본. 앱·브라우저 탭에서 사용                       |
-| [app-icon-upload.png](app-icon-upload.png)       | 250KB 제한 업로드용, 불투명 512×512 PNG, 222,630바이트                        |
-| [brand-logo.png](brand-logo.png)                 | 입체 심볼과 한글 맛다공을 조합한 투명 가로 로고                               |
-| [brand-logo-en.png](brand-logo-en.png)           | 입체 심볼과 영문 matdagong을 조합한 투명 가로 로고                            |
-| [brand-logo-flat.png](brand-logo-flat.png)       | 작은 크기·단순한 배치용 한글 평면 로고                                        |
-| [brand-logo-flat-en.png](brand-logo-flat-en.png) | 작은 크기·단순한 배치용 영문 평면 로고                                        |
-| [brand-logo-inverse.png](brand-logo-inverse.png) | 어두운 배경용 흰색 영문 평면 로고. 어두운 앱 테마를 뜻하지 않음               |
-| [brand-symbol.png](brand-symbol.png)             | 작은 크기용 코랄 단색 평면 심볼                                               |
-| [brand-banner.png](brand-banner.png)             | 대표 아이콘·영문명·한글명·소개 문구를 조합한 가로 배너                        |
-| [brand-guide.png](brand-guide.png)               | 현재 아이콘·로고·캐릭터·표정・봉제인형 굿즈를 함께 보는 소개판                |
-| [brand-identity.png](brand-identity.png)         | 최신 입체 A 아이콘·로고·평면형·반전형·배너·색상·여백 사용 가이드 (2026-11-18) |
-| [characters/chef.png](characters/chef.png)       | 앱의 아바타·가입·지도에서 사용하는 기존 셰프 표정 시트                        |
+| 파일                                             | 용도                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| [app-icon.png](app-icon.png)                     | 흰색 배경의 입체 A 아이콘 원본. 앱·브라우저 탭에서 사용                                                    |
+| [app-icon-upload.png](app-icon-upload.png)       | 250KB 제한 업로드용, 불투명 512×512 PNG, 222,630바이트                                                     |
+| [brand-logo.png](brand-logo.png)                 | 입체 심볼과 한글 맛다공을 조합한 투명 가로 로고                                                            |
+| [brand-logo-en.png](brand-logo-en.png)           | 입체 심볼과 영문 matdagong을 조합한 투명 가로 로고                                                         |
+| [brand-logo-flat.png](brand-logo-flat.png)       | 작은 크기·단순한 배치용 한글 평면 로고                                                                     |
+| [brand-logo-flat-en.png](brand-logo-flat-en.png) | 작은 크기·단순한 배치용 영문 평면 로고                                                                     |
+| [brand-logo-inverse.png](brand-logo-inverse.png) | 어두운 배경용 흰색 영문 평면 로고. 어두운 앱 테마를 뜻하지 않음                                            |
+| [brand-symbol.png](brand-symbol.png)             | 작은 크기용 코랄 단색 평면 심볼                                                                            |
+| [brand-symbol-3d.png](brand-symbol-3d.png)       | 화면 안 큰 그림용 투명 입체 심볼(저장 완료·피드 빈 화면). `app-icon-upload.png`의 흰 바탕만 투명하게 뺀 것 |
+| [brand-banner.png](brand-banner.png)             | 대표 아이콘·영문명·한글명·소개 문구를 조합한 가로 배너                                                     |
+| [brand-guide.png](brand-guide.png)               | 현재 아이콘·로고·캐릭터·표정・봉제인형 굿즈를 함께 보는 소개판                                             |
+| [brand-identity.png](brand-identity.png)         | 최신 입체 A 아이콘·로고·평면형·반전형·배너·색상·여백 사용 가이드 (2026-11-18)                              |
+| [characters/chef.png](characters/chef.png)       | 앱의 아바타·가입·지도에서 사용하는 기존 셰프 표정 시트                                                     |
 
 평면형은 폐기 시안이 아니라 현재 A안의 사용 목적별 자산입니다. 폴더에 시안 접미사·버전 번호·구버전 비교판을 중복 보관하지 않습니다. 별도 docs/design/brand 폴더도 만들지 않습니다.
 
@@ -28,7 +29,7 @@
 - 기준 색상은 코랄 `#EF365B`, 차콜 `#20252B`, 흰색 `#FFFFFF`입니다. 입체형은 코랄의 밝은 하이라이트와 진한 음영을 사용합니다.
 - 심볼은 원과 포크가 분리된 구조이며, 원 아래쪽이 열려 있습니다. 마커 형태로 바꾸거나 두 요소를 연결하지 않습니다.
 - 주변 여백은 심볼 선 두께 이상 확보하고 전체 비율을 유지합니다. 워드마크·심볼 간격과 포크 각도를 임의로 바꾸지 않습니다.
-- 큰 대표 이미지·아이콘에는 입체형, 작은 표시에는 평면형을 사용합니다. 코랄 배경에서는 흰색 반전형으로 대비를 확보합니다.
+- 앱 화면 안의 로고·심볼은 크기와 상관없이 입체형을 씁니다(위쪽 바 로고 `brand-logo.png`, 소개 로고, 완료·빈 화면 `brand-symbol-3d.png`, 2026-11-30 통일). 평면형은 앱 밖의 아주 작은 표시나 단색이 필요한 곳에 씁니다. 코랄 배경에서는 흰색 반전형으로 대비를 확보합니다.
 - 실제 이미지로 사용할 때는 소개판을 잘라 쓰지 않고 개별 파일을 사용합니다. 코드에서는 `/assets/brand/` 아래 정식 파일명을 참조합니다.
 - 외부 개발자 콘솔에는 `app-icon-upload.png`를 사용합니다. 다시 내보낸 후에도 250,000바이트 이하인지 확인합니다. 외부 콘솔 등록은 별도 작업입니다.
 

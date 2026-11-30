@@ -25,22 +25,29 @@ const STAT_LABELS: Record<MyPlaceCategory, string> = { ...MY_PLACE_CATEGORY_LABE
 
 /**
  * 바로 가기 줄(보드 13-01 다섯 줄 + 나를 구독한 사람). 나를 구독한 사람은 수익과 바로 이어져 내가 구독한 맛객 안에서 한 번 더
- * 들어가지 않고 바로 열도록 그 아래 따로 둡니다(보드 16-02 화면, 오른쪽에 "N명"). 포인트 지갑은 포인트 서버를 붙이기 전까지
+ * 들어가지 않고 바로 열도록 그 아래 따로 둡니다(보드 16-02 화면). 포인트 지갑은 포인트 서버를 붙이기 전까지
  * "준비 중" 화면이고, 공개 범위는 내 기록에서 바꿉니다. 빠른 장소 기록은 위 숫자 칸의 "기록할 곳"이 대신합니다.
+ * 줄마다 오른쪽에 수를 둡니다(나를 구독한 사람만 있으면 들쭉날쭉해 보여서, 2026-11-30). 이미 받아 둔 값이라 서버를 더 부르지 않고,
+ * 포인트는 아직 없어 "준비 중"입니다.
  */
-function linksOf(incomingCount: number): MeLink[] {
+function linksOf(counts: { subscribed: number; incoming: number; recent: number; disliked: number }): MeLink[] {
   return [
-    { icon: "people", label: "내가 구독한 맛객", onClick: () => go("subscriptions") },
+    {
+      icon: "people",
+      label: "내가 구독한 맛객",
+      onClick: () => go("subscriptions"),
+      meta: `${counts.subscribed}명`,
+    },
     {
       icon: "user-plus",
       label: "나를 구독한 사람",
       onClick: () => go("subscriptions", "incoming"),
-      meta: `${incomingCount}명`,
+      meta: `${counts.incoming}명`,
     },
-    { icon: "clock", label: "최근 본 곳", onClick: () => go("recent") },
+    { icon: "clock", label: "최근 본 곳", onClick: () => go("recent"), meta: `${counts.recent}곳` },
     // 하트를 풀며 별로였어요를 고른 곳은 지도에서 빠지므로, 잘못 고른 곳을 되돌릴 수 있게 둡니다.
-    { icon: "pin-off", label: "별로였던 곳", onClick: () => go("disliked") },
-    { icon: "coins", label: "포인트 지갑", onClick: () => go("wallet") },
+    { icon: "pin-off", label: "별로였던 곳", onClick: () => go("disliked"), meta: `${counts.disliked}곳` },
+    { icon: "coins", label: "포인트 지갑", onClick: () => go("wallet"), meta: "준비 중" },
   ];
 }
 
@@ -121,7 +128,12 @@ export default function MeScreen() {
         </ul>
 
         <ul className="r-me-links">
-          {linksOf(app.incomingSubscriptions.length).map((link) => (
+          {linksOf({
+            subscribed: app.subscriptionIds.length,
+            incoming: app.incomingSubscriptions.length,
+            recent: app.recentPlaces.length,
+            disliked: app.dislikedPlaceIds.length,
+          }).map((link) => (
             <li key={link.label}>
               <button type="button" onClick={link.onClick}>
                 <Icon name={link.icon} />

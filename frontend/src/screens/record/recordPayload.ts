@@ -2,7 +2,7 @@ import type { TasteTag } from "../../models/community";
 import { KAKAO_PROVIDER_CODE, type NewPlace, type RecommendedMenu, type VisitCondition } from "../../models/place";
 import type { TasteTagGroup } from "../../models/tasteTags";
 import type { Coordinates } from "../../utils/geo";
-import type { MenuRow } from "./recordModel";
+import { isMenuStarted, type MenuRow } from "./recordModel";
 
 type RecordPayloadInput = {
   selectedPlace: KakaoPlaceResult;
@@ -18,18 +18,11 @@ type RecordPayloadInput = {
   visibility: NewPlace["visibility"];
 };
 
-/** 이름이 있는 메뉴만 남기고, 콤마를 지운 가격을 숫자로 바꿉니다. */
+/** 채운 메뉴 줄만 남기고(빈 줄은 빼고), 콤마를 지운 가격을 숫자로 바꿉니다. 채운 줄은 menuStepError가 셋 다 있는지 이미 봤습니다. */
 function recommendedMenus(menus: MenuRow[]): RecommendedMenu[] {
   return menus
-    .filter((item) => item.name.trim())
-    .map((item) => {
-      const price = item.price.replaceAll(",", "");
-      return {
-        name: item.name.trim(),
-        ...(price && Number.isFinite(Number(price)) ? { price: Number(price) } : {}),
-        ...(item.photo ? { photo: item.photo } : {}),
-      };
-    });
+    .filter(isMenuStarted)
+    .map((item) => ({ name: item.name.trim(), price: Number(item.price.replaceAll(",", "")), photo: item.photo }));
 }
 
 /** 기록하기 입력을 서버에 보낼 새 기록으로 만듭니다. */

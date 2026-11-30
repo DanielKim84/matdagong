@@ -149,7 +149,7 @@ export default function MyMapScreen() {
           >
             {option.value === "wish" && <Icon name="heart" />}
             {option.value === "visited" && <Icon name="paw" />}
-            {option.value === "record" && <Icon name="pencil" />}
+            {option.value === "record" && <Icon name="record-pencil" />}
             {option.label}
           </button>
         ))}

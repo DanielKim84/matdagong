@@ -23,8 +23,21 @@
   --color-success-text: var(--green-600);
 
   --app-width: 430px;
-  /* 칩(.r-chip)·작은 둥근 버튼(.r-button--pill, 정렬·지역 고르기 등) 높이. 화면마다 따로 정하지 않고 이 값을 씁니다. */
-  --pill-height: 40px;
+  /*
+   * 크기 토큰: 공용 부품(styles/screens/ui.css)이 이 값만 읽어, 앱 전체 크기를 여기서 한 번에 바꿉니다(테마도 덮어쓸 수 있음).
+   * 보드처럼 크고 눈에 띄게 2026-11-30에 키웠습니다(앞은 버튼 52px·16px, 칩 40px·14px, 아이콘 선 1.65).
+   * 글꼴 굵기 600~900은 모두 같은 주아 한 굵기라(fonts.css) 강조는 굵기가 아니라 크기·색으로 합니다.
+   */
+  --control-height: 56px; /* 기본 버튼(.r-button) */
+  --control-font: 17px;
+  --option-height: 56px; /* 고르기 줄(.r-option) */
+  --option-title-font: 18px;
+  --option-text-font: 14px;
+  /* 칩(.r-chip)·작은 둥근 버튼(.r-button--pill, 정렬·지역 고르기 등) 높이. 누르는 영역은 .r-chip::after가 44px로 맞춥니다. */
+  --pill-height: 42px;
+  --pill-font: 15px;
+  --row-title-font: 16px; /* 목록 줄 제목(.r-row__copy b) */
+  --icon-stroke: 2; /* 선 아이콘(components/Icon) 굵기. 보드 아이콘 선은 24px에서 약 2px입니다. */
   font-family: var(--font-body);
   color: var(--color-ink);
   background: var(--color-canvas);

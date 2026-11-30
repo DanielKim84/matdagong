@@ -3,7 +3,6 @@ import { useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import { EmptyState, SectionHead, TopBar } from "../../components/ui";
-import TasteScore from "../../components/TasteScore";
 import TasterAvatar from "../../components/TasterAvatar";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
 import type { Taster } from "../../models/place";
@@ -76,7 +75,6 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
     ? recordsOf(app.myRecords, app.isMyTasterId)
     : recordsOf(app.places, (id) => id === taster.tasterId);
   const subscription = app.subscriptions.find((item) => item.targetAccountId === taster.tasterId);
-  const hasScores = !isOwn && (taster.matchScore != null || taster.trustScore != null);
   const area = activityLabel(taster);
   const focus = focusLabel(taster.tasterFocus);
 
@@ -112,17 +110,33 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
 
         <ProfileActionBar taster={taster} isOwn={isOwn} />
 
-        {/* 보드의 "신뢰 92% | 취향 78% | 함께 …" 한 줄: 나와의 점수(다른 맛객일 때)와 구독자 수 */}
-        <div className="r-tasters-scoreline">
-          <Icon name="people" />
-          {hasScores && <TasteScore taster={taster} />}
-          <span>구독자 {formatNumber(taster.subscriberCount)}명</span>
-        </div>
+        {/*
+          보드의 "신뢰 92% | 취향 78% | 함께 …" 줄을 숫자 칸으로: 나와의 취향 · 신뢰(다른 맛객이고 값이 있을 때)와 구독자 수.
+          아래 활동 지역 상자와 같은 흰 테두리 상자에 두고, 취향은 코랄 · 신뢰는 초록 숫자로 맛객 카드의 칩(TasteScore)과 뜻을 맞춥니다.
+        */}
+        <dl className="r-tasters-stats">
+          {!isOwn && taster.matchScore != null && (
+            <div className="is-taste">
+              <dd>{taster.matchScore}%</dd>
+              <dt>나와 취향</dt>
+            </div>
+          )}
+          {!isOwn && taster.trustScore != null && (
+            <div className="is-trust">
+              <dd>{taster.trustScore}%</dd>
+              <dt>신뢰</dt>
+            </div>
+          )}
+          <div>
+            <dd>{formatNumber(taster.subscriberCount)}</dd>
+            <dt>구독자</dt>
+          </div>
+        </dl>
 
         <dl className="r-tasters-facts">
           <div>
             <dt>
-              <Icon name="pin" />
+              <Icon name="pin" filled />
               활동 지역
             </dt>
             <dd>{area ?? "정하지 않았어요"}</dd>
@@ -154,7 +168,7 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
 
         <section className="r-tasters-section" aria-labelledby="taster-style-title">
           <SectionHead title="취향 태그" titleId="taster-style-title" />
-          <TasteGroups tags={tagsOf(taster)} regions={taster.activityRegions ?? []} />
+          <TasteGroups tags={tagsOf(taster)} />
         </section>
 
         {!isOwn && (

@@ -15,11 +15,12 @@ import TasteStep from "./TasteStep";
 import { useRecordForm } from "./useRecordForm";
 
 // 보드 11처럼 짧게 "다음", 마지막 쓰기 단계만 확인으로 넘어간다고 알립니다.
+// 단계마다 같은 "다음"입니다. 보드 11-04의 "기음 · 확인"은 시안 글자 오류라 따르지 않습니다(다음 화면 제목이 "최종 확인").
 const NEXT_LABELS: Record<RecordStep, string> = {
   place: "다음",
   media: "다음",
   taste: "다음",
-  story: "다음 · 확인",
+  story: "다음",
   review: "",
 };
 
@@ -116,6 +117,8 @@ export default function RecordFlow({
       return;
     }
     setHasSaveFailed(true);
+    // 실패 안내(보드 18-02)는 화면 위쪽에 있으므로, 아래 저장 버튼을 누른 자리에서 안내가 보이게 위로 올립니다.
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -158,19 +161,17 @@ export default function RecordFlow({
           </div>
         )}
 
-        {/* 저장 실패(보드 18-02)는 입력을 그대로 둔 채 재시도할 수 있게 하고, 단계 검사 안내는 같은 상자에 글만 둡니다. */}
-        {form.error && (
+        {/* 저장 실패(보드 18-02)는 보드처럼 위쪽에 두고 입력을 그대로 둔 채 재시도할 수 있게 합니다. */}
+        {form.error && hasSaveFailed && (
           <div className="r-error-box r-record-failure" role="alert">
             <Icon name="alert" />
             <span>
               <b>{form.error}</b>
-              {hasSaveFailed && <small>입력 내용은 유지돼요. 다시 시도해 주세요.</small>}
+              <small>입력 내용은 유지돼요. 다시 시도해 주세요.</small>
             </span>
-            {hasSaveFailed && (
-              <button type="button" disabled={form.isSaving} onClick={() => void save()}>
-                재시도
-              </button>
-            )}
+            <button type="button" disabled={form.isSaving} onClick={() => void save()}>
+              재시도
+            </button>
           </div>
         )}
 
@@ -182,6 +183,14 @@ export default function RecordFlow({
       </div>
 
       <div className="r-action-bar r-record-actions">
+        {/* 단계 검사 안내("메뉴 이름을 적어 주세요" 등)는 방금 누른 버튼 바로 위에 둡니다. 위쪽에 두면 아래로 내려 쓰던 중에는
+            보이지 않아 버튼이 안 눌리는 것처럼 보였기 때문입니다(2026-11-30). */}
+        {form.error && !hasSaveFailed && (
+          <p className="r-error-box r-record-actions__error" role="alert">
+            <Icon name="alert" />
+            {form.error}
+          </p>
+        )}
         {isLast ? (
           <button
             type="button"

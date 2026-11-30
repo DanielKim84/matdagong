@@ -46,25 +46,16 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
       </header>
       <div className="r-me-body">
         <p className="r-me-diary__lead">날짜별로 남긴 기록을 찾아보세요.</p>
-        {entries.length === 0 ? (
-          <EmptyState
-            icon="book"
-            title="아직 기록이 없어요"
-            message="다녀온 맛집을 기록하면 이곳 달력에 쌓여요."
-            action={{ label: "첫 기록 남기기", onClick: () => go("register"), variant: "primary" }}
-            className="r-me-empty"
-          />
-        ) : (
-          <CalendarView
-            year={year}
-            month={month}
-            byDay={byDay}
-            entries={entries}
-            selected={selected}
-            onMonth={moveMonth}
-            onSelect={setSelected}
-          />
-        )}
+        {/* 기록이 하나도 없어도 달력은 늘 그리고(기록한 날 표시만 없음), 아래 목록 자리에만 첫 기록 안내를 둡니다. */}
+        <CalendarView
+          year={year}
+          month={month}
+          byDay={byDay}
+          entries={entries}
+          selected={selected}
+          onMonth={moveMonth}
+          onSelect={setSelected}
+        />
         {undated.length > 0 && (
           <section className="r-me-section">
             <p className="r-date-band">날짜 없는 기록 {undated.length}개</p>
@@ -179,6 +170,14 @@ function CalendarView({
         </p>
         {shown.length ? (
           shown.map((entry) => <DiaryEntryCard key={entry.place.id} entry={entry} />)
+        ) : !entries.length ? (
+          <EmptyState
+            icon="book"
+            title="아직 기록이 없어요"
+            message="다녀온 맛집을 기록하면 이곳 달력에 쌓여요."
+            action={{ label: "첫 기록 남기기", onClick: () => go("register"), variant: "primary" }}
+            className="r-me-empty"
+          />
         ) : (
           <p className="r-me-note r-muted">이 달에는 남긴 기록이 없어요.</p>
         )}

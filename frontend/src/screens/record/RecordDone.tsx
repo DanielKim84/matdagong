@@ -12,7 +12,8 @@ export type RecordDoneInfo = {
 };
 
 /**
- * 저장 완료 화면(보드 12-02): 위 뒤로 버튼, 반짝이가 붙은 연한 코랄 동그라미 속 맛다공 기호, "기록이 저장되었어요!",
+ * 저장 완료 화면(보드 12-02): 위 뒤로 버튼, 반짝이가 붙은 연한 코랄 동그라미 속 입체 맛다공 기호(큰 그림이라 입체형, 브랜드 README),
+ * "기록이 저장되었어요!",
  * 공개 범위 배지와 한 줄, 방금 남긴 기록 카드(사진 · 이름 · "분류 · 동네" · >, 아래 "공개 범위" 줄), 맛집 보기 · 계속 기록하기 줄,
  * 맨 아래 완료 버튼입니다.
  */
@@ -29,8 +30,11 @@ export default function RecordDone({ info, onMore }: { info: RecordDoneInfo; onM
       </div>
       <section className="r-record-done__top">
         <span className="r-record-done__mark" aria-hidden="true">
-          <img src="/assets/brand/brand-symbol.png" alt="" />
-          <i />
+          <img src="/assets/brand/brand-symbol-3d.png" alt="" />
+          {/* 보드 12-02의 반짝이: 동그라미 오른쪽 위에서 바깥으로 퍼지는 짧고 굵은 코랄 선 세 개 */}
+          <svg className="r-record-done__burst" viewBox="0 0 40 40">
+            <path d="M5 15 L8 5 M16 21 L23 12 M23 32 L33 27" />
+          </svg>
         </span>
         <h1 className="r-display">기록이 저장되었어요!</h1>
         <div className="r-record-done__status" role="status">

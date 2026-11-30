@@ -109,7 +109,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         "국밥집",
                         RecordVisibility.PUBLIC,
                         List.of(
-                                new MenuInput("만두", 6000, null),
+                                new MenuInput("만두", 6000, PNG),
                                 new MenuInput("국밥", 9500, before.menus().get(0).photo())),
                         before.photos()));
 

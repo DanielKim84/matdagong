@@ -1,23 +1,35 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon";
 import PaginationDots from "../../components/PaginationDots";
-import { MAX_MENUS, MAX_PHOTOS, MENU_NAME_MAX, formatPriceInput } from "./recordModel";
+import { MAX_MENUS, MAX_PHOTOS, MENU_NAME_MAX, formatPriceInput, isMenuStarted } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
 /**
- * 2단계 · 사진과 메뉴(보드 11-02): 위쪽 큰 사진 넘기기(첫 장에 코랄 "대표 사진", 아래 점, 끝에 사진 추가 칸),
- * 그 아래 연한 코랄 상자 "대표 메뉴 (최대 5개 · 추천하고 싶은 것만)"와 "+ 메뉴 추가", 메뉴마다 왼쪽 사진 · 메뉴명 · 가격(선택) · 메뉴 사진 칸입니다.
- * 대표가 아닌 사진을 누르면 대표 사진으로 바꿉니다.
+ * 2단계 · 사진과 메뉴(보드 11-02): 위쪽 큰 사진 넘기기(첫 장에 코랄 "대표 사진", 나머지 장은 오른쪽 아래 "대표로 지정"),
+ * 그 아래 페이지 점과 작은 미리보기 줄(삭제 x · 끝에 + 추가), 연한 코랄 상자 "대표 메뉴 (최대 5개 · 추천하고 싶은 것만)"와
+ * "+ 메뉴 추가", 메뉴마다 왼쪽 사진 한 장 · 메뉴명 · 가격입니다.
+ * 보드에는 없는 미리보기 줄을 점 아래에 더 둡니다. 사진을 올린 뒤에도 큰 칸에 "사진 더 추가"만 남아 올라가지 않은 것처럼
+ * 보였기 때문입니다(2026-11-30). 사진을 새로 올리면 큰 사진이 첫 새 사진으로 넘어갑니다.
+ * 사진이 있어도 처음 큰 추가 칸처럼 큰 사진을 누르면 사진을 더 고르고, 오른쪽 위 흰 알약 "+ 사진 추가 N/10"으로 알립니다.
+ * 메뉴는 이름·가격·사진 중 하나라도 채우면 셋 다 있어야 합니다(recordValidation menuStepError, 서버 MenuInput과 같은 규칙).
+ * 그래서 메뉴 사진은 지우는 버튼 없이 사진 칸을 다시 눌러 바꾸고, 빠진 칸은 코랄로 표시합니다.
  */
 export default function MediaStep({ form }: { form: RecordForm }) {
   const { photos, menus } = form;
   const track = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
   const canAddPhoto = photos.length < MAX_PHOTOS;
-  const slideCount = photos.length + (canAddPhoto ? 1 : 0);
+  const activeSlide = Math.min(slide, Math.max(photos.length - 1, 0));
+  const shownPhotoCount = useRef(photos.length);
+
+  // 사진이 늘면(새로 올림) 첫 새 사진으로 넘깁니다. 지울 때와 대표 지정 때는 장수가 같거나 줄어 넘기지 않습니다.
+  useEffect(() => {
+    if (photos.length > shownPhotoCount.current) scrollToSlide(shownPhotoCount.current);
+    shownPhotoCount.current = photos.length;
+  }, [photos.length]);
 
   function syncSlide() {
     const element = track.current;
@@ -26,6 +38,8 @@ export default function MediaStep({ form }: { form: RecordForm }) {
   function scrollToSlide(index: number) {
     const element = track.current;
     if (element) element.scrollTo({ left: index * element.clientWidth, behavior: "smooth" });
+    // 점·미리보기 표시는 넘기기가 끝나기를 기다리지 않고 바로 옮깁니다(넘기는 중 scroll 이벤트가 다시 맞춤).
+    setSlide(index);
   }
 
   const addPhotoInput = (
@@ -54,48 +68,85 @@ export default function MediaStep({ form }: { form: RecordForm }) {
         >
           {photos.map((photo, index) => (
             <div className="r-record-cover__slide" key={`${photo.slice(-24)}-${index}`}>
-              <button
-                type="button"
-                className="r-record-cover__image"
-                aria-label={index === 0 ? `사진 ${index + 1}, 대표 사진` : `사진 ${index + 1}을 대표 사진으로 지정`}
-                onClick={() => {
-                  if (index === 0) return;
-                  form.makeCoverPhoto(index);
-                  scrollToSlide(0);
-                }}
-              >
-                <img src={photo} alt="" loading="lazy" />
-              </button>
-              {index === 0 && <span className="r-record-cover__badge">대표 사진</span>}
-              <button
-                type="button"
-                className="r-record-cover__remove"
-                aria-label={`사진 ${index + 1} 삭제`}
-                disabled={form.isBusy || form.isSaving}
-                onClick={() => void form.removePhotoAt(index)}
-              >
-                <Icon name="close" />
-              </button>
+              {/* 큰 사진을 누르면 사진을 더 고릅니다. 안의 "대표로 지정" 버튼은 label이 가로채지 않습니다. */}
+              {canAddPhoto ? (
+                <label className={`r-record-cover__pick ${form.isBusy ? "is-busy" : ""}`}>
+                  <img className="r-record-cover__image" src={photo} alt={`사진 ${index + 1}`} loading="lazy" />
+                  <span className="r-record-cover__more" aria-hidden="true">
+                    <Icon name="plus" />
+                    {form.isBusy ? "준비 중" : `사진 추가 ${photos.length}/${MAX_PHOTOS}`}
+                  </span>
+                  {addPhotoInput}
+                </label>
+              ) : (
+                <img className="r-record-cover__image" src={photo} alt={`사진 ${index + 1}`} loading="lazy" />
+              )}
+              {index === 0 ? (
+                <span className="r-record-cover__badge">대표 사진</span>
+              ) : (
+                <button
+                  type="button"
+                  className="r-record-cover__make-cover"
+                  aria-label={`사진 ${index + 1}을 대표 사진으로 지정`}
+                  onClick={() => {
+                    form.makeCoverPhoto(index);
+                    scrollToSlide(0);
+                  }}
+                >
+                  <Icon name="crown" />
+                  대표로 지정
+                </button>
+              )}
             </div>
           ))}
-          {canAddPhoto && (
+          {!photos.length && (
             <label className={`r-record-cover__slide r-record-cover__add ${form.isBusy ? "is-busy" : ""}`}>
               <Icon name="camera" />
-              <b>{form.isBusy ? "사진 준비 중…" : photos.length ? "사진 더 추가" : "사진 추가"}</b>
-              <small>
-                {photos.length}/{MAX_PHOTOS}장 · 첫 사진이 대표 사진이 돼요
-              </small>
+              <b>{form.isBusy ? "사진 준비 중…" : "사진 추가"}</b>
+              <small>최대 {MAX_PHOTOS}장 · 첫 사진이 대표 사진이 돼요</small>
               {addPhotoInput}
             </label>
           )}
         </div>
-        {slideCount > 1 && (
-          <PaginationDots
-            activeIndex={Math.min(slide, slideCount - 1)}
-            total={slideCount}
-            onSelect={scrollToSlide}
-            label="사진"
-          />
+        {photos.length > 1 && (
+          <PaginationDots activeIndex={activeSlide} total={photos.length} onSelect={scrollToSlide} label="사진" />
+        )}
+        {photos.length > 0 && (
+          <div className="r-record-cover__thumbs" aria-label={`올린 사진 ${photos.length}/${MAX_PHOTOS}장`}>
+            {photos.map((photo, index) => (
+              <div
+                className={`r-record-cover__thumb ${index === activeSlide ? "is-active" : ""}`}
+                key={`${photo.slice(-24)}-${index}`}
+              >
+                <button
+                  type="button"
+                  className="r-record-cover__thumb-image"
+                  aria-label={`사진 ${index + 1} 보기`}
+                  aria-pressed={index === activeSlide}
+                  onClick={() => scrollToSlide(index)}
+                >
+                  <img src={photo} alt="" loading="lazy" />
+                  {index === 0 && <span className="r-record-cover__thumb-badge">대표</span>}
+                </button>
+                <button
+                  type="button"
+                  className="r-record-cover__thumb-remove"
+                  aria-label={`사진 ${index + 1} 삭제`}
+                  disabled={form.isBusy || form.isSaving}
+                  onClick={() => void form.removePhotoAt(index)}
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
+            ))}
+            {canAddPhoto && (
+              <label className={`r-record-cover__thumb-add ${form.isBusy ? "is-busy" : ""}`}>
+                <Icon name="plus" />
+                <small>{form.isBusy ? "준비 중" : `${photos.length}/${MAX_PHOTOS}`}</small>
+                {addPhotoInput}
+              </label>
+            )}
+          </div>
         )}
       </div>
 
@@ -126,16 +177,33 @@ export default function MediaStep({ form }: { form: RecordForm }) {
               }}
             />
           );
+          // 채우기 시작한 줄에서 빠진 칸을 코랄로 표시합니다(다음 단계로 넘어갈 때 menuStepError가 막음).
+          const isStarted = isMenuStarted(item);
+          const isNameMissing = isStarted && !item.name.trim();
+          const isPriceMissing = isStarted && !item.price;
+          const isPhotoMissing = isStarted && !item.photo;
           return (
             <div className="r-record-dish" key={index}>
-              <label className="r-record-dish__photo">
-                {item.photo ? <img src={item.photo} alt="" /> : <Icon name="camera" />}
+              <label className={`r-record-dish__photo ${isPhotoMissing ? "is-missing" : ""}`}>
+                {item.photo ? (
+                  <>
+                    <img src={item.photo} alt="" />
+                    <span className="r-record-dish__photo-change">바꾸기</span>
+                  </>
+                ) : (
+                  <>
+                    <Icon name="camera" />
+                    <small>사진</small>
+                  </>
+                )}
                 {photoInput}
               </label>
               <div className="r-record-dish__fields">
                 <label>
                   <span>메뉴명</span>
                   <input
+                    className={isNameMissing ? "is-missing" : ""}
+                    aria-invalid={isNameMissing}
                     value={item.name}
                     maxLength={MENU_NAME_MAX}
                     placeholder="예: 들기름국수"
@@ -149,9 +217,11 @@ export default function MediaStep({ form }: { form: RecordForm }) {
                   />
                 </label>
                 <label>
-                  <span>가격(선택)</span>
+                  <span>가격</span>
                   <span className="r-record-dish__price">
                     <input
+                      className={isPriceMissing ? "is-missing" : ""}
+                      aria-invalid={isPriceMissing}
                       type="text"
                       inputMode="numeric"
                       value={item.price}
@@ -161,25 +231,6 @@ export default function MediaStep({ form }: { form: RecordForm }) {
                     <i>원</i>
                   </span>
                 </label>
-                <div className="r-record-dish__photo-row">
-                  <span>메뉴 사진</span>
-                  {item.photo ? (
-                    <button
-                      type="button"
-                      className="r-record-dish__photo-remove"
-                      aria-label={`메뉴 ${index + 1} 사진 삭제`}
-                      onClick={() => form.updateMenu(index, { photo: undefined })}
-                    >
-                      <img src={item.photo} alt="" />
-                      <Icon name="close" />
-                    </button>
-                  ) : (
-                    <label className="r-record-dish__photo-add">
-                      <Icon name="plus" />
-                      {photoInput}
-                    </label>
-                  )}
-                </div>
               </div>
               {(menus.length > 1 || item.name || item.price || item.photo) && (
                 <button

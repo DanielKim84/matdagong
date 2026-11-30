@@ -1,5 +1,5 @@
 import type { NewPlace } from "../../models/place";
-import { HEADLINE_MAX, REASON_MAX } from "./recordModel";
+import { DETAIL_MAX, HEADLINE_MAX } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
@@ -13,8 +13,6 @@ const VISIBILITY_OPTIONS: { value: NewPlace["visibility"]; title: string; text: 
  * "공개 범위" 고르기 줄(공개 / 나만 보기, 왼쪽 동그라미, 고르면 연한 코랄)입니다.
  */
 export default function StoryStep({ form }: { form: RecordForm }) {
-  // 저장할 때 "한 줄 추천 + 줄바꿈(1자) + 자세한 이야기"를 한 필드로 합치므로, 합친 길이가 REASON_MAX를 넘지 않게 남은 만큼만 받습니다.
-  const detailMax = Math.max(0, REASON_MAX - 1 - form.headline.trim().length);
   return (
     <section className="r-record-step" aria-label="추천 이유와 공개 범위">
       <RecordStepTitle lead="이곳을 추천하는 이유를 남기고, 공개 범위를 선택해 주세요.">
@@ -44,12 +42,13 @@ export default function StoryStep({ form }: { form: RecordForm }) {
           <textarea
             rows={5}
             value={form.detail}
-            maxLength={Math.max(detailMax, form.detail.length)}
+            maxLength={DETAIL_MAX}
             placeholder="메뉴 맛, 분위기, 다시 간다면 꼭 할 것처럼 직접 느낀 이야기를 남겨 주세요."
             onChange={(event) => form.setDetail(event.target.value)}
           />
+          {/* 한 줄 추천과 따로 세고 한도도 따로입니다(DETAIL_MAX, 저장할 때 합친 한도는 REASON_MAX). */}
           <small>
-            {form.reason.length} / {REASON_MAX}
+            {form.detail.length} / {DETAIL_MAX}
           </small>
         </span>
       </label>

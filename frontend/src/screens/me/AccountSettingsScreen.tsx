@@ -91,7 +91,7 @@ export default function AccountSettingsScreen() {
   const links: { icon: IconName; label: string; onClick: () => void }[] = [
     { icon: "user", label: "프로필 정보", onClick: () => go("profile-edit") },
     { icon: "bell", label: "알림 설정", onClick: () => setOpen("alerts") },
-    { icon: "book", label: "이용약관 · 개인정보", onClick: () => go("policy", "terms") },
+    { icon: "file-text", label: "이용약관 · 개인정보", onClick: () => go("policy", "terms") },
     // 서비스 소개(다공·맛다공 운영 정보)는 보드 17-01 자리만 두고 내용은 준비 중입니다.
     {
       icon: "info",
@@ -229,7 +229,7 @@ export default function AccountSettingsScreen() {
           className="r-me-withdraw-screen"
           footer={
             <>
-              <button type="button" className="r-button r-button--muted" onClick={() => setOpen(null)}>
+              <button type="button" className="r-button r-button--secondary" onClick={() => setOpen(null)}>
                 취소
               </button>
               <button
@@ -243,8 +243,12 @@ export default function AccountSettingsScreen() {
             </>
           }
         >
+          {/* 보드 18-04: 사람 선 아이콘 오른쪽 아래에 코랄로 채운 원 속 흰 × 배지 */}
           <span className="r-me-withdraw-screen__mark" aria-hidden="true">
-            <Icon name="user-x" />
+            <Icon name="user" />
+            <span className="r-me-withdraw-screen__badge">
+              <Icon name="close" />
+            </span>
           </span>
           <h2 className="r-me-withdraw-screen__title">맛다공을 탈퇴할까요?</h2>
           <p className="r-me-withdraw-screen__lead">

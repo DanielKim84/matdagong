@@ -86,14 +86,14 @@ export function useRecordPlace({
     result: KakaoPlaceResult,
     shouldSkipDistanceCheck = false,
     isVisitAlreadyConfirmed = false,
-  ): void {
+  ): boolean {
     // 직접 방문한 장소만 기록하도록 지금 위치 VISIT_RADIUS_METERS 안의 장소만 고를 수 있습니다.
     if (
       !shouldSkipDistanceCheck &&
       (!location || distanceMeters(location, kakaoPlaceCoordinates(result)) > VISIT_RADIUS_METERS)
     ) {
       setError(`현재 위치에서 ${VISIT_RADIUS_LABEL} 안에 있는 장소만 등록할 수 있어요.`);
-      return;
+      return false;
     }
     const likedPlace = places.find((place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, result.id));
     search.resetSearch();
@@ -105,6 +105,7 @@ export function useRecordPlace({
     setAddress(kakaoPlaceAddress(result));
     setCoordinates(kakaoPlaceCoordinates(result));
     setError("");
+    return true;
   }
 
   function chooseQuickDraft(item: QuickPlaceDraft) {

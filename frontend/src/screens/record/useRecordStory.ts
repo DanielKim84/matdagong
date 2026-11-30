@@ -17,7 +17,15 @@ export function useRecordStory({ draft, editRecord }: { draft?: RegisterDraftFor
     setHeadlineValue(value.replace(/\n/g, " "));
   }
 
+  /** 다른 가게를 고르면 추천 이유를 비우고 공개 범위를 새 기록 기본값(나만 보기)으로 되돌립니다(useRecordForm.choosePlace). */
+  function resetStory() {
+    setHeadlineValue("");
+    setDetail("");
+    setVisibility("private");
+  }
+
   return {
+    resetStory,
     headline,
     setHeadline,
     detail,

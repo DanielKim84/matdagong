@@ -1,6 +1,15 @@
 import { isMyTaster, isSameKakaoPlace, type Place } from "../../models/place";
 import type { Coordinates } from "../../utils/geo";
-import { REASON_MAX, REASON_MIN, type RecordStep } from "./recordModel";
+import {
+  DETAIL_MAX,
+  HEADLINE_MAX,
+  REASON_MAX,
+  REASON_MIN,
+  isMenuStarted,
+  splitReason,
+  type MenuRow,
+  type RecordStep,
+} from "./recordModel";
 
 type RecordCheckInput = {
   isEditing: boolean;
@@ -12,6 +21,7 @@ type RecordCheckInput = {
   isVisitConfirmed: boolean;
   isBusy: boolean;
   photoCount: number;
+  menus: MenuRow[];
   reason: string;
 };
 
@@ -21,10 +31,31 @@ export function recordStepError(step: RecordStep, input: RecordCheckInput): stri
   if (step === "media") {
     if (input.isBusy) return "사진을 준비하고 있어요. 잠시만 기다려 주세요.";
     if (input.photoCount === 0) return "맛집 사진을 한 장 이상 등록해 주세요.";
+    return menuStepError(input.menus);
   }
   if (step === "story") {
     if (input.reason.trim().length < REASON_MIN) return `추천 이유를 ${REASON_MIN}글자 이상 남겨주세요.`;
-    if (input.reason.length > REASON_MAX) return `추천 이유는 ${REASON_MAX}자까지 남길 수 있어요.`;
+    // 한도를 줄이기 전에 쓴 기록을 고칠 때도 걸리도록 합친 길이뿐 아니라 칸마다 봅니다(recordModel HEADLINE_READ_MAX).
+    const { headline, detail } = splitReason(input.reason);
+    if (headline.length > HEADLINE_MAX) return `한 줄 추천은 ${HEADLINE_MAX}자까지 남길 수 있어요.`;
+    if (detail.length > DETAIL_MAX || input.reason.length > REASON_MAX) {
+      return `자세한 이야기는 ${DETAIL_MAX}자까지 남길 수 있어요.`;
+    }
+  }
+  return "";
+}
+
+/**
+ * 대표 메뉴는 적지 않아도 되지만, 메뉴명·가격·사진 중 하나라도 채운 줄은 셋 다 있어야 합니다(isMenuStarted).
+ * 서버 MenuInput(이름·가격·사진 필수)과 같은 규칙이고, 화면은 MediaStep의 코랄 칸으로 빠진 곳을 미리 알립니다.
+ */
+function menuStepError(menus: MenuRow[]): string {
+  for (const [index, menu] of menus.entries()) {
+    if (!isMenuStarted(menu)) continue;
+    const name = menu.name.trim();
+    if (!name) return `${index + 1}번째 메뉴 이름을 적어 주세요. 메뉴는 이름·가격·사진을 함께 남겨요.`;
+    if (!menu.price) return `‘${name}’ 메뉴 가격을 적어 주세요. 메뉴는 이름·가격·사진을 함께 남겨요.`;
+    if (!menu.photo) return `‘${name}’ 메뉴 사진을 올려 주세요. 메뉴는 이름·가격·사진을 함께 남겨요.`;
   }
   return "";
 }

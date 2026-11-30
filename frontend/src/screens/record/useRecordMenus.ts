@@ -73,5 +73,10 @@ export function useRecordMenus({
     setMenus((current) => (current.length > 1 ? current.filter((_, rowIndex) => rowIndex !== index) : [emptyMenu()]));
   }
 
-  return { menus, canAddMenu, addMenu, updateMenu, setMenuPhoto, removeMenu };
+  /** 다른 가게를 고르면 메뉴를 빈 한 줄로 되돌립니다(useRecordForm.choosePlace). */
+  function resetMenus() {
+    setMenus([emptyMenu()]);
+  }
+
+  return { menus, canAddMenu, addMenu, updateMenu, setMenuPhoto, removeMenu, resetMenus };
 }

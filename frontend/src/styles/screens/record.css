@@ -48,15 +48,17 @@
   /* 단계 표시 줄과 제목 사이를 보드 11처럼 띄웁니다. */
   padding-top: 12px;
 }
-.r-record-title h1 {
+/* 빠른 저장(QuickPlaceScreen)은 제목이 h2라 함께 잡습니다. */
+.r-record-title h1,
+.r-record-title h2 {
   margin: 0;
   color: var(--color-ink);
-  font-size: 26px;
+  font-size: 27px;
   line-height: 1.3;
 }
 .r-record-title p {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.6;
   word-break: keep-all;
 }
@@ -100,10 +102,33 @@
   font-weight: 700;
 }
 .r-record-actions {
+  flex-direction: column;
   border-top: 0;
   background: linear-gradient(to top, var(--color-canvas) 78%, color-mix(in srgb, var(--color-canvas) 0%, transparent));
   padding-top: 20px;
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+
+/* 아래 버튼 바로 위 단계 검사 안내(RecordFlow): 연한 코랄 상자 · 코랄 경고 아이콘 · 굵은 글씨. 상자가 생기면 본문 아래 여백도 늘려 가리지 않게 합니다. */
+.r-record-actions__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-primary-strong);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.r-record-actions__error > .icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--color-primary);
+}
+.r-record:has(.r-record-actions__error) .r-record-body {
+  padding-bottom: calc(190px + env(safe-area-inset-bottom));
 }
 
 /* ── 1단계 · 장소 검색(보드 11-01): 회색 알약 검색창 ── */
@@ -226,14 +251,37 @@
 }
 .r-record-result__copy b {
   overflow: hidden;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .r-record-result__copy small {
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: 14px;
+}
+/* 이름 줄: 이름(길면 말줄임) 옆에 내 장소 알약(기록하기 PlaceStep badgeOf). 색은 앱 뱃지 색 표(가볼 곳 코랄 · 기록할 곳 탠저린). */
+.r-record-result__name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.r-record-result__badge {
+  flex: none;
+  border-radius: var(--radius-pill);
+  padding: 3px 8px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.r-record-result__badge.is-wish {
+  background: var(--brand-50);
+  color: var(--color-primary);
+}
+.r-record-result__badge.is-visited {
+  background: var(--visited-50);
+  color: var(--visited-700);
 }
 .r-record-result mark {
   background: none;
@@ -251,20 +299,31 @@
   flex-direction: column;
   gap: 4px;
 }
+/* 검색창 위 "빠른 저장한 곳 이어서 쓰기 N": 기록할 곳 뱃지와 같은 탠저린(--visited)으로 눈에 띄게 둡니다. */
 .r-record-drafts__toggle {
   display: flex;
   min-height: 52px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 0;
+  border: 1px solid var(--visited-200);
   border-radius: var(--radius-control);
-  background: var(--neutral-100);
+  background: var(--visited-50);
   padding: 0 16px;
-  color: var(--color-ink);
-  font-size: 14px;
-  font-weight: 700;
+  color: var(--visited-700);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 800;
   text-align: left;
+}
+.r-record-drafts__toggle > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.r-record-drafts__toggle .icon {
+  width: 18px;
+  height: 18px;
 }
 .r-record-drafts__toggle b {
   display: grid;
@@ -272,7 +331,7 @@
   height: 26px;
   place-items: center;
   border-radius: var(--radius-pill);
-  background: var(--color-primary);
+  background: var(--visited-700);
   padding: 0 8px;
   color: var(--on-strong);
   font-size: 13px;
@@ -308,7 +367,8 @@
   align-self: center;
 }
 /* ── 2단계 · 사진과 메뉴(보드 11-02) ── */
-/* 큰 사진 넘기기: 한 장씩 꽉 찬 둥근 사진, 첫 장 왼쪽 위 코랄 "대표 사진", 끝에 사진 추가 칸, 아래 점 */
+/* 큰 사진 넘기기: 한 장씩 꽉 찬 둥근 사진, 첫 장 왼쪽 위 코랄 "대표 사진", 나머지 장 오른쪽 아래 흰 "대표로 지정" 알약.
+   사진이 없을 때만 큰 사진 추가 칸을 둡니다. */
 .r-record-cover {
   display: flex;
   flex-direction: column;
@@ -332,12 +392,6 @@
   display: block;
   width: 100%;
   height: 100%;
-  border: 0;
-  padding: 0;
-}
-.r-record-cover__image img {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
 }
 .r-record-cover__badge {
@@ -346,27 +400,64 @@
   left: 12px;
   border-radius: var(--radius-pill);
   background: var(--color-primary);
-  padding: 5px 12px;
+  padding: 6px 14px;
   color: var(--on-strong);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
-.r-record-cover__remove {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--shadow-color) 55%, transparent);
-  color: var(--on-strong);
+/* 큰 사진 전체가 사진 추가 칸(MediaStep): 오른쪽 위 흰 알약 "+ 사진 추가 N/10"으로 누를 수 있다는 걸 알립니다. */
+.r-record-cover__pick {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
 }
-.r-record-cover__remove .icon {
-  width: 16px;
-  height: 16px;
+.r-record-cover__pick.is-busy {
+  opacity: 0.7;
+}
+.r-record-cover__more {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 18%, transparent);
+  padding: 0 12px 0 10px;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.r-record-cover__more .icon {
+  width: 15px;
+  height: 15px;
+  color: var(--color-primary);
+}
+.r-record-cover__make-cover {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--brand-200);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 18%, transparent);
+  padding: 0 12px;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.r-record-cover__make-cover .icon {
+  width: 15px;
+  height: 15px;
 }
 .r-record-cover__add {
   display: flex;
@@ -391,8 +482,91 @@
   color: var(--color-muted);
   font-size: 12px;
 }
-.r-record-cover__add.is-busy {
+.r-record-cover__add.is-busy,
+.r-record-cover__thumb-add.is-busy {
   opacity: 0.6;
+}
+/* 작은 미리보기 줄: 메뉴 사진 칸과 비슷한 작은 사진, 오른쪽 위 x, 첫 장 "대표", 지금 보는 사진은 코랄 테두리, 끝에 + 추가 */
+.r-record-cover__thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px;
+}
+.r-record-cover__thumb,
+.r-record-cover__thumb-add {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: var(--radius-sm);
+}
+.r-record-cover__thumb-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+  padding: 0;
+}
+.r-record-cover__thumb.is-active .r-record-cover__thumb-image {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.r-record-cover__thumb-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.r-record-cover__thumb-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  padding: 1px 6px;
+  color: var(--on-strong);
+  font-size: 11px;
+  font-weight: 800;
+}
+.r-record-cover__thumb-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--shadow-color) 55%, transparent);
+  padding: 0;
+  color: var(--on-strong);
+}
+.r-record-cover__thumb-remove .icon {
+  width: 12px;
+  height: 12px;
+}
+.r-record-cover__thumb-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1.5px dashed var(--neutral-300);
+  background: var(--neutral-50);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+.r-record-cover__thumb-add .icon {
+  width: 20px;
+  height: 20px;
+}
+.r-record-cover__thumb-add small {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 /* 대표 메뉴: 연한 코랄 상자, 머리줄 "대표 메뉴 (최대 5개 · …)" · 코랄 테두리 "+ 메뉴 추가" 알약 */
@@ -411,18 +585,24 @@
   justify-content: space-between;
   gap: 8px;
 }
+/* 글이 좁으면 "(최대 5개 · …)"는 통째로 다음 줄로 내려가고, "+ 메뉴 추가"는 한 줄 그대로 오른쪽에 남습니다. */
 .r-record-menus__head b {
-  font-size: 16px;
+  min-width: 0;
+  font-size: 18px;
   font-weight: 800;
 }
 .r-record-menus__head small {
+  display: inline-block;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .r-record-menus__add {
   display: inline-flex;
-  min-height: 36px;
+  flex: none;
+  white-space: nowrap;
+  min-height: 38px;
   align-items: center;
   gap: 4px;
   border: 1px solid var(--brand-200);
@@ -431,7 +611,7 @@
   padding: 0 12px;
   color: var(--color-primary);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 .r-record-menus__add .icon {
@@ -443,7 +623,7 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
-/* 메뉴 한 줄: 왼쪽 사진 칸, 오른쪽 이름표가 붙은 입력(메뉴명 · 가격(선택) · 메뉴 사진) */
+/* 메뉴 한 줄: 왼쪽 사진 한 장 칸(누르면 올리기·바꾸기), 오른쪽 이름표가 붙은 입력(메뉴명 · 가격) */
 .r-record-dish {
   position: relative;
   display: flex;
@@ -455,18 +635,51 @@
   padding-top: 14px;
 }
 .r-record-dish__photo {
-  display: grid;
-  width: 72px;
-  height: 72px;
+  position: relative;
+  display: flex;
+  width: 84px;
+  height: 84px;
   flex: none;
-  place-items: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   overflow: hidden;
+  border: 1.5px dashed var(--neutral-300);
   border-radius: var(--radius-sm);
-  background: var(--neutral-100);
-  color: var(--neutral-400);
+  background: var(--neutral-50);
+  color: var(--neutral-500);
   cursor: pointer;
 }
+.r-record-dish__photo small {
+  font-size: 11px;
+  font-weight: 700;
+}
+/* 채우기 시작한 메뉴 줄에 사진이 없을 때(MediaStep isPhotoMissing): 코랄 점선으로 사진이 필요하다고 알립니다. */
+.r-record-dish__photo.is-missing {
+  border-color: var(--color-primary);
+  background: var(--brand-50);
+  color: var(--color-primary);
+}
+.r-record-dish__photo:has(img) {
+  border: 0;
+}
+/* 사진을 넣은 뒤: 아래 어두운 띠 "바꾸기"(눌러서 다시 올림, 메뉴 사진은 지우지 않음) */
+.r-record-dish__photo-change {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: color-mix(in srgb, var(--shadow-color) 55%, transparent);
+  padding: 3px 0;
+  color: var(--on-strong);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
 .r-record-dish__photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -483,8 +696,7 @@
   gap: 8px;
   padding-right: 28px;
 }
-.r-record-dish__fields > label,
-.r-record-dish__photo-row {
+.r-record-dish__fields > label {
   display: grid;
   grid-template-columns: 68px minmax(0, 1fr);
   align-items: center;
@@ -504,6 +716,11 @@
   font-family: var(--font-body);
   font-size: 14px;
 }
+/* 채우기 시작한 메뉴 줄의 빈 메뉴명·가격(MediaStep isNameMissing·isPriceMissing): 사진 칸과 같은 코랄로 알립니다. */
+.r-record-dish__fields input.is-missing {
+  border-color: var(--color-primary);
+  background: var(--brand-50);
+}
 .r-record-dish__fields input::placeholder {
   color: var(--neutral-400);
 }
@@ -520,40 +737,6 @@
   right: 10px;
   color: var(--color-muted);
   font-style: normal;
-}
-/* 보드 11-02: 사진 넣기 칸. 사진을 넣은 뒤(삭제 버튼)에도 같은 크기라 줄이 흔들리지 않습니다. */
-.r-record-dish__photo-add,
-.r-record-dish__photo-remove {
-  position: relative;
-  display: grid;
-  width: 72px;
-  height: 54px;
-  place-items: center;
-  overflow: hidden;
-  border: 1px dashed var(--neutral-300);
-  border-radius: var(--radius-sm);
-  background: var(--neutral-50);
-  padding: 0;
-  color: var(--neutral-500);
-  cursor: pointer;
-}
-.r-record-dish__photo-remove {
-  border-style: solid;
-}
-.r-record-dish__photo-remove img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.r-record-dish__photo-remove .icon {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--shadow-color) 55%, transparent);
-  color: var(--on-strong);
 }
 .r-record-dish__remove {
   position: absolute;
@@ -602,7 +785,7 @@
 .r-record-story-field__head b,
 .r-record-visibility legend {
   color: var(--color-ink);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
 }
 .r-record-story-field__head small {
@@ -716,13 +899,13 @@
   gap: 8px;
 }
 .r-record-check__head > .icon {
-  width: 18px;
-  height: 18px;
-  color: var(--neutral-700);
+  width: 20px;
+  height: 20px;
+  color: var(--color-ink);
 }
 .r-record-check__head b {
   flex: 1;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
 }
 .r-record-check__edit {
@@ -739,6 +922,7 @@
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .r-record-check__edit .icon {
   width: 14px;
@@ -897,33 +1081,33 @@
 .r-record-done__mark {
   position: relative;
   display: grid;
-  width: 148px;
-  height: 148px;
+  width: 164px;
+  height: 164px;
   place-items: center;
   border-radius: 50%;
   background: var(--brand-50);
 }
-/* 오른쪽 위 반짝이: 짧은 코랄 빗금 세 개 */
-.r-record-done__mark i {
+/* 오른쪽 위 반짝이(RecordDone svg): 동그라미 가운데에서 바깥으로 퍼지는 방향의 둥근 코랄 선 세 개(보드 12-02) */
+.r-record-done__burst {
   position: absolute;
-  top: -10px;
-  right: -14px;
-  width: 30px;
-  height: 26px;
-  background:
-    linear-gradient(var(--color-primary), var(--color-primary)) 0 70% / 4px 12px no-repeat,
-    linear-gradient(var(--color-primary), var(--color-primary)) 50% 0 / 4px 14px no-repeat,
-    linear-gradient(var(--color-primary), var(--color-primary)) 100% 70% / 4px 12px no-repeat;
-  transform: rotate(24deg);
+  top: -8px;
+  right: -22px;
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-linecap: round;
+  stroke-width: 4.5;
 }
+/* 입체 심볼(brand-symbol-3d.png)은 그림 둘레에 여백이 있어 동그라미보다 조금 작게만 줄입니다. */
 .r-record-done__mark img {
-  width: 96px;
-  height: 96px;
+  width: 150px;
+  height: 150px;
   object-fit: contain;
 }
 .r-record-done__top h1 {
-  margin: 6px 0 0;
-  font-size: 31px;
+  margin: 8px 0 0;
+  font-size: 32px;
 }
 .r-record-done__status {
   display: flex;
@@ -941,15 +1125,16 @@
 }
 .r-record-done__badge {
   display: inline-flex;
-  min-height: 34px;
+  min-height: 38px;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   border-radius: var(--radius-pill);
   background: var(--brand-50);
-  padding: 0 14px;
+  padding: 0 16px;
   color: var(--color-primary);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
+  white-space: nowrap;
 }
 /* 흰 글자 대비(4.5:1)를 맞춘 주요 코랄(--color-primary)로 채웁니다. 관계 배지(.r-tag--mine)와 같은 색입니다. */
 .r-record-done__badge.is-public {
@@ -957,8 +1142,8 @@
   color: var(--on-strong);
 }
 .r-record-done__badge .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 /* 방금 남긴 기록 카드(보드 12-02): 위 줄은 사진 · 이름 · "분류 · 동네" · >, 아래 옅은 선 다음 "공개 범위" 줄 */
 .r-record-done__card {
@@ -981,8 +1166,8 @@
   text-align: left;
 }
 .r-record-done__card > button > img {
-  width: 96px;
-  height: 72px;
+  width: 112px;
+  height: 84px;
   flex: none;
   border-radius: var(--radius-sm);
   background: var(--neutral-100);
@@ -997,14 +1182,14 @@
 }
 .r-record-done__card b {
   overflow: hidden;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .r-record-done__card small {
   color: var(--neutral-700);
-  font-size: 15px;
+  font-size: 16px;
 }
 .r-record-done__card > button > .icon {
   width: 20px;
@@ -1019,19 +1204,19 @@
   gap: 8px;
   margin: 0;
   border-top: 1px solid var(--color-line);
-  padding: 12px;
+  padding: 14px 12px;
   color: var(--neutral-700);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
 }
 .r-record-done__visibility > .icon {
   width: 18px;
   height: 18px;
 }
 .r-record-done__badge.is-small {
-  min-height: 26px;
-  padding: 0 10px;
-  font-size: 12px;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 14px;
 }
 /* 맛집 보기 · 계속 기록하기: 테두리 줄 버튼 */
 .r-record-done__links {
@@ -1041,22 +1226,22 @@
 }
 .r-record-done__links button {
   display: flex;
-  min-height: 52px;
+  min-height: 60px;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  padding: 0 14px;
+  padding: 0 16px;
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 800;
 }
 .r-record-done__links .icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
 }
 .r-record-done__links .icon:last-child {
   margin-left: auto;
@@ -1065,8 +1250,12 @@
 .r-record-done__links .icon:first-child {
   margin-left: auto;
 }
+/* 보드 12-02처럼 맨 아래 완료 버튼도 줄 버튼과 같은 높이·글자로 크게 둡니다. */
 .r-record-done__finish {
+  min-height: 60px;
   margin-top: auto;
+  font-size: 18px;
+  font-weight: 800;
 }
 
 /* ── 방문 확인 시트 ── */
@@ -1096,7 +1285,7 @@
   background: var(--brand-50);
   padding: 12px 14px;
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: 16px;
 }
 .r-quick-screen__here > .icon {
   width: 20px;
@@ -1201,8 +1390,8 @@
   gap: 10px;
 }
 .r-record-failure > .icon {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   flex: none;
   color: var(--color-primary);
 }
@@ -1215,22 +1404,22 @@
 }
 .r-record-failure b {
   color: var(--color-primary);
-  font-size: 14px;
+  font-size: 16px;
 }
 .r-record-failure small {
   color: var(--neutral-700);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 .r-record-failure button {
-  min-height: 36px;
+  min-height: 40px;
   flex: none;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
-  padding: 0 12px;
+  padding: 0 16px;
   color: var(--color-primary);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }

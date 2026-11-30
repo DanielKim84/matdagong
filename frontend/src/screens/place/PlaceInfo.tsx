@@ -3,14 +3,13 @@ import { useAppData } from "../../app/AppData";
 import HashTag from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import type { Place } from "../../models/place";
-import { kakaoPlaceUrl, openDirections } from "../../utils/placeLinks";
-import { hasCoordinates } from "./placeRecords";
 import PlaceMiniMap from "./PlaceMiniMap";
 import PlaceReportScreen from "./PlaceReportScreen";
 
 /**
  * 모든 맛객이 함께 보는 가게 "위치"(보드 09-04): 주소와 복사, 전화와 코랄 동그라미 걸기 버튼, 작은 위치 지도,
- * 카카오맵에서 보기 | 길찾기, 고른 맛객이 남긴 이용 정보 칩, 맨 아래 전체 폭 "정보 제보"입니다.
+ * 고른 맛객이 남긴 이용 정보 칩, 맨 아래 전체 폭 "정보 제보"입니다. 보드의 "카카오맵에서 보기 | 길찾기"는 아래 고정 버튼 줄
+ * (바로가기 · 길찾기, PlaceDetailScreen)과 같은 기능이라 두지 않습니다(2026-11-30).
  */
 export default function PlaceInfo({ place, conditions }: { place: Place; conditions: string[] }) {
   const { actions } = useAppData();
@@ -62,21 +61,6 @@ export default function PlaceInfo({ place, conditions }: { place: Place; conditi
         </div>
 
         <PlaceMiniMap place={place} className="r-place-location__map" />
-        <div className="r-place-location__buttons">
-          <a className="r-button r-button--secondary" href={kakaoPlaceUrl(place)} target="_blank" rel="noreferrer">
-            <Icon name="external" />
-            카카오맵에서 보기
-          </a>
-          <button
-            type="button"
-            className="r-button r-button--primary"
-            onClick={() => openDirections(place)}
-            disabled={!hasCoordinates(place)}
-          >
-            <Icon name="route" />
-            길찾기
-          </button>
-        </div>
       </section>
 
       {conditions.length > 0 && (

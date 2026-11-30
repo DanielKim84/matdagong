@@ -2,7 +2,7 @@ import HashTag from "../../components/HashTag";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatWon } from "../../utils/format";
 import TasteGroups from "../tasters/TasteGroups";
-import { REASON_MAX, recordPlaceMeta, summaryHeadline, type RecordStep } from "./recordModel";
+import { DETAIL_MAX, HEADLINE_MAX, recordPlaceMeta, summaryHeadline, type RecordStep } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
@@ -130,8 +130,9 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
           <b className="r-record-edit-part__title">기록 이유</b>
           <button type="button" className="r-record-edit-reason" onClick={() => onEdit("story")}>
             <span>{form.reason || "추천 이유를 남겨 주세요."}</span>
+            {/* 4단계와 같이 한 줄 추천과 자세한 이야기를 따로 셉니다. */}
             <small>
-              {form.reason.length} / {REASON_MAX}
+              한 줄 {form.headline.length} / {HEADLINE_MAX} · 이야기 {form.detail.length} / {DETAIL_MAX}
             </small>
           </button>
         </div>
@@ -185,7 +186,7 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
         <CardHead icon="tag" title="태그" onEdit={() => onEdit("taste")} />
         {/* 최종 확인은 칩을 한데 늘어놓지 않고 맛객 프로필의 취향 태그처럼 분류별 줄(매장 이용은 맨 아래)로 묶습니다. */}
         {hasTags ? (
-          <TasteGroups tags={[...form.tags, ...form.visitConditions]} regions={[]} />
+          <TasteGroups tags={[...form.tags, ...form.visitConditions]} />
         ) : (
           <p className="r-record-check__quote">고른 태그가 없어요.</p>
         )}

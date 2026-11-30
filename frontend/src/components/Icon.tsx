@@ -1,4 +1,4 @@
-/** 화면 곳곳에서 쓰는 선 아이콘(24×24, 선 굵기 1.65)입니다. 아이콘 모양은 ICON_SHAPES에 이름별로 둡니다. */
+/** 화면 곳곳에서 쓰는 선 아이콘(24×24, 선 굵기는 CSS --icon-stroke)입니다. 아이콘 모양은 ICON_SHAPES에 이름별로 둡니다. */
 export type IconName =
   | "home"
   | "search"
@@ -16,10 +16,13 @@ export type IconName =
   | "paw"
   | "globe"
   | "crown"
-  | "shared"
+  | "record-pencil"
   | "tag"
   | "user-plus"
-  | "user-x"
+  | "rotate-ccw"
+  | "file-text"
+  | "utensils"
+  | "pin-off-solid"
   | "external"
   | "alert"
   | "heart"
@@ -73,7 +76,15 @@ const ICON_SHAPES: Record<IconName, string> = {
   logout: "M10 4H5v16h5M15 8l4 4-4 4M9 12h10",
   info: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v6M12 7.5h.01",
   tag: "M3 12V3h9l9 9-9 9-9-9ZM8 8h.01",
-  "user-x": "M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-1a8 8 0 0 1 12-6.9M17 15l5 5M22 15l-5 5",
+  // 아래 네 개는 보드에만 있던 모양입니다(2026-11-30). 한 자리에서만 써서 다른 화면의 아이콘은 그대로입니다.
+  // 둥근 되돌리기(보드 14-04 "되돌리기"). 맛집 상세의 undo(꺾인 화살표)와 다른 모양입니다.
+  "rotate-ccw": "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  // 줄 그은 문서(보드 17-01 "이용약관 · 개인정보")
+  "file-text": "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M16 13H8M16 17H8M10 9H8",
+  // 포크와 숟가락(보드 07-02 스토리 "맛집 보기")
+  utensils: "M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7",
+  // 사선이 뚫린 채운 핀(보드 18-01 위치 권한 없음). SOLID라 사선 자리는 evenodd로 비어 바탕색이 보입니다.
+  "pin-off-solid": "M12 22s-8-7-8-13a8 8 0 1 1 16 0c0 6-8 13-8 13ZM8.24 3.83l9 10-1.48 1.34-9-10Z",
   "user-plus": "M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-1a8 8 0 0 1 12-6.9M19 14v6M16 17h6",
   paw: "M12 12.2c2.5 0 4.3 2.3 5.3 4.1.9 1.7 0 3.9-2.1 3.9-1.3 0-2-.6-3.2-.6s-1.9.6-3.2.6c-2.1 0-3-2.2-2.1-3.9 1-1.8 2.8-4.1 5.3-4.1ZM3.7 10.4a1.9 2.3 0 1 0 3.8 0 1.9 2.3 0 1 0-3.8 0ZM7.5 6.4a2.1 2.5 0 1 0 4.2 0 2.1 2.5 0 1 0-4.2 0ZM12.3 6.4a2.1 2.5 0 1 0 4.2 0 2.1 2.5 0 1 0-4.2 0ZM16.5 10.4a1.9 2.3 0 1 0 3.8 0 1.9 2.3 0 1 0-3.8 0Z",
   coins:
@@ -83,17 +94,19 @@ const ICON_SHAPES: Record<IconName, string> = {
   alert: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v6M12 16.5h.01",
   heart: "M20.8 8.8c0 5.2-8.8 11.2-8.8 11.2S3.2 14 3.2 8.8A4.6 4.6 0 0 1 12 6.5a4.6 4.6 0 0 1 8.8 2.3Z",
   bookmark: "M6 3h12v19l-6-4-6 4V3Z",
-  // 공유(세 점을 이은 모양, 예전 공유 중 갈래 아이콘). 동그라미는 채우고 잇는 선만 선으로 그립니다(FILLED_ICONS).
-  // 공유하는 동작 버튼은 아래 share(위 화살표 상자)를 씁니다.
-  shared:
-    "M17.5 2.5a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4ZM6.5 8.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4ZM17.5 15.1a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4ZM9.3 10.4l5.4-3.1M9.3 13.6l5.4 3.1",
+  // 내 기록 갈래(나 탭 숫자 칸·내 지도·내 맛집 모음): 뭉툭한 연필(지우개 · 몸통 · 심을 조금씩 떨어뜨린 세 조각). 하트·발바닥처럼
+  // 귀여운 채운 그림입니다(SOLID_ICONS). 선으로 그린 동작 아이콘 pencil(편집·기록하기 버튼)과는 따로 둡니다.
+  "record-pencil":
+    "M16.2 3.3a2.2 2.2 0 0 1 3.1 0l1.4 1.4a2.2 2.2 0 0 1 0 3.1l-1.2 1.2-4.5-4.5ZM13.8 5.7l4.5 4.5-9.2 9.2-4.5-4.5ZM4 15.6l4.4 4.4-4.9 1.4a.8.8 0 0 1-1-1Z",
   // 상자가 아래쪽에 무게가 실려 보여, 전체를 조금 위(2.5~20)로 올려 동그라미 안에서 가운데로 보이게 합니다.
   share: "M12 13.5V2.5m-4 4 4-4 4 4M8 9H5.5v11h13V9H16",
   pin: "M20 9c0 6-8 13-8 13S4 15 4 9a8 8 0 1 1 16 0ZM15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   clock: "M12 7v5l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
   settings: "m9 3-1 3-3 1-2 4 2 2v4l3 1 2 3h4l2-3 3-1v-4l2-2-2-4-3-1-1-3H9ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   filter: "M4 6h16M4 18h16M8 3v6M16 15v6",
-  locate: "M12 1v5M12 18v5M1 12h5M18 12h5M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0",
+  // 내 위치(지도 "내 위치로 이동", 지역 선택 "내 위치로 보기", 기록하기 "지금 위치"): 가운데 점이 있는 과녁(보드 05-02).
+  // 나침반 침(navigate)은 길찾기·위치 켜기처럼 "가는 방향"에만 씁니다(2026-11-30 통일).
+  locate: "M12 1v5M12 18v5M1 12h5M18 12h5M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
   camera: "M8 5 10 2h4l2 3h5v16H3V5h5ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
   check: "m5 12 4 4L20 5",
   fork: "M4 2v6a3 3 0 0 0 6 0V2M7 2v20M20 22V2c-5 3-5 10 0 10",
@@ -136,11 +149,10 @@ const ICON_SHAPES: Record<IconName, string> = {
 
 /**
  * 선 없이 늘 채워 그리는 아이콘입니다(⋯ 더 보기 점 세 개 포함). 발바닥은 작은 둥근 조각(발가락)이 모인 모양이라 선으로 그리면 무엇인지 안 보여,
- * 지도 마커(mapMarkerArt.ts의 SYMBOL_GLYPHS.visited)와 같은 채운 모양으로 맞춥니다.
+ * 지도 마커(mapMarkerArt.ts의 SYMBOL_GLYPHS.visited)와 같은 채운 모양으로 맞춥니다. 내 기록 연필(record-pencil)도 갈래 아이콘끼리 같은 무게로
+ * 보이게 채웁니다(겹친 조각이 있으면 evenodd로 뚫림).
  */
-const SOLID_ICONS: ReadonlySet<IconName> = new Set<IconName>(["paw", "more"]);
-/** 늘 채워 그리되 잇는 선은 남기는 아이콘입니다. 공유 아이콘이 하트·발바닥처럼 그림 아이콘으로 보이게 합니다. */
-const FILLED_ICONS: ReadonlySet<IconName> = new Set<IconName>(["shared"]);
+const SOLID_ICONS: ReadonlySet<IconName> = new Set<IconName>(["paw", "more", "record-pencil", "pin-off-solid"]);
 
 export default function Icon({ name, filled = false }: { name: IconName; filled?: boolean }) {
   const isSolid = SOLID_ICONS.has(name);
@@ -148,9 +160,10 @@ export default function Icon({ name, filled = false }: { name: IconName; filled?
     <svg
       className="icon"
       viewBox="0 0 24 24"
-      fill={filled || isSolid || FILLED_ICONS.has(name) ? "currentColor" : "none"}
+      fill={filled || isSolid ? "currentColor" : "none"}
+      fillRule={isSolid || filled ? "evenodd" : undefined}
       stroke={isSolid ? "none" : "currentColor"}
-      strokeWidth={FILLED_ICONS.has(name) ? "2" : "1.65"}
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

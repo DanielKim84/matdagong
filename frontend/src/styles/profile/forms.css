@@ -249,8 +249,8 @@
   padding: 14px 16px;
 }
 .profile-settings .profile-edit-notice > .icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   flex: none;
   color: var(--color-primary);
 }
@@ -260,12 +260,12 @@
 }
 .profile-settings .profile-edit-notice b {
   color: var(--color-primary);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
 }
 .profile-settings .profile-edit-notice small {
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
   word-break: keep-all;
 }
@@ -324,7 +324,7 @@
 /* 입력 칸 안 오른쪽 아래 글자 수(닉네임 8/12, 소개 24/60처럼) */
 .profile-settings .profile-edit-field > span:first-child {
   color: var(--color-ink);
-  font-size: 15px;
+  font-size: 17px;
 }
 .profile-settings .profile-edit-input {
   position: relative;
@@ -522,8 +522,9 @@
   padding: 0 14px;
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .profile-settings .profile-edit-pill .icon {
   width: 16px;
@@ -553,12 +554,12 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
 }
 .profile-settings .taste-section-heading > .icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   color: var(--color-primary);
 }
 .profile-settings .taste-section-heading small {
@@ -567,7 +568,7 @@
 }
 .profile-settings .taste-settings-block > p {
   margin: 0 0 4px 30px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 /* 취향 태그: 분류 줄(TasteTagPicker 줄+시트)은 가입 2단계 "더 고르기"와 같은 모양이고, 위아래만 띄웁니다. */

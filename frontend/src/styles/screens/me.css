@@ -66,7 +66,7 @@
 .r-me-head__copy > p {
   margin: 0;
   color: var(--neutral-700);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   word-break: keep-all;
 }
@@ -124,7 +124,7 @@
 }
 .r-me-links b {
   flex: 1;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
 }
 /* 이름 오른쪽 회색 글자(나를 구독한 사람 "N명") */
@@ -134,14 +134,14 @@
   font-weight: 600;
 }
 .r-me-links .icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
 }
 .r-me-links .icon:last-child {
   width: 18px;
   height: 18px;
-  color: var(--color-muted);
+  color: var(--neutral-700);
 }
 
 /* ── 이번 주 기록 달력(보드 13-01) ── */
@@ -165,7 +165,7 @@
 }
 .r-me-week__head b {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
 }
 .r-me-week__head small {
@@ -176,7 +176,7 @@
 .r-me-week__head .icon {
   width: 18px;
   height: 18px;
-  color: var(--color-muted);
+  color: var(--neutral-700);
 }
 .r-me-week__days {
   display: grid;
@@ -248,18 +248,19 @@
 /* 코랄 작은 "기록하기" 버튼(기록할 곳 줄) */
 .r-me-write-button {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 40px;
   flex: none;
   align-items: center;
   gap: 4px;
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--color-primary);
-  padding: 0 10px;
+  padding: 0 14px;
   color: var(--on-strong);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
+  white-space: nowrap;
 }
 .r-me-write-button .icon {
   width: 15px;
@@ -301,6 +302,7 @@
   font-family: var(--font-body);
   font-size: 15px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .r-me-disliked__undo .icon {
   width: 15px;
@@ -356,10 +358,10 @@
   text-align: left;
 }
 .r-collection-row__main > .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex: none;
-  color: var(--color-muted);
+  color: var(--neutral-700);
 }
 .r-collection-row__photo {
   position: relative;
@@ -380,23 +382,32 @@
   align-items: flex-start;
   gap: 4px;
 }
+/* 세로로 쌓은 글은 내용 폭만큼 넓어지려 해서, 좁은 폰에서 날짜·한마디가 공개 범위 칩 밑으로 겹치지 않게 칸 폭 안에서 끊습니다. */
+.r-collection-row__copy > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .r-collection-row__copy b {
   max-width: 100%;
   overflow: hidden;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 날짜·분류 한 줄은 "기록"만 따로 꺾이지 않게 한 줄로 두고, 넘치면 말줄임합니다. */
 .r-collection-row__copy small {
+  overflow: hidden;
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-collection-row__copy q {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--neutral-700);
-  font-size: 13px;
+  color: var(--neutral-800);
+  font-size: 14px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -408,9 +419,9 @@
   gap: 4px;
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
-  padding: 4px 10px;
+  padding: 5px 12px;
   color: var(--neutral-700);
-  font-size: 12px;
+  font-size: 13px;
   font-style: normal;
   font-weight: 700;
 }
@@ -435,8 +446,8 @@
   color: var(--color-primary);
 }
 .r-collection-row__heart .icon {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 /* 공개 범위 화면은 오른쪽 고르기 칸만큼 사진을 줄입니다. */
 .r-collection-row:has(.r-collection-row__visibility) .r-collection-row__photo {
@@ -454,6 +465,27 @@
   color: var(--shared-700);
 }
 
+/* 아주 좁은 폰(360px 미만): 사진과 공개 범위 칩을 줄여 이름·날짜가 칩 밑으로 겹치지 않게 합니다. */
+@media (max-width: 359px) {
+  .r-collection-row__main {
+    gap: 10px;
+  }
+  .r-collection-row__photo,
+  .r-collection-row:has(.r-collection-row__visibility) .r-collection-row__photo {
+    width: 72px;
+    height: 64px;
+  }
+  .r-collection-row__copy b {
+    font-size: 17px;
+  }
+  .r-collection-row__copy small {
+    font-size: 13px;
+  }
+  .r-collection-row__visibility .r-select-chip__button {
+    min-width: 0;
+  }
+}
+
 /* ── 기록 달력(보드 14-01, DiaryScreen) ── */
 /* 위쪽: 뒤로 버튼 옆에 큰 제목 */
 .r-me-diary__head {
@@ -465,7 +497,7 @@
 }
 .r-me-diary__head h1 {
   margin: 0;
-  font-size: 26px;
+  font-size: 28px;
 }
 .r-me-diary__lead {
   margin: 0;
@@ -497,8 +529,8 @@
 }
 .r-me-calendar__weekdays {
   margin: 4px 0 6px;
-  color: var(--color-muted);
-  font-size: 13px;
+  color: var(--color-ink);
+  font-size: 15px;
   font-weight: 500;
 }
 .r-me-calendar__grid {
@@ -519,7 +551,7 @@
   padding: 0;
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 .r-me-day.is-sunday {
@@ -603,8 +635,8 @@
   font-family: var(--font-body);
 }
 .r-me-tile > .icon {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   color: var(--neutral-700);
 }
 .r-me-tile__label {
@@ -666,7 +698,7 @@
   width: 20px;
   height: 20px;
   flex: none;
-  color: var(--color-muted);
+  color: var(--neutral-700);
 }
 /* 연결 계정 위 회색 안내 줄 */
 .r-me-settings__note {
@@ -728,14 +760,15 @@
 .r-me-setting__label {
   flex: 1;
   font-size: 17px;
+  font-weight: 700;
 }
 /* 연결 상태 알약(보드 17-01): 연결됨은 연한 초록, 연결 안 됨은 회색 */
 .r-me-setting__state {
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
-  padding: 4px 10px;
+  padding: 6px 12px;
   color: var(--neutral-700);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 .r-me-setting__state.is-ok {
@@ -862,18 +895,37 @@
   text-align: center;
 }
 .r-me-withdraw-screen__mark {
+  position: relative;
   display: grid;
   width: 88px;
   height: 88px;
   place-items: center;
   margin-top: 12px;
   border-radius: 50%;
-  background: var(--brand-50);
+  background: var(--brand-100);
   color: var(--color-primary);
 }
-.r-me-withdraw-screen__mark .icon {
-  width: 40px;
-  height: 40px;
+.r-me-withdraw-screen__mark > .icon {
+  width: 44px;
+  height: 44px;
+}
+.r-me-withdraw-screen__badge {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid var(--brand-100);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--on-strong);
+}
+.r-me-withdraw-screen__badge .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
 }
 .r-me-withdraw-screen__title {
   margin: 18px 0 8px;

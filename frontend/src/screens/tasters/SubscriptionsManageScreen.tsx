@@ -28,6 +28,8 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
   const app = useAppData();
   const tab: Tab = routeId === "incoming" ? "incoming" : "subscribed";
   const [filter, setFilter] = useState<SubscriptionFilter>("all");
+  const countOf = (value: SubscriptionFilter) =>
+    app.subscriptions.filter((item) => value === "all" || item.subscriptionType === value).length;
 
   return (
     <main className="r-screen r-tasters-manage">
@@ -39,21 +41,20 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
           <Skeleton shape="row" count={3} label="구독 정보를 불러오고 있어요…" />
         ) : tab === "subscribed" ? (
           <>
-            {app.subscriptions.length > 0 && (
-              <div className="r-chips r-chips--soft" role="group" aria-label="구독 종류">
-                {FILTERS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`r-chip ${filter === option.value ? "is-on" : ""}`}
-                    aria-pressed={filter === option.value}
-                    onClick={() => setFilter(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* 구독한 맛객이 없어도 칩과 수(전체 (0))는 늘 둡니다. 빈 안내는 아래 목록(SubscribedList)이 보여 줍니다. */}
+            <div className="r-chips r-chips--soft" role="group" aria-label="구독 종류">
+              {FILTERS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`r-chip ${filter === option.value ? "is-on" : ""}`}
+                  aria-pressed={filter === option.value}
+                  onClick={() => setFilter(option.value)}
+                >
+                  {option.label} ({countOf(option.value)})
+                </button>
+              ))}
+            </div>
             <SubscribedList filter={filter} />
           </>
         ) : (

@@ -73,7 +73,6 @@ export default function TasteTagPicker({
 
   return (
     <div className="r-taste-picker">
-      <p className="r-taste-picker__help">분류를 눌러 골라요. 꼭 맞는 것만 골라도 돼요.</p>
       <ul className="r-taste-picker__rows">
         {sections.map((section) => {
           const picked = section.names.filter((name) => value.includes(name));

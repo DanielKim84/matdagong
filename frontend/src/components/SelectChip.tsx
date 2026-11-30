@@ -7,6 +7,7 @@ import Icon, { type IconName } from "./Icon";
  * 휴대폰·PC 기본 고르기 창 대신 앱 모양의 흰 둥근 목록(고른 줄은 코랄 글씨와 체크)을 칩 바로 아래에 띄웁니다.
  * 목록은 body에 그려 가로로 넘기는 칩 줄(overflow)이나 키운 화면(useFitZoom) 안에서도 잘리거나 어긋나지 않습니다.
  * 바깥을 누르거나 Esc를 누르면 닫힙니다. label은 화면 읽기용 이름, icon은 글자 앞 작은 아이콘입니다(보드 13-04 공개 범위).
+ * action을 주면 고르기 줄 아래 구분선 뒤에 값이 아닌 동작 한 줄(아이콘 · 글자)을 더 둡니다(내 기록 목록의 "기록 수정").
  */
 export default function SelectChip<T extends string>({
   label,
@@ -14,6 +15,7 @@ export default function SelectChip<T extends string>({
   options,
   onChange,
   icon,
+  action,
   className = "",
 }: {
   label: string;
@@ -21,6 +23,7 @@ export default function SelectChip<T extends string>({
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
   icon?: IconName;
+  action?: { label: string; icon: IconName; onPick: () => void };
   className?: string;
 }) {
   const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
@@ -108,6 +111,24 @@ export default function SelectChip<T extends string>({
                 </li>
               );
             })}
+            {action && (
+              <li className="r-select-menu__action">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => {
+                    setMenuStyle(null);
+                    action.onPick();
+                  }}
+                >
+                  <span>
+                    <Icon name={action.icon} />
+                    {action.label}
+                  </span>
+                </button>
+              </li>
+            )}
           </ul>,
           document.body,
         )}

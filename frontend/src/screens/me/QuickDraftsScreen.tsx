@@ -64,7 +64,8 @@ export default function QuickDraftsScreen() {
         )}
         {isLoading && !isLoaded ? (
           <Skeleton shape="card" count={3} label="기록할 곳을 불러오는 중…" />
-        ) : items.length ? (
+        ) : (
+          // 기록할 곳이 없어도 기간 탭은 늘 두고, 그 아래에만 빈 안내를 둡니다(다른 목록 화면과 같음).
           <>
             <Segmented<Tab>
               variant="pills"
@@ -73,7 +74,17 @@ export default function QuickDraftsScreen() {
               onChange={setTab}
               options={TABS.map((value) => ({ value, label: value }))}
             />
-            {bands.length ? (
+            {!items.length ? (
+              !error && (
+                <EmptyState
+                  icon="pin"
+                  title="기록할 곳이 없어요"
+                  message="가게에 도착했을 때 내 지도의 ‘기록하기 → 빠른 저장’으로 장소만 먼저 남겨 두면 이곳에 모여요."
+                  action={{ label: "맛집 기록하기", onClick: () => go("register"), variant: "primary" }}
+                  className="r-me-empty"
+                />
+              )
+            ) : bands.length ? (
               bands.map((band) => (
                 <section className="r-me-recent-group" key={band.key} aria-label={band.label}>
                   <p className="r-date-band">
@@ -102,16 +113,6 @@ export default function QuickDraftsScreen() {
             <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
             {shown.length > 0 && <p className="r-swipe-hint">줄을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>}
           </>
-        ) : (
-          !error && (
-            <EmptyState
-              icon="pin"
-              title="기록할 곳이 없어요"
-              message="가게에 도착했을 때 내 지도의 ‘기록하기 → 빠른 저장’으로 장소만 먼저 남겨 두면 이곳에 모여요."
-              action={{ label: "맛집 기록하기", onClick: () => go("register"), variant: "primary" }}
-              className="r-me-empty"
-            />
-          )
         )}
       </div>
       {removing && (

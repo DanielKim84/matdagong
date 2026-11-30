@@ -63,5 +63,10 @@ export function useRecordPhotos({
     );
   }
 
-  return { photos, isBusy, addPhotos, removePhotoAt, makeCoverPhoto };
+  /** 다른 가게를 고르면 올린 사진을 비웁니다(useRecordForm.choosePlace). */
+  function resetPhotos() {
+    setPhotos([]);
+  }
+
+  return { photos, isBusy, addPhotos, removePhotoAt, makeCoverPhoto, resetPhotos };
 }

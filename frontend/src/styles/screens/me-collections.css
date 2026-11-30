@@ -24,8 +24,8 @@
   text-align: left;
 }
 .r-me-stats button > .icon {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   color: var(--color-primary);
 }
 .r-me-stats .is-visited > .icon {
@@ -35,7 +35,7 @@
   color: var(--shared-500);
 }
 .r-me-stats b {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
 }
 .r-me-stats span {
@@ -43,8 +43,8 @@
   width: 100%;
   align-items: center;
   justify-content: space-between;
-  color: var(--neutral-700);
-  font-size: 14px;
+  color: var(--color-ink);
+  font-size: 15px;
   font-weight: 600;
 }
 .r-me-stats span .icon {

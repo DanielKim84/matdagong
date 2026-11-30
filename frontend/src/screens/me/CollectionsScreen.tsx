@@ -5,6 +5,7 @@ import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceThumb from "../../components/PlaceThumb";
 import SelectChip from "../../components/SelectChip";
+import SwipeRow from "../../components/SwipeRow";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
@@ -14,6 +15,7 @@ import { formatDistance, formatDotDate, mainCategory } from "../../utils/format"
 import { distanceMeters } from "../../utils/geo";
 import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS } from "../mymap/myMapModel";
 import { useMyPlaceEntries } from "./myPlaceCollection";
+import DeleteRecordSheet from "../place/DeleteRecordSheet";
 import { placeQuote } from "./placeQuote";
 import { useRecordVisibilityChange } from "./useRecordVisibilityChange";
 
@@ -33,7 +35,7 @@ const COLLECTION_INTRO: Record<Filter, ReactNode> = {
       방문 여부와 관계없이 따로 보관해요.
     </>
   ),
-  record: <>내가 기록을 남긴 맛집이에요. 공개 범위는 줄마다 바꿀 수 있어요.</>,
+  record: <>내가 기록을 남긴 맛집이에요. 공개 범위 칩을 누르면 기록 수정도 할 수 있어요.</>,
 };
 
 /** 고른 갈래에 맞는 곳이 없을 때의 안내입니다. 아이콘은 갈래 아이콘(MY_PLACE_CATEGORY_ICONS)입니다. */
@@ -68,7 +70,9 @@ function cuisineOf(place: Place): string {
  * "최근 7일", "그 전" — 기록할 곳·별로였던 곳과 같은 groupByPeriod), 가게 줄입니다.
  * - 가볼 곳: 하트한 날로 나눔. 분류 칩(전체 · 한식 · …), 줄은 사진 · 이름 · "분류 · 거리 · 동네" · 한마디 · 오른쪽 코랄 하트(누르면 하트 풀기 시트).
  * - 내 기록: 기록한 날로 나눔. 전체 · 공개 · 나만 보기 칩, 줄마다 기록 날짜 · 한마디 · 공개 범위 고르기(공개 파랑 / 나만 보기 회색,
- *   바꾸기 전에 확인 useRecordVisibilityChange, 다시 받기 전까지 바꾼 값으로 먼저 보임), 아래 "내 기록 남기기".
+ *   바꾸기 전에 확인 useRecordVisibilityChange, 다시 받기 전까지 바꾼 값으로 먼저 보임, 목록 맨 아래 "기록 수정"), 아래 "내 기록 남기기".
+ *   줄을 왼쪽으로 밀거나 꾹 누르면 "지우기"(SwipeRow, 기록할 곳·알림과 같음)가 나오고, 누르면 맛집 상세와 같은 삭제 확인 시트
+ *   (DeleteRecordSheet, 보드 18-03)를 엽니다.
  * 칩으로 거르면 칩 아래에 날짜 띠와 같은 연한 코랄 띠로 "조건에 맞는 곳 N곳"을 보여 줍니다(제목의 N곳은 그 갈래 전체 수).
  * 거리는 위치 권한이 이미 있을 때만 보입니다(useGrantedPosition).
  */
@@ -81,11 +85,15 @@ export default function CollectionsScreen() {
   useEffect(() => setChip("all"), [filter]);
   const { changed, applyChange } = useRecordVisibilityChange();
   const position = useGrantedPosition();
+  // 내 기록 줄: 지우기가 드러난 줄(한 번에 하나)과 삭제 확인 시트를 연 가게입니다.
+  const [swipedId, setSwipedId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Place | null>(null);
 
   const myRecordOf = (place: Place) => place.tasters.find(isMyTaster);
   // 방금 공개 범위를 바꾼 기록은 다시 받기 전까지 바꾼 값으로 먼저 보여 줍니다.
-  const isPublic = (entry: Entry) =>
-    entry.place.id in changed ? changed[entry.place.id] : myRecordOf(entry.place)?.visibility !== "PRIVATE";
+  const isPlacePublic = (place: Place) =>
+    place.id in changed ? changed[place.id] : myRecordOf(place)?.visibility !== "PRIVATE";
+  const isPublic = (entry: Entry) => isPlacePublic(entry.place);
   const base = useMyPlaceEntries().filter((entry) => entry.group === filter);
   const cuisines = [...new Set(base.map((entry) => cuisineOf(entry.place)).filter(Boolean))];
   const chips: { value: string; label: string }[] =
@@ -120,21 +128,20 @@ export default function CollectionsScreen() {
           message={COLLECTION_INTRO[filter]}
           icon={MY_PLACE_CATEGORY_ICONS[filter]}
         />
-        {base.length > 0 && (
-          <div className="r-chips r-chips--soft" role="group" aria-label={`${title} 거르기`}>
-            {chips.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`r-chip ${chip === option.value ? "is-on" : ""}`}
-                aria-pressed={chip === option.value}
-                onClick={() => setChip(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* 칩은 목록이 비어도 늘 둡니다(내 기록은 "전체 (0)"처럼 수까지). */}
+        <div className="r-chips r-chips--soft" role="group" aria-label={`${title} 거르기`}>
+          {chips.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={`r-chip ${chip === option.value ? "is-on" : ""}`}
+              aria-pressed={chip === option.value}
+              onClick={() => setChip(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
         {/* 내 기록 칩은 칩 글자에 수가 있어 따로 두지 않습니다. */}
         {filter === "wish" && chip !== "all" && (
           <p className="r-date-band">
@@ -164,8 +171,8 @@ export default function CollectionsScreen() {
                     .join(" · ");
                   const recordedDate = formatDotDate(myRecordOf(place)?.recordedAt);
                   const quote = placeQuote(place);
-                  return (
-                    <li key={place.id} className="r-collection-row">
+                  const rowBody = (
+                    <>
                       <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
                         <span className="r-collection-row__photo">
                           <PlaceThumb place={place} photo={photo} fallback="icon" />
@@ -188,6 +195,8 @@ export default function CollectionsScreen() {
                           <Icon name="heart" filled />
                         </button>
                       ) : (
+                        // 공개 범위 목록 맨 아래 "기록 수정": 맛집 상세에 들어가지 않고 바로 내 기록 수정 화면(#register/장소)으로 갑니다.
+                        // 수정 버튼을 따로 두면 줄 오른쪽이 두 칸으로 쌓여 어수선해서 목록 안에 넣었습니다(2026-11-30).
                         <SelectChip
                           label={`${place.name} 공개 범위`}
                           className={`r-collection-row__visibility ${isPublic(entry) ? "is-public" : "is-private"}`}
@@ -195,9 +204,36 @@ export default function CollectionsScreen() {
                           icon={isPublic(entry) ? "globe" : "lock"}
                           options={VISIBILITY_OPTIONS}
                           onChange={(next) => void applyChange([place.id], next === "public")}
+                          action={{ label: "기록 수정", icon: "pencil", onPick: () => go("register", place.id) }}
                         />
                       )}
-                    </li>
+                    </>
+                  );
+                  if (filter !== "record") {
+                    return (
+                      <li key={place.id} className="r-collection-row">
+                        {rowBody}
+                      </li>
+                    );
+                  }
+                  return (
+                    <SwipeRow
+                      key={place.id}
+                      isOpen={swipedId === place.id}
+                      onOpenChange={(isOpen) => setSwipedId(isOpen ? place.id : null)}
+                      mainClassName="r-collection-row"
+                      action={{
+                        label: "지우기",
+                        icon: "trash",
+                        ariaLabel: `${place.name} 내 기록 지우기`,
+                        onClick: () => {
+                          setSwipedId(null);
+                          setDeleting(place);
+                        },
+                      }}
+                    >
+                      {rowBody}
+                    </SwipeRow>
                   );
                 })}
               </ul>
@@ -216,8 +252,26 @@ export default function CollectionsScreen() {
             className="r-me-empty"
           />
         )}
+        {filter === "record" && shown.length > 0 && (
+          <p className="r-swipe-hint">줄을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>
+        )}
         <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
       </div>
+
+      {deleting && (
+        <DeleteRecordSheet
+          isPrivate={!isPlacePublic(deleting)}
+          onMakePrivate={() => {
+            void applyChange([deleting.id], false);
+            setDeleting(null);
+          }}
+          onDelete={() => {
+            void app.actions.deleteOwnRecord(deleting);
+            setDeleting(null);
+          }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
 
       {filter === "record" && (
         <div className="r-action-bar">

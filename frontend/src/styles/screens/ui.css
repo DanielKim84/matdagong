@@ -87,7 +87,7 @@
   display: flex;
   align-items: center;
 }
-/* 로고 그림(brand-logo-flat.png)은 위아래·왼쪽에 흰 여백이 있어 그만큼 당겨 글자 줄과 맞춥니다. */
+/* 입체 로고 그림(brand-logo.png, 소개 화면과 같은 그림)은 위아래·왼쪽에 투명 여백이 있어 그만큼 당겨 글자 줄과 맞춥니다. */
 .r-topbar__logo {
   display: block;
   height: 48px;
@@ -108,9 +108,10 @@
   padding: 0;
   color: var(--color-ink);
 }
+/* 위쪽 바 뒤로·하트·공유·종(보드 24px) */
 .r-icon-button .icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 .r-icon-button__dot {
   position: absolute;
@@ -126,13 +127,15 @@
 /* 섹션 제목 */
 .r-section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
 }
-/* 제목이 남는 폭을 차지해 보조 정보·버튼이 오른쪽에 모입니다. */
+/* 제목이 남는 폭을 차지해 보조 정보·버튼이 오른쪽에 모입니다. 제목은 꺾지 않고, 폭이 모자라면 오른쪽 칩·버튼이 다음 줄로 내려갑니다. */
 .r-section-head h2 {
   margin: 0 auto 0 0;
+  white-space: nowrap;
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: 17px;
@@ -288,15 +291,15 @@
   color: var(--color-muted);
 }
 .r-search-field__clear .icon {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }
 /* 탭 첫 화면의 큰 제목(발견 "연남동의 추천 기록을 지도에서 탐색해요.", 피드, 맛객) */
 .r-home-title {
   margin: 4px 2px 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 27px;
+  font-size: 30px;
   font-weight: 700;
   line-height: 1.35;
   word-break: keep-all;
@@ -323,7 +326,7 @@
 .r-page-intro p {
   margin: 0;
   color: var(--neutral-700);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.55;
   word-break: keep-all;
 }
@@ -337,7 +340,7 @@
 .r-option {
   display: flex;
   width: 100%;
-  min-height: 52px;
+  min-height: var(--option-height);
   align-items: center;
   gap: 12px;
   border: 1px solid var(--color-line);
@@ -350,13 +353,13 @@
 }
 .r-option b {
   flex: none;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--option-title-font);
+  font-weight: 800;
 }
 .r-option small {
   min-width: 0;
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: var(--option-text-font);
   line-height: 1.45;
 }
 .r-option__radio {
@@ -370,6 +373,7 @@
 /* 이름 아래 설명이 붙는 두 줄 고르기 줄(가볼 곳에서 빼기 시트 등). 라디오는 첫 줄 높이에 맞춥니다. */
 .r-option--stacked {
   align-items: flex-start;
+  padding: 14px 16px;
 }
 .r-option--stacked .r-option__radio {
   margin-top: 2px;
@@ -382,11 +386,11 @@
   gap: 3px;
 }
 .r-option__copy b {
-  font-size: 16px;
+  font-size: var(--option-title-font);
 }
 .r-option__copy small {
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: var(--option-text-font);
   line-height: 1.5;
 }
 .r-option.is-on {
@@ -410,9 +414,10 @@
 }
 
 /* ── 버튼 ── */
+/* 기본 버튼: 크기는 theme/base.css 크기 토큰(--control-height · --control-font)으로 정하고 화면마다 따로 키우지 않습니다. */
 .r-button {
   display: inline-flex;
-  min-height: 52px;
+  min-height: var(--control-height);
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -420,13 +425,13 @@
   border-radius: var(--radius-control);
   padding: 0 20px;
   font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--control-font);
+  font-weight: 800;
   text-decoration: none;
 }
 .r-button .icon {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 .r-button--primary {
   background: var(--color-primary);
@@ -452,7 +457,8 @@
   min-height: var(--pill-height);
   border-radius: var(--radius-pill);
   padding: 0 16px;
-  font-size: 14px;
+  font-size: var(--pill-font);
+  white-space: nowrap;
 }
 .r-button:disabled {
   opacity: 0.5;
@@ -468,8 +474,8 @@
   background: var(--brand-50);
   padding: 12px 14px;
   color: var(--brand-700);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1.5;
   word-break: keep-all;
 }
@@ -521,6 +527,7 @@
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .r-text-button:disabled {
   color: var(--color-subtle);
@@ -547,17 +554,17 @@
   border: 1px solid var(--neutral-150);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
-  padding: 0 15px;
+  padding: 0 16px;
   color: var(--neutral-700);
   font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--pill-font);
+  font-weight: 700;
   white-space: nowrap;
 }
-/* 칩은 40px로 보이지만 위아래로 2px씩 넓혀 누르는 영역을 44px로 둡니다. */
+/* 칩은 42px로 보이지만 위아래로 1px씩 넓혀 누르는 영역을 44px로 둡니다. */
 .r-chip::after {
   position: absolute;
-  inset: -2px 0;
+  inset: -1px 0;
   content: "";
 }
 .r-chip .icon {
@@ -734,12 +741,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.r-taste-picker__help {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
 .r-taste-picker__group {
   min-width: 0;
   border: 1px solid var(--neutral-100);
@@ -800,6 +801,7 @@
   display: inline-flex;
   align-items: center;
   gap: 1px;
+  white-space: nowrap;
 }
 .r-taste-picker__titles {
   display: flex;
@@ -1022,15 +1024,15 @@
   padding: 3px;
 }
 .r-segmented button {
-  min-height: 40px;
+  min-height: 44px;
   flex: 1;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-muted);
   font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
 }
 .r-segmented button[aria-selected="true"] {
   background: var(--brand-100);
@@ -1124,6 +1126,21 @@
   height: 18px;
   flex: none;
 }
+/* 고르기 줄 아래 동작 한 줄(SelectChip action): 가는 선으로 값과 나누고 코랄 아이콘 · 글자 */
+.r-select-menu__action {
+  margin-top: 6px;
+  border-top: 1px solid var(--color-line);
+  padding-top: 6px;
+}
+.r-select-menu__action button {
+  justify-content: flex-start;
+  color: var(--color-primary-strong);
+}
+.r-select-menu__action span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 
 /* 밑줄 탭(보드 05-02·14-03): 바탕 없이 아래 가는 선, 고른 탭은 코랄 글씨와 굵은 코랄 밑줄 */
 .r-segmented--underline {
@@ -1158,6 +1175,17 @@
   background: var(--brand-50);
   color: var(--color-primary);
 }
+/* 빈 화면 가운데 그림은 보드처럼 크게(64px 원 · 30px 아이콘) 둡니다. */
+.r-empty .r-badge-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--brand-100);
+}
+.r-empty .r-badge-icon .icon {
+  width: 30px;
+  height: 30px;
+}
 .r-badge-icon .icon {
   width: 20px;
   height: 20px;
@@ -1175,12 +1203,12 @@
 }
 .r-match {
   display: inline-flex;
-  height: 28px;
+  height: 30px;
   align-items: center;
   gap: 3px;
-  border-radius: 8px;
-  padding: 0 10px;
-  font-size: 14px;
+  border-radius: var(--radius-pill);
+  padding: 0 12px;
+  font-size: 15px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1257,9 +1285,6 @@
   gap: 10px;
   margin-top: 18px;
 }
-.r-choice-sheet__actions > .r-button {
-  min-height: 52px;
-}
 /* 내 기록 삭제 확인(보드 18-03, DeleteRecordSheet): 가운데 연한 코랄 원 속 휴지통 · 제목 · 설명, 회색 안내, "나만 보기로 변경하기" 줄 */
 .r-delete-sheet {
   text-align: center;
@@ -1271,12 +1296,13 @@
   place-items: center;
   margin: 4px auto 14px;
   border-radius: 50%;
-  background: var(--brand-50);
+  background: var(--brand-100);
   color: var(--color-primary);
 }
 .r-delete-sheet__mark .icon {
   width: 30px;
   height: 30px;
+  stroke-width: 2.1;
 }
 .r-delete-sheet__title {
   margin: 0;
@@ -1321,11 +1347,20 @@
   gap: 2px;
 }
 .r-delete-sheet__private b {
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 800;
 }
 .r-delete-sheet__private small {
   color: var(--neutral-700);
   font-size: 13px;
+}
+/* 이미 나만 보기: 누르지 않는 상태 줄. 회색 바탕에 오른쪽 코랄 체크 */
+.r-delete-sheet__private.is-done {
+  margin-bottom: 0;
+  background: var(--neutral-50);
+}
+.r-delete-sheet__private.is-done > .icon:last-child {
+  color: var(--color-primary);
 }
 
 /* ── 맛집 카드(PlaceCard): 발견 목록 · 맛집 다이어리 · 맛객 프로필 기록이 함께 쓰는 한 줄 카드 ── */
@@ -1378,7 +1413,7 @@
 .r-place-card__copy > b {
   overflow: hidden;
   padding-top: 2px;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1389,33 +1424,34 @@
   align-items: center;
   gap: 6px;
   overflow: hidden;
-  color: var(--color-muted);
-  font-size: 15px;
+  color: var(--neutral-700);
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* 내 기록 중 나만 보기 표시(이름 아래 한 줄 안의 작은 태그) */
 .r-place-card__private {
-  height: 20px;
+  height: 24px;
   flex: none;
-  padding: 0 7px;
-  font-size: 11px;
+  padding: 0 9px;
+  font-size: 12px;
 }
 /* 추천 이유·한마디: 두 줄까지 */
 .r-place-card__note {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--neutral-700);
-  font-size: 14px;
+  color: var(--color-ink);
+  font-size: 15px;
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 .r-place-card > .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex: none;
-  color: var(--color-subtle);
+  color: var(--neutral-700);
+  align-self: center;
 }
 
 /* ── 목록 행 ── */
@@ -1445,15 +1481,15 @@
 }
 .r-row__copy b {
   overflow: hidden;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--row-title-font);
+  font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .r-row__copy small {
   overflow: hidden;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1476,7 +1512,7 @@
   overflow-wrap: anywhere;
 }
 .r-empty b {
-  font-size: 16px;
+  font-size: 18px;
 }
 .r-empty p {
   margin: 0;
@@ -1600,7 +1636,7 @@
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
 }
 .r-step-progress__steps li.is-current span {
@@ -1682,9 +1718,10 @@
   border: 0;
   background: none;
   padding: 0;
-  color: var(--neutral-500);
+  /* 보드처럼 고르지 않은 탭도 진한 글자로 또렷하게 둡니다(앞은 회색 11px). */
+  color: var(--neutral-700);
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 .r-tabbar__tab.is-active {
@@ -1692,11 +1729,11 @@
   font-weight: 700;
 }
 .r-tabbar__icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: var(--icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1747,6 +1784,7 @@
   font-size: 15px;
   font-weight: 800;
   box-shadow: 0 6px 14px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  white-space: nowrap;
 }
 .r-record-fab .icon {
   width: 22px;
@@ -2169,10 +2207,9 @@
   background: var(--color-surface);
   padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
 }
+/* 높이·글자는 공용 버튼 크기 토큰(--control-height)을 그대로 씁니다. */
 .r-subscreen__footer > .r-button {
-  min-height: 54px;
   flex: 1;
-  font-size: 17px;
 }
 /* 제목 오른쪽 글자 버튼("초기화") */
 .r-subscreen__action {
@@ -2181,9 +2218,9 @@
   border: 0;
   background: none;
   padding: 0 4px;
-  color: var(--neutral-700);
+  color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 .r-subscreen__action:disabled {

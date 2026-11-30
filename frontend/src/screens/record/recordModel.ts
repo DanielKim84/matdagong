@@ -11,10 +11,21 @@ export const MAX_MENUS = 5;
 /** 매장 이용 정보는 한 기록에 이만큼까지 고릅니다(보드 11-03 "1 / 5", 서버 PlaceRecordModels도 5). 프로필의 피하고 싶은 조건 한도(10)와는 따로입니다. */
 export const MAX_VISIT_CONDITIONS = 5;
 export const MENU_NAME_MAX = 30;
-/** 추천 이유 첫 줄(한 줄 요약) 길이입니다. 화면에서만 나눠 쓰고 서버는 추천 이유 전체(REASON_MAX)만 봅니다. */
-export const HEADLINE_MAX = 60;
+/**
+ * 추천 이유 첫 줄(한 줄 추천) 길이입니다. 화면에서만 나눠 쓰고 서버는 추천 이유 전체(REASON_MAX)만 봅니다.
+ * 맛집 상세·피드에서 굵게 두 줄 안에 들어가도록 30자입니다(2026-11-30, 전에는 60자).
+ */
+export const HEADLINE_MAX = 30;
+/** 자세한 이야기 길이입니다(보드 300자). 한 줄 추천과 따로 세어 한 줄 추천을 써도 줄지 않습니다. */
+export const DETAIL_MAX = 300;
+/**
+ * 저장된 추천 이유를 나눠 읽을 때 첫 줄을 한 줄 추천으로 보는 길이입니다. 한도를 30자로 줄이기 전 기록은 첫 줄이 60자까지라
+ * 읽을 때는 60자까지 한 줄 추천으로 보여 줍니다. 그런 기록을 고치면 recordValidation이 30자로 줄이라고 안내합니다.
+ */
+const HEADLINE_READ_MAX = 60;
 export const REASON_MIN = 5;
-export const REASON_MAX = 500;
+/** 저장하는 추천 이유 전체(한 줄 추천 + 줄바꿈 + 자세한 이야기) 길이입니다. 서버 reason @Size·DB VARCHAR(561)과 같게 맞춥니다. */
+export const REASON_MAX = HEADLINE_MAX + 1 + DETAIL_MAX;
 
 export type RecordStep = "place" | "media" | "taste" | "story" | "review";
 export type FoodKind = "RESTAURANT" | "CAFE_DESSERT";
@@ -29,10 +40,15 @@ export function emptyMenu(): MenuRow {
   return { name: "", price: "" };
 }
 
+/** 메뉴명·가격·사진 중 하나라도 채운 줄입니다. 이런 줄은 셋 다 있어야 저장합니다(recordValidation menuStepError, 서버 MenuInput). */
+export function isMenuStarted(menu: MenuRow): boolean {
+  return !!(menu.name.trim() || menu.price || menu.photo);
+}
+
 /** 추천 이유는 한 필드로 저장합니다. 첫 줄을 한 줄 추천, 나머지를 자세한 이야기로 나눠 보여 줍니다. */
 export function splitReason(reason: string): { headline: string; detail: string } {
   const [first = "", ...rest] = reason.split("\n");
-  if (first.length > HEADLINE_MAX) return { headline: "", detail: reason };
+  if (first.length > HEADLINE_READ_MAX) return { headline: "", detail: reason };
   return { headline: first, detail: rest.join("\n").replace(/^\n+/, "") };
 }
 

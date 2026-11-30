@@ -101,14 +101,14 @@
 }
 .r-feed-card__who b {
   overflow: hidden;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .r-feed-card__who small {
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 .r-feed-card__photo {
   display: block;
@@ -149,7 +149,7 @@
   flex: 1;
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -184,21 +184,22 @@
   padding: 24px 0 16px;
   text-align: center;
 }
+/* 큰 그림이라 입체 심볼(brand-symbol-3d.png)이고, 그림 둘레 여백만큼 평면형보다 크게 둡니다. */
 .r-feed-empty__art {
-  width: 132px;
-  height: 132px;
+  width: 156px;
+  height: 156px;
   object-fit: contain;
 }
 .r-feed-empty > h3 {
   margin: 8px 0 0;
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 700;
 }
 .r-feed-empty > p {
   margin: 0;
-  color: var(--neutral-700);
-  font-size: 15px;
+  color: var(--color-ink);
+  font-size: 16px;
   line-height: 1.6;
 }
 .r-feed-empty__actions {
@@ -257,12 +258,12 @@
 .r-feed-empty__picks b {
   overflow: hidden;
   max-width: 100%;
-  font-size: 14px;
+  font-size: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .r-feed-empty__subscribe {
-  min-height: 36px;
+  min-height: 38px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--brand-50);
@@ -271,6 +272,7 @@
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* ── 스토리 뷰어 ── */
@@ -302,13 +304,18 @@
   filter: blur(28px) saturate(1.1);
   opacity: 0.85;
 }
-/* 보드 07-02처럼 사진을 화면에 꽉 채웁니다(남는 곳이 없어 흐린 바탕은 가장자리에서만 비침). */
+/* 세로 사진은 보드 07-02처럼 화면에 꽉 채우고, 가로·정사각 사진(is-whole)은 잘리지 않게 전체를 가운데 두어 위아래를 흐린 바탕이 채웁니다. */
 .r-feed-story__photo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.r-feed-story__photo.is-whole {
+  object-fit: contain;
+  /* 아래 가게 이름·한마디 판에 사진 아랫부분이 덜 가리도록 가운데보다 조금 위에 둡니다. */
+  object-position: 50% 40%;
 }
 .r-feed-story__media .r-place-thumb {
   border-radius: 0;
@@ -429,7 +436,7 @@
 }
 .r-feed-story__author b {
   overflow: hidden;
-  font-size: 14px;
+  font-size: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -514,15 +521,15 @@
   margin: 0;
   overflow: hidden;
   color: var(--on-strong);
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.6;
   white-space: pre-line;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow-wrap: anywhere;
 }
+/* 높이는 공용 버튼 크기 토큰(--control-height)을 그대로 씁니다. */
 .r-feed-story__panel .r-button {
-  min-height: 52px;
   margin-top: 6px;
 }
 
@@ -571,13 +578,17 @@
 }
 .r-feed-noti__icon {
   display: grid;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   flex: none;
   place-items: center;
   border-radius: var(--radius-md);
   background: var(--color-primary-soft);
   color: var(--color-primary);
+}
+.r-feed-noti__icon .icon {
+  width: 26px;
+  height: 26px;
 }
 .r-feed-noti__icon.is-amber {
   background: var(--amber-50);
@@ -596,7 +607,7 @@
 }
 .r-feed-noti__copy b {
   /* 읽은 알림도 굵게 두고, 읽지 않음은 오른쪽 코랄 점으로만 구분합니다(보드 07-03). */
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
 }
 .r-feed-noti__copy span {
@@ -605,7 +616,7 @@
 }
 .r-feed-noti__copy time {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .r-feed-noti__dot {
@@ -620,7 +631,7 @@
   width: 18px;
   height: 18px;
   flex: none;
-  color: var(--color-muted);
+  color: var(--color-ink);
 }
 .r-feed-noti__skeletons {
   gap: 8px;

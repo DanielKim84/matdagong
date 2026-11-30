@@ -68,7 +68,7 @@ export default function DislikedPlacesScreen() {
                       className="r-me-disliked__undo"
                       onClick={() => void app.actions.undoDislike(place.id)}
                     >
-                      <Icon name="undo" />
+                      <Icon name="rotate-ccw" />
                       되돌리기
                     </button>
                   </li>

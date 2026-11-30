@@ -15,7 +15,7 @@ export default function LocationDeniedCard({
   return (
     <section className="r-location-denied" aria-labelledby="location-denied-title">
       <span className="r-location-denied__icon" aria-hidden="true">
-        <Icon name="pin-off" />
+        <Icon name="pin-off-solid" />
       </span>
       <h2 id="location-denied-title">위치 정보를 사용할 수 없어요</h2>
       <p>지금 위치로 새 방문을 확인하는 기능은 제한돼요. 이미 다녀온 곳은 위치 없이도 기록할 수 있어요.</p>
@@ -28,7 +28,7 @@ export default function LocationDeniedCard({
       </div>
       <div className="r-location-denied__actions">
         <button type="button" className="r-button r-button--primary r-button--block" onClick={onEnable}>
-          <Icon name="route" />
+          <Icon name="navigate" />
           위치 켜기
         </button>
         <button type="button" className="r-button r-button--secondary r-button--block" onClick={onPickRegion}>

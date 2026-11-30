@@ -63,5 +63,11 @@ export function useRecordTaste({
     });
   }
 
-  return { foodKind, tags, setTags, visibleTasteTags, visitConditions, toggleVisitCondition };
+  /** 다른 가게를 고르면 고른 태그와 매장 이용 정보를 비웁니다(useRecordForm.choosePlace). */
+  function resetTaste() {
+    setTags([]);
+    setVisitConditions([]);
+  }
+
+  return { foodKind, tags, setTags, visibleTasteTags, visitConditions, toggleVisitCondition, resetTaste };
 }

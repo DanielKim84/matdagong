@@ -271,7 +271,7 @@ export default function MapCanvas({
       )}
       <div className="map-location">
         <button type="button" onClick={locate} aria-label="내 위치로 이동">
-          <Icon name="navigate" />
+          <Icon name="locate" />
           <span className="map-location__label" aria-hidden="true">
             내 위치
           </span>

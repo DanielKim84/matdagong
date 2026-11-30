@@ -4,8 +4,8 @@ import PaginationDots from "../../components/PaginationDots";
 import { useSwipe } from "../../hooks/useSwipe";
 
 /**
- * 맛객 프로필 맨 위 배경 사진. 프로필 편집에서 올릴 때와 같은 3:2 비율로 보여 줘 사진이 덜 잘리고,
- * 여러 장이면 옆으로 넘겨 봅니다. 아래쪽은 바탕색으로 부드럽게 이어집니다.
+ * 맛객 프로필 맨 위 배경 사진(크기는 tasters.css의 .r-tasters-profile__cover).
+ * 여러 장이면 옆으로 넘겨 봅니다. 맛객 프로필에서는 아래 본문이 위가 둥근 흰 판으로 사진 위에 올라옵니다(tasters.css).
  */
 export default function ProfileCoverGallery({ covers, ref }: { covers: string[]; ref: Ref<HTMLDivElement> }) {
   const [index, setIndex] = useState(0);

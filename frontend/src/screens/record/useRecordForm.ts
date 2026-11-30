@@ -1,17 +1,19 @@
 import { useState } from "react";
+import { useNotificationDialog } from "../../components/NotificationDialog";
 import { useAppData } from "../../app/AppData";
 import { isSessionExpiredError } from "../../services/http";
 import { clearRegisterDraft, type RegisterDraftForm } from "../../services/registerDraft";
 import { isMyTaster, type Place } from "../../models/place";
 import { accountIdFromAccessToken } from "../../utils/accessToken";
 import { errorMessage } from "../../utils/errorMessage";
-import { EDIT_RECORD_STEPS, NEW_RECORD_STEPS, VALIDATED_STEPS, type RecordStep } from "./recordModel";
+import { EDIT_RECORD_STEPS, NEW_RECORD_STEPS, VALIDATED_STEPS, isMenuStarted, type RecordStep } from "./recordModel";
 import { buildNewPlace } from "./recordPayload";
 import { recordStepError } from "./recordValidation";
 import { useDraftBackup } from "./useDraftBackup";
 import { useRecordMenus } from "./useRecordMenus";
 import { useRecordPhotos } from "./useRecordPhotos";
 import { useRecordPlace } from "./useRecordPlace";
+import type { QuickPlaceDraft } from "../../services/places";
 import { useRecordStory } from "./useRecordStory";
 import { useRecordTaste } from "./useRecordTaste";
 import { useRestoredDraft } from "./useRestoredDraft";
@@ -25,6 +27,7 @@ type RecordSubmitResult = { isSaved: true; placeId: string } | { isSaved: false;
  */
 export function useRecordForm({ editPlace }: { editPlace?: Place }) {
   const app = useAppData();
+  const { confirm } = useNotificationDialog();
   const editRecord = editPlace?.tasters.find(isMyTaster);
   const isEditing = !!editPlace && !!editRecord;
   const draftEditPlaceId = isEditing && editPlace ? editPlace.id : null;
@@ -38,15 +41,15 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const { hasPlaceStep, resetAfterSave, ...placeForm } = useRecordPlace({ draft, editPlace, isEditing, setError });
-  const photoForm = useRecordPhotos({ draft, editRecord, setError });
-  const menuForm = useRecordMenus({ draft, editRecord, setError });
-  const tasteForm = useRecordTaste({
+  const { resetPhotos, ...photoForm } = useRecordPhotos({ draft, editRecord, setError });
+  const { resetMenus, ...menuForm } = useRecordMenus({ draft, editRecord, setError });
+  const { resetTaste, ...tasteForm } = useRecordTaste({
     draft,
     editPlace,
     editRecord,
     placeCategory: placeForm.selectedPlace?.category_name,
   });
-  const storyForm = useRecordStory({ draft, editRecord });
+  const { resetStory, ...storyForm } = useRecordStory({ draft, editRecord });
   const steps = hasPlaceStep ? NEW_RECORD_STEPS : EDIT_RECORD_STEPS;
 
   const draftForm: RegisterDraftForm = {
@@ -70,6 +73,48 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     hasRestoredDraft: !!restoredDraft,
   });
 
+  /** 사진·메뉴·태그·추천 이유 중 하나라도 적었는지입니다. 다른 가게를 고를 때 지울지 물어볼지 정합니다. */
+  const hasContent =
+    photoForm.photos.length > 0 ||
+    menuForm.menus.some(isMenuStarted) ||
+    tasteForm.tags.length > 0 ||
+    tasteForm.visitConditions.length > 0 ||
+    !!storyForm.reason.trim();
+
+  /**
+   * 1단계에서 지금과 다른 가게를 고르면 2~4단계에 적은 내용을 비웁니다(앞 가게에 쓴 사진·메뉴가 새 가게에 따라붙지 않게).
+   * 같은 가게를 다시 고르거나 단계 사이를 오갈 때는 그대로 둡니다. 적은 내용이 있으면 먼저 확인을 받습니다.
+   */
+  async function switchPlace(nextPlaceId: string, choose: () => boolean) {
+    const current = placeForm.selectedPlace;
+    const isOtherPlace = !!current && current.id !== nextPlaceId;
+    if (isOtherPlace && hasContent) {
+      const isConfirmed = await confirm({
+        title: "다른 가게로 바꿀까요?",
+        message: `‘${current.place_name}’에 적은 사진·메뉴·태그·추천 이유는 지워져요.`,
+        confirmLabel: "바꿀게요",
+        tone: "danger",
+      });
+      if (!isConfirmed) return;
+    }
+    if (!choose() || !isOtherPlace) return;
+    resetPhotos();
+    resetMenus();
+    resetTaste();
+    resetStory();
+  }
+
+  function choosePlace(result: KakaoPlaceResult) {
+    void switchPlace(result.id, () => placeForm.choosePlace(result));
+  }
+
+  function chooseQuickDraft(item: QuickPlaceDraft) {
+    void switchPlace(item.providerPlaceId, () => {
+      placeForm.chooseQuickDraft(item);
+      return true;
+    });
+  }
+
   function validateStep(step: RecordStep): string {
     return recordStepError(step, {
       isEditing,
@@ -81,6 +126,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
       isVisitConfirmed: placeForm.isVisitConfirmed,
       isBusy: photoForm.isBusy,
       photoCount: photoForm.photos.length,
+      menus: menuForm.menus,
       reason: storyForm.reason,
     });
   }
@@ -143,6 +189,8 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     ...menuForm,
     ...tasteForm,
     ...storyForm,
+    choosePlace,
+    chooseQuickDraft,
     validateStep,
     submit,
   };

@@ -96,8 +96,9 @@ export default function FeedScreen() {
   return (
     <main className="r-screen r-feed">
       <TopBar title="맛다공 피드" isBrand right={<NotificationButton />} />
-      {!hasNoSubscriptions && <h2 className="r-home-title r-feed__title">맛객들의 새로운 기록</h2>}
-      <div className="r-chips r-feed-tabs" role="tablist" aria-label="피드 범위" hidden={hasNoSubscriptions}>
+      {/* 구독한 맛객이 없어도 제목과 구독 · 전체 탭은 늘 두어 전체 기록으로 바로 넘어갈 수 있게 합니다(아래 07-04 안내만 바뀜). */}
+      <h2 className="r-home-title r-feed__title">맛객들의 새로운 기록</h2>
+      <div className="r-chips r-feed-tabs" role="tablist" aria-label="피드 범위">
         {(
           [
             { value: "subscribed", label: "구독" },
@@ -195,7 +196,7 @@ function EmptySubscriptions() {
   const picks = recommendedTasters.slice(0, EMPTY_PICK_LIMIT);
   return (
     <div className="r-feed-empty">
-      <img className="r-feed-empty__art" src="/assets/brand/brand-symbol.png" alt="" />
+      <img className="r-feed-empty__art" src="/assets/brand/brand-symbol-3d.png" alt="" />
       <h3>아직 구독한 맛객이 없어요</h3>
       <p>
         좋아하는 맛객을 구독하고

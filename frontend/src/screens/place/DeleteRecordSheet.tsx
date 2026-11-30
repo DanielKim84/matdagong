@@ -3,7 +3,8 @@ import Sheet from "../../components/Sheet";
 
 /**
  * 내 기록 삭제 확인(보드 18-03): 연한 코랄 원 속 휴지통, "이 기록을 삭제할까요?"와 설명, 회색 안내(가게·가볼 곳은 남음),
- * 지우지 않고 숨기는 "나만 보기로 변경하기" 줄(이미 나만 보기면 두지 않음), 아래 취소 · 삭제입니다.
+ * 지우지 않고 숨기는 "나만 보기로 변경하기" 줄, 아래 취소 · 삭제입니다. 이미 나만 보기여도 보드처럼 그 줄을 두고,
+ * 누르지 못하는 "이미 나만 보기예요"(체크)로 지금 상태를 알립니다(2026-11-30, 줄이 없으면 숨기는 방법이 있는지 몰라서).
  */
 export default function DeleteRecordSheet({
   isPrivate,
@@ -31,7 +32,16 @@ export default function DeleteRecordSheet({
         <Icon name="info" />
         기록을 삭제해도 가게와 가볼 곳(하트)은 그대로 남고, 다녀온 곳으로 계속 표시돼요.
       </p>
-      {!isPrivate && (
+      {isPrivate ? (
+        <p className="r-delete-sheet__private is-done">
+          <Icon name="lock" />
+          <span>
+            <b>이미 나만 보기예요</b>
+            <small>지우지 않아도 다른 사람에게는 보이지 않아요.</small>
+          </span>
+          <Icon name="check" />
+        </p>
+      ) : (
         <button type="button" className="r-delete-sheet__private" onClick={onMakePrivate}>
           <Icon name="eye" />
           <span>
@@ -42,7 +52,7 @@ export default function DeleteRecordSheet({
         </button>
       )}
       <div className="r-choice-sheet__actions">
-        <button type="button" className="r-button r-button--muted" onClick={onClose}>
+        <button type="button" className="r-button r-button--secondary" onClick={onClose}>
           취소
         </button>
         <button type="button" className="r-button r-button--primary" onClick={onDelete}>

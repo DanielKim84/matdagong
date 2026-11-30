@@ -29,7 +29,7 @@
 }
 /* 보드 08-04의 "추천 맛집 24곳"·"취향 태그" 큰 섹션 제목 */
 .r-tasters-section > .r-section-head h2 {
-  font-size: 20px;
+  font-size: 24px;
 }
 .r-tasters-avatar.avatar {
   border: 0;
@@ -194,7 +194,7 @@
   width: 20px;
   height: 20px;
   flex: none;
-  color: var(--color-muted);
+  color: var(--color-ink);
 }
 .r-tasters-row__copy {
   display: flex;
@@ -211,7 +211,7 @@
 }
 .r-tasters-row__name b {
   overflow: hidden;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -289,16 +289,17 @@
   font-size: 18px;
 }
 .r-tasters-sub-row .r-row__copy > small {
-  font-size: 13px;
+  font-size: 15px;
+  color: var(--neutral-700);
 }
 .r-tasters-sub-row:last-child {
   border-bottom: 0;
 }
 .r-tasters-sub-row > .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex: none;
-  color: var(--color-muted);
+  color: var(--neutral-700);
 }
 .r-tasters-sub-row__pills {
   display: flex;
@@ -307,13 +308,13 @@
 }
 .r-tasters-sub-row__pills em {
   border-radius: var(--radius-pill);
-  padding: 4px 11px;
-  font-size: 13px;
+  padding: 5px 12px;
+  font-size: 14px;
   font-style: normal;
   font-weight: 700;
 }
 .r-tasters-sub-row__pills .is-paid {
-  background: var(--brand-50);
+  background: var(--brand-100);
   color: var(--color-primary);
 }
 .r-tasters-sub-row__pills .is-free {
@@ -400,7 +401,7 @@
 .r-tasters-profile:not([data-scrolled="true"]) > .r-topbar h1 {
   opacity: 0;
 }
-/* 배경 사진: 아래쪽을 흰 둥근 언덕으로 깎아 큰 얼굴이 그 위에 걸치게 합니다. */
+/* 배경 사진(프로필 보기 시트 TasterPreviewSheet도 같은 부품, 거기서는 16:9 둥근 사진) */
 .r-tasters-profile__cover {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -409,16 +410,14 @@
   background: var(--neutral-100);
   touch-action: pan-y;
 }
-.r-tasters-profile__cover::after {
-  position: absolute;
-  right: -10%;
-  bottom: -34px;
-  left: -10%;
-  height: 68px;
-  border-radius: 50%;
-  background: var(--color-canvas);
-  content: "";
-  pointer-events: none;
+/*
+ * 맛객 프로필 화면의 배경은 크게(화면 너비의 약 4/5, 260~320px) 두고, 아래 본문(.r-tasters-profile__body)이 위가 둥근 흰 판으로
+ * 사진 위에 32px 올라와 시트처럼 덮습니다(2026-11-30 시안 A+E: 예전 흰 둥근 언덕 대신).
+ */
+.r-tasters-profile > .r-tasters-profile__cover {
+  height: clamp(260px, 80vw, 320px);
+  max-height: none;
+  aspect-ratio: auto;
 }
 .r-tasters-profile__cover-track {
   display: flex;
@@ -432,40 +431,45 @@
   flex: none;
   object-fit: cover;
 }
+/* 사진 점은 올라온 흰 판(32px) 위에 둡니다. */
 .r-tasters-profile__cover-dots {
   position: absolute;
   z-index: 1;
   right: 0;
-  bottom: 30px;
+  bottom: 44px;
   left: 0;
 }
 .r-tasters-profile__body {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  margin-top: -32px;
+  border-radius: 28px 28px 0 0;
+  background: var(--color-canvas);
   padding: 0 20px;
 }
-/* 소개: 큰 얼굴(배경 사진에 걸침) · 이름 · 소개를 가운데 정렬 */
+/* 소개: 큰 얼굴(흰 판 윗변에 반쯤 걸침) · 이름 · 소개를 가운데 정렬 */
 .r-tasters-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  margin-top: -84px;
+  margin-top: -60px;
   text-align: center;
 }
 .r-tasters-avatar--hero.avatar {
   position: relative;
   z-index: 1;
-  width: 128px;
-  height: 128px;
+  width: 120px;
+  height: 120px;
   border: 5px solid var(--color-surface);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow-color) 14%, transparent);
 }
 .r-tasters-hero h1 {
   margin: 4px 0 0;
-  font-size: 28px;
+  font-size: 32px;
 }
 .r-tasters-hero__intro {
   max-width: 320px;
@@ -493,22 +497,41 @@
   color: var(--color-primary);
 }
 /* 신뢰 · 취향 · 구독자 한 줄(회색 둥근 띠) */
-.r-tasters-scoreline {
+/* 나와 취향 · 신뢰 · 구독자 숫자 칸(아래 활동 지역 상자 .r-tasters-facts와 같은 흰 테두리 상자, 칸 사이 옅은 세로선) */
+.r-tasters-stats {
   display: flex;
-  min-height: 44px;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  margin: 0;
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--neutral-100);
-  padding: 6px 12px;
-  color: var(--neutral-700);
-  font-size: 14px;
+  padding: 12px 0;
 }
-.r-tasters-scoreline > .icon {
-  width: 18px;
-  height: 18px;
+.r-tasters-stats > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+}
+.r-tasters-stats > div + div {
+  border-left: 1px solid var(--color-line);
+}
+.r-tasters-stats dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 20px;
+  font-weight: 800;
+}
+.r-tasters-stats dt {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.r-tasters-stats .is-taste dd {
+  color: var(--color-primary);
+}
+.r-tasters-stats .is-trust dd {
+  color: var(--green-700);
 }
 /* 활동 지역 · 주요 분야 · 최근 기록 상자 */
 .r-tasters-facts {
@@ -519,7 +542,7 @@
 }
 .r-tasters-facts > div {
   display: flex;
-  min-height: 48px;
+  min-height: 54px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -532,18 +555,18 @@
   align-items: center;
   gap: 8px;
   color: var(--color-ink);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
 }
 .r-tasters-facts dt .icon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   color: var(--color-primary);
 }
 .r-tasters-facts dd {
   margin: 0;
   color: var(--neutral-700);
-  font-size: 15px;
+  font-size: 17px;
   text-align: right;
 }
 /* 추천 맛집(보드 08-04, TasterRecords): 사진 칸과 아래 가게 이름을 가로로 넘깁니다. */
@@ -609,7 +632,7 @@
   align-items: center;
   gap: 10px;
   color: var(--color-ink);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
 }
 .r-tasters-style dd {
@@ -623,6 +646,18 @@
 .r-tasters-style .r-hashtag {
   min-height: 38px;
   font-size: 16px;
+}
+/*
+ * 맛객 프로필에서만 보드 08-04처럼 보여 주는 태그를 연한 코랄로 채운 알약(코랄 글자)으로 둡니다(2026-11-30).
+ * 같은 TasteGroups를 쓰는 최종 확인(12-01)·가입 맛객 보기는 이미 맞춘 화면이라 흰 바탕 그대로 둡니다.
+ */
+.r-tasters-profile .r-tasters-style .r-hashtag {
+  min-height: 40px;
+  border-color: transparent;
+  background: var(--brand-50);
+  padding: 0 18px;
+  color: var(--color-primary);
+  font-size: 17px;
 }
 
 /* ── 구독 선택(보드 16-03, SubscriptionOfferSheet 전체 화면) ──
@@ -694,9 +729,8 @@
   flex-direction: column;
   gap: 8px;
 }
-/* 보드 16-03: 아래 두 버튼은 공용 버튼보다 크게 */
+/* 보드 16-03: 아래 두 버튼은 공용 버튼(56px)보다 글자만 크게 */
 .r-tasters-offer__buttons .r-button {
-  min-height: 54px;
   font-size: 18px;
 }
 

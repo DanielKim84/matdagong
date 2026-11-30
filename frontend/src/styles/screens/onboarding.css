@@ -42,9 +42,10 @@
   background: linear-gradient(transparent, var(--color-canvas) 18px);
   padding: 18px 24px calc(28px + env(safe-area-inset-bottom));
 }
-/* 보드 03·04: 소개·가입 아래 버튼 글자는 공용 버튼보다 크게 */
+/* 보드 03·04: 소개·가입 아래 버튼은 공용 버튼보다 크게(보드 약 58px · 20px) */
 .r-onboarding-footer .r-button {
-  font-size: 18px;
+  font-size: 20px;
+  min-height: 58px;
 }
 
 @keyframes r-onboarding-in {
@@ -194,7 +195,7 @@
   flex-direction: column;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 800;
   letter-spacing: -0.5px;
   line-height: 1.18;
@@ -208,7 +209,7 @@
   margin: 10px 0 0;
   flex-direction: column;
   color: var(--neutral-800);
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.55;
 }
 /* H안 구도 그대로의 사진: 파일 비율대로 화면 폭에 맞추고(확대하지 않음) 위쪽은 설명 글 뒤까지 올려 흐린 바탕으로 천천히
@@ -293,14 +294,14 @@
   align-items: center;
   gap: 5px;
   color: var(--color-ink);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
 }
 .r-intro-card small {
   display: block;
   margin-top: 3px;
-  color: var(--color-muted);
-  font-size: 12px;
+  color: var(--neutral-700);
+  font-size: 14px;
   line-height: 1.45;
 }
 .r-intro-card .icon {
@@ -775,6 +776,17 @@
     margin-top: 6px;
     font-size: 14px;
   }
+  /* 큰 화면용으로 키운 아래 버튼·카드 글자도 낮은 화면에서는 예전 크기로 둡니다. */
+  .r-onboarding-footer .r-button {
+    min-height: 54px;
+    font-size: 18px;
+  }
+  .r-intro-card b {
+    font-size: 15px;
+  }
+  .r-intro-card small {
+    font-size: 12px;
+  }
   .r-intro-card {
     padding: 10px 12px;
   }
@@ -804,9 +816,10 @@
 }
 .r-onboarding-heading p {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   word-break: keep-all;
+  color: var(--neutral-700);
 }
 
 /* 번호 단계(StepProgress): 가입 화면은 이전 버튼을 왼쪽 여백 쪽으로 붙이고, 버튼이 없을 때 빈 자리도 그만큼 줄입니다. */
@@ -947,7 +960,7 @@
 }
 .r-onboarding-field label {
   color: var(--color-ink);
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
 }
 .r-onboarding-field label span {
@@ -1014,7 +1027,7 @@
 .r-onboarding-subhead {
   margin: 4px 0 0;
   color: var(--color-ink);
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
 }
 .r-onboarding-subhead small {
@@ -1171,6 +1184,7 @@
   font-size: 13px;
   font-weight: 700;
   box-shadow: 0 2px 6px color-mix(in srgb, var(--shadow-color) 18%, transparent);
+  white-space: nowrap;
 }
 .r-signup-match__more .icon {
   width: 16px;
@@ -1184,10 +1198,6 @@
   overflow: hidden;
   margin-bottom: 14px;
   border-radius: var(--radius-card);
-}
-/* 프로필 화면의 아래쪽 바탕색 곡선은 시트 안 둥근 사진에서는 빼서 네 모서리가 고르게 보이게 합니다. */
-.r-taster-preview .r-tasters-profile__cover::after {
-  display: none;
 }
 .r-taster-preview__head {
   display: flex;

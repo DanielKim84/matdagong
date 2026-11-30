@@ -57,7 +57,7 @@ class PlaceRecordContentWriter {
             }
         }
         for (MenuInput menu : safe(request.menus())) {
-            if (hasText(menu.photo()) && photos.menuPhotoId(menu.photo()) == null) {
+            if (photos.menuPhotoId(menu.photo()) == null) {
                 photoBytes += photos.decode(menu.photo()).bytes().length;
             }
         }
@@ -110,15 +110,16 @@ class PlaceRecordContentWriter {
                 updates.add(new Object[] {menu.name().trim(), menu.price(), index++, existingMenuId, recordId});
                 continue;
             }
-            Photo menuPhoto = hasText(menu.photo()) ? photos.decode(menu.photo()) : null;
+            // 메뉴 사진은 MenuInput에서 꼭 받습니다(화면 recordValidation menuStepError와 같은 규칙).
+            Photo menuPhoto = photos.decode(menu.photo());
             inserts.add(new Object[] {
                 UUID.randomUUID(),
                 recordId,
                 menu.name().trim(),
                 menu.price(),
                 index++,
-                menuPhoto == null ? null : menuPhoto.bytes(),
-                menuPhoto == null ? null : menuPhoto.mimeType()
+                menuPhoto.bytes(),
+                menuPhoto.mimeType()
             });
         }
         batch(
@@ -230,10 +231,6 @@ class PlaceRecordContentWriter {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "태그 분류를 확인해 주세요.");
         }
         return group;
-    }
-
-    private static boolean hasText(String value) {
-        return value != null && !value.isBlank();
     }
 
     private static <T> List<T> safe(List<T> values) {

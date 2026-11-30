@@ -12,13 +12,13 @@
   margin: 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
 }
 .r-mymap__head p {
   margin: 6px 0 0;
   color: var(--neutral-700);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   word-break: keep-all;
 }
@@ -27,7 +27,7 @@
   flex: none;
   border-radius: var(--radius-sm);
   padding: 0 14px 0 12px;
-  font-size: 15px;
+  font-size: 17px;
   box-shadow: none;
 }
 /* 범위 칩(전체 · 가볼 곳 · 다녀온 곳 · 내 기록) */
@@ -62,12 +62,13 @@
 }
 .r-mymap__stats b {
   display: block;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .r-mymap__stats small {
-  color: var(--neutral-700);
-  font-size: 14px;
+  color: var(--color-ink);
+  font-size: 15px;
 }
 /* 마커와 같은 색: 가볼 곳 코랄 하트, 다녀온 곳 발바닥(--visited-*), 내 기록(--shared-*) */
 .r-mymap__stat-icon {
@@ -118,7 +119,7 @@
 .r-mymap__all {
   display: flex;
   width: calc(100% - 32px);
-  min-height: 56px;
+  min-height: 62px;
   align-items: center;
   gap: 12px;
   margin: 16px 16px 24px;
@@ -130,24 +131,24 @@
   font-family: var(--font-body);
 }
 .r-mymap__all > .icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
 }
 .r-mymap__all b {
   flex: 1;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   text-align: left;
 }
 .r-mymap__all span {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
 }
 .r-mymap__all > .icon:last-child {
   width: 18px;
   height: 18px;
-  color: var(--color-muted);
+  color: var(--color-ink);
 }
 
 /* ── 장소 검색(보드 06-04, MyPlacesScreen 전체 화면) ── */
@@ -211,7 +212,7 @@
 .r-my-places__copy b {
   max-width: 100%;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -221,17 +222,17 @@
   font-size: 15px;
 }
 .r-my-places__copy em {
-  border: 1px solid var(--neutral-150);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--neutral-50);
-  padding: 4px 10px;
+  background: var(--neutral-100);
+  padding: 5px 12px;
   color: var(--neutral-700);
-  font-size: 12px;
+  font-size: 14px;
   font-style: normal;
   font-weight: 700;
 }
 .r-my-places__pick {
-  min-height: 36px;
+  min-height: 38px;
   flex: none;
   border: 0;
   border-radius: var(--radius-sm);
@@ -239,7 +240,7 @@
   padding: 0 14px;
   color: var(--on-strong);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
 }
 

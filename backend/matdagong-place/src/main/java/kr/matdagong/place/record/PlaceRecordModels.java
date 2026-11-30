@@ -56,7 +56,7 @@ public final class PlaceRecordModels {
     /**
      * Kakao에서 고른 한 장소에 사용자가 작성한 추천 내용을 저장합니다.
      * 작성자 이름은 받지 않고 커뮤니티 프로필에서, 가게 기본정보는 가능하면 카카오 Local API에서 다시 확인합니다.
-     * 사진 10장·메뉴 5개·추천 이유 5~500자·메뉴 이름 30자는 화면 screens/record/recordModel.ts의 한도와 같게 맞춥니다.
+     * 사진 10장·메뉴 5개·추천 이유 5~331자(한 줄 추천 30 + 줄바꿈 + 자세한 이야기 300)·메뉴 이름 30자는 화면 screens/record/recordModel.ts의 한도와 같게 맞춥니다.
      *
      * @param tags 태그와 방문 조건은 DB 칼럼(VARCHAR(40)) 길이에 맞춥니다. 빈 값은 저장할 때 건너뜁니다.
      * @param tagGroups 태그 이름 → 분류(TasteTagGroup 이름, VISIT 제외). 태그마다 있어야 하고, 없으면 400입니다.
@@ -85,7 +85,8 @@ public final class PlaceRecordModels {
             @Size(max = 500) String providerUrl,
             @Size(max = 300) String roadAddress,
             @Size(max = 300) String lotAddress,
-            @NotBlank(message = "추천 이유를 입력해 주세요.") @Size(min = 5, max = 500, message = "추천 이유는 5자 이상 500자 이하로 입력해 주세요.")
+            @NotBlank(message = "추천 이유를 입력해 주세요.")
+                    @Size(min = 5, max = 331, message = "추천 이유는 한 줄 추천 30자, 자세한 이야기 300자까지 입력해 주세요.")
                     String reason,
             @NotNull(message = INVALID_VISIBILITY) RecordVisibility visibility,
             @Valid @Size(max = 5, message = "메뉴는 최대 5개까지 등록할 수 있어요.") List<MenuInput> menus,
@@ -97,10 +98,14 @@ public final class PlaceRecordModels {
             @Valid DeviceLocation deviceLocation)
             implements SubmittedPlaceRequest {}
 
+    /**
+     * 대표 메뉴 한 줄입니다. 이름·가격·사진(메뉴마다 한 장)이 모두 있어야 합니다(화면 recordValidation menuStepError와 같은 규칙).
+     * DB 칼럼(price_amt·photo_data)은 규칙을 정하기 전 기록 때문에 아직 비어 있을 수 있습니다.
+     */
     public record MenuInput(
             @NotBlank(message = "메뉴 이름을 입력해 주세요.") @Size(max = 30, message = "메뉴 이름은 30자 이하로 입력해 주세요.") String name,
-            @Min(0) @Max(10_000_000) Integer price,
-            @Size(max = MAX_PHOTO_CHARS) String photo) {}
+            @NotNull(message = "메뉴 가격을 입력해 주세요.") @Min(0) @Max(10_000_000) Integer price,
+            @NotBlank(message = "메뉴 사진을 올려 주세요.") @Size(max = MAX_PHOTO_CHARS) String photo) {}
 
     /** 여러 내 기록의 공개 범위를 한 번에 바꿀 때 보냅니다. */
     public record ChangeVisibilityRequest(

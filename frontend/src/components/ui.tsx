@@ -39,7 +39,7 @@ export function TopBar({ title, fallback = "home", right, aside, isBrand = false
     return (
       <header className="r-topbar r-topbar--brand">
         <h1>
-          <img className="r-topbar__logo" src="/assets/brand/brand-logo-flat.png" alt={title} />
+          <img className="r-topbar__logo" src="/assets/brand/brand-logo.png" alt={title} />
         </h1>
         {right}
       </header>

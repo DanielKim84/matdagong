@@ -12,7 +12,7 @@ import SearchHighlight from "./SearchHighlight";
  * 어떤 목록인지 한 줄로 알리고, 줄마다 사진 칸 · 이름(검색어 강조) · "분류 · 거리 · 동네", 고른 줄은 연한 코랄입니다.
  * 사진 칸: 카카오 장소 검색은 사진을 주지 않아, 맛다공에 이미 기록된 가게면 그 기록 사진(placePhoto)을, 아니면 분류 기호를 둡니다.
  * 목록 끝에 닿으면(또는 "가게 더 보기"를 누르면) onLoadMore로 다음 묶음을 붙여, 근처 가게가 더 있다는 것을 보여 줍니다.
- * trailing은 줄 오른쪽에 붙일 표시(빠른 저장의 고르기 동그라미)입니다.
+ * trailing은 줄 오른쪽에 붙일 표시(빠른 저장의 고르기 동그라미), badgeOf는 이름 옆 알약(기록하기의 가볼 곳·기록할 곳)입니다.
  */
 export default function KakaoPlaceList({
   label,
@@ -27,6 +27,7 @@ export default function KakaoPlaceList({
   onLoadMore,
   endNote,
   trailing,
+  badgeOf,
 }: {
   label: string;
   caption: string;
@@ -41,6 +42,7 @@ export default function KakaoPlaceList({
   /** 더 받을 가게가 없을 때 목록 아래에 남길 안내(없으면 비움) */
   endNote?: string;
   trailing?: ReactNode;
+  badgeOf?: (place: KakaoPlaceResult) => ReactNode;
 }) {
   const app = useAppData();
 
@@ -76,9 +78,12 @@ export default function KakaoPlaceList({
                 )}
               </span>
               <span className="r-record-result__copy">
-                <b>
-                  <SearchHighlight text={result.place_name} query={query} />
-                </b>
+                <span className="r-record-result__name">
+                  <b>
+                    <SearchHighlight text={result.place_name} query={query} />
+                  </b>
+                  {badgeOf?.(result)}
+                </span>
                 <small>
                   {[
                     shortCategory(result.category_name),

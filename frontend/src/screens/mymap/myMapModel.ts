@@ -28,7 +28,7 @@ export const MY_PLACE_CATEGORY_LABELS: Record<MyPlaceCategory, string> = {
  * 쓰고, 가볼 곳·다녀온 곳 지도 기호 마커(components/mapMarkerArt.ts의 SYMBOL_GLYPHS)도 같은 그림입니다.
  */
 export const MY_PLACE_CATEGORY_ICONS: Record<MyPlaceCategory, IconName> = {
-  record: "pencil",
+  record: "record-pencil",
   visited: "paw",
   wish: "heart",
 };

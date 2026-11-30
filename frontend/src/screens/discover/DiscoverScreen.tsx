@@ -250,7 +250,7 @@ export default function DiscoverScreen() {
             aria-label="지역 선택"
           >
             {/* 위치를 쓸 수 없을 때는 보드 18-01처럼 핀 없이 동네 이름만 둡니다. */}
-            {!isLocationDenied && <Icon name="pin" />}
+            {!isLocationDenied && <Icon name="pin" filled />}
             {region || "내 주변"}
             <Icon name="chevron-down" />
           </button>

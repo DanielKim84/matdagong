@@ -31,7 +31,7 @@ export default function RecentScreen() {
     <main className="r-screen r-me-collections">
       <TopBar title="최근 본 곳" fallback="my" variant="plain" />
       <div className="r-me-body">
-        <PageIntro title="최근 본 곳" message="최근에 열람한 맛집으로 돌아가세요." />
+        <PageIntro title={`최근 본 곳 ${app.recentPlaces.length}곳`} message="최근에 열람한 맛집으로 돌아가세요." />
         <p className="r-info-note">
           <Icon name="info" />
           최근 열람은 방문 사실을 뜻하지 않습니다.

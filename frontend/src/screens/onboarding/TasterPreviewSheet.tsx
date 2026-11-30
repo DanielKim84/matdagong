@@ -57,7 +57,7 @@ export default function TasterPreviewSheet({
 
       <section className="r-taster-preview__section">
         <h3>취향 태그</h3>
-        <TasteGroupRows tags={tagsOf(taster)} regions={taster.activityRegions ?? []} tasteTags={tasteTags} />
+        <TasteGroupRows tags={tagsOf(taster)} tasteTags={tasteTags} />
       </section>
 
       <section className="r-taster-preview__section">

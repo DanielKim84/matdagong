@@ -19,7 +19,8 @@ type MenuItem = {
 };
 
 /**
- * "맛객의 추천 이유" 제목 오른쪽 ⋯ 버튼과 그 메뉴입니다. 보드 09는 기록 아래 버튼 줄을 두지 않으므로 기록 관리는 여기에 모읍니다.
+ * "맛객의 추천 이유" 제목 오른쪽 버튼과 그 메뉴입니다. 보드 09는 기록 아래 버튼 줄을 두지 않으므로 기록 관리는 여기에 모읍니다.
+ * 내 기록이면 보드의 ⋯ 대신 글자 알약 "내 기록 관리 ▾"를 둡니다. ⋯만 있으면 수정·지우기가 그 안에 있는 줄 몰라서입니다(2026-11-30).
  * 내 기록: 내 기록 수정 · 공개 범위 바꾸기(보드 10-03 시트) · 기록 지우기(보드 18-03 확인 시트). 다른 맛객: 프로필 보기 · 구독하고 새 기록 받기 · 신고하기.
  */
 export default function PlaceRecordMenu({
@@ -111,14 +112,22 @@ export default function PlaceRecordMenu({
 
   return (
     <>
-      <button
-        type="button"
-        className="r-icon-button r-place-record-menu"
-        onClick={() => setOpen("menu")}
-        aria-label={isMine ? "내 기록 관리" : `${record.tasterName}의 기록 더 보기`}
-      >
-        <Icon name="more" />
-      </button>
+      {isMine ? (
+        <button type="button" className="r-place-record-manage" onClick={() => setOpen("menu")}>
+          <Icon name="pencil" />
+          내 기록 관리
+          <Icon name="chevron-down" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="r-icon-button r-place-record-menu"
+          onClick={() => setOpen("menu")}
+          aria-label={`${record.tasterName}의 기록 더 보기`}
+        >
+          <Icon name="more" />
+        </button>
+      )}
       {open === "menu" && (
         <Sheet title={isMine ? "내 기록 관리" : record.tasterName} onClose={close} className="r-record-menu">
           <div className="r-record-menu__list">

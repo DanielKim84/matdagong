@@ -13,7 +13,6 @@ import PlaceInfo from "./PlaceInfo";
 import PlaceMenus from "./PlaceMenus";
 import PlaceOverview, { placeStatuses } from "./PlaceOverview";
 import PlaceRecordMenu from "./PlaceRecordMenu";
-import PlaceHours from "./PlaceHours";
 import PlaceTasterLead from "./PlaceTasterLead";
 import PlaceTasterRecord from "./PlaceTasterRecord";
 import PlaceTasterSwitcher from "./PlaceTasterSwitcher";
@@ -98,7 +97,7 @@ function PlaceDetail({ place }: { place: Place }) {
 
   // 다녀온 곳(내 기록이 있거나, 빠른 저장·별로였어요로 다녀온 곳)은 이미 가 본 곳이라 하트(가볼 곳 저장)를 두지 않고,
   // 반대로 내 기록 남기기는 기록 없이 다녀온 곳에만 둡니다(안 가 본 곳은 저장, 가 본 곳은 기록). 위쪽 "다녀온 곳" 뱃지가 그 이유를 알려 줍니다.
-  // 내 기록이 있으면 수정·공개 범위·지우기는 "맛객의 추천 이유" 오른쪽 ⋯ 메뉴(PlaceRecordMenu)에서 합니다.
+  // 내 기록이 있으면 수정·공개 범위·지우기는 "맛객의 추천 이유" 오른쪽 "내 기록 관리" 메뉴(PlaceRecordMenu)에서 합니다.
   const hasVisited = hasOwnRecord || isVisited || isDisliked;
   const ownRecord = records.find(isMyTaster);
   const canSave = !hasVisited;
@@ -157,7 +156,6 @@ function PlaceDetail({ place }: { place: Place }) {
           })}
         />
         {records[0] && <PlaceTasterLead record={records[0]} />}
-        <PlaceHours />
 
         <section className="r-place-section r-place-records" aria-labelledby="place-records-title">
           <div className="r-place-records__head">

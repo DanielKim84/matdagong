@@ -14,6 +14,16 @@ import { type StoryGroup } from "./feedRecords";
  * 전체 화면 스토리 뷰어입니다. 진행 막대가 다 차면 다음 기록으로 넘어가고,
  * 화면 왼쪽을 누르면 이전, 오른쪽을 누르면 다음 기록입니다. 마지막 맛객 다음엔 닫힙니다.
  */
+/** 사진이 화면보다 이 비율 넘게 가로로 넓으면(가로·정사각 사진) 꽉 채우지 않고 전체를 보여 줍니다. */
+const WHOLE_PHOTO_RATIO = 1.25;
+
+/** 사진 가로세로 비율이 화면보다 많이 넓은지 봅니다. 화면 크기를 모르면 꽉 채웁니다. */
+function shouldShowWhole(image: HTMLImageElement): boolean {
+  const box = image.parentElement?.getBoundingClientRect();
+  if (!box?.height || !image.naturalHeight) return false;
+  return image.naturalWidth / image.naturalHeight / (box.width / box.height) > WHOLE_PHOTO_RATIO;
+}
+
 export default function StoryViewer({
   groups,
   startGroup,
@@ -28,6 +38,8 @@ export default function StoryViewer({
   const { likedPlaceIds, actions } = useAppData();
   const [position, setPosition] = useState({ group: startGroup, item: 0 });
   const [isPaused, setIsPaused] = useState(false);
+  // 지금 사진을 잘리지 않게 전체로 보여 줄지(shouldShowWhole). 사진을 불러온 뒤 비율로 정합니다.
+  const [isPhotoWhole, setIsPhotoWhole] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const group = groups[position.group];
   const record = group?.records[position.item];
@@ -91,10 +103,18 @@ export default function StoryViewer({
     <div className="r-feed-story" role="dialog" aria-modal="true" aria-label={`${group.name}의 기록 스토리`}>
       <div className="r-feed-story__media" aria-hidden="true">
         {record.photo ? (
-          // 사진 비율과 상관없이 잘리지 않게, 같은 사진을 흐리게 깔고 그 위에 사진 전체를 둡니다(가로 사진도 그대로 보임).
+          // 같은 사진을 흐리게 깔고 그 위에 사진을 둡니다. 화면 비율과 비슷한 세로 사진은 보드 07-02처럼 꽉 채우고,
+          // 가로·정사각 사진은 꽉 채우면 가운데만 크게 남아 무슨 사진인지 모르게 되므로 잘리지 않게 전체를 보여 줍니다(2026-11-30).
           <>
             <img className="r-feed-story__backdrop" src={record.photo} alt="" decoding="async" />
-            <img className="r-feed-story__photo" src={record.photo} alt="" decoding="async" />
+            <img
+              key={record.photo}
+              className={`r-feed-story__photo ${isPhotoWhole ? "is-whole" : ""}`}
+              src={record.photo}
+              alt=""
+              decoding="async"
+              onLoad={(event) => setIsPhotoWhole(shouldShowWhole(event.currentTarget))}
+            />
           </>
         ) : (
           <PlaceThumb place={place} fallback="icon" />
@@ -197,7 +217,7 @@ export default function StoryViewer({
             go("place", place.id);
           }}
         >
-          <Icon name="fork" />
+          <Icon name="utensils" />
           맛집 보기
         </button>
       </div>

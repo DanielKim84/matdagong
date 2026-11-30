@@ -45,7 +45,7 @@ export default function MapListScreen({
     >
       <SortToggle sort={sort} canSortByDistance={canSortByDistance} onSortChange={onSortChange} />
       <p className="r-map-list__count">
-        <Icon name="pin" />
+        <Icon name="pin" filled />
         <span>
           지도의 이 지역{region ? `(${region})` : ""} 기록 {places.length}곳
         </span>
