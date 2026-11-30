@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.module.PlaceDirectory.TrustStats;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
@@ -103,12 +104,12 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         likes.setLiked(ME, placeId, true);
 
         likes.setDisliked(ME, placeId, true, NO_LOCATION);
-        assertThat(likes.likedPlaceIds(ME)).isEmpty();
-        assertThat(likes.dislikedPlaceIds(ME)).containsExactly(placeId);
+        assertThat(likes.likedPlaces(ME)).isEmpty();
+        assertThat(likes.dislikedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(placeId);
 
         likes.setLiked(ME, placeId, true);
-        assertThat(likes.dislikedPlaceIds(ME)).isEmpty();
-        assertThat(likes.likedPlaceIds(ME)).containsExactly(placeId);
+        assertThat(likes.dislikedPlaces(ME)).isEmpty();
+        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(placeId);
     }
 
     @Test
@@ -120,10 +121,10 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertVisitProofRequired(() -> likes.setDisliked(ME, unvisitedPlace, true, NO_LOCATION));
         likes.setLiked(ME, unvisitedPlace, true);
 
-        assertThat(likes.likedPlaceIds(ME)).containsExactly(unvisitedPlace);
+        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(unvisitedPlace);
         // 빠른 저장한 곳은 다녀온 곳이 되어 위치 없이 별로였어요를 고를 수 있습니다.
         likes.setDisliked(ME, visitedPlace, true, NO_LOCATION);
-        assertThat(likes.dislikedPlaceIds(ME)).containsExactly(visitedPlace);
+        assertThat(likes.dislikedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(visitedPlace);
     }
 
     @Test
@@ -136,8 +137,8 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         likes.setDisliked(ME, placeId, true, new DeviceLocation(37.5665, 126.9915));
 
-        assertThat(likes.likedPlaceIds(ME)).isEmpty();
-        assertThat(likes.dislikedPlaceIds(ME)).containsExactly(placeId);
+        assertThat(likes.likedPlaces(ME)).isEmpty();
+        assertThat(likes.dislikedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(placeId);
     }
 
     @Test
@@ -166,7 +167,7 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 assertThat(exception.getReason()).isEqualTo("저장할 맛집을 확인해 주세요.");
             });
         }
-        assertThat(likes.likedPlaceIds(ME)).isEmpty();
+        assertThat(likes.likedPlaces(ME)).isEmpty();
     }
 
     @Test

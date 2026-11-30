@@ -150,16 +150,89 @@
   font-weight: 700;
   text-decoration: none;
 }
-/* 날짜 묶음 머리("오늘 3개", "최근 7일 2곳"): 알림과 빠른 장소 기록이 같은 모양을 씁니다. 제목을 낮춰 목록이 먼저 보이게 합니다. */
-.r-section-head--date {
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 4px 4px 0;
-}
-.r-section-head--date h2 {
-  margin: 0;
+/* 날짜 묶음 머리("오늘 3개", "최근 7일 2곳"): 알림과 기록할 곳이 같은 모양을 씁니다. 제목을 낮춰 목록이 먼저 보이게 합니다. */
+/*
+ * 날짜 띠(보드 14-03): 연한 코랄 바탕의 굵은 날짜와 오른쪽 회색 개수("오늘 · 11월 27일 (금) 2곳"). 기록 일기·기록할 곳 장소 기록·
+ * 알림·최근 본 곳이 같은 모양을 씁니다(날짜로 나누기는 utils/dateGroups의 groupByDay).
+ */
+.r-date-band {
+  margin: 0 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-50);
+  padding: 8px 12px;
   color: var(--color-ink);
-  font-size: 15px;
+  font-size: 17px;
+  font-weight: 800;
+}
+/* 개수("2곳")도 날짜와 같은 크기로 둡니다(작게 두면 잘 안 보이고 "곳"이 깨져 보임). 색만 조금 옅게 해 날짜와 나눕니다. */
+.r-date-band small {
+  margin-left: 6px;
+  color: var(--neutral-700);
+  font-size: inherit;
+  font-weight: 700;
+}
+
+/*
+ * 밀어서 동작을 여는 줄(components/SwipeRow, 알림·기록할 곳): 왼쪽으로 밀거나 꾹 누르면(.is-open) 본문이 비켜나며
+ * 뒤의 동작 버튼(빨강 "지우기")이 드러납니다. 세로 스크롤은 브라우저에 맡기고, 꾹 누를 때 글자 선택·길게 누르기 메뉴는 막습니다.
+ */
+.r-swipe-row {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.r-swipe-row__main {
+  min-width: 0;
+  /* 뒤의 동작 버튼을 가리는 바탕(화면 바탕과 같음) */
+  background: var(--color-canvas);
+  transition: transform 0.2s ease;
+}
+.r-swipe-row.is-open .r-swipe-row__main {
+  transform: translateX(-84px);
+}
+.r-swipe-row__action {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  width: 76px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  background: var(--color-danger);
+  color: var(--on-strong);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.r-swipe-row.is-open .r-swipe-row__action {
+  opacity: 1;
+  pointer-events: auto;
+}
+.r-swipe-row__action .icon {
+  width: 20px;
+  height: 20px;
+}
+/* 목록 끝 "더 보기"(components/ListMore): 화면에 들어오면 다음 20개를 붙이고, 누를 수 있는 글자 버튼도 둡니다. */
+.r-list-more {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+/* 목록 끝 안내("왼쪽으로 밀거나 꾹 누르면 지울 수 있어요." — 밀기는 보이지 않는 동작이라 한 줄로 알림) */
+.r-swipe-hint {
+  margin: 16px 20px 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  text-align: center;
 }
 
 /* 회색 둥근 검색창(발견·내 지도·맛객 검색이 같은 모양) */
@@ -386,7 +459,7 @@
 }
 /*
  * ── 오류 안내 두 가지(화면마다 따로 만들지 않음) ──
- * r-error-box: 폼·시트 아래의 연한 코랄 상자(기록하기, 빠른 저장, 태그 제안, 빠른 장소 기록).
+ * r-error-box: 폼·시트 아래의 연한 코랄 상자(기록하기, 빠른 저장, 태그 제안, 기록할 곳).
  * r-error-text: 버튼 바로 위나 입력칸 아래에 붙는 바탕 없는 빨간 글자(가입 단계, 신고·제보, 구독 시트).
  */
 .r-error-box {

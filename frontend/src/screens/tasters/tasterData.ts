@@ -40,9 +40,6 @@ export type BrowseSort = "SUBSCRIBERS" | "TASTE" | "RECORDS";
 const NEARBY_RADIUS_METERS = 5_000;
 export const NEARBY_RADIUS_KM = NEARBY_RADIUS_METERS / 1000;
 
-/** 맛객 둘러보기에서 한 번에 보여 주는 수. "더 보기"도 이만큼씩 늘립니다. */
-export const PAGE_SIZE = 12;
-
 /** 시각이 없거나 읽을 수 없는 기록은 가장 오래된 것으로 칩니다. */
 function recordedTime(value?: string | null): number {
   return parseTime(value) ?? 0;

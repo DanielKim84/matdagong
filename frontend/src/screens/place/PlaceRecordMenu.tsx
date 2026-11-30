@@ -153,7 +153,7 @@ export default function PlaceRecordMenu({
         />
       )}
       {open === "delete" && (
-        // 지우면 되돌릴 수 없으므로 공유 중인 기록이면 "나만 보기"로 숨기는 길도 함께 보여 줍니다(보드 18-03).
+        // 지우면 되돌릴 수 없으므로 공개한 기록이면 "나만 보기"로 숨기는 길도 함께 보여 줍니다(보드 18-03).
         <DeleteRecordSheet
           isPrivate={isPrivate}
           onMakePrivate={() => {

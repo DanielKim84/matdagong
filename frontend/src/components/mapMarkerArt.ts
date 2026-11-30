@@ -9,7 +9,7 @@
  */
 export const MARKER_SHELL_PATH = "M21.5 47L16.24 37.71A18 18 0 1 1 26.76 37.71Z";
 
-/** 나만 보는 내 기록 핀의 표식(자물쇠)입니다. 공유 중인 내 기록 핀에는 표식을 붙이지 않습니다. */
+/** 나만 보는 내 기록 핀의 표식(자물쇠)입니다. 공개한 내 기록 핀에는 표식을 붙이지 않습니다. */
 export const LOCK_BADGE_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>';
 

@@ -40,7 +40,11 @@ class RecentPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         jdbc.update("UPDATE user_recent_places SET viewed_at = now() - INTERVAL '1 minute'");
         recentPlaces.remember(SECOND, newer);
 
-        assertThat(recentPlaces.findRecent(SECOND)).extracting(PlaceView::id).containsExactly(newer, older);
+        assertThat(recentPlaces.findRecent(SECOND))
+                .extracting(view -> view.place().id())
+                .containsExactly(newer, older);
+        assertThat(recentPlaces.findRecent(SECOND))
+                .allSatisfy(view -> assertThat(view.viewedAt()).isNotBlank());
     }
 
     @Test

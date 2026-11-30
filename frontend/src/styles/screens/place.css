@@ -136,6 +136,7 @@
   display: inline-flex;
   height: 28px;
   align-items: center;
+  gap: 4px;
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
   padding: 0 11px;
@@ -143,24 +144,34 @@
   font-size: 12px;
   font-weight: 700;
 }
-/* 나와의 관계: 내 지도와 같은 갈래 색(다녀온 곳·나만 보기 visited, 공유 중 shared, 가볼 곳 코랄. theme/themes/default.css) */
-.r-place-pill.is-visited,
-.r-place-pill.is-private {
+/*
+ * 나와의 관계: 앱 뱃지 색 표(docs/ui/current-design.md)대로 내 지도 갈래 색과 같습니다. 다녀온 곳 주황(visited), 내 기록 공개 파랑
+ * (shared), 나만 보기 회색, 가볼 곳 코랄, 별로였어요 연한 코랄 바탕 진한 빨강. 목록 알약(me.css .r-collection-row__copy em)도 같은 색입니다.
+ */
+.r-place-pill.is-visited {
   background: var(--visited-50);
   color: var(--visited-700);
 }
-.r-place-pill.is-shared {
+.r-place-pill.is-public {
   background: var(--shared-50);
   color: var(--shared-700);
+}
+.r-place-pill.is-private {
+  background: var(--neutral-100);
+  color: var(--neutral-700);
 }
 .r-place-pill.is-wish {
   background: var(--brand-50);
   color: var(--color-primary);
 }
-/* 별로였던 곳: 내 맛집이 아니므로 코랄 대신 차분한 회색으로 둡니다. */
+/* 별로였어요: 목록 알약과 같은 연한 코랄 바탕 진한 빨강(뜻이 다른 빨강이라 700) */
 .r-place-pill.is-disliked {
-  background: var(--neutral-150);
-  color: var(--neutral-700);
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+.r-place-pill .icon {
+  width: 13px;
+  height: 13px;
 }
 
 /* 본문 섹션 틀과 기록 아래 안내 문구(저장한 곳·별로였던 곳) */
@@ -272,6 +283,11 @@
 }
 .r-place-records__write {
   margin-top: 4px;
+}
+/* 내 기록 남기기 아래 가운데 작은 글자 버튼(하트 없이 다녀온 곳도 별로였다고 남김) */
+.r-place-records__dislike {
+  align-self: center;
+  color: var(--color-muted);
 }
 .r-place-switcher {
   display: flex;

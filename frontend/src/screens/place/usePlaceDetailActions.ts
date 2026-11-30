@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
+import { useNotificationDialog } from "../../components/NotificationDialog";
 import { kakaoPlaceFromPlace } from "../../services/places";
 import type { Place } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
@@ -9,11 +10,12 @@ import { checkVisitNow, visitCheckMessage } from "../../utils/visitCheck";
 import { isKakaoOnlyPlaceId } from "./kakaoPlaceDetail";
 
 /**
- * 맛집 상세 아래 버튼 줄의 동작(내 기록 남기기, 하트)입니다. isBusy는 위치 확인·가볼 곳 저장 중이라 버튼을 막아 둘 때입니다.
+ * 맛집 상세 아래 버튼 줄의 동작(내 기록 남기기, 하트, 다녀왔는데 별로였어요)입니다. isBusy는 위치 확인·가볼 곳 저장 중이라 버튼을 막아 둘 때입니다.
  * isVisited: 다녀온 곳(빠른 저장·기록한 적 있는 곳). 위치 확인 없이 기록할 수 있습니다.
  */
 export function usePlaceDetailActions(place: Place, isVisited: boolean) {
   const { actions, visitProofPlaceIds } = useAppData();
+  const { confirm } = useNotificationDialog();
   const [isBusy, setIsBusy] = useState(false);
 
   /**
@@ -75,5 +77,20 @@ export function usePlaceDetailActions(place: Place, isVisited: boolean) {
     }
   }
 
-  return { isBusy, startNewRecord, toggleLike };
+  /**
+   * 하트 없이 다녀온 곳을 별로였던 곳으로 남기기 전에 묻습니다(지도에서 빠지고 신뢰에도 반영되는 큰 변화라). 하트 시트와 빠른
+   * 장소 기록의 지우기 시트는 시트의 확인이 이 물음을 대신합니다.
+   */
+  async function confirmDislike() {
+    const isAccepted = await confirm({
+      title: "별로였던 곳으로 남길까요?",
+      message:
+        "이 맛집이 발견과 내 지도의 지도에서 빠지고, 추천한 맛객과의 신뢰에도 반영돼요. 나 탭의 별로였던 곳에서 되돌릴 수 있어요.",
+      tone: "warning",
+      confirmLabel: "별로였어요",
+    });
+    if (isAccepted) await actions.markDisliked(place.id);
+  }
+
+  return { isBusy, startNewRecord, toggleLike, confirmDislike };
 }

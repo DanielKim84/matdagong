@@ -138,7 +138,7 @@ export default function SignupMatchStep({
                 const meta = [
                   isBySubscribers ? tasteLabel : subscriberLabel,
                   activityLabel(taster),
-                  `가본 곳 ${formatNumber(recordCount)}곳`,
+                  `다녀온 곳 ${formatNumber(recordCount)}곳`,
                 ];
                 return (
                   <div key={taster.tasterId} className={`r-signup-match__card ${isOn ? "is-on" : ""}`}>

@@ -3,7 +3,12 @@ import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatNumber } from "../../utils/format";
-import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS, type MyPlaceCategory } from "../mymap/myMapModel";
+import {
+  MY_PLACE_CATEGORY_ICONS,
+  MY_PLACE_CATEGORY_LABELS,
+  openCategoryList,
+  type MyPlaceCategory,
+} from "../mymap/myMapModel";
 import { dayKey, isSameMonth, WEEKDAYS } from "./diary";
 import { useMyPlaceEntries } from "./myPlaceCollection";
 import { useDiaryEntries } from "./useDiaryEntries";
@@ -11,13 +16,17 @@ import { useDiaryEntries } from "./useDiaryEntries";
 /** 바로 가기 한 줄. meta는 이름 오른쪽 회색 글자(예: 나를 구독한 사람 "3명")입니다. */
 type MeLink = { icon: IconName; label: string; onClick: () => void; meta?: string };
 
-/** 숫자 카드 세 칸: 내 지도·내 맛집 모음과 같은 세 갈래(가볼 곳 · 가본 곳 · 공유 중)와 같은 아이콘·색입니다. */
-const STAT_CATEGORIES: MyPlaceCategory[] = ["wish", "visited", "shared"];
+/**
+ * 숫자 칸 세 개: 가볼 곳 · 기록할 곳 · 내 기록. 내 지도의 세 갈래(가볼 곳 · 다녀온 곳 · 내 기록)와 같은 아이콘·색이고, 다녀온 곳만
+ * 나 탭에서는 할 일 목록 이름인 "기록할 곳"으로 부릅니다(누르면 #drafts). 다녀온 곳은 이 셋과 별로였던 곳 가운데 한 곳에만 있습니다.
+ */
+const STAT_CATEGORIES: MyPlaceCategory[] = ["wish", "visited", "record"];
+const STAT_LABELS: Record<MyPlaceCategory, string> = { ...MY_PLACE_CATEGORY_LABELS, visited: "기록할 곳" };
 
 /**
  * 바로 가기 줄(보드 13-01 다섯 줄 + 나를 구독한 사람). 나를 구독한 사람은 수익과 바로 이어져 내가 구독한 맛객 안에서 한 번 더
  * 들어가지 않고 바로 열도록 그 아래 따로 둡니다(보드 16-02 화면, 오른쪽에 "N명"). 포인트 지갑은 포인트 서버를 붙이기 전까지
- * "준비 중" 화면이고, 공유 범위는 내 맛집 모음에서 엽니다.
+ * "준비 중" 화면이고, 공개 범위는 내 기록에서 바꿉니다. 빠른 장소 기록은 위 숫자 칸의 "기록할 곳"이 대신합니다.
  */
 function linksOf(incomingCount: number): MeLink[] {
   return [
@@ -29,7 +38,6 @@ function linksOf(incomingCount: number): MeLink[] {
       meta: `${incomingCount}명`,
     },
     { icon: "clock", label: "최근 본 곳", onClick: () => go("recent") },
-    { icon: "pin", label: "빠른 장소 기록", onClick: () => go("drafts") },
     // 하트를 풀며 별로였어요를 고른 곳은 지도에서 빠지므로, 잘못 고른 곳을 되돌릴 수 있게 둡니다.
     { icon: "pin-off", label: "별로였던 곳", onClick: () => go("disliked") },
     { icon: "coins", label: "포인트 지갑", onClick: () => go("wallet") },
@@ -38,7 +46,7 @@ function linksOf(incomingCount: number): MeLink[] {
 
 /**
  * 나 탭(#my, 보드 13-01): 프로필 머리(큰 사진 · "나의 맛다공"과 설명 · 프로필 편집 · 공개 프로필, 오른쪽 위 설정),
- * 가볼 곳 · 가본 곳 · 공유 중 흰 숫자 카드 세 칸(누르면 내 맛집 모음의 그 칩), 바로 가기 여섯 줄(나를 구독한 사람 포함), 이번 주 기록 달력 순서입니다.
+ * 가볼 곳 · 기록할 곳 · 내 기록 흰 숫자 칸 세 개(누르면 그 목록), 바로 가기 다섯 줄(나를 구독한 사람 포함), 이번 주 기록 달력 순서입니다.
  */
 export default function MeScreen() {
   const app = useAppData();
@@ -100,9 +108,9 @@ export default function MeScreen() {
         <ul className="r-me-stats">
           {STAT_CATEGORIES.map((category) => (
             <li key={category}>
-              <button type="button" className={`is-${category}`} onClick={() => go("saved", category)}>
+              <button type="button" className={`is-${category}`} onClick={() => openCategoryList(category)}>
                 <Icon name={MY_PLACE_CATEGORY_ICONS[category]} />
-                <b>{MY_PLACE_CATEGORY_LABELS[category]}</b>
+                <b>{STAT_LABELS[category]}</b>
                 <span>
                   {formatNumber(places.filter((entry) => entry.group === category).length)}곳
                   <Icon name="chevron" />

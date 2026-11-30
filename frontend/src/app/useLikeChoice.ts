@@ -96,27 +96,12 @@ export function useLikeChoice(options: Options) {
     setPrompt(null);
     try {
       if (choice === "disliked") {
-        // 빠른 저장·다녀온 곳처럼 들른 근거가 있으면 위치 없이 남깁니다. 없으면 지금 위치를 함께 보냅니다.
-        // 장소 정보를 찾지 못하면 거리를 잴 수 없어 위치 없이 보내고, 서버의 거절 문구를 그대로 알립니다.
-        const hasVisitProof = options.visitProofPlaceIds.includes(placeId);
-        const place = options.placeOf(placeId);
-        const check = hasVisitProof || !place ? null : await checkVisitNow(place);
-        if (check && check.status !== "near") {
-          notify({
-            kind: "info",
-            title: "직접 다녀온 곳만 별로였다고 남길 수 있어요",
-            message: visitCheckMessage(check.status),
-          });
-          return;
-        }
-        await setPlaceDisliked(accessToken, placeId, true, check?.device ?? null);
-      } else {
-        await setPlaceLiked(accessToken, placeId, false);
+        await markDisliked(placeId);
+        return;
       }
+      await setPlaceLiked(accessToken, placeId, false);
       options.setLikedPlaceIds(withoutId(placeId));
-      if (choice === "disliked") options.setDislikedPlaceIds(withId(placeId));
-      notify({ kind: "success", ...CHOICE_NOTICES[choice] });
-      if (choice === "disliked") onTrustChanged();
+      notify({ kind: "success", ...CHOICE_NOTICES.remove });
     } catch (cause) {
       notify({
         kind: "error",
@@ -125,6 +110,41 @@ export function useLikeChoice(options: Options) {
       });
     } finally {
       finish();
+    }
+  }
+
+  /**
+   * "다녀왔는데 별로였어요"로 남깁니다(하트 시트, 맛집 상세의 별로였어요 버튼, 기록할 곳의 지우기 시트가 같이 씀).
+   * 빠른 저장·다녀온 곳처럼 들른 근거가 있으면 위치 없이 남기고, 없으면 지금 위치가 가게 근처인지 확인해 함께 보냅니다(서버도
+   * 다시 확인). 장소 정보를 찾지 못하면 거리를 잴 수 없어 위치 없이 보내고 서버의 거절 문구를 그대로 알립니다. 가볼 곳 하트는
+   * 함께 풀립니다. 남겼으면 true입니다.
+   */
+  async function markDisliked(placeId: string): Promise<boolean> {
+    try {
+      const hasVisitProof = options.visitProofPlaceIds.includes(placeId);
+      const place = options.placeOf(placeId);
+      const check = hasVisitProof || !place ? null : await checkVisitNow(place);
+      if (check && check.status !== "near") {
+        notify({
+          kind: "info",
+          title: "직접 다녀온 곳만 별로였다고 남길 수 있어요",
+          message: visitCheckMessage(check.status),
+        });
+        return false;
+      }
+      await setPlaceDisliked(accessToken, placeId, true, check?.device ?? null);
+      options.setLikedPlaceIds(withoutId(placeId));
+      options.setDislikedPlaceIds(withId(placeId));
+      notify({ kind: "success", ...CHOICE_NOTICES.disliked });
+      onTrustChanged();
+      return true;
+    } catch (cause) {
+      notify({
+        kind: "error",
+        title: "별로였던 곳으로 남기지 못했어요",
+        message: errorMessage(cause, RETRY_LATER_MESSAGE),
+      });
+      return false;
     }
   }
 
@@ -143,5 +163,5 @@ export function useLikeChoice(options: Options) {
     }
   }
 
-  return { prompt, chooseLike, choose, close, undoDislike };
+  return { prompt, chooseLike, choose, close, markDisliked, undoDislike };
 }

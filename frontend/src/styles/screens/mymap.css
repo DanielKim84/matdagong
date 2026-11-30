@@ -30,12 +30,12 @@
   font-size: 15px;
   box-shadow: none;
 }
-/* 범위 칩(전체 · 가볼 곳 · 가본 곳 · 공유 중) */
+/* 범위 칩(전체 · 가볼 곳 · 다녀온 곳 · 내 기록) */
 .r-mymap__scopes {
   padding: 0 16px;
 }
 
-/* 지도 아래 가볼 곳 · 가본 곳 · 공유 중 세 칸 */
+/* 지도 아래 가볼 곳 · 다녀온 곳 · 내 기록 세 칸 */
 .r-mymap__stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -69,7 +69,7 @@
   color: var(--neutral-700);
   font-size: 14px;
 }
-/* 마커와 같은 색: 가볼 곳 코랄 하트, 가본 곳 발바닥(--visited-*), 공유 중(--shared-*) */
+/* 마커와 같은 색: 가볼 곳 코랄 하트, 다녀온 곳 발바닥(--visited-*), 내 기록(--shared-*) */
 .r-mymap__stat-icon {
   display: grid;
   width: 30px;
@@ -94,7 +94,7 @@
 .r-mymap__stat-icon.is-visited {
   background: var(--visited-500);
 }
-.r-mymap__stat-icon.is-shared {
+.r-mymap__stat-icon.is-record {
   background: var(--shared-500);
 }
 /* 내 장소 이름표(MyMapPlaceList, MyPlacesScreen): 마커·수와 같은 색 */
@@ -108,7 +108,7 @@
   background: var(--visited-50);
   color: var(--visited-700);
 }
-.r-mymap-tag.is-shared {
+.r-mymap-tag.is-record {
   border-color: var(--shared-200);
   background: var(--shared-50);
   color: var(--shared-700);

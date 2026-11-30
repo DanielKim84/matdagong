@@ -2,6 +2,9 @@ package kr.matdagong.place.catalog;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import kr.matdagong.common.jdbc.JdbcTimes;
+import org.springframework.jdbc.core.RowMapper;
 
 /** 장소 모듈이 화면에 제공하는 장소 정보와 맛객별 방문 기록의 응답 자료형입니다. */
 public final class PlaceModels {
@@ -57,4 +60,16 @@ public final class PlaceModels {
 
     /** photo는 메뉴 사진 주소입니다. 비공개 기록이면 만료 서명이 붙은 주소입니다. */
     public record MenuView(String name, Integer price, String photo) {}
+
+    /**
+     * 내가 표시한 장소(하트·별로였어요·다녀온 곳)와 표시한 시각(ISO-8601)입니다. 화면이 목록을 날짜 띠로 나눌 때 씁니다.
+     *
+     * @param markedAt 각 표시 테이블의 reg_dt입니다. 목록도 이 시각의 최신순입니다.
+     */
+    public record PlaceMarkView(String placeId, String markedAt) {
+        /** place_id·reg_dt 칼럼을 읽습니다. 하트·별로였어요(PlaceLikeService)와 다녀온 곳(PlaceVisitService)이 함께 씁니다. */
+        public static final RowMapper<PlaceMarkView> ROW_MAPPER = (rs, row) -> new PlaceMarkView(
+                rs.getObject("place_id", UUID.class).toString(),
+                JdbcTimes.instant(rs, "reg_dt").toString());
+    }
 }

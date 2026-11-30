@@ -1,8 +1,10 @@
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
 import { EmptyState } from "../../components/ui";
 import TasterAvatar from "../../components/TasterAvatar";
+import { useListPage } from "../../hooks/useListPage";
 
 /**
  * 나를 구독한 사람(보드 16-02): 연한 코랄 "유료 구독자 N명" · 회색 "무료 구독자 N명" 상자, "총 구독자 N명",
@@ -14,6 +16,7 @@ export default function IncomingList() {
   const subscriptions = [...app.incomingSubscriptions].sort(
     (left, right) => Number(right.subscriptionType === "PAID") - Number(left.subscriptionType === "PAID"),
   );
+  const page = useListPage(subscriptions);
   if (!subscriptions.length) {
     return (
       <EmptyState
@@ -47,7 +50,7 @@ export default function IncomingList() {
       <h2 className="r-tasters-incoming-total">총 구독자 {subscriptions.length}명</h2>
 
       <div className="r-tasters-list">
-        {subscriptions.map((subscription) => {
+        {page.shown.map((subscription) => {
           const known = app.tasterById.get(subscription.subscriberAccountId);
           const isPaid = subscription.subscriptionType === "PAID";
           const content = (
@@ -85,6 +88,7 @@ export default function IncomingList() {
           );
         })}
       </div>
+      <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
     </>
   );
 }

@@ -1,6 +1,5 @@
 package kr.matdagong.place.recent;
 
-import static kr.matdagong.place.catalog.PlaceModels.*;
 import static kr.matdagong.place.recent.RecentPlaceModels.*;
 
 import jakarta.validation.Valid;
@@ -27,7 +26,7 @@ public class RecentPlaceController {
     }
 
     @GetMapping
-    public List<PlaceView> recent(@AuthenticationPrincipal Jwt jwt) {
+    public List<RecentPlaceView> recent(@AuthenticationPrincipal Jwt jwt) {
         return recentPlaces.findRecent(AuthenticatedAccount.id(jwt));
     }
 

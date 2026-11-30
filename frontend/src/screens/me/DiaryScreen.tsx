@@ -67,7 +67,7 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
         )}
         {undated.length > 0 && (
           <section className="r-me-section">
-            <p className="r-me-diary__band">날짜 없는 기록 {undated.length}개</p>
+            <p className="r-date-band">날짜 없는 기록 {undated.length}개</p>
             {undated.map((entry) => (
               <DiaryEntryCard key={entry.place.id} entry={entry} />
             ))}
@@ -172,7 +172,7 @@ function CalendarView({
       </div>
 
       <section className="r-me-section">
-        <p className="r-me-diary__band">
+        <p className="r-date-band">
           {selectedDate
             ? `${formatDay(selectedDate)}의 기록 ${shown.length}개`
             : `${month + 1}월 기록 ${shown.length}개`}

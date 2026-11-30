@@ -526,7 +526,7 @@
   margin-top: 6px;
 }
 
-/* ── 알림(보드 07-03): 최근 1주일은 날마다, 그 전은 "지난 알림" 하나로 화면 폭 회색 띠를 두고, 그 아래 줄은 카드 없이 옅은 선으로 나눕니다. ── */
+/* ── 알림(보드 07-03): 최근 1주일은 날마다, 그 전은 "지난 알림" 하나로 연한 코랄 날짜 띠(.r-date-band)를 두고, 그 아래 줄은 카드 없이 옅은 선으로 나눕니다. ── */
 .r-feed-noti__body {
   display: flex;
   flex-direction: column;
@@ -536,32 +536,27 @@
   display: flex;
   flex-direction: column;
 }
-.r-feed-noti__group > .r-section-head--date {
-  background: var(--neutral-50);
-  padding: 8px 20px;
+.r-feed-noti__group > .r-date-band {
+  margin: 12px 20px 0;
+}
+.r-feed-noti__group:first-child > .r-date-band {
+  margin-top: 0;
 }
 .r-feed-noti__list {
   margin: 0;
   padding: 0 8px 0 20px;
   list-style: none;
 }
-/* 줄을 왼쪽으로 밀면(.is-swiped) 열기 버튼이 비켜나며 그 뒤의 "지우기"가 드러납니다. 세로 스크롤은 브라우저에 맡깁니다. */
+/* 줄은 밀어서 지우는 공용 줄(SwipeRow, ui.css .r-swipe-row)입니다. */
 .r-feed-noti__item {
-  position: relative;
-  display: flex;
-  overflow: hidden;
-  align-items: center;
   border-bottom: 1px solid var(--color-line);
-  touch-action: pan-y;
-  /* 꾹 눌러 지우기를 열 때 글자 선택·길게 누르기 메뉴가 뜨지 않게 합니다. */
-  -webkit-touch-callout: none;
-  user-select: none;
 }
 .r-feed-noti__item:last-child {
   border-bottom: 0;
 }
 .r-feed-noti__open {
   display: flex;
+  width: 100%;
   min-width: 0;
   min-height: 68px;
   flex: 1;
@@ -573,39 +568,6 @@
   color: var(--color-ink);
   font-family: var(--font-body);
   text-align: left;
-  transition: transform 0.2s ease;
-}
-.r-feed-noti__item.is-swiped .r-feed-noti__open {
-  transform: translateX(-84px);
-}
-.r-feed-noti__delete {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  width: 76px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 0;
-  background: var(--color-danger);
-  color: var(--on-strong);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 700;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-.r-feed-noti__item.is-swiped .r-feed-noti__delete {
-  opacity: 1;
-  pointer-events: auto;
-}
-.r-feed-noti__delete .icon {
-  width: 20px;
-  height: 20px;
 }
 .r-feed-noti__icon {
   display: grid;
@@ -659,13 +621,6 @@
   height: 18px;
   flex: none;
   color: var(--color-muted);
-}
-/* 목록 끝 안내(밀어서 지우기는 보이지 않는 동작이라 한 줄로 알림) */
-.r-feed-noti__hint {
-  margin: 16px 20px 0;
-  color: var(--color-muted);
-  font-size: 13px;
-  text-align: center;
 }
 .r-feed-noti__skeletons {
   gap: 8px;

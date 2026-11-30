@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
 import SelectChip from "../../components/SelectChip";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
+import { useListPage } from "../../hooks/useListPage";
 import RecommendCard from "./RecommendCard";
 import { TasterFocusChip, TasterRegionButton } from "./TasterFilters";
 import TasterRows from "./TasterRows";
 import { ScopeNotice, isScopeReady } from "./TasterScopeNotice";
 import {
-  PAGE_SIZE,
   filterBrowseTasters,
   myAreaLabel,
   hasTravelers,
@@ -47,7 +48,6 @@ export default function TastersScreen() {
   const [focus, setFocus] = useState<TasterFocusFilter>("ALL");
   const [sort, setSort] = useState<BrowseSort>("TASTE");
   const [subscription, setSubscription] = useState<SubscriptionFilter>("ALL");
-  const [limit, setLimit] = useState(PAGE_SIZE);
   const location = useOnDemandLocation();
   const myAreas = app.myProfile?.activityScope === "TRAVEL" ? [] : (app.myProfile?.activityRegions ?? []);
   const myArea = myAreaLabel(app.myProfile);
@@ -63,13 +63,8 @@ export default function TastersScreen() {
     return app.subscriptionIds.includes(taster.tasterId) === (subscription === "SUBSCRIBED");
   });
 
-  /** 조건을 바꾸면 처음 몇 명부터 다시 보여 줍니다. */
-  function resetting<T>(set: (value: T) => void) {
-    return (value: T) => {
-      set(value);
-      setLimit(PAGE_SIZE);
-    };
-  }
+  // 맨 앞 한 명은 큰 추천 카드, 나머지 줄은 20명씩 그리고 끝에 닿으면 더 붙입니다. 조건을 바꾸면 처음부터 보여 줍니다.
+  const page = useListPage(list.slice(1), `${scope}|${focus}|${sort}|${subscription}`);
 
   return (
     <main className="r-screen r-tasters">
@@ -126,21 +121,16 @@ export default function TastersScreen() {
           <>
             <h2 className="r-home-title">나와 잘 맞을 맛객을 추천해요</h2>
             <div className="r-chips r-chips--tint" role="toolbar" aria-label="맛객 조건">
-              <SelectChip label="정렬" value={sort} options={SORT_OPTIONS} onChange={resetting(setSort)} />
-              <TasterFocusChip focus={focus} onFocusChange={resetting(setFocus)} />
+              <SelectChip label="정렬" value={sort} options={SORT_OPTIONS} onChange={setSort} />
+              <TasterFocusChip focus={focus} onFocusChange={setFocus} />
               <TasterRegionButton
                 scope={scope}
-                onScopeChange={resetting(setScope)}
+                onScopeChange={setScope}
                 location={location}
                 myArea={myArea}
                 hasTravel={hasTravelers(others)}
               />
-              <SelectChip
-                label="구독"
-                value={subscription}
-                options={SUBSCRIPTION_OPTIONS}
-                onChange={resetting(setSubscription)}
-              />
+              <SelectChip label="구독" value={subscription} options={SUBSCRIPTION_OPTIONS} onChange={setSubscription} />
             </div>
             {!isScopeReady(scope, location, myArea) ? (
               // 내 주변인데 위치를 모르거나 내 지역이 없으면 목록 대신 안내 하나만 보여 줍니다.
@@ -148,16 +138,13 @@ export default function TastersScreen() {
             ) : list.length ? (
               <>
                 <RecommendCard taster={list[0]} />
-                {list.length > 1 && <TasterRows tasters={list.slice(1, limit)} variant="recommend" />}
-                {list.length > limit && (
-                  <button
-                    type="button"
-                    className="r-button r-button--secondary r-button--pill r-tasters-more"
-                    onClick={() => setLimit((current) => current + PAGE_SIZE)}
-                  >
-                    맛객 더 보기 ({list.length - limit})
-                  </button>
-                )}
+                {page.shown.length > 0 && <TasterRows tasters={page.shown} variant="recommend" />}
+                <ListMore
+                  hasMore={page.hasMore}
+                  onMore={page.showMore}
+                  itemCount={page.shown.length}
+                  label="맛객 더 보기"
+                />
               </>
             ) : (
               <EmptyState

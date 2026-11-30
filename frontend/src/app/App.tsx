@@ -11,7 +11,7 @@ import { isSessionExpiring } from "../services/http";
 import {
   getPlace,
   getRecentPlaces,
-  getVisitedPlaceIds,
+  getVisitedPlaces,
   rememberRecentPlace,
   saveWishPlace as requestWishPlace,
 } from "../services/places";
@@ -67,7 +67,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const search = usePlaceSearch(accessToken, route.screen);
   const { setPlaces } = search;
   const myPlaces = useMyPlaces({ accessToken, screen: route.screen, notify, setPlaces, refreshCommunity });
-  const { setMyPlaceRecords, setRecentPlaces, setLikedPlaceIds, setVisitedPlaceIds, setDislikedPlaceIds } = myPlaces;
+  const { setMyPlaceRecords, setRecentPlaces, setLikedPlaceIds, setDislikedPlaceIds, applyMarks } = myPlaces;
   /** 장소 응답의 작성자가 나인지 확인합니다. 프로필 응답 전에도 JWT subject로 알아봅니다. */
   const isMyTasterId = (tasterId: string) =>
     tasterId === MY_TASTER_ID || tasterId === authenticatedAccountId || tasterId === myProfile?.accountId;
@@ -78,10 +78,10 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
    */
   const refreshTasters = useCallback(() => {
     reloadTasters();
-    getVisitedPlaceIds(accessToken)
-      .then(setVisitedPlaceIds)
+    getVisitedPlaces(accessToken)
+      .then((visited) => applyMarks("visited", visited))
       .catch(() => {});
-  }, [accessToken, reloadTasters, setVisitedPlaceIds]);
+  }, [accessToken, reloadTasters, applyMarks]);
 
   useEffect(() => {
     let active = true;
@@ -200,9 +200,11 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     privatePlaces: views.privatePlaces,
     myRecords: views.myRecords,
     recentPlaces: views.recentPlaces,
+    recentViewedAt: myPlaces.recentViewedAt,
     likedPlaceIds: myPlaces.likedPlaceIds,
     visitedPlaceIds: myPlaces.visitedPlaceIds,
     dislikedPlaceIds: myPlaces.dislikedPlaceIds,
+    markedAt: myPlaces.markedAt,
     visitProofPlaceIds: myPlaces.visitProofPlaceIds,
     activePlace: views.activePlace,
     editablePlace: views.editablePlace,
@@ -232,6 +234,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
       chooseLike: likeChoice.chooseLike,
       saveWishPlace,
       undoDislike: likeChoice.undoDislike,
+      markDisliked: likeChoice.markDisliked,
       openSubscription,
       closeSubscription: () => setSubscriptionTarget(null),
       endSubscription: community.endSubscription,

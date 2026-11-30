@@ -5,6 +5,7 @@ import static kr.matdagong.place.like.PlaceLikeModels.*;
 import jakarta.validation.Valid;
 import java.util.List;
 import kr.matdagong.common.security.AuthenticatedAccount;
+import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -27,8 +28,8 @@ public class PlaceLikeController {
     }
 
     @GetMapping("/likes")
-    public List<String> likes(@AuthenticationPrincipal Jwt jwt) {
-        return likes.likedPlaceIds(AuthenticatedAccount.id(jwt));
+    public List<PlaceMarkView> likes(@AuthenticationPrincipal Jwt jwt) {
+        return likes.likedPlaces(AuthenticatedAccount.id(jwt));
     }
 
     @PutMapping("/{placeId}/like")
@@ -39,8 +40,8 @@ public class PlaceLikeController {
     }
 
     @GetMapping("/dislikes")
-    public List<String> dislikes(@AuthenticationPrincipal Jwt jwt) {
-        return likes.dislikedPlaceIds(AuthenticatedAccount.id(jwt));
+    public List<PlaceMarkView> dislikes(@AuthenticationPrincipal Jwt jwt) {
+        return likes.dislikedPlaces(AuthenticatedAccount.id(jwt));
     }
 
     @PutMapping("/{placeId}/dislike")

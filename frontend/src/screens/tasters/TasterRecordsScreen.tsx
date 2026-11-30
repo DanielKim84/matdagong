@@ -1,8 +1,10 @@
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
 import PlaceCard from "../../components/PlaceCard";
 import SubScreen from "../../components/SubScreen";
+import { useListPage } from "../../hooks/useListPage";
 import { placeNeighborhood } from "../../models/place";
 import { mainCategory } from "../../utils/format";
 import { splitReason } from "../record/recordModel";
@@ -25,10 +27,11 @@ export default function TasterRecordsScreen({
   onClose: () => void;
 }) {
   const app = useAppData();
+  const page = useListPage(records);
   return (
     <SubScreen title={`${tasterName}의 추천 맛집`} onClose={onClose} className="r-taster-records-screen">
       <ul className="r-taster-records-screen__list">
-        {records.map(({ place, entry }) => {
+        {page.shown.map(({ place, entry }) => {
           const note = entry.note.trim();
           const headline = splitReason(note).headline || note;
           return (
@@ -52,6 +55,7 @@ export default function TasterRecordsScreen({
           );
         })}
       </ul>
+      <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
     </SubScreen>
   );
 }

@@ -8,7 +8,7 @@ import TasterAvatar from "../../components/TasterAvatar";
  * 사람·가게·숫자는 예시이고 그림으로만 쓰므로 IntroScreen이 읽기 도구에서 숨깁니다(aria-hidden).
  * 사진은 public/assets/content/intro/에 둔 H안 보드 잘라 낸 파일입니다(파일 목록은 assets README).
  * 모양과 문구는 기준 그림(docs/ui/proposals/intro/H-flow-applied.png)을 따르고, 앱 규칙만 다르게 둡니다:
- * 별점 없음(5쪽), 가본 곳·기록이라는 앱 이름과 실제 태그 사전의 태그·신뢰·취향 % 배지(2쪽), 같은 가게 재방문이 아니라 여러 맛집 방문(3쪽),
+ * 별점 없음(5쪽), 다녀온 곳·기록이라는 앱 이름과 실제 태그 사전의 태그·신뢰·취향 % 배지(2쪽), 같은 가게 재방문이 아니라 여러 맛집 방문(3쪽),
  * 공개 범위 대신 나를 구독한 사람 요약(6쪽, 구독 관리 16-02와 같은 모양), "수익화 방향 시안" 대신 준비 중 안내(6쪽).
  * H안에 없는 4쪽(믿는 맛객의 내 주변 맛집·카페로 바로 출발)은 같은 카드 틀로 더한 쪽입니다.
  */
@@ -55,7 +55,7 @@ export function ReviewCards() {
 }
 
 /**
- * 2쪽: 취향이 비슷한 맛객 한 명(얼굴 · 이름 · 가본 곳·기록 수 · 신뢰·취향 % 배지 · 취향 태그)과 그 맛객이 고른 곳 세 장입니다.
+ * 2쪽: 취향이 비슷한 맛객 한 명(얼굴 · 이름 · 다녀온 곳·기록 수 · 신뢰·취향 % 배지 · 취향 태그)과 그 맛객이 고른 곳 세 장입니다.
  * 태그는 태그 사전(커뮤니티 V49)에 있는 이름이고, 혼밥하는 사람이 많아 "누구와 · 언제"의 혼자 가기 좋은을 하나 넣습니다.
  */
 export function TasterCard() {
@@ -70,7 +70,7 @@ export function TasterCard() {
               <Icon name="check" />
             </i>
           </b>
-          <small>가본 곳 127곳 · 기록 98개</small>
+          <small>다녀온 곳 127곳 · 기록 98개</small>
           <TasteScore taster={{ trustScore: 92, trustLevel: "TRUSTED", matchScore: 87 }} />
         </span>
       </div>

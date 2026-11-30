@@ -6,6 +6,9 @@ import type { TrustLevel } from "./trust";
 export const KAKAO_PROVIDER_CODE = "KAKAO";
 
 /** 장소 모듈 PlaceView와 같은 모양입니다(기록 작성자 사진·캐릭터만 app/enrichPlaces가 채움). */
+/** 최근 본 곳 목록과 장소 ID별 마지막으로 본 시각(ISO-8601)입니다(services/places getRecentPlaces). */
+export type RecentPlaces = { places: Place[]; viewedAt: Record<string, string> };
+
 export type Place = {
   id: string;
   /** 장소 정보 제공처입니다(KAKAO_PROVIDER_CODE). */

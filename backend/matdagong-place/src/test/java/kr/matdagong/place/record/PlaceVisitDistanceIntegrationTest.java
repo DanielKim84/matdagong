@@ -4,8 +4,11 @@ import static kr.matdagong.place.catalog.PlaceModels.*;
 import static kr.matdagong.place.record.PlaceRecordModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -147,11 +150,11 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 빠른_저장한_곳은_다녀온_곳이_되고_빠른_저장을_지우면_빠진다() {
         saveDraft("1001", NEAR);
-        assertThat(visits.visitedPlaceIds(FIRST)).hasSize(1);
+        assertThat(visits.visitedPlaces(FIRST)).hasSize(1);
 
         drafts.discardDraft(FIRST, "KAKAO", "1001");
 
-        assertThat(visits.visitedPlaceIds(FIRST)).isEmpty();
+        assertThat(visits.visitedPlaces(FIRST)).isEmpty();
     }
 
     @Test
@@ -162,9 +165,62 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         records.deleteRecord(FIRST, placeId);
 
-        assertThat(visits.visitedPlaceIds(FIRST)).containsExactly(placeId);
+        assertThat(visits.visitedPlaces(FIRST))
+                .extracting(PlaceMarkView::placeId)
+                .containsExactly(placeId);
         createRecord("1001", FAR);
         assertThat(records.findMine(FIRST)).hasSize(1);
+    }
+
+    @Test
+    void 다녀온_곳_목록은_표시한_시각을_ISO_8601로_함께_준다() {
+        saveDraft("1001", NEAR);
+
+        assertThat(visits.visitedPlaces(FIRST)).singleElement().satisfies(visit -> assertThat(
+                        Instant.parse(visit.markedAt()))
+                .isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES)));
+    }
+
+    @Test
+    void 다녀온_곳에서_빼면_같은_가게의_빠른_기록도_지우고_별로였던_곳은_남긴다() {
+        saveDraft("1001", NEAR);
+        saveDraft("2002", NEAR);
+        String placeId = drafts.findDrafts(FIRST).stream()
+                .filter(draft -> draft.providerPlaceId().equals("1001"))
+                .findFirst()
+                .orElseThrow()
+                .placeId();
+        jdbc.update("INSERT INTO user_place_dislikes (account_id, place_id) VALUES (?, ?::uuid)", FIRST, placeId);
+
+        visits.forgetVisit(FIRST, placeId);
+        visits.forgetVisit(FIRST, placeId);
+
+        assertThat(visits.visitedPlaces(FIRST))
+                .extracting(PlaceMarkView::placeId)
+                .doesNotContain(placeId);
+        assertThat(visits.visitedPlaces(FIRST)).hasSize(1);
+        assertThat(drafts.findDrafts(FIRST))
+                .extracting(draft -> draft.providerPlaceId())
+                .containsExactly("2002");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM user_place_dislikes WHERE account_id = ?", Integer.class, FIRST))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void 내_기록이_있는_곳은_다녀온_곳에서_뺄_수_없다() {
+        createRecord("1001", NEAR);
+        String placeId = records.findMine(FIRST).getFirst().id();
+
+        assertStatus(() -> visits.forgetVisit(FIRST, placeId), HttpStatus.CONFLICT, "내 기록이 있는 곳은 기록을 먼저 지워 주세요.");
+        assertThat(visits.visitedPlaces(FIRST))
+                .extracting(PlaceMarkView::placeId)
+                .containsExactly(placeId);
+    }
+
+    @Test
+    void 장소_ID_형식이_아니면_다녀온_곳에서_빼기는_404다() {
+        assertStatus(() -> visits.forgetVisit(FIRST, "not-a-place"), HttpStatus.NOT_FOUND, "다녀온 곳을 찾을 수 없어요.");
     }
 
     @Test

@@ -1,152 +1,271 @@
 import { useState } from "react";
+import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
+import PlaceThumb from "../../components/PlaceThumb";
+import Sheet from "../../components/Sheet";
+import SwipeRow from "../../components/SwipeRow";
 import { EmptyState, PageIntro, Segmented, Skeleton, TopBar } from "../../components/ui";
-import { kakaoPlaceFromQuickDraft, type QuickPlaceDraft } from "../../services/places";
-import { isCafeCategory, placeNeighborhood } from "../../models/place";
-import { DAY_MS, mainCategory, startOfDay } from "../../utils/format";
+import { useListPage } from "../../hooks/useListPage";
+import { kakaoPlaceFromPlace, kakaoPlaceFromQuickDraft } from "../../services/places";
+import { isCafeCategory, placeNeighborhood, placePhoto } from "../../models/place";
+import { groupByPeriod, periodOf, PERIODS, type Period } from "../../utils/dateGroups";
+import { mainCategory } from "../../utils/format";
 import { STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
-import { formatDay } from "./diary";
-import { useQuickPlaceDrafts } from "./useQuickPlaceDrafts";
+import { MY_PLACE_CATEGORY_ICONS } from "../mymap/myMapModel";
+import { useMyPlaceEntries } from "./myPlaceCollection";
+import { useQuickPlaceDrafts, type ToRecordItem } from "./useQuickPlaceDrafts";
 
-/** 저장한 날로 묶는 탭입니다(보드 14-03 "오늘 | 최근 7일 | 그 전"). */
-const DATE_GROUPS = ["오늘", "최근 7일", "그 전"] as const;
-type DateGroup = (typeof DATE_GROUPS)[number];
-
-/** 기기 시간대의 자정으로 나눕니다. 최근 7일은 오늘을 포함한 7일 가운데 오늘(따로 묶음)을 뺀 6일입니다. */
-function dateGroupOf(savedAt: string, now = new Date()): DateGroup {
-  const saved = new Date(savedAt);
-  const startOfToday = startOfDay(now);
-  if (saved.getTime() >= startOfToday) return "오늘";
-  return saved.getTime() >= startOfToday - 6 * DAY_MS ? "최근 7일" : "그 전";
-}
+/** 위 탭: 보드의 세 기간(오늘 | 최근 7일 | 그 전) 앞에 "전체"를 더해 처음에는 전체를 엽니다(전체에서는 기간마다 띠로 나눔). */
+const TABS = ["전체", ...PERIODS] as const;
+type Tab = (typeof TABS)[number];
 
 /**
- * 빠른 장소 기록(#drafts, 보드 14-03): 가게에서 장소만 먼저 저장해 둔 곳. 큰 제목과 설명, "오늘 | 최근 7일 | 그 전" 탭,
- * 날짜 띠("오늘 · 3월 21일 (금) 2곳"), 가게 줄(사진 칸 · 이름 · "분류 · 동네" · "방문만 저장됨" · 코랄 "기록하기")입니다.
- * 기록을 완성하면 목록에서 빠지고, 줄 왼쪽 아래 휴지통으로 지울 수 있습니다.
+ * 기록할 곳(#drafts, 보드 14-03 빠른 장소 기록 화면): 다녀왔지만 아직 기록을 안 쓴 곳의 할 일 목록입니다. 나 탭 숫자 칸의
+ * "기록할 곳"으로 엽니다(내 지도에서는 같은 곳을 "다녀온 곳" 갈래로 부름). 빠른 저장한 곳과 기록을 지운 곳이 함께 들어가고,
+ * 기록을 남기면 내 기록으로, 별로였어요를 고르면 별로였던 곳으로 옮겨져 한 장소는 한 목록에만 나옵니다.
+ * 큰 제목과 설명, 회색 안내, "전체 | 오늘 | 최근 7일 | 그 전" 탭(처음은 전체), 기간 띠("오늘 · 11월 27일 (금) 2곳", 전체에서는
+ * 기간마다 띠), 가게 줄(사진 · 이름 · "분류 · 동네" · 주황 "방문만 저장됨/기록 없음" · 코랄 "기록하기")입니다. 줄을 왼쪽으로 밀거나
+ * 꾹 누르면 "지우기"(SwipeRow, 알림과 같음)가 나오고, 누르면 그냥 지우기(다녀온 곳에서 빠짐) · 별로였어요를 고르는 시트를 엽니다.
  */
 export default function QuickDraftsScreen() {
-  const { drafts, isLoaded, isLoading, error, deletingId, remove } = useQuickPlaceDrafts();
+  const visitedPlaces = useMyPlaceEntries()
+    .filter((entry) => entry.group === "visited")
+    .map((entry) => entry.place);
+  const { items, isLoaded, isLoading, error, deletingKey, remove } = useQuickPlaceDrafts(visitedPlaces);
+  const [tab, setTab] = useState<Tab>("전체");
+  const [swipedKey, setSwipedKey] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<ToRecordItem | null>(null);
   const counts = Object.fromEntries(
-    DATE_GROUPS.map((group) => [group, drafts.filter((draft) => dateGroupOf(draft.savedAt) === group).length]),
-  ) as Record<DateGroup, number>;
-  const [tab, setTab] = useState<DateGroup | null>(null);
-  // 처음에는 저장한 곳이 있는 첫 탭을 엽니다.
-  const current = tab ?? DATE_GROUPS.find((group) => counts[group] > 0) ?? "오늘";
-  const shown = drafts.filter((draft) => dateGroupOf(draft.savedAt) === current);
-  const band = current === "오늘" ? `오늘 · ${formatDay(new Date())}` : current;
-
-  function continueDraft(draft: QuickPlaceDraft) {
-    // 기록 화면이 열릴 때 이 장소를 선택 상태로 복원하도록 일회성 값을 넘깁니다.
-    writeStorageJson(STORAGE_KEYS.quickPlaceHandoff, kakaoPlaceFromQuickDraft(draft), "session");
-    go("register");
-  }
+    PERIODS.map((period) => [period, items.filter((item) => periodOf(item.at) === period).length]),
+  ) as Record<Period, number>;
+  const shown = tab === "전체" ? items : items.filter((item) => periodOf(item.at) === tab);
+  const page = useListPage(shown, tab);
+  const bands = groupByPeriod(page.shown, (item) => item.at);
 
   return (
     <main className="r-screen r-me-drafts">
-      <TopBar title="빠른 장소 기록" fallback="my" variant="plain" />
+      <TopBar title="기록할 곳" fallback="my" variant="plain" />
       <div className="r-me-body">
-        <PageIntro title="빠른 장소 기록" message="방문만 저장한 곳에서 추천 기록을 이어 써보세요." />
+        <PageIntro
+          title={`기록할 곳 ${items.length}곳`}
+          message="다녀온 곳에서 추천 기록을 이어 써보세요."
+          icon={MY_PLACE_CATEGORY_ICONS.visited}
+        />
+        <p className="r-info-note">
+          <Icon name="info" />
+          다녀왔지만 아직 기록하지 않은 곳이에요.
+        </p>
         {error && (
           <p className="r-error-box" role="alert">
             {error}
           </p>
         )}
         {isLoading && !isLoaded ? (
-          <Skeleton shape="card" count={3} label="저장한 장소를 불러오고 있어요…" />
-        ) : drafts.length ? (
+          <Skeleton shape="card" count={3} label="기록할 곳을 불러오는 중…" />
+        ) : items.length ? (
           <>
-            <Segmented<DateGroup>
+            <Segmented<Tab>
               variant="pills"
-              label="저장한 날"
-              value={current}
+              label="다녀온 날"
+              value={tab}
               onChange={setTab}
-              options={DATE_GROUPS.map((group) => ({ value: group, label: group }))}
+              options={TABS.map((value) => ({ value, label: value }))}
             />
-            <p className="r-me-diary__band">
-              {band} <small>{shown.length}곳</small>
-            </p>
-            {shown.length ? (
-              <ul className="r-collection-rows">
-                {shown.map((draft) => (
-                  <DraftRow
-                    key={`${draft.providerCode}:${draft.providerPlaceId}`}
-                    draft={draft}
-                    isDeleting={deletingId === draft.providerPlaceId}
-                    onDelete={() => void remove(draft)}
-                    onContinue={() => continueDraft(draft)}
-                  />
-                ))}
-              </ul>
+            {bands.length ? (
+              bands.map((band) => (
+                <section className="r-me-recent-group" key={band.key} aria-label={band.label}>
+                  <p className="r-date-band">
+                    {band.label} <small>{counts[band.key as Period]}곳</small>
+                  </p>
+                  <ul className="r-collection-rows">
+                    {band.items.map((item) => (
+                      <ToRecordRow
+                        key={item.key}
+                        item={item}
+                        isDeleting={deletingKey === item.key}
+                        isSwiped={swipedKey === item.key}
+                        onSwipe={(isOpen) => setSwipedKey(isOpen ? item.key : null)}
+                        onDelete={() => {
+                          setSwipedKey(null);
+                          setRemoving(item);
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))
             ) : (
-              <p className="r-me-note r-muted">이 기간에 저장한 곳이 없어요.</p>
+              <p className="r-me-note r-muted">이 기간에 다녀온 곳이 없어요.</p>
             )}
+            <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
+            {shown.length > 0 && <p className="r-swipe-hint">줄을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>}
           </>
         ) : (
           !error && (
             <EmptyState
               icon="pin"
-              title="빠른 기록이 없어요"
-              message="내 지도의 ‘기록하기 → 빠른 저장’으로 가게에 도착했을 때 장소만 먼저 남겨 두세요."
+              title="기록할 곳이 없어요"
+              message="가게에 도착했을 때 내 지도의 ‘기록하기 → 빠른 저장’으로 장소만 먼저 남겨 두면 이곳에 모여요."
               action={{ label: "맛집 기록하기", onClick: () => go("register"), variant: "primary" }}
               className="r-me-empty"
             />
           )
         )}
       </div>
+      {removing && (
+        <RemoveSheet
+          item={removing}
+          onClose={() => setRemoving(null)}
+          onChoose={(asDisliked) => {
+            setRemoving(null);
+            void remove(removing, asDisliked);
+          }}
+        />
+      )}
     </main>
   );
 }
 
-function DraftRow({
-  draft,
-  isDeleting,
-  onDelete,
-  onContinue,
+/** 이 가게로 채운 기록하기를 엽니다(다녀온 곳이라 위치 확인 없이). 빠른 저장은 그 저장으로, 아니면 맛집 상세와 같은 방법으로 넘깁니다. */
+function continueRecord(item: ToRecordItem) {
+  if (item.draft) {
+    writeStorageJson(STORAGE_KEYS.quickPlaceHandoff, kakaoPlaceFromQuickDraft(item.draft), "session");
+    go("register");
+    return;
+  }
+  const kakaoPlace = item.place ? kakaoPlaceFromPlace(item.place) : null;
+  if (!kakaoPlace) {
+    if (item.placeId) go("place", item.placeId);
+    return;
+  }
+  writeStorageJson(STORAGE_KEYS.placeDetailHandoff, { place: kakaoPlace }, "session");
+  go("register");
+}
+
+/**
+ * 기록할 곳을 지울 때 고르는 시트(하트의 가볼 곳에서 빼기 시트 LikeChoiceSheet와 같은 모양): 그냥 지우기 · 별로였어요.
+ * 별로였어요는 맛다공 장소(placeId)를 찾은 곳만 고를 수 있습니다.
+ */
+function RemoveSheet({
+  item,
+  onClose,
+  onChoose,
 }: {
-  draft: QuickPlaceDraft;
-  isDeleting: boolean;
-  onDelete: () => void;
-  onContinue: () => void;
+  item: ToRecordItem;
+  onClose: () => void;
+  onChoose: (asDisliked: boolean) => void;
 }) {
-  const isCafe = isCafeCategory(draft.category);
+  const [asDisliked, setAsDisliked] = useState(false);
+  const options = [
+    { value: false, title: "지우기", description: "다녀온 곳에서 빠지고 되돌릴 수 없어요." },
+    ...(item.placeId
+      ? [
+          {
+            value: true,
+            title: "별로였어요",
+            description: "별로였던 곳으로 옮기고 지도에서 빼요. 나중에 되돌릴 수 있어요.",
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Sheet title="기록할 곳에서 빼기" onClose={onClose} className="r-choice-sheet">
+      <p className="r-choice-sheet__lead">‘{item.name}’을(를) 어떻게 정리할까요?</p>
+      <div className="r-options" role="radiogroup" aria-label="기록할 곳 정리 방법">
+        {options.map((option) => (
+          <button
+            key={option.title}
+            type="button"
+            role="radio"
+            aria-checked={asDisliked === option.value}
+            className={`r-option r-option--stacked ${asDisliked === option.value ? "is-on" : ""}`}
+            onClick={() => setAsDisliked(option.value)}
+          >
+            <span className="r-option__radio" aria-hidden="true" />
+            <span className="r-option__copy">
+              <b>{option.title}</b>
+              <small>{option.description}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="r-choice-sheet__actions">
+        <button type="button" className="r-button r-button--secondary" onClick={onClose}>
+          취소
+        </button>
+        <button type="button" className="r-button r-button--primary" onClick={() => onChoose(asDisliked)}>
+          확인
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function ToRecordRow({
+  item,
+  isDeleting,
+  isSwiped,
+  onSwipe,
+  onDelete,
+}: {
+  item: ToRecordItem;
+  isDeleting: boolean;
+  isSwiped: boolean;
+  onSwipe: (isOpen: boolean) => void;
+  onDelete: () => void;
+}) {
+  const app = useAppData();
   const meta = [
-    draft.category ? mainCategory(draft.category) : "",
-    placeNeighborhood({ address: draft.address ?? "", lotAddress: null }),
+    item.category ? mainCategory(item.category) : "",
+    placeNeighborhood({ address: item.address ?? "", lotAddress: null }),
   ]
     .filter(Boolean)
     .join(" · ");
   return (
-    <li className="r-collection-row r-me-draft-row">
-      <span className="r-collection-row__photo r-me-draft-row__thumb" aria-hidden="true">
-        <Icon name={isCafe ? "coffee" : "fork"} />
-      </span>
+    <SwipeRow
+      isOpen={isSwiped}
+      onOpenChange={onSwipe}
+      mainClassName="r-collection-row r-me-draft-row"
+      action={{
+        label: "지우기",
+        icon: "trash",
+        ariaLabel: `${item.name} 기록할 곳에서 빼기`,
+        onClick: onDelete,
+        isDisabled: isDeleting,
+      }}
+    >
+      {item.place ? (
+        <span className="r-collection-row__photo">
+          <PlaceThumb
+            place={item.place}
+            photo={placePhoto(item.place, undefined, app.photoFor(item.place.id))}
+            fallback="icon"
+          />
+        </span>
+      ) : (
+        <span className="r-collection-row__photo r-me-draft-row__thumb" aria-hidden="true">
+          <Icon name={isCafeCategory(item.category) ? "coffee" : "fork"} />
+        </span>
+      )}
       <span className="r-collection-row__copy">
-        <b>{draft.placeName}</b>
+        <b>{item.name}</b>
         {meta && <small>{meta}</small>}
-        <em>방문만 저장됨</em>
+        {/* 다녀온 곳 주황 알약(내 지도 다녀온 곳과 같은 색) */}
+        <em className="is-visited">{item.draft ? "방문만 저장됨" : "기록 없음"}</em>
       </span>
       <span className="r-me-draft-row__actions">
         <button
           type="button"
-          className="r-me-draft-row__write"
-          onClick={onContinue}
-          aria-label={`${draft.placeName} 맛집 기록 이어 쓰기`}
+          className="r-me-write-button"
+          onClick={() => continueRecord(item)}
+          aria-label={`${item.name} 맛집 기록 이어 쓰기`}
         >
           <Icon name="pencil" />
           기록하기
         </button>
-        <button
-          type="button"
-          className="r-text-button r-me-draft-row__delete"
-          disabled={isDeleting}
-          onClick={onDelete}
-          aria-label={`${draft.placeName} 빠른 기록 삭제`}
-        >
-          <Icon name="trash" />
-        </button>
       </span>
-    </li>
+    </SwipeRow>
   );
 }

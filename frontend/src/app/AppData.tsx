@@ -13,6 +13,7 @@ import type {
   UserNotification,
 } from "../models/community";
 import type { NewPlace, Place, Taster } from "../models/place";
+import type { MarkedAt } from "./useMyPlaces";
 
 /** 안내창 종류입니다. 확인창 tone으로 바꿔 띄웁니다(error → danger, 나머지는 같은 이름). */
 export type NoticeKind = "info" | "success" | "error";
@@ -39,11 +40,15 @@ export type AppData = {
   /** 내가 기록한 장소(공개·비공개) */
   myRecords: Place[];
   recentPlaces: Place[];
+  /** 최근 본 곳의 장소 ID별 마지막으로 본 시각(ISO-8601). 최근 본 곳 화면의 날짜 띠에 씁니다. */
+  recentViewedAt: Record<string, string>;
   likedPlaceIds: string[];
-  /** 다녀온 곳(빠른 저장·기록한 적 있는 곳). 기록을 지워도 남아 내 지도의 가본 곳에 보입니다. */
+  /** 다녀온 곳(빠른 저장·기록한 적 있는 곳). 기록을 지워도 남아 내 지도의 다녀온 곳·나 탭의 기록할 곳에 보입니다. */
   visitedPlaceIds: string[];
   /** 다녀왔지만 별로였던 곳(하트 아님). 지도에서 빠지고 맛객 신뢰에 반영됩니다. */
   dislikedPlaceIds: string[];
+  /** 하트한 날 · 다녀온 곳이 된 날 · 별로라고 한 날(장소 ID → ISO-8601). 내 목록의 날짜 띠에 씁니다. */
+  markedAt: MarkedAt;
   /**
    * 그 가게에 들른 근거(다녀온 곳, 별로였던 곳)가 있는 장소. 이곳은 위치 확인 없이 별로였어요를 고를 수 있습니다.
    * 기록은 다녀온 곳만 위치 확인 없이 남길 수 있습니다(장소 모듈 PlaceRecordService).
@@ -92,6 +97,8 @@ export type AppData = {
     /** 하트 버튼: 빈 하트는 바로 가볼 곳으로 저장하고, 찬 하트는 고르는 시트를 열어 저장이 끝날 때까지 기다립니다. */
     chooseLike: (placeId: string) => Promise<void>;
     undoDislike: (placeId: string) => Promise<void>;
+    /** "다녀왔는데 별로였어요"로 남깁니다(들른 근거가 없으면 가게 근처인지 확인). 남겼으면 true입니다. */
+    markDisliked: (placeId: string) => Promise<boolean>;
     /** 카카오에서 검색한 가게를 가볼 곳으로 저장하고 저장된 장소를 돌려줍니다. 실패하면 오류를 던집니다. */
     saveWishPlace: (place: KakaoPlaceResult) => Promise<Place>;
     openSubscription: (tasterId: string) => void;

@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
 import TasterAvatar from "../../components/TasterAvatar";
 import { EmptyState } from "../../components/ui";
+import { useListPage } from "../../hooks/useListPage";
 import type { ActiveSubscription } from "../../models/community";
 import { formatDotDate } from "../../utils/format";
 import SubscriptionManageSheet from "./SubscriptionManageSheet";
@@ -18,6 +20,10 @@ import { subscribedTaster } from "./tasterData";
 export default function SubscribedList({ filter = "all" }: { filter?: SubscriptionFilter }) {
   const app = useAppData();
   const [managing, setManaging] = useState<ActiveSubscription | null>(null);
+  const shown = app.subscriptions.filter(
+    (subscription) => filter === "all" || subscription.subscriptionType === filter,
+  );
+  const page = useListPage(shown, filter);
 
   if (!app.subscriptions.length) {
     return (
@@ -29,9 +35,6 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
       />
     );
   }
-  const shown = app.subscriptions.filter(
-    (subscription) => filter === "all" || subscription.subscriptionType === filter,
-  );
   // 칩으로 거른 종류만 없을 때도 빈 목록 대신 안내를 둡니다(내 맛집 모음의 칩과 같음).
   if (!shown.length) {
     return <EmptyState icon="user" title={`${filter === "FREE" ? "무료" : "유료"}로 구독한 맛객이 없어요`} />;
@@ -40,7 +43,7 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
   return (
     <>
       <div className="r-tasters-list">
-        {shown.map((subscription) => {
+        {page.shown.map((subscription) => {
           const taster = subscribedTaster(app.tasterById, subscription);
           const isFree = subscription.subscriptionType === "FREE";
           return (
@@ -69,6 +72,7 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
           );
         })}
       </div>
+      <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
 
       {managing && (
         <SubscriptionManageSheet

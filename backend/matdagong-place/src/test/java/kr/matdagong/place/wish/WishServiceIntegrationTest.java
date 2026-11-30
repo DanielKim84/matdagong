@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import kr.matdagong.place.catalog.PlaceQueryService;
 import kr.matdagong.place.catalog.PlaceViewLoader;
 import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
@@ -53,7 +54,7 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         assertThat(saved.name()).isEqualTo("제주 고기국수");
         assertThat(saved.tasters()).isEmpty();
-        assertThat(likes.likedPlaceIds(ME)).containsExactly(saved.id());
+        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(saved.id());
         assertThat(places.findAll("제주 고기국수", ME)).extracting(view -> view.id()).contains(saved.id());
         assertThat(places.findAll("제주 고기국수", OTHER))
                 .extracting(view -> view.id())
@@ -67,7 +68,7 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         var again = wishes.save(ME, verified(), JEJU);
 
         assertThat(again.id()).isEqualTo(saved.id());
-        assertThat(likes.likedPlaceIds(ME)).containsExactly(saved.id());
+        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(saved.id());
     }
 
     @Test
@@ -78,8 +79,8 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         wishes.save(ME, verified(), JEJU);
 
-        assertThat(likes.likedPlaceIds(ME)).containsExactly(saved.id());
-        assertThat(likes.dislikedPlaceIds(ME)).isEmpty();
+        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(saved.id());
+        assertThat(likes.dislikedPlaces(ME)).isEmpty();
     }
 
     @Test
@@ -97,7 +98,7 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         wishes.save(ME, verified(), JEJU);
 
-        assertThat(likes.likedPlaceIds(ME)).isEmpty();
+        assertThat(likes.likedPlaces(ME)).isEmpty();
     }
 
     private static PlaceInfo verified() {

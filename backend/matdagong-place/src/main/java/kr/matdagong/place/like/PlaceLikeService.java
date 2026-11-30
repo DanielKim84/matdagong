@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
+import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
 import org.springframework.http.HttpStatus;
@@ -31,15 +32,22 @@ public class PlaceLikeService {
         this.nearby = nearby;
     }
 
+    /** 내 가볼 곳(하트) 목록입니다. 하트한 시각의 최신순입니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<String> likedPlaceIds(UUID accountId) {
-        return placeIds("SELECT place_id FROM user_place_likes WHERE account_id = ? ORDER BY reg_dt DESC", accountId);
+    public List<PlaceMarkView> likedPlaces(UUID accountId) {
+        return jdbc.query(
+                "SELECT place_id, reg_dt FROM user_place_likes WHERE account_id = ? ORDER BY reg_dt DESC",
+                PlaceMarkView.ROW_MAPPER,
+                accountId);
     }
 
+    /** 내 별로였던 곳 목록입니다. 남긴 시각의 최신순입니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<String> dislikedPlaceIds(UUID accountId) {
-        return placeIds(
-                "SELECT place_id FROM user_place_dislikes WHERE account_id = ? ORDER BY reg_dt DESC", accountId);
+    public List<PlaceMarkView> dislikedPlaces(UUID accountId) {
+        return jdbc.query(
+                "SELECT place_id, reg_dt FROM user_place_dislikes WHERE account_id = ? ORDER BY reg_dt DESC",
+                PlaceMarkView.ROW_MAPPER,
+                accountId);
     }
 
     /**
@@ -95,10 +103,6 @@ public class PlaceLikeService {
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public void removeLike(UUID accountId, UUID placeId) {
         jdbc.update("DELETE FROM user_place_likes WHERE account_id = ? AND place_id = ?", accountId, placeId);
-    }
-
-    private List<String> placeIds(String sql, Object... args) {
-        return jdbc.query(sql, (rs, row) -> rs.getObject("place_id", UUID.class).toString(), args);
     }
 
     /**

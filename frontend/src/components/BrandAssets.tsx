@@ -111,7 +111,7 @@ export function TasterMapMarker({
 }: {
   name: string;
   kind: "subscribed" | "other" | "own";
-  /** 나만 보는 내 기록(kind="own")이면 가본 곳 색 핀에 자물쇠 표식을 붙입니다. */
+  /** 나만 보는 내 기록(kind="own")이면 내 기록 파랑 핀에 자물쇠 표식을 붙입니다. */
   isPrivate?: boolean;
   /**
    * 믿고 가는 맛객 표식(지도 마커와 같은 모양). 구독 중이면 하트 자리에 같은 색 별을 넣고,

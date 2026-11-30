@@ -1,15 +1,19 @@
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
 import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
+import { useListPage } from "../../hooks/useListPage";
 import { placeNeighborhood, placePhoto, type Place } from "../../models/place";
+import { groupByPeriod } from "../../utils/dateGroups";
 import { mainCategory } from "../../utils/format";
 
 /**
  * 별로였던 곳(#disliked, 보드 14-04): 하트를 풀며 '다녀왔는데 별로였어요'를 고른 곳입니다. 발견·내 지도의 지도에는 마커가 없고,
  * 피드·스토리·맛객 프로필에는 그대로 보이며 상세에 '별로였어요' 뱃지가 붙습니다.
- * 큰 제목과 설명, 회색 안내 상자, 가게 줄(사진 · 이름 · "분류 · 동네" · "별로였어요" · 오른쪽 "되돌리기") 순서입니다.
+ * 큰 제목과 설명, 회색 안내 상자, 별로라고 한 날의 기간 띠(가볼 곳·내 기록·기록할 곳과 같은 groupByPeriod), 가게 줄(사진 · 이름 ·
+ * "분류 · 동네" · "별로였어요" · 오른쪽 "되돌리기") 순서입니다. 하트 시트·맛집 상세·기록할 곳의 지우기 시트에서 고릅니다.
  * 되돌리면 지도에 다시 보이고, 맛객과의 신뢰(경험 엇갈림)에서도 빠집니다.
  */
 export default function DislikedPlacesScreen() {
@@ -19,12 +23,14 @@ export default function DislikedPlacesScreen() {
     const place = known.get(id);
     return place ? [place] : [];
   });
+  const page = useListPage(disliked);
+  const bands = groupByPeriod(page.shown, (place) => app.markedAt.disliked[place.id]);
 
   return (
     <main className="r-screen r-me-disliked">
       <TopBar title="별로였던 곳" fallback="my" variant="plain" />
       <div className="r-me-body">
-        <PageIntro title="별로였던 곳" message="지도에서 뺀 곳을 확인하고 되돌릴 수 있어요." />
+        <PageIntro title={`별로였던 곳 ${disliked.length}곳`} message="지도에서 뺀 곳을 확인하고 되돌릴 수 있어요." />
         <p className="r-info-note r-me-disliked__notice">
           <Icon name="info" />
           <span>
@@ -33,47 +39,55 @@ export default function DislikedPlacesScreen() {
           </span>
         </p>
         {disliked.length ? (
-          <ul className="r-collection-rows">
-            {disliked.map((place) => (
-              <li key={place.id} className="r-collection-row">
-                <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
-                  <span className="r-collection-row__photo">
-                    <PlaceThumb
-                      place={place}
-                      photo={placePhoto(place, undefined, app.photoFor(place.id))}
-                      fallback="icon"
-                    />
-                  </span>
-                  <span className="r-collection-row__copy">
-                    <b>{place.name}</b>
-                    <small>
-                      {[mainCategory(place.category), placeNeighborhood(place)].filter(Boolean).join(" · ")}
-                    </small>
-                    <em className="is-disliked">별로였어요</em>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="r-me-disliked__undo"
-                  onClick={() => void app.actions.undoDislike(place.id)}
-                >
-                  <Icon name="undo" />
-                  되돌리기
-                </button>
-              </li>
-            ))}
-          </ul>
+          bands.map((band) => (
+            <section className="r-me-recent-group" key={band.key} aria-label={band.label}>
+              <p className="r-date-band">
+                {band.label} <small>{band.items.length}곳</small>
+              </p>
+              <ul className="r-collection-rows">
+                {band.items.map((place) => (
+                  <li key={place.id} className="r-collection-row">
+                    <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
+                      <span className="r-collection-row__photo">
+                        <PlaceThumb
+                          place={place}
+                          photo={placePhoto(place, undefined, app.photoFor(place.id))}
+                          fallback="icon"
+                        />
+                      </span>
+                      <span className="r-collection-row__copy">
+                        <b>{place.name}</b>
+                        <small>
+                          {[mainCategory(place.category), placeNeighborhood(place)].filter(Boolean).join(" · ")}
+                        </small>
+                        <em className="is-disliked">별로였어요</em>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="r-me-disliked__undo"
+                      onClick={() => void app.actions.undoDislike(place.id)}
+                    >
+                      <Icon name="undo" />
+                      되돌리기
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
         ) : app.dislikedPlaceIds.length && app.isLoading ? (
           <Skeleton shape="row" count={2} label="별로였던 곳을 불러오고 있어요…" />
         ) : (
           <EmptyState
             icon="map"
             title="아직 별로였던 곳이 없어요"
-            message="하트를 풀 때 ‘다녀왔는데 별로였어요’를 고르면 이곳에 모여요. 잘못 골랐다면 여기서 되돌릴 수 있어요."
+            message="다녀왔는데 별로였던 곳을 ‘별로였어요’로 남기면 이곳에 모여요. 잘못 골랐다면 여기서 되돌릴 수 있어요."
             action={{ label: "내 지도로 가기", onClick: () => go("mymap"), variant: "primary" }}
             className="r-me-empty"
           />
         )}
+        <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
       </div>
     </main>
   );

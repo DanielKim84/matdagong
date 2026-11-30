@@ -29,7 +29,7 @@ const MAP_SPOTS = [
 /**
  * 지도 마커 안내(보드 05-04 아래쪽, 전체 화면): 왼쪽에 마커를 흩어 둔 작은 지도 그림, 오른쪽에 마커 · 이름 · 한 줄 설명입니다.
  * 정렬은 지도 목록(06-02) 위에서 고르므로 이 화면에는 두지 않습니다.
- * 발견(variant="discover")은 맛객 기록 관계를, 내 지도(variant="mymap")는 가볼 곳·가본 곳·공유 중을 설명합니다.
+ * 발견(variant="discover")은 맛객 기록 관계를, 내 지도(variant="mymap")는 가볼 곳·다녀온 곳·내 기록을 설명합니다.
  */
 export default function MarkerGuideScreen({
   me,
@@ -84,19 +84,19 @@ export default function MarkerGuideScreen({
     {
       key: "visited",
       art: <SymbolMarker kind="visited" />,
-      title: "가본 곳",
+      title: "다녀온 곳",
       description: "기록 없이 다녀온 곳이에요.",
     },
     {
       key: "private",
       art: <TasterMapMarker kind="own" isPrivate name="나만 보는 내 기록" />,
-      title: "나만 보는 내 기록",
+      title: "내 기록 · 나만 보기",
       description: "기록했지만 나에게만 보여요.",
     },
     {
-      key: "shared",
-      art: <TasterMapMarker kind="own" name="공유 중인 내 기록" />,
-      title: "공유 중",
+      key: "public",
+      art: <TasterMapMarker kind="own" name="공개한 내 기록" />,
+      title: "내 기록 · 공개",
       description: "다른 사람의 발견 지도에도 보여요.",
     },
     myPosition,

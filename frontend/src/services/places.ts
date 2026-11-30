@@ -1,9 +1,9 @@
 /** 장소 모듈(맛집 목록·내 기록·빠른 저장·하트·다녀온 곳·별로였던 곳) API 요청입니다. */
-import { KAKAO_PROVIDER_CODE, type NewPlace, type Place, type Taster } from "../models/place";
+import { KAKAO_PROVIDER_CODE, type NewPlace, type Place, type RecentPlaces, type Taster } from "../models/place";
 import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
 import { API_BASE_URL, apiRequest, type ApiRequestOptions } from "./http";
 
-/** 빠른 장소 기록처럼 마이 화면 숫자가 바뀌는 저장을 마친 뒤 window에 알리는 이벤트입니다. */
+/** 빠른 저장처럼 나 탭 숫자가 바뀌는 저장을 마친 뒤 window에 알리는 이벤트입니다. */
 export const MY_ACTIVITY_CHANGED_EVENT = "matdagong:my-activity-changed";
 
 export type QuickPlaceDraft = {
@@ -19,6 +19,8 @@ export type QuickPlaceDraft = {
   roadAddress: string | null;
   lotAddress: string | null;
   savedAt: string;
+  /** 저장할 때 함께 만든 맛다공 장소 ID. 빠른 기록을 별로였어요로 바꿀 때 씁니다(장소 모듈 QuickPlaceDraftView.placeId). */
+  placeId: string | null;
 };
 type QuickPlaceDuplicate = { alreadyRegistered: boolean; alreadySaved: boolean; placeName: string | null };
 
@@ -46,7 +48,7 @@ async function requestPlaces(path: string, accessToken: string, init?: ApiReques
   return (await request<PlaceResponse[]>(path, accessToken, init)).map(toPlace);
 }
 
-/** 빠른 장소 기록을 등록 화면이 쓰는 카카오 검색 결과 형식으로 바꿉니다. */
+/** 빠른 저장을 등록 화면이 쓰는 카카오 검색 결과 형식으로 바꿉니다. */
 export function kakaoPlaceFromQuickDraft(draft: QuickPlaceDraft): KakaoPlaceResult {
   return {
     id: draft.providerPlaceId,
@@ -102,8 +104,16 @@ export function getMyPlaceRecords(accessToken: string): Promise<Place[]> {
   return requestPlaces("/records/mine", accessToken);
 }
 
-export function getRecentPlaces(accessToken: string): Promise<Place[]> {
-  return requestPlaces("/recent", accessToken);
+/**
+ * 최근 본 곳(최근 15일, 마지막으로 본 순서)과 장소마다 마지막으로 본 시각입니다. 최근 본 곳 화면이 날짜 띠로 나눌 때 씁니다.
+ * 서버 응답은 장소 모듈 RecentPlaceModels.RecentPlaceView(viewedAt, place) 목록입니다.
+ */
+export async function getRecentPlaces(accessToken: string): Promise<RecentPlaces> {
+  const items = await request<{ viewedAt: string; place: PlaceResponse }[]>("/recent", accessToken);
+  return {
+    places: items.map((item) => toPlace(item.place)),
+    viewedAt: Object.fromEntries(items.map((item) => [item.place.id, item.viewedAt])),
+  };
 }
 
 export function rememberRecentPlace(accessToken: string, placeId: string): Promise<void> {
@@ -244,9 +254,23 @@ export function reportPlace(
   });
 }
 
-/** 하트(가볼 곳)한 장소 ID 목록입니다. */
-export function getLikedPlaceIds(accessToken: string): Promise<string[]> {
-  return request("/likes", accessToken);
+/**
+ * 내가 표시한 장소(하트·다녀온 곳·별로였어요)의 ID 목록(최신순)과 장소 ID별 표시한 시각(ISO-8601)입니다. 내 목록을 날짜 띠로
+ * 나눌 때 시각을 씁니다. 서버 응답은 장소 모듈 PlaceModels.PlaceMarkView(placeId, markedAt) 목록입니다.
+ */
+export type PlaceMarks = { ids: string[]; markedAt: Record<string, string> };
+
+async function requestMarks(path: string, accessToken: string): Promise<PlaceMarks> {
+  const items = await request<{ placeId: string; markedAt: string }[]>(path, accessToken);
+  return {
+    ids: items.map((item) => item.placeId),
+    markedAt: Object.fromEntries(items.map((item) => [item.placeId, item.markedAt])),
+  };
+}
+
+/** 하트(가볼 곳)한 장소와 하트한 시각입니다. */
+export function getLikedPlaces(accessToken: string): Promise<PlaceMarks> {
+  return requestMarks("/likes", accessToken);
 }
 
 /** 하트를 가볼 곳(가 보고 싶어요)으로 저장하거나 지웁니다. */
@@ -261,13 +285,24 @@ export function setPlaceLiked(accessToken: string, placeId: string, isLiked: boo
  * 다녀온 곳: 빠른 저장했거나 기록한 적이 있는 장소입니다. 기록을 지워도 남고, 빠른 저장을 지우면 빠집니다(기록한 적이 없을 때).
  * 이 장소는 위치 확인 없이 언제든 기록할 수 있고, 별로였던 곳과 함께 '별로였어요'의 방문 근거가 됩니다(useMyPlaces).
  */
-export function getVisitedPlaceIds(accessToken: string): Promise<string[]> {
-  return request("/visits", accessToken);
+export function getVisitedPlaces(accessToken: string): Promise<PlaceMarks> {
+  return requestMarks("/visits", accessToken);
 }
 
-/** 다녀왔지만 별로였던 곳입니다. 발견·내 지도의 지도 마커에서 빠지고 맛객 신뢰에 엇갈림으로 반영됩니다(피드에는 그대로). */
-export function getDislikedPlaceIds(accessToken: string): Promise<string[]> {
-  return request("/dislikes", accessToken);
+/**
+ * 기록 없이 다녀온 곳을 다녀온 곳에서 뺍니다(기록할 곳의 지우기). 그 가게의 빠른 저장도 함께 지워지고, 내 기록이 있는 곳은
+ * 서버가 409로 막습니다(기록을 먼저 지워야 함).
+ */
+export function forgetVisitedPlace(accessToken: string, placeId: string): Promise<void> {
+  return request(`/visits/${encodeURIComponent(placeId)}`, accessToken, {
+    method: "DELETE",
+    errorMessage: "다녀온 곳에서 빼지 못했어요.",
+  });
+}
+
+/** 다녀왔지만 별로였던 곳과 별로라고 한 시각입니다. 발견·내 지도의 지도 마커에서 빠지고 맛객 신뢰에 엇갈림으로 반영됩니다(피드에는 그대로). */
+export function getDislikedPlaces(accessToken: string): Promise<PlaceMarks> {
+  return requestMarks("/dislikes", accessToken);
 }
 
 /** deviceLocation은 방문 근거(다녀온 곳 등)가 없을 때 보내는 지금 위치로, 서버가 가게 VISIT_RADIUS_METERS 안인지 다시 확인합니다. */

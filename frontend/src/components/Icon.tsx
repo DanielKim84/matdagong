@@ -54,6 +54,7 @@ export type IconName =
   | "eye"
   | "trash"
   | "lock"
+  | "ban"
   | "car"
   | "view"
   | "people"
@@ -82,7 +83,7 @@ const ICON_SHAPES: Record<IconName, string> = {
   alert: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v6M12 16.5h.01",
   heart: "M20.8 8.8c0 5.2-8.8 11.2-8.8 11.2S3.2 14 3.2 8.8A4.6 4.6 0 0 1 12 6.5a4.6 4.6 0 0 1 8.8 2.3Z",
   bookmark: "M6 3h12v19l-6-4-6 4V3Z",
-  // 공유 중(내 지도·내 맛집 모음의 갈래): 세 점을 이은 모양. 동그라미는 채우고 잇는 선만 선으로 그립니다(FILLED_ICONS).
+  // 공유(세 점을 이은 모양, 예전 공유 중 갈래 아이콘). 동그라미는 채우고 잇는 선만 선으로 그립니다(FILLED_ICONS).
   // 공유하는 동작 버튼은 아래 share(위 화살표 상자)를 씁니다.
   shared:
     "M17.5 2.5a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4ZM6.5 8.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4ZM17.5 15.1a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4ZM9.3 10.4l5.4-3.1M9.3 13.6l5.4 3.1",
@@ -110,6 +111,8 @@ const ICON_SHAPES: Record<IconName, string> = {
   phone:
     "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.4 2.8a2 2 0 0 1-.6 1.7L7.6 9.5a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.7-.6l2.8.4a2 2 0 0 1 1.7 1.9Z",
   lock: "M5 11h14v11H5V11Zm3 0V7a4 4 0 0 1 8 0v4m-4 4v3",
+  // 피하고 싶은 조건(보드 15-04의 금지 표시)
+  ban: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM5.6 5.6l12.8 12.8",
   // 공개(프로필 편집의 "공개 프로필입니다" 안내, 보드 15)
   globe:
     "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2.5 2.5 3.7 5.5 3.7 9s-1.2 6.5-3.7 9c-2.5-2.5-3.7-5.5-3.7-9S9.5 5.5 12 3Z",
@@ -136,7 +139,7 @@ const ICON_SHAPES: Record<IconName, string> = {
  * 지도 마커(mapMarkerArt.ts의 SYMBOL_GLYPHS.visited)와 같은 채운 모양으로 맞춥니다.
  */
 const SOLID_ICONS: ReadonlySet<IconName> = new Set<IconName>(["paw", "more"]);
-/** 늘 채워 그리되 잇는 선은 남기는 아이콘입니다. 공유 중 갈래 아이콘이 하트·발바닥처럼 그림 아이콘으로 보이게 합니다. */
+/** 늘 채워 그리되 잇는 선은 남기는 아이콘입니다. 공유 아이콘이 하트·발바닥처럼 그림 아이콘으로 보이게 합니다. */
 const FILLED_ICONS: ReadonlySet<IconName> = new Set<IconName>(["shared"]);
 
 export default function Icon({ name, filled = false }: { name: IconName; filled?: boolean }) {

@@ -83,7 +83,7 @@ function PlaceDetail({ place }: { place: Place }) {
   const hasOwnRecord = records.some(isMyTaster);
   // 내 지도 검색에서 고른, 맛다공에 아직 없는 카카오 가게입니다. 하트를 누르면 그때 맛다공 장소로 저장합니다.
   const isKakaoOnly = isKakaoOnlyPlaceId(place.id);
-  const { isBusy, startNewRecord, toggleLike } = usePlaceDetailActions(place, isVisited);
+  const { isBusy, startNewRecord, toggleLike, confirmDislike } = usePlaceDetailActions(place, isVisited);
 
   // 사진 보기: 고른 맛객의 사진(큰 사진·대표 메뉴) 또는 모든 맛객의 "맛집 사진" 중 어느 쪽을 몇 번째부터 보는지입니다.
   const [viewer, setViewer] = useState<{ photos: PlacePhoto[]; index: number } | null>(null);
@@ -184,18 +184,22 @@ function PlaceDetail({ place }: { place: Place }) {
             // 기록 없이 하트만 남은 곳(가볼 곳으로 저장했거나, 기록했던 맛객이 기록을 내린 곳)도 무엇인지 알 수 있게 안내합니다.
             <EmptyState
               title={
-                isVisited
-                  ? "다녀온 곳이에요 · 아직 기록 없음"
-                  : isLiked
-                    ? "가볼 곳으로 저장한 곳이에요"
-                    : "아직 남겨진 맛객 기록이 없어요"
+                isDisliked
+                  ? "다녀왔는데 별로였던 곳이에요"
+                  : isVisited
+                    ? "다녀온 곳이에요 · 아직 기록 없음"
+                    : isLiked
+                      ? "가볼 곳으로 저장한 곳이에요"
+                      : "아직 남겨진 맛객 기록이 없어요"
               }
               message={
-                isVisited
-                  ? "위치와 상관없이 언제든 사진과 추천 이유를 남겨 내 기록으로 만들 수 있어요."
-                  : isKakaoOnly
-                    ? "아직 이 가게를 기록한 맛객이 없어요. 하트를 누르면 가볼 곳에 저장돼요. 가게 정보는 아래에서 볼 수 있어요."
-                    : "지금 볼 수 있는 맛객 기록이 없어요. 아직 아무도 기록하지 않았거나, 기록했던 맛객이 기록을 내린 곳이에요. 가게 정보는 아래에서 볼 수 있어요."
+                isDisliked
+                  ? "기록을 남기려면 먼저 별로였던 곳에서 되돌려 주세요."
+                  : isVisited
+                    ? "위치와 상관없이 언제든 사진과 추천 이유를 남겨 내 기록으로 만들 수 있어요."
+                    : isKakaoOnly
+                      ? "아직 이 가게를 기록한 맛객이 없어요. 하트를 누르면 가볼 곳에 저장돼요. 가게 정보는 아래에서 볼 수 있어요."
+                      : "지금 볼 수 있는 맛객 기록이 없어요. 아직 아무도 기록하지 않았거나, 기록했던 맛객이 기록을 내린 곳이에요. 가게 정보는 아래에서 볼 수 있어요."
               }
             />
           )}
@@ -207,13 +211,21 @@ function PlaceDetail({ place }: { place: Place }) {
           {isDisliked && !isLiked && !hasOwnRecord && (
             <p className="r-place-note r-place-note--disliked">
               다녀왔는데 별로였던 곳이라 발견·내 지도의 지도에서 뺐어요. 이 맛집을 추천한 맛객과의 신뢰에도 반영돼요.
-              <button type="button" className="r-text-button" onClick={() => void actions.undoDislike(place.id)}>
-                되돌리기
-              </button>
             </p>
           )}
-          {/* 내 기록 남기기는 기록 없이 다녀온 곳에서만 둡니다. */}
-          {hasVisited && !hasOwnRecord && (
+          {/* 별로였던 곳은 기록하기 대신 되돌리기를 먼저 둡니다(별로라고 해 둔 채 좋은 기록을 남기지 않게). 되돌리면 내 기록 남기기가 나옵니다. */}
+          {isDisliked && !hasOwnRecord && (
+            <button
+              type="button"
+              className="r-button r-button--soft r-button--block r-place-records__write"
+              onClick={() => void actions.undoDislike(place.id)}
+            >
+              <Icon name="undo" />
+              별로였던 곳에서 되돌리기
+            </button>
+          )}
+          {/* 내 기록 남기기는 기록 없이 다녀온 곳에서만 둡니다(별로였던 곳은 되돌린 뒤). */}
+          {hasVisited && !hasOwnRecord && !isDisliked && (
             <button
               type="button"
               className="r-button r-button--soft r-button--block r-place-records__write"
@@ -222,6 +234,16 @@ function PlaceDetail({ place }: { place: Place }) {
             >
               <Icon name="pencil" />
               {isBusy ? "확인하는 중…" : "내 기록 남기기"}
+            </button>
+          )}
+          {/* 하트 없이 다녀온 곳도 별로였다고 남길 수 있게 합니다(하트를 해 둔 곳은 찬 하트 시트에서도 고름). 내 기록이 있으면 두지 않습니다. */}
+          {isVisited && !hasOwnRecord && !isDisliked && (
+            <button
+              type="button"
+              className="r-text-button r-place-records__dislike"
+              onClick={() => void confirmDislike()}
+            >
+              다녀왔는데 별로였어요
             </button>
           )}
         </section>

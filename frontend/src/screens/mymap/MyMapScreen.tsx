@@ -23,6 +23,7 @@ import {
   categoryOf,
   isInScope,
   myMapPlaces,
+  openCategoryList,
   type MyMapKind,
   type MyMapScope,
   type MyPlaceCategory,
@@ -30,7 +31,7 @@ import {
 
 /**
  * 내 지도 탭(#mymap, 보드 06-03): 나와 관련된 맛집만 보는 지도입니다. 내 기록, 다녀온 곳, 가볼 곳을 마커로 나눠 보여 줍니다.
- * 큰 제목과 기록하기 버튼 · 범위 칩 아래 둥근 지도 카드, 그 아래 가볼 곳·가본 곳·공유 중 수(누르면 내 맛집 모음의 그 칩)와
+ * 큰 제목과 기록하기 버튼 · 범위 칩 아래 둥근 지도 카드, 그 아래 가볼 곳·다녀온 곳·내 기록 수(누르면 내 맛집 모음의 그 칩)와
  * "전체 장소 보기 N곳"(장소 검색 화면, 보드 06-04: 내 장소 전부와 카카오맵처럼 지역과 상관없는 가게 검색)이 이어집니다.
  * 마커를 누르면 그 맛집을 지도 바로 아래 한 줄로 보여 주고, 같은 마커를 한 번 더 누르거나 그 줄을 누르면 맛집 상세로 갑니다.
  */
@@ -59,7 +60,7 @@ export default function MyMapScreen() {
         myRecords: app.myRecords,
         knownPlaces,
         likedPlaceIds: app.likedPlaceIds,
-        // 빠른 저장으로 다녀온 곳이 된 뒤 별로였어요를 고른 곳은 지도 마커에서만 뺍니다(내 맛집 모음에는 남음).
+        // 별로였어요를 고른 곳은 지도에서 빼고 별로였던 곳 화면에만 둡니다(나 탭·기록할 곳 me/myPlaceCollection과 같음).
         visitedPlaceIds: app.visitedPlaceIds.filter((id) => !app.dislikedPlaceIds.includes(id)),
       }),
     [app.myRecords, knownPlaces, app.likedPlaceIds, app.visitedPlaceIds, app.dislikedPlaceIds],
@@ -81,8 +82,8 @@ export default function MyMapScreen() {
   const me: MapMe | undefined = app.myProfile
     ? { name: app.myProfile.nickname, variant: app.myProfile.avatarVariant }
     : undefined;
-  // 가볼 곳 · 가본 곳 · 공유 중 수(지도 범위와 상관없이 전체). 누르면 내 맛집 모음의 같은 칩(#saved/wish|visited|shared)으로 갑니다.
-  const stats = (["wish", "visited", "shared"] as const).map((category) => ({
+  // 가볼 곳 · 다녀온 곳 · 내 기록 수(지도 범위와 상관없이 전체). 누르면 그 갈래 목록(openCategoryList)으로 갑니다.
+  const stats = (["wish", "visited", "record"] as const).map((category) => ({
     category,
     label: MY_PLACE_CATEGORY_LABELS[category],
     count: entries.filter((entry) => isInScope(entry, category)).length,
@@ -148,7 +149,7 @@ export default function MyMapScreen() {
           >
             {option.value === "wish" && <Icon name="heart" />}
             {option.value === "visited" && <Icon name="paw" />}
-            {option.value === "shared" && <Icon name="shared" />}
+            {option.value === "record" && <Icon name="pencil" />}
             {option.label}
           </button>
         ))}
@@ -205,7 +206,7 @@ export default function MyMapScreen() {
       <ul className="r-mymap__stats">
         {stats.map((stat) => (
           <li key={stat.category}>
-            <button type="button" onClick={() => go("saved", stat.category)}>
+            <button type="button" onClick={() => openCategoryList(stat.category)}>
               <span className={`r-mymap__stat-icon is-${stat.category}`}>
                 <Icon name={stat.icon} filled={stat.icon === "heart"} />
               </span>

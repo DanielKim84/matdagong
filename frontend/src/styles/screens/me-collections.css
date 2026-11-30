@@ -1,5 +1,5 @@
-/* 나 홈(보드 13-01): 가볼 곳 · 가본 곳 · 공유 중 흰 숫자 카드 세 칸. 아이콘은 내 지도 마커·수와 같은 색입니다
-   (가볼 곳 코랄, 가본 곳 --visited-*, 공유 중 --shared-*). */
+/* 나 홈(보드 13-01): 가볼 곳 · 기록할 곳 · 내 기록 흰 숫자 칸 세 개. 아이콘은 내 지도 마커·수와 같은 색입니다
+   (가볼 곳 코랄, 기록할 곳=다녀온 곳 --visited-*, 내 기록 --shared-*). */
 .r-me-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -31,7 +31,7 @@
 .r-me-stats .is-visited > .icon {
   color: var(--visited-500);
 }
-.r-me-stats .is-shared > .icon {
+.r-me-stats .is-record > .icon {
   color: var(--shared-500);
 }
 .r-me-stats b {

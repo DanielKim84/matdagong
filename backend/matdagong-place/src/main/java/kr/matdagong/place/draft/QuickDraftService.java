@@ -26,11 +26,17 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class QuickDraftService {
-    /** 목록 조회와 저장 결과(RETURNING)가 같은 칼럼을 DRAFT_MAPPER로 읽습니다. */
+    /**
+     * 목록 조회와 저장 결과(RETURNING)가 같은 칼럼을 DRAFT_MAPPER로 읽습니다. place_id는 저장할 때 함께 만든 맛다공 장소의
+     * ID로, 화면이 빠른 기록을 "별로였어요"로 바꿀 때 씁니다(저장은 장소 행을 먼저 만들어 RETURNING에서도 찾음).
+     */
     private static final String DRAFT_COLUMNS =
             """
             provider_code, provider_place_id, place_name, category, address, latitude, longitude,
-            provider_phone, provider_url, road_address, lot_address, reg_dt""";
+            provider_phone, provider_url, road_address, lot_address, reg_dt,
+            (SELECT p.place_id FROM restaurant_places p
+             WHERE p.provider_code = place_quick_drafts.provider_code
+               AND p.provider_place_id = place_quick_drafts.provider_place_id) AS place_id""";
 
     private static final RowMapper<QuickPlaceDraftView> DRAFT_MAPPER = (rs, row) -> new QuickPlaceDraftView(
             rs.getString("provider_code"),
@@ -44,7 +50,8 @@ public class QuickDraftService {
             rs.getString("provider_url"),
             rs.getString("road_address"),
             rs.getString("lot_address"),
-            rs.getObject("reg_dt", OffsetDateTime.class));
+            rs.getObject("reg_dt", OffsetDateTime.class),
+            rs.getString("place_id"));
 
     private static final String TOO_FAR = "현재 위치 " + NearbyPlaceGuard.MAX_VISIT_DISTANCE_LABEL + " 안의 장소만 저장할 수 있어요.";
     /** restaurant_places.category 칸 길이입니다. 빠른 저장의 분류(최대 200자)를 장소 행에 넣을 때 자릅니다. */

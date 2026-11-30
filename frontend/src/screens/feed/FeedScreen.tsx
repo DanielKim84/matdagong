@@ -3,8 +3,10 @@ import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
 import TasterAvatar from "../../components/TasterAvatar";
 import { EmptyState, NotificationButton, Skeleton, TopBar } from "../../components/ui";
+import { useListPage } from "../../hooks/useListPage";
 import { avatarSource } from "../../utils/profileMedia";
 import FeedCard from "./FeedCard";
 import {
@@ -21,7 +23,6 @@ import StoryViewer from "./StoryViewer";
 
 type FeedTab = "subscribed" | "all";
 
-const PAGE_SIZE = 10;
 /** 구독이 없을 때 보여 줄 추천 맛객 수 */
 const EMPTY_PICK_LIMIT = 3;
 
@@ -33,7 +34,6 @@ export default function FeedScreen() {
   const app = useAppData();
   const { places, tasterById, isMyTasterId, subscriptions, actions } = app;
   const [tab, setTab] = useState<FeedTab>("subscribed");
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [seen, setSeen] = useState<StorySeen>(readStorySeen);
   // 스토리를 여는 순간의 묶음을 고정해 둡니다(보는 중에 링 순서가 바뀌어도 위치가 흔들리지 않게).
   const [story, setStory] = useState<{ groups: StoryGroup[]; start: number } | null>(null);
@@ -47,6 +47,8 @@ export default function FeedScreen() {
     return allRecords.filter((record) => ids.has(record.author.id));
   }, [allRecords, subscriptions]);
   const records = tab === "subscribed" ? subscribedRecords : allRecords;
+  // 기록 카드를 20개씩 그리고 끝에 닿으면 더 붙입니다(탭을 바꾸면 처음부터).
+  const page = useListPage(records, tab);
 
   // 구독한 맛객마다 스토리 묶음을 만들고, 안 본 최근 기록이 있는 사람을 앞에 둡니다.
   const storyGroups = useMemo(() => {
@@ -85,7 +87,6 @@ export default function FeedScreen() {
 
   function changeTab(next: FeedTab) {
     setTab(next);
-    setVisibleCount(PAGE_SIZE);
   }
 
   const isLoading = app.isLoading && places.length === 0;
@@ -170,18 +171,15 @@ export default function FeedScreen() {
           />
         ) : (
           <>
-            {records.slice(0, visibleCount).map((record) => (
+            {page.shown.map((record) => (
               <FeedCard key={record.key} record={record} />
             ))}
-            {records.length > visibleCount && (
-              <button
-                type="button"
-                className="r-button r-button--secondary r-button--block"
-                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-              >
-                기록 더 보기
-              </button>
-            )}
+            <ListMore
+              hasMore={page.hasMore}
+              onMore={page.showMore}
+              itemCount={page.shown.length}
+              label="기록 더 보기"
+            />
           </>
         )}
       </section>

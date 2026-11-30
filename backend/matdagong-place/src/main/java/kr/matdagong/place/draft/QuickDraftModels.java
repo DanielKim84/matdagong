@@ -42,7 +42,11 @@ public final class QuickDraftModels {
             @NotNull(message = NearbyPlaceGuard.LOCATION_REQUIRED) @Valid DeviceLocation deviceLocation)
             implements SubmittedPlaceRequest {}
 
-    /** 로그인 사용자가 저장한 임시 장소의 검색 결과와 저장 시각입니다. */
+    /**
+     * 로그인 사용자가 저장한 임시 장소의 검색 결과와 저장 시각입니다.
+     *
+     * @param placeId 저장할 때 함께 만든 맛다공 장소 ID입니다. 빠른 기록을 "별로였어요"로 바꿀 때 씁니다.
+     */
     public record QuickPlaceDraftView(
             String providerCode,
             String providerPlaceId,
@@ -55,7 +59,8 @@ public final class QuickDraftModels {
             String providerUrl,
             String roadAddress,
             String lotAddress,
-            OffsetDateTime savedAt) {}
+            OffsetDateTime savedAt,
+            String placeId) {}
 
     /** 장소를 빠른 기록에 담기 전에 내 기록·빠른 기록과 겹치는지 알려줍니다. alreadyRegistered는 내가 이미 기록한 장소입니다. */
     public record QuickPlaceDuplicateView(boolean alreadyRegistered, boolean alreadySaved, String placeName) {}

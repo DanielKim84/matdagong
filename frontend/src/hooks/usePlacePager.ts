@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import type { PlacePager } from "../services/kakao";
+import { LIST_PAGE_SIZE } from "./useListPage";
 
-/** 가게 목록을 처음과 더 보기 때마다 이만큼씩 보여 줍니다(카카오는 한 쪽 15곳씩 받아 둠). */
-const PAGE_SIZE = 10;
+/** 가게 목록을 처음과 더 보기 때마다 앱 목록 공통 수(LIST_PAGE_SIZE)씩 보여 줍니다(카카오는 한 쪽 15곳씩 받아 둠). */
+const PAGE_SIZE = LIST_PAGE_SIZE;
 
 /**
  * 카카오 가게 넘김(services/kakao PlacePager)을 화면 상태로 들고 있는 훅입니다(기록하기 1단계·빠른 저장의 가게 목록).

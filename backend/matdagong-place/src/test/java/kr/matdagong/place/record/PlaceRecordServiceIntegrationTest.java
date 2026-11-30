@@ -172,7 +172,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
         assertThat(drafts.findDrafts(FIRST)).isEmpty();
-        assertThat(likes.likedPlaceIds(FIRST)).isEmpty();
+        assertThat(likes.likedPlaces(FIRST)).isEmpty();
         assertThat(service.findMine(FIRST)).hasSize(1);
         assertThatThrownBy(() -> likes.setLiked(FIRST, place.id(), true))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {

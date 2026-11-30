@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
+import ListMore from "../../components/ListMore";
 import PlaceThumb from "../../components/PlaceThumb";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState } from "../../components/ui";
+import { useListPage } from "../../hooks/useListPage";
 import { searchKakaoPlaces } from "../../services/kakao";
 import { placeNeighborhood, placePhoto, type Place } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
@@ -26,7 +28,7 @@ type Row = {
 
 /**
  * 내 지도 전체 장소(보드 06-04, 전체 화면 "장소 검색"): 회색 검색창 아래 가게 줄(사진 · 이름 · "분류 · 동네 · 거리" ·
- * "맛다공 기록 N건 / 기록 없음" · 오른쪽 코랄 "선택")입니다. 검색어가 없으면 내 장소 전부(가볼 곳·가본 곳·공유 중)를,
+ * "맛다공 기록 N건 / 기록 없음" · 오른쪽 코랄 "선택")입니다. 검색어가 없으면 내 장소 전부(가볼 곳·다녀온 곳·내 기록)를,
  * 검색하면 카카오맵처럼 지역과 상관없이 모든 가게를 보여 주고, 고르면 맛집 상세를 엽니다(맛다공에 없는 가게는 카카오 가게 정보로).
  */
 export default function MyPlacesScreen({
@@ -113,6 +115,9 @@ export default function MyPlacesScreen({
         };
       });
 
+  // 내 장소·검색 결과를 20곳씩 그리고 끝에 닿으면 더 붙입니다(검색을 바꾸면 처음부터).
+  const page = useListPage(rows, results);
+
   return (
     <SubScreen
       title="장소 검색"
@@ -154,33 +159,38 @@ export default function MyPlacesScreen({
       )}
 
       {rows.length ? (
-        <ul className="r-my-places__list">
-          {rows.map((row) => (
-            <li key={row.key}>
-              {row.place ? (
-                <PlaceThumb
-                  place={row.place}
-                  photo={placePhoto(row.place, myLeadTaster(row.place, ctx), photoFor(row.place.id))}
-                  fallback="icon"
-                  className="r-my-places__thumb"
-                />
-              ) : (
-                <span className="r-my-places__thumb is-empty" aria-hidden="true">
-                  <Icon name="image" />
-                  <small>사진 없음</small>
+        <>
+          <ul className="r-my-places__list">
+            {page.shown.map((row) => (
+              <li key={row.key}>
+                {row.place ? (
+                  <PlaceThumb
+                    place={row.place}
+                    photo={placePhoto(row.place, myLeadTaster(row.place, ctx), photoFor(row.place.id))}
+                    fallback="icon"
+                    className="r-my-places__thumb"
+                  />
+                ) : (
+                  <span className="r-my-places__thumb is-empty" aria-hidden="true">
+                    <Icon name="image" />
+                    <small>사진 없음</small>
+                  </span>
+                )}
+                <span className="r-my-places__copy">
+                  <b>{row.name}</b>
+                  <small>{row.meta}</small>
+                  <em className={row.badge.category ? `r-mymap-tag is-${row.badge.category}` : ""}>
+                    {row.badge.label}
+                  </em>
                 </span>
-              )}
-              <span className="r-my-places__copy">
-                <b>{row.name}</b>
-                <small>{row.meta}</small>
-                <em className={row.badge.category ? `r-mymap-tag is-${row.badge.category}` : ""}>{row.badge.label}</em>
-              </span>
-              <button type="button" className="r-my-places__pick" onClick={row.onSelect}>
-                선택
-              </button>
-            </li>
-          ))}
-        </ul>
+                <button type="button" className="r-my-places__pick" onClick={row.onSelect}>
+                  선택
+                </button>
+              </li>
+            ))}
+          </ul>
+          <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
+        </>
       ) : (
         !isSearching && (
           <EmptyState

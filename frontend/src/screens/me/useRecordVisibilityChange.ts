@@ -22,7 +22,7 @@ export function useRecordVisibilityChange() {
       title: shouldMakePublic ? `${placeIds.length}곳을 공유할까요?` : `${placeIds.length}곳의 공유를 그만할까요?`,
       message: shouldMakePublic
         ? "남긴 사진·메뉴·태그 그대로 다른 사람의 지도와 피드에 보여요."
-        : "남긴 사진·메뉴·태그는 그대로 두고, 다른 사람의 지도와 피드에서는 빠져요. 가본 곳으로 옮겨져요.",
+        : "남긴 사진·메뉴·태그는 그대로 두고, 다른 사람의 지도와 피드에서는 빠져요. 내 기록에는 그대로 남아요.",
       confirmLabel: shouldMakePublic ? "공유할게요" : "그만할게요",
       tone: "info",
     });
@@ -36,8 +36,8 @@ export function useRecordVisibilityChange() {
         kind: "success",
         title: shouldMakePublic ? `${result.changed}곳을 공유했어요` : `${result.changed}곳의 공유를 그만했어요`,
         message: shouldMakePublic
-          ? "이제 다른 사람의 지도와 피드에도 보여요. 공유 중에서 볼 수 있어요."
-          : "이제 나에게만 보여요. 가본 곳에서 볼 수 있어요.",
+          ? "이제 다른 사람의 지도와 피드에도 보여요."
+          : "이제 나에게만 보여요. 내 기록에서 계속 볼 수 있어요.",
       });
       return true;
     } catch (cause) {

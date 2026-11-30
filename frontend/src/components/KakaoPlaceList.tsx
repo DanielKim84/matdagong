@@ -1,9 +1,10 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useAppData } from "../app/AppData";
 import { isSameKakaoPlace, placeNeighborhood, placePhoto } from "../models/place";
 import { formatDistance, shortCategory } from "../utils/format";
 import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
 import Icon from "./Icon";
+import ListMore from "./ListMore";
 import SearchHighlight from "./SearchHighlight";
 
 /**
@@ -42,20 +43,6 @@ export default function KakaoPlaceList({
   trailing?: ReactNode;
 }) {
   const app = useAppData();
-  const end = useRef<HTMLDivElement>(null);
-  const loadMoreRef = useRef(onLoadMore);
-  loadMoreRef.current = onLoadMore;
-
-  // 목록 끝 표시가 화면에 들어오면 다음 묶음을 받습니다(스크롤하는 시트·화면 안에서도 보이는 영역 기준으로 잡힘).
-  useEffect(() => {
-    const target = end.current;
-    if (!target || !hasMore) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) loadMoreRef.current();
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasMore, places.length]);
 
   const photoOf = (result: KakaoPlaceResult) => {
     const known = app.places.find((place) => isSameKakaoPlace(place, result.id));
@@ -108,11 +95,14 @@ export default function KakaoPlaceList({
         })}
       </div>
       {hasMore ? (
-        <div ref={end} className="r-kakao-places__more">
-          <button type="button" className="r-text-button" disabled={isLoadingMore} onClick={onLoadMore}>
-            {isLoadingMore ? "가게를 더 불러오고 있어요…" : "가게 더 보기"}
-          </button>
-        </div>
+        <ListMore
+          hasMore
+          onMore={onLoadMore}
+          itemCount={places.length}
+          label="가게 더 보기"
+          isLoading={isLoadingMore}
+          loadingLabel="가게를 더 불러오는 중…"
+        />
       ) : (
         endNote && places.length > 0 && <p className="r-kakao-places__end">{endNote}</p>
       )}

@@ -15,7 +15,7 @@ const PLACE_LIMIT = 5;
 
 /**
  * 가입 3단계에서 맛객 카드의 "프로필 보기"로 여는 맛객 미리 보기입니다. 가입 중에는 앱 화면(맛객 프로필 #profile)으로 갈 수 없어
- * 같은 내용을 시트로 보여 줍니다: 배경 사진(넘겨 보기) · 얼굴 · 이름과 취향 %(또는 인기) · 가본 곳·구독자 수 · 소개 전체,
+ * 같은 내용을 시트로 보여 줍니다: 배경 사진(넘겨 보기) · 얼굴 · 이름과 취향 %(또는 인기) · 다녀온 곳·구독자 수 · 소개 전체,
  * 취향 태그(맛객 프로필과 같은 TasteGroupRows), 다녀온 맛집(사진 · 이름 · 분류·동네 · 이 맛객의 한마디).
  * 아래 버튼으로 바로 고르거나 고른 것을 풀 수 있습니다(무료 구독은 한 명이라 다른 맛객을 고르면 바뀜).
  */
@@ -47,7 +47,7 @@ export default function TasterPreviewSheet({
             </span>
           </b>
           <small>
-            {[area, `가본 곳 ${formatNumber(recordCount)}곳`, `구독자 ${formatNumber(taster.subscriberCount ?? 0)}명`]
+            {[area, `다녀온 곳 ${formatNumber(recordCount)}곳`, `구독자 ${formatNumber(taster.subscriberCount ?? 0)}명`]
               .filter(Boolean)
               .join(" · ")}
           </small>

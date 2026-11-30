@@ -1,3 +1,4 @@
+import { go } from "../../app/navigation";
 import type { IconName } from "../../components/Icon";
 import { isMyTaster, isSameKakaoPlace, type MapKind, type Place, type Taster } from "../../models/place";
 import { leadTaster, type PlaceContext } from "../discover/discoverModel";
@@ -9,26 +10,33 @@ import { leadTaster, type PlaceContext } from "../discover/discoverModel";
  */
 
 /**
- * 화면에서 부르는 내 장소의 세 갈래입니다(내 지도 칩·수·목록 이름표, 내 맛집 모음 칩, 나 탭 사진 모음이 같음).
- * - shared 공유 중: 다른 맛객에게도 보이는 내 기록(공개). 색은 --shared-*.
- * - visited 가본 곳: 다녀왔지만 공유하지 않은 곳(나만 보기 기록 + 기록 없이 빠른 저장한 곳·기록을 지운 곳). 색은 --visited-*.
+ * 화면에서 부르는 내 장소의 세 갈래입니다(내 지도 칩·수·목록 이름표, 나 탭 숫자 칸이 같음). 다녀온 곳은 하나도 빠짐없이
+ * 한 갈래에만 들어갑니다(2026-11-27 나 탭 개편: 겹치던 "가본 곳" 모음을 없앰).
+ * - record 내 기록: 내가 기록을 남긴 곳(공개 · 나만 보기). 색은 --shared-*(파랑).
+ * - visited 다녀온 곳: 다녀왔지만 아직 기록을 안 쓴 곳(빠른 저장한 곳 · 기록을 지운 곳). 색은 --visited-*(주황).
+ *   목록은 나 탭의 "기록할 곳"(#drafts, 할 일 목록)이고, 별로였던 곳은 지도에서 빠져 별로였던 곳 화면에만 있습니다.
  * - wish 가볼 곳: 하트로 저장한 곳. 코랄.
  */
-export type MyPlaceCategory = "shared" | "visited" | "wish";
+export type MyPlaceCategory = "record" | "visited" | "wish";
 export const MY_PLACE_CATEGORY_LABELS: Record<MyPlaceCategory, string> = {
-  shared: "공유 중",
-  visited: "가본 곳",
+  record: "내 기록",
+  visited: "다녀온 곳",
   wish: "가볼 곳",
 };
 /**
- * 세 갈래의 아이콘(가볼 곳 하트 · 가본 곳 발바닥 · 공유 중 세 점)입니다. 내 지도 수 칸, 나 탭 숫자 카드, 내 맛집 모음이 같이 쓰고,
- * 가볼 곳·가본 곳 지도 기호 마커(components/mapMarkerArt.ts의 SYMBOL_GLYPHS)도 같은 그림입니다.
+ * 세 갈래의 아이콘(가볼 곳 하트 · 다녀온 곳 발바닥 · 내 기록 연필)입니다. 내 지도 수 칸, 나 탭 숫자 칸, 내 맛집 모음이 같이
+ * 쓰고, 가볼 곳·다녀온 곳 지도 기호 마커(components/mapMarkerArt.ts의 SYMBOL_GLYPHS)도 같은 그림입니다.
  */
 export const MY_PLACE_CATEGORY_ICONS: Record<MyPlaceCategory, IconName> = {
-  shared: "shared",
+  record: "pencil",
   visited: "paw",
   wish: "heart",
 };
+/** 갈래 목록 화면으로 갑니다: 가볼 곳·내 기록은 내 맛집 모음(#saved/wish|record), 다녀온 곳은 나 탭의 기록할 곳(#drafts). */
+export function openCategoryList(category: MyPlaceCategory) {
+  if (category === "visited") go("drafts");
+  else go("saved", category);
+}
 /** 위쪽 칩의 범위입니다. 전체 또는 세 갈래 중 하나입니다. */
 export type MyMapScope = "all" | MyPlaceCategory;
 /** 내 지도 장소의 종류입니다. 마커 종류(MapKind)와 같은 이름을 씁니다. */
@@ -51,19 +59,13 @@ export const MY_MAP_SCOPES: { value: MyMapScope; label: string }[] = [
   { value: "all", label: "전체" },
   { value: "wish", label: MY_PLACE_CATEGORY_LABELS.wish },
   { value: "visited", label: MY_PLACE_CATEGORY_LABELS.visited },
-  { value: "shared", label: MY_PLACE_CATEGORY_LABELS.shared },
+  { value: "record", label: MY_PLACE_CATEGORY_LABELS.record },
 ];
 
-/** 내 기록이 나만 보기인지(공유하지 않은 내 기록). */
-function isPrivateRecord(place: Place): boolean {
-  return place.tasters.some((taster) => isMyTaster(taster) && taster.visibility === "PRIVATE");
-}
-
-/** 장소 하나가 세 갈래 중 어디인지: 공개 내 기록은 공유 중, 나만 보기 기록과 다녀온 곳은 가본 곳, 하트는 가볼 곳입니다. */
+/** 장소 하나가 세 갈래 중 어디인지: 내 기록(공개·나만 보기)은 내 기록, 기록 없이 다녀온 곳은 다녀온 곳, 하트는 가볼 곳입니다. */
 export function categoryOf(entry: { place: Place; kind: MyMapKind }): MyPlaceCategory {
   if (entry.kind === "liked") return "wish";
-  if (entry.kind === "own" && !isPrivateRecord(entry.place)) return "shared";
-  return "visited";
+  return entry.kind === "own" ? "record" : "visited";
 }
 
 /**
