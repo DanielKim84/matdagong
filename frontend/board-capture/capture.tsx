@@ -1,0 +1,957 @@
+/**
+ * 화면 보드(docs/ui/proposals/boards) 캡처 전용 진입점입니다. 개발 서버에서 http://localhost:5845/board-capture/#<화면> 으로 엽니다.
+ * 실제 앱(App)을 그대로 그리고, 서버 요청(fetch)·현재 위치만 아래 문서용 예시 데이터로 바꿉니다. 로그인·서버·DB는 쓰지 않습니다.
+ * 배포 빌드에는 들어가지 않습니다(vite build 입력은 frontend/index.html 하나).
+ *
+ * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(기록·프로필 저장 실패).
+ * 예시 데이터의 모양은 services/*.ts 응답 형식과 맞춥니다. 응답 형식이 바뀌면 여기도 함께 고칩니다.
+ */
+import { createRoot } from "react-dom/client";
+import App from "../src/app/App";
+import { STORAGE_KEYS, writeStorage } from "../src/utils/storage";
+import { applyTheme } from "../src/theme/applyTheme";
+import "../src/theme/index.css";
+import "../src/styles/app.css";
+import "../src/styles/auth-start.css";
+import "../src/styles/profile-settings.css";
+import "../src/styles/design-system.css";
+import "../src/styles/profile/forms.css";
+import "../src/styles/screens/index.css";
+
+const params = new URLSearchParams(window.location.search);
+const ME = "acc-me";
+const NOW = Date.now();
+const DAY = 86_400_000;
+const ago = (days: number, hours = 0) => new Date(NOW - days * DAY - hours * 3_600_000).toISOString();
+const photo = (name: string) => `/assets/content/intro/${name}.jpg`;
+// 캡처에만 쓰는 예시 사진(board-capture/photos, 생성 이미지라 실제 인물·가게가 아님): 사람 사진·이름에 맞는 메뉴 사진입니다.
+const shot = (name: string) => `/board-capture/photos/${name}.jpg`;
+// 맛객 사진은 서버 주소·http 주소만 그리므로(utils/profileMedia avatarSource) 전체 주소로 줍니다.
+// 연남동 동진시장 근처. 아래 가게 좌표와 현재 위치를 같은 동네에 둡니다.
+const HERE = { latitude: 37.5609, longitude: 126.9246 };
+
+const TASTERS = [
+  {
+    tasterId: "t-minji",
+    tasterName: "맛객 민지",
+    avatar: location.origin + photo("taster-minji"),
+    avatarVariant: 1,
+    profileCoverUrls: [photo("table"), photo("ramen")],
+    tasterFocus: "BOTH",
+    activityScope: "LOCAL",
+    activityRegions: ["연남동", "망원동"],
+    intro: "연남·망원 골목에서 혼밥하기 좋은 곳을 기록해요.",
+    subscriberCount: 128,
+    profileTags: ["혼자 가기 좋은", "면·국수", "가성비 좋은"],
+    matchScore: 86,
+    trustScore: 78,
+    trustLevel: "TRUSTED",
+  },
+  {
+    tasterId: "t-jun",
+    tasterName: "골목탐험가 준",
+    avatar: location.origin + shot("taster-man"),
+    avatarVariant: 2,
+    profileCoverUrls: [shot("restaurant-interior"), shot("doenjang-stew")],
+    tasterFocus: "RESTAURANT",
+    activityScope: "BOTH",
+    activityRegions: ["연남동", "서교동"],
+    intro: "노포와 국물 요리를 좋아해요.",
+    subscriberCount: 64,
+    profileTags: ["노포", "국물이 진한", "술 한잔"],
+    matchScore: 74,
+    trustScore: 61,
+    trustLevel: "NORMAL",
+  },
+  {
+    tasterId: "t-sora",
+    tasterName: "디저트 소라",
+    avatar: location.origin + shot("strawberry-cake"),
+    avatarVariant: 3,
+    profileCoverUrls: [photo("nearby-cafe"), shot("strawberry-cake")],
+    tasterFocus: "CAFE_DESSERT",
+    activityScope: "LOCAL",
+    activityRegions: ["연희동"],
+    intro: "빵과 케이크가 맛있는 카페만 골라요.",
+    subscriberCount: 212,
+    profileTags: ["빵 맛집", "디저트·케이크", "감성 인테리어"],
+    matchScore: 69,
+    trustScore: null,
+    trustLevel: null,
+  },
+  {
+    tasterId: "t-ho",
+    tasterName: "국밥원정대",
+    avatar: location.origin + shot("beef-soup"),
+    avatarVariant: 4,
+    profileCoverUrls: [shot("beef-soup"), photo("stew")],
+    tasterFocus: "RESTAURANT",
+    activityScope: "TRAVEL",
+    activityRegions: ["마포구"],
+    intro: null,
+    subscriberCount: 37,
+    profileTags: ["국밥·찌개", "해장", "현지인 단골집"],
+    matchScore: 58,
+    trustScore: null,
+    trustLevel: null,
+  },
+];
+
+type Rec = {
+  tasterId: string;
+  tasterName: string;
+  note: string;
+  menus: { name: string; price: number; photo: string }[];
+  photos: string[];
+  tags: string[];
+  tagGroups: Record<string, string>;
+  visitConditions: string[];
+  visibility: "PUBLIC" | "PRIVATE";
+  recordedAt: string;
+};
+const rec = (
+  tasterId: string,
+  note: string,
+  menus: Rec["menus"],
+  photos: string[],
+  tags: [string, string][],
+  visitConditions: string[],
+  days: number,
+  visibility: Rec["visibility"] = "PUBLIC",
+): Rec => ({
+  tasterId,
+  tasterName: tasterId === ME ? NICKNAME : (TASTERS.find((t) => t.tasterId === tasterId)?.tasterName ?? ""),
+  note,
+  menus,
+  photos,
+  tags: tags.map(([name]) => name),
+  tagGroups: Object.fromEntries(tags),
+  visitConditions,
+  visibility,
+  recordedAt: ago(days),
+});
+const NICKNAME = "오늘의한끼";
+
+const place = (
+  id: string,
+  name: string,
+  category: string,
+  address: string,
+  offset: [number, number],
+  tasters: Rec[],
+) => ({
+  id,
+  providerCode: "KAKAO",
+  providerPlaceId: id.replace("p", "9000"),
+  roadAddress: `서울 마포구 ${address}`,
+  lotAddress: `서울 마포구 ${address}`,
+  providerPhone: "02-333-0000",
+  providerUrl: null,
+  name,
+  category,
+  address: `서울 마포구 ${address}`,
+  latitude: HERE.latitude + offset[0],
+  longitude: HERE.longitude + offset[1],
+  recordCount: tasters.length,
+  visitConditions: [...new Set(tasters.flatMap((t) => t.visitConditions))],
+  tasters,
+});
+
+const PLACES = [
+  place(
+    "p1",
+    "연남 작은 식탁",
+    "음식점 > 한식 > 한정식",
+    "연남동 239-5",
+    [0.0012, 0.0008],
+    [
+      rec(
+        ME,
+        "반찬까지 정갈해서 또 가고 싶은 곳\n계절 반찬이 매번 달라서 갈 때마다 새로워요.",
+        [
+          { name: "제철 백반", price: 11000, photo: photo("stew") },
+          { name: "계란말이", price: 7000, photo: shot("rolled-omelet") },
+        ],
+        [photo("stew"), photo("table"), shot("rolled-omelet")],
+        [
+          ["한식", "CUISINE"],
+          ["담백한", "TASTE"],
+          ["혼자 가기 좋은", "OCCASION"],
+        ],
+        ["예약 권장", "아이 의자 있음"],
+        0,
+      ),
+      rec(
+        "t-minji",
+        "혼밥하기 편한 바 자리가 있어요",
+        [{ name: "제철 백반", price: 11000, photo: shot("doenjang-stew") }],
+        [shot("doenjang-stew")],
+        [
+          ["한식", "CUISINE"],
+          ["가성비 좋은", "TASTE"],
+        ],
+        ["웨이팅 있는 곳"],
+        9,
+      ),
+    ],
+  ),
+  place(
+    "p2",
+    "연남 들기름국수",
+    "음식점 > 한식 > 국수",
+    "연남동 227-12",
+    [-0.0006, 0.0015],
+    [
+      rec(
+        "t-minji",
+        "고소한 들기름 향이 진해요",
+        [
+          { name: "들기름막국수", price: 9500, photo: photo("cold-noodles") },
+          { name: "수육", price: 15000, photo: photo("place-yukmi") },
+        ],
+        [photo("cold-noodles"), photo("pick-2")],
+        [
+          ["면·국수", "CUISINE"],
+          ["담백한", "TASTE"],
+        ],
+        ["브레이크타임 있음"],
+        1,
+      ),
+      rec(
+        "t-jun",
+        "면이 탱탱하고 양이 넉넉해요",
+        [{ name: "들기름막국수", price: 9500, photo: photo("cold-noodles") }],
+        [photo("pick-2")],
+        [
+          ["면·국수", "CUISINE"],
+          ["양이 넉넉한", "TASTE"],
+        ],
+        [],
+        12,
+      ),
+    ],
+  ),
+  place(
+    "p3",
+    "연희 빵공방",
+    "음식점 > 카페 > 제과,베이커리",
+    "연남동 260-7",
+    [0.0021, -0.0011],
+    [
+      rec(
+        "t-sora",
+        "소금빵이 겉바속촉이에요",
+        [{ name: "소금빵", price: 3800, photo: photo("nearby-cafe") }],
+        [photo("nearby-cafe")],
+        [
+          ["빵 맛집", "CAFE"],
+          ["감성 인테리어", "MOOD"],
+        ],
+        ["포장 가능"],
+        3,
+      ),
+    ],
+  ),
+  place(
+    "p4",
+    "동진 숯불구이",
+    "음식점 > 한식 > 육류,고기",
+    "연남동 245-1",
+    [-0.0014, -0.0009],
+    [
+      rec(
+        "t-ho",
+        "숯불 향이 제대로예요",
+        [{ name: "숯불 돼지갈비", price: 17000, photo: shot("grilled-pork") }],
+        [shot("grilled-pork")],
+        [
+          ["고기·구이", "CUISINE"],
+          ["불향", "TASTE"],
+          ["친구 모임", "OCCASION"],
+        ],
+        ["단체석·룸", "주차 어려움"],
+        5,
+      ),
+      rec(
+        ME,
+        "고기 굽는 걸 직접 해 줘서 편했어요",
+        [{ name: "숯불 돼지갈비", price: 17000, photo: shot("grilled-pork") }],
+        [photo("place-yukmi")],
+        [
+          ["고기·구이", "CUISINE"],
+          ["친구 모임", "OCCASION"],
+        ],
+        ["단체석·룸"],
+        6,
+        "PRIVATE",
+      ),
+    ],
+  ),
+  place(
+    "p5",
+    "동교 라멘집",
+    "음식점 > 일식 > 라멘",
+    "동교동 148-3",
+    [0.0004, 0.0024],
+    [
+      rec(
+        "t-jun",
+        "돈코츠 국물이 진하고 차슈가 두툼해요",
+        [{ name: "돈코츠 라멘", price: 10000, photo: photo("ramen") }],
+        [photo("ramen"), photo("visit-2")],
+        [
+          ["일식", "CUISINE"],
+          ["국물이 진한", "TASTE"],
+        ],
+        ["웨이팅 있는 곳", "늦게까지 영업"],
+        4,
+      ),
+    ],
+  ),
+  place(
+    "p6",
+    "카페 오후",
+    "음식점 > 카페",
+    "연남동 383-21",
+    [-0.0019, 0.0004],
+    [
+      rec(
+        ME,
+        "창가 자리에서 작업하기 좋았어요",
+        [{ name: "딸기 생크림 케이크", price: 7500, photo: shot("strawberry-cake") }],
+        [photo("room"), shot("strawberry-cake")],
+        [
+          ["디저트·케이크", "CAFE"],
+          ["작업하기 좋은", "CAFE"],
+        ],
+        ["테라스·야외석"],
+        14,
+      ),
+      rec(
+        "t-sora",
+        "케이크가 너무 달지 않아요",
+        [{ name: "딸기 생크림 케이크", price: 7500, photo: shot("strawberry-cake") }],
+        [shot("strawberry-cake")],
+        [["디저트·케이크", "CAFE"]],
+        [],
+        20,
+      ),
+    ],
+  ),
+  place(
+    "p7",
+    "연남 닭갈비",
+    "음식점 > 한식 > 닭요리",
+    "연남동 504-9",
+    [0.0009, -0.0021],
+    [
+      rec(
+        "t-ho",
+        "철판 볶음밥까지 꼭 드세요",
+        [{ name: "철판 닭갈비", price: 13000, photo: photo("nearby-dakgalbi") }],
+        [photo("nearby-dakgalbi")],
+        [
+          ["매콤·얼큰", "TASTE"],
+          ["친구 모임", "OCCASION"],
+        ],
+        [],
+        8,
+      ),
+    ],
+  ),
+  place(
+    "p8",
+    "서교 파스타",
+    "음식점 > 양식 > 이탈리안",
+    "서교동 395-17",
+    [-0.0024, -0.0018],
+    [
+      rec(
+        "t-minji",
+        "토마토 파스타 소스가 진해요",
+        [{ name: "토마토 파스타", price: 16000, photo: shot("tomato-pasta") }],
+        [shot("tomato-pasta")],
+        [
+          ["양식", "CUISINE"],
+          ["데이트·기념일", "OCCASION"],
+        ],
+        ["예약 권장"],
+        2,
+      ),
+    ],
+  ),
+  place(
+    "p9",
+    "연남 마라탕",
+    "음식점 > 중식",
+    "연남동 568-2",
+    [0.0027, 0.0012],
+    [
+      rec(
+        "t-jun",
+        "얼얼한 맛을 단계별로 고를 수 있어요",
+        [{ name: "마라탕", price: 11000, photo: photo("stew") }],
+        [photo("stew")],
+        [
+          ["중식", "CUISINE"],
+          ["매콤·얼큰", "TASTE"],
+        ],
+        [],
+        11,
+      ),
+    ],
+  ),
+  place(
+    "p10",
+    "동교 돈가스",
+    "음식점 > 일식 > 돈까스,우동",
+    "동교동 200-8",
+    [-0.0005, -0.0027],
+    [
+      rec(
+        "t-ho",
+        "두툼한 등심이 바삭해요",
+        [{ name: "등심 돈가스", price: 12000, photo: photo("table") }],
+        [photo("table")],
+        [
+          ["일식", "CUISINE"],
+          ["양이 넉넉한", "TASTE"],
+        ],
+        [],
+        15,
+      ),
+    ],
+  ),
+  place(
+    "p11",
+    "망원 칼국수",
+    "음식점 > 한식 > 국수",
+    "망원동 412-3",
+    [0.003, -0.004],
+    [
+      rec(
+        "t-minji",
+        "바지락이 아낌없이 들어가요",
+        [{ name: "바지락 칼국수", price: 9000, photo: photo("visit-2") }],
+        [photo("visit-2")],
+        [
+          ["면·국수", "CUISINE"],
+          ["국물이 진한", "TASTE"],
+        ],
+        [],
+        7,
+      ),
+    ],
+  ),
+  place(
+    "p12",
+    "연남 쌀국수",
+    "음식점 > 아시아음식 > 베트남음식",
+    "연남동 228-4",
+    [0.001, 0.002],
+    [
+      rec(
+        "t-jun",
+        "양지 쌀국수 국물이 깔끔해요",
+        [{ name: "양지 쌀국수", price: 11000, photo: photo("thumb-real") }],
+        [photo("thumb-real")],
+        [
+          ["아시안", "CUISINE"],
+          ["국물이 진한", "TASTE"],
+        ],
+        [],
+        10,
+      ),
+    ],
+  ),
+];
+
+const mine = () => PLACES.filter((p) => p.tasters.some((t) => t.tasterId === ME));
+const marks = (pairs: [string, number][]) => pairs.map(([placeId, days]) => ({ placeId, markedAt: ago(days) }));
+
+// 빠른 저장한 곳입니다. 실제 서버처럼 빠른 저장은 다녀온 곳(visits)에도 함께 남고 맛다공 장소(placeId)를 만듭니다.
+const DRAFTS = [
+  ["p11", 0, 2],
+  ["p12", 3, 0],
+].map(([id, days, hours]) => {
+  const p = PLACES.find((item) => item.id === id)!;
+  return {
+    providerCode: "KAKAO",
+    providerPlaceId: p.providerPlaceId,
+    placeName: p.name,
+    category: p.category,
+    address: p.address,
+    latitude: p.latitude,
+    longitude: p.longitude,
+    providerPhone: null,
+    providerUrl: null,
+    roadAddress: p.roadAddress,
+    lotAddress: p.lotAddress,
+    savedAt: ago(days as number, hours as number),
+    placeId: p.id,
+  };
+});
+
+// V49 태그 사전과 V52 매장 이용 역할(커뮤니티 DB taste_tags)을 그대로 옮겼습니다.
+const TAG_GROUPS: [string, string[]][] = [
+  [
+    "CUISINE",
+    [
+      "한식",
+      "고기·구이",
+      "국밥·찌개",
+      "면·국수",
+      "해산물·회",
+      "일식",
+      "중식",
+      "양식",
+      "분식",
+      "치킨·피자·버거",
+      "아시안",
+      "술집",
+      "비건·채식",
+    ],
+  ],
+  ["TASTE", ["매콤·얼큰", "순한 맛", "담백한", "국물이 진한", "달콤한", "불향", "양이 넉넉한", "가성비 좋은"]],
+  [
+    "CAFE",
+    [
+      "커피 맛집",
+      "빵 맛집",
+      "디저트·케이크",
+      "브런치",
+      "대형 카페",
+      "한옥·전통찻집",
+      "작업하기 좋은",
+      "빙수·아이스크림",
+      "떡·전통 디저트",
+      "시그니처 음료",
+    ],
+  ],
+  [
+    "TRAVEL",
+    [
+      "드라이브 코스",
+      "가는 길에 들르기 좋은",
+      "여행지 대표 맛집",
+      "현지인 단골집",
+      "시장 맛집",
+      "휴게소·국도변",
+      "산책·나들이 코스",
+    ],
+  ],
+  [
+    "MOOD",
+    [
+      "오션뷰",
+      "자연 뷰",
+      "야경·노을",
+      "루프탑·테라스",
+      "통창·탁 트인",
+      "감성 인테리어",
+      "노포",
+      "조용한",
+      "고급스러운",
+    ],
+  ],
+  [
+    "OCCASION",
+    ["혼자 가기 좋은", "데이트·기념일", "가족 외식", "아이와 함께", "친구 모임", "단체·회식", "술 한잔", "해장"],
+  ],
+  [
+    "VISIT",
+    [
+      "주차 편리",
+      "주차 어려움",
+      "예약 권장",
+      "웨이팅 있는 곳",
+      "브레이크타임 있음",
+      "늦게까지 영업",
+      "반려동물 동반",
+      "노키즈존",
+      "아이 의자 있음",
+      "단체석·룸",
+      "테라스·야외석",
+      "포장 가능",
+      "친절 경험",
+      "불친절 경험",
+    ],
+  ],
+];
+const AVOID = ["주차 어려움", "웨이팅 있는 곳", "브레이크타임 있음", "노키즈존", "불친절 경험"];
+const BOTH = ["예약 권장", "반려동물 동반"];
+const TAGS = TAG_GROUPS.flatMap(([tagGroup, names]) =>
+  names.map((name) => ({
+    name,
+    tagGroup,
+    visitRole: tagGroup !== "VISIT" ? null : AVOID.includes(name) ? "AVOID" : BOTH.includes(name) ? "BOTH" : "SEEK",
+  })),
+);
+
+const PROFILE = {
+  accountId: ME,
+  nickname: NICKNAME,
+  profileImgUrl: location.origin + shot("taster-woman"),
+  avatarVariant: 5,
+  profileCoverUrls: [photo("table"), shot("rolled-omelet"), shot("grilled-beef")],
+  tasterFocus: "BOTH",
+  activityScope: "LOCAL",
+  activityRegions: ["연남동", "망원동"],
+  intro: "퇴근길에 들르기 좋은 동네 밥집을 기록해요.",
+  profileTags: ["한식", "담백한", "혼자 가기 좋은", "디저트·케이크"],
+  excludedTags: ["노키즈존"],
+  hiddenByReports: false,
+};
+
+const SUBSCRIPTIONS = [
+  {
+    subscriptionId: "s1",
+    targetAccountId: "t-minji",
+    targetNickname: "맛객 민지",
+    subscriptionType: "FREE",
+    termMonths: null,
+    startAt: ago(40),
+    endAt: null,
+    autoRenew: false,
+    freeAfterEnd: false,
+    priceAmount: 0,
+  },
+  {
+    subscriptionId: "s2",
+    targetAccountId: "t-jun",
+    targetNickname: "골목탐험가 준",
+    subscriptionType: "PAID",
+    termMonths: 1,
+    startAt: ago(10),
+    endAt: new Date(NOW + 20 * DAY).toISOString(),
+    autoRenew: true,
+    freeAfterEnd: false,
+    priceAmount: 0,
+  },
+];
+
+const INCOMING = [
+  {
+    subscriptionId: "i1",
+    subscriberAccountId: "u1",
+    subscriberNickname: "망원동주민",
+    avatar: location.origin + shot("grilled-pork"),
+    avatarVariant: 2,
+    subscriptionType: "FREE",
+  },
+  {
+    subscriptionId: "i2",
+    subscriberAccountId: "u2",
+    subscriberNickname: "점심탐험",
+    avatar: location.origin + shot("bibimbap"),
+    avatarVariant: 6,
+    subscriptionType: "FREE",
+  },
+  {
+    subscriptionId: "i3",
+    subscriberAccountId: "t-minji",
+    subscriberNickname: "맛객 민지",
+    avatar: location.origin + photo("taster-minji"),
+    avatarVariant: 1,
+    subscriptionType: "PAID",
+  },
+];
+
+const NOTIFICATIONS = {
+  unreadCount: 2,
+  items: [
+    {
+      notificationType: "TASTER_NEW_PLACE",
+      notificationId: "n1",
+      title: "맛객 민지님이 새 맛집을 기록했어요",
+      message: "연남 들기름국수 · 고소한 들기름 향이 진해요",
+      targetType: "PLACE",
+      targetId: "p2",
+      createdAt: ago(0, 3),
+      readAt: null,
+    },
+    {
+      notificationType: "NEW_SUBSCRIBER",
+      notificationId: "n2",
+      title: "점심탐험님이 나를 구독했어요",
+      message: "내 공개 기록을 피드에서 보게 돼요",
+      targetType: "MY_SUBSCRIBERS",
+      targetId: null,
+      createdAt: ago(1, 1),
+      readAt: null,
+    },
+    {
+      notificationType: "SYSTEM_NOTICE",
+      notificationId: "n3",
+      title: "맛다공 소식",
+      message: "기록할 곳에서 다녀온 가게를 바로 기록할 수 있어요",
+      targetType: null,
+      targetId: null,
+      createdAt: ago(9),
+      readAt: ago(8),
+    },
+  ],
+};
+
+const TAG_REQUESTS = [
+  {
+    requestType: "TAG",
+    requestId: "r1",
+    tagName: "평양냉면",
+    tagGroup: "CUISINE",
+    status: "PENDING",
+    reason: "냉면집을 따로 찾고 싶어요",
+    reviewNote: null,
+    requestedAt: ago(1),
+    reviewedAt: null,
+  },
+  {
+    requestType: "TAG",
+    requestId: "r2",
+    tagName: "브런치",
+    tagGroup: "CAFE",
+    status: "APPROVED",
+    reason: null,
+    reviewNote: "추가했어요",
+    requestedAt: ago(12),
+    reviewedAt: ago(10),
+  },
+  {
+    requestType: "TAG",
+    requestId: "r3",
+    tagName: "맛있는 곳",
+    tagGroup: "TASTE",
+    status: "REJECTED",
+    reason: null,
+    reviewNote: "다른 태그와 뜻이 겹쳐요",
+    requestedAt: ago(20),
+    reviewedAt: ago(18),
+  },
+];
+
+/** 주소(메서드 포함)에 맞는 예시 응답입니다. undefined면 본문 없는 204로 답합니다. */
+function respond(method: string, path: string, query: URLSearchParams): unknown {
+  const shouldFail = params.get("fail") === "save" && method !== "GET";
+  if (shouldFail && /\/places\/records$|\/users\/me\/profile$/.test(path)) {
+    throw new Response(JSON.stringify({ detail: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." }), { status: 503 });
+  }
+  if (path.endsWith("/matdagong/membership")) {
+    return { registered: true, displayName: NICKNAME, email: null, loginProviders: ["KAKAO"], profileImageUrl: null };
+  }
+  const api = path.replace(/^\/api\/v1/, "");
+  if (method === "GET") {
+    if (api === "/places") {
+      const q = query.get("q") ?? "";
+      return PLACES.filter((p) => !q || p.name.includes(q));
+    }
+    if (api === "/places/records/mine") return mine();
+    if (api === "/places/recent")
+      return [PLACES[1], PLACES[4], PLACES[2]].map((p, i) => ({ viewedAt: ago(i, 1), place: p }));
+    if (api === "/places/drafts") return DRAFTS;
+    if (api === "/places/drafts/check") return { alreadyRegistered: false, alreadySaved: false, placeName: null };
+    if (api === "/places/likes")
+      return marks([
+        ["p8", 0],
+        ["p5", 1],
+        ["p3", 6],
+        ["p9", 12],
+      ]);
+    if (api === "/places/visits")
+      return marks([
+        ["p1", 0],
+        ["p4", 6],
+        ["p6", 14],
+        ["p2", 4],
+        ["p10", 15],
+        ["p11", 0],
+        ["p12", 3],
+      ]);
+    if (api === "/places/dislikes") return marks([["p7", 5]]);
+    const placeMatch = api.match(/^\/places\/(p\d+)$/);
+    if (placeMatch) return PLACES.find((p) => p.id === placeMatch[1]);
+    if (api === "/tasters") return TASTERS;
+    if (api === "/taste-tags") return TAGS;
+    if (api === "/taste-tags/requests/mine") return TAG_REQUESTS;
+    if (api === "/subscriptions") return SUBSCRIPTIONS;
+    if (api === "/subscriptions/subscribers") return INCOMING;
+    if (api === "/notifications") return NOTIFICATIONS;
+    if (api === "/notifications/settings") return { tasterNewPlace: true, newSubscriber: true, serviceNews: false };
+    if (api === "/users/me/taster-reports") return [];
+    if (api.startsWith("/users/me/profile/nickname-availability")) return { available: true };
+    if (api === "/users/me/profile") return PROFILE;
+  }
+  if (api === "/users/me/profile") return PROFILE;
+  if (api === "/places/records" && method === "POST") {
+    // 보드 11~12 흐름(연남 들기름국수를 공개로 기록)을 저장한 결과입니다.
+    const saved = rec(
+      ME,
+      "들기름 향이 고소해서 자꾸 생각나요\n면이 쫄깃하고 들기름과 김가루가 듬뿍이라 끝까지 고소해요.",
+      [{ name: "들기름막국수", price: 9500, photo: photo("cold-noodles") }],
+      [photo("cold-noodles"), photo("pick-2"), photo("table")],
+      [
+        ["한식", "CUISINE"],
+        ["면·국수", "CUISINE"],
+        ["담백한", "TASTE"],
+        ["가성비 좋은", "TASTE"],
+      ],
+      ["브레이크타임 있음", "친절 경험"],
+      0,
+    );
+    return { ...PLACES[1], recordCount: 3, tasters: [saved, ...PLACES[1].tasters] };
+  }
+  if (api === "/notifications/place-recorded") {
+    return { ...NOTIFICATIONS.items[0], notificationType: "PLACE_RECORD_CREATED", notificationId: `n${Date.now()}` };
+  }
+  if (api === "/places/wishes") return PLACES[1];
+  if (api === "/subscriptions" && method === "POST") return { replacedFreeNickname: null };
+  return undefined;
+}
+
+const realFetch = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
+  const isApi = url.origin === location.origin && /^\/(api|auth-api|media)\//.test(url.pathname);
+  if (!isApi) return realFetch(input, init);
+  const method = (init?.method ?? "GET").toUpperCase();
+  try {
+    const body = respond(method, url.pathname, url.searchParams);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    if (body === undefined) return new Response(null, { status: 204 });
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  } catch (failure) {
+    if (failure instanceof Response) return failure;
+    throw failure;
+  }
+};
+
+// 현재 위치는 연남동으로 고정하고, ?loc=denied면 권한 거부로 답합니다.
+const isLocationDenied = params.get("loc") === "denied";
+const position = { coords: { ...HERE, accuracy: 20 }, timestamp: NOW } as GeolocationPosition;
+const denied = { code: 1, message: "denied", PERMISSION_DENIED: 1 } as GeolocationPositionError;
+Object.defineProperty(navigator, "geolocation", {
+  configurable: true,
+  value: {
+    getCurrentPosition: (ok: PositionCallback, fail?: PositionErrorCallback) =>
+      setTimeout(() => (isLocationDenied ? fail?.(denied) : ok(position)), 30),
+    watchPosition: (ok: PositionCallback, fail?: PositionErrorCallback) => {
+      setTimeout(() => (isLocationDenied ? fail?.(denied) : ok(position)), 30);
+      return 1;
+    },
+    clearWatch: () => {},
+  },
+});
+const realQuery = navigator.permissions?.query.bind(navigator.permissions);
+if (navigator.permissions) {
+  navigator.permissions.query = (async (descriptor: PermissionDescriptor) =>
+    descriptor.name === "geolocation"
+      ? ({
+          state: isLocationDenied ? "denied" : "granted",
+          onchange: null,
+          addEventListener() {},
+          removeEventListener() {},
+        } as unknown as PermissionStatus)
+      : realQuery!(descriptor)) as Permissions["query"];
+}
+
+// apiRequest가 탭 저장소의 토큰 만료 시각을 먼저 보므로 하루짜리 가짜 토큰을 넣습니다(서명 없음, 화면 표시용 subject만).
+const fakeToken = `x.${btoa(JSON.stringify({ sub: ME })).replace(/=+$/, "")}.x`;
+writeStorage(STORAGE_KEYS.accessToken, fakeToken, "session");
+writeStorage(STORAGE_KEYS.tokenExpiry, String(NOW + DAY), "session");
+
+// 카카오 가게 검색(기록하기 1단계·빠른 저장·내 지도 검색)은 실제 가게 대신 위 예시 가게와 아래 몇 곳으로 답합니다.
+const kakaoResult = (
+  id: string,
+  name: string,
+  category: string,
+  address: string,
+  latitude: number,
+  longitude: number,
+) => ({
+  id,
+  place_name: name,
+  category_name: category,
+  phone: "",
+  address_name: address,
+  road_address_name: "",
+  x: String(longitude),
+  y: String(latitude),
+  place_url: "",
+});
+const KAKAO_PLACES = [
+  ...PLACES.map((p) => kakaoResult(p.providerPlaceId, p.name, p.category, p.address, p.latitude, p.longitude)),
+  kakaoResult(
+    "8803",
+    "연남 순두부",
+    "음식점 > 한식 > 순두부",
+    "서울 마포구 연남동 241-2",
+    HERE.latitude + 0.0003,
+    HERE.longitude + 0.0004,
+  ),
+  kakaoResult(
+    "8804",
+    "동교 김밥",
+    "음식점 > 분식 > 김밥",
+    "서울 마포구 동교동 150-1",
+    HERE.latitude - 0.0008,
+    HERE.longitude + 0.0002,
+  ),
+  kakaoResult(
+    "8805",
+    "망원 커피로스터스",
+    "음식점 > 카페 > 커피전문점",
+    "서울 마포구 연남동 390-4",
+    HERE.latitude - 0.0011,
+    HERE.longitude - 0.0016,
+  ),
+];
+const distanceOf = (r: { x: string; y: string }) =>
+  Math.hypot(Number(r.y) - HERE.latitude, (Number(r.x) - HERE.longitude) * 0.79);
+
+function loadKakaoSdk(): Promise<void> {
+  const key = import.meta.env.VITE_KAKAO_MAP_APP_KEY?.trim();
+  if (!key) return Promise.resolve();
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=services`;
+    script.onload = () => window.kakao?.maps.load(() => resolve());
+    script.onerror = () => resolve();
+    document.head.appendChild(script);
+  });
+}
+
+function fakeKakaoSearch() {
+  const services = window.kakao?.maps.services;
+  if (!services) return;
+  const answer = (results: KakaoPlaceResult[], callback: KakaoPlacesCallback) =>
+    setTimeout(() =>
+      callback(
+        results.sort((a, b) => distanceOf(a) - distanceOf(b)),
+        results.length ? services.Status.OK : services.Status.ZERO_RESULT,
+        { hasNextPage: false, totalCount: results.length, nextPage() {} },
+      ),
+    );
+  class FakePlaces {
+    categorySearch(code: string, callback: KakaoPlacesCallback) {
+      answer(
+        KAKAO_PLACES.filter((r) => r.category_name.includes("카페") === (code === "CE7")),
+        callback,
+      );
+    }
+    keywordSearch(keyword: string, callback: KakaoPlacesCallback) {
+      answer(
+        KAKAO_PLACES.filter((r) => r.place_name.includes(keyword.trim())),
+        callback,
+      );
+    }
+  }
+  (services as unknown as { Places: unknown }).Places = FakePlaces;
+}
+
+applyTheme();
+// 실제 카카오 지도 SDK를 먼저 불러 검색만 바꿔 둔 뒤 앱을 그립니다(앱의 loadMapSdk는 이미 불러온 SDK를 그대로 씀).
+void loadKakaoSdk().then(() => {
+  fakeKakaoSearch();
+  createRoot(document.getElementById("root")!).render(
+    <App accessToken={fakeToken} displayName={NICKNAME} loginProviders={["KAKAO"]} onLogout={() => {}} />,
+  );
+});

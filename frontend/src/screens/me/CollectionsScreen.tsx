@@ -9,14 +9,13 @@ import SwipeRow from "../../components/SwipeRow";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
-import { isMyTaster, placeNeighborhood, placePhoto, type Place } from "../../models/place";
+import { isMyTaster, placePhoto, type Place } from "../../models/place";
 import { groupByPeriod } from "../../utils/dateGroups";
-import { formatDistance, formatDotDate, mainCategory } from "../../utils/format";
-import { distanceMeters } from "../../utils/geo";
+import { formatDotDate, mainCategory } from "../../utils/format";
 import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS } from "../mymap/myMapModel";
 import { useMyPlaceEntries } from "./myPlaceCollection";
 import DeleteRecordSheet from "../place/DeleteRecordSheet";
-import { placeQuote } from "./placeQuote";
+import { placeQuote, placeRowMeta } from "./placeQuote";
 import { useRecordVisibilityChange } from "./useRecordVisibilityChange";
 
 /**
@@ -162,13 +161,7 @@ export default function CollectionsScreen() {
                 {band.items.map((entry) => {
                   const { place } = entry;
                   const photo = placePhoto(place, myRecordOf(place), app.photoFor(place.id));
-                  const meta = [
-                    cuisineOf(place),
-                    position ? formatDistance(distanceMeters(position, place)) : "",
-                    placeNeighborhood(place),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
+                  const meta = placeRowMeta(place, position);
                   const recordedDate = formatDotDate(myRecordOf(place)?.recordedAt);
                   const quote = placeQuote(place);
                   const rowBody = (

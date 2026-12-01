@@ -38,46 +38,38 @@ export function recordActions(context: Context) {
   /**
    * 기록을 저장하고 저장된 장소를 돌려줍니다. 새 기록은 상세로 옮기지 않고 호출한 화면이 완료 화면을 그리며, 수정은 상세로 옮깁니다.
    * 하트한 곳이면 기록하기 화면이 직접 다녀왔는지 먼저 확인합니다(recordValidation).
+   * 저장 실패는 알리지 않고 그대로 던집니다. 부르는 기록 폼(useRecordForm)이 위쪽 오류 상자와 재시도로 알립니다(보드 18-02).
    */
   async function register(place: NewPlace): Promise<Place> {
     // 등록 화면 주소에 기록 ID가 있으면(#register/<id>) 기존 기록 수정입니다.
     const isEditing = route.screen === "register" && !!route.id;
-    try {
-      const created = await createPlaceRecord(accessToken, place);
-      // 새 기록 알림은 저장 완료를 늦추지 않도록 기다리지 않고 만들고, 실패했을 때만 따로 알립니다(수정은 알림을 만들지 않음).
-      if (!isEditing) {
-        createPlaceRegisteredNotification(accessToken, created.id).then(context.addNotification, () =>
-          notify({
-            kind: "error",
-            title: "맛집은 등록했지만 알림 저장에 실패했어요",
-            message: "맛집 기록은 저장됐어요. 알림함에는 다시 표시되지 않을 수 있어요.",
-          }),
-        );
-      }
-      context.setMyPlaceRecords((current) => [created, ...current.filter((item) => item.id !== created.id)]);
-      // 내 기록이 있는 곳은 하트·별로였던 곳으로 두지 않아 서버가 둘 다 지웠습니다. 같은 맛집 맛객과의 신뢰도 달라집니다.
-      context.setLikedPlaceIds((current) => current.filter((item) => item !== created.id));
-      context.setDislikedPlaceIds((current) => current.filter((item) => item !== created.id));
-      context.refreshTasters();
-      if (place.visibility === "public")
-        context.setPlaces((current) => [created, ...current.filter((item) => item.id !== created.id)]);
-      context.setDetail(created);
-      if (isEditing) {
-        context.retryPlaces();
-        // 수정을 마친 상세에서 뒤로 가면 기록 폼 대신 지도로 돌아가도록 경로를 정리합니다.
-        go("map", "", true);
-        go("place", created.id);
-        notify({ kind: "success", title: "맛집 내용을 수정했어요", message: "변경한 내용을 저장했어요." });
-      }
-      return created;
-    } catch (cause) {
-      notify({
-        kind: "error",
-        title: isEditing ? "맛집 내용을 수정하지 못했어요" : "맛집을 등록하지 못했어요",
-        message: errorMessage(cause, RETRY_LATER_MESSAGE),
-      });
-      throw cause;
+    const created = await createPlaceRecord(accessToken, place);
+    // 새 기록 알림은 저장 완료를 늦추지 않도록 기다리지 않고 만들고, 실패했을 때만 따로 알립니다(수정은 알림을 만들지 않음).
+    if (!isEditing) {
+      createPlaceRegisteredNotification(accessToken, created.id).then(context.addNotification, () =>
+        notify({
+          kind: "error",
+          title: "맛집은 등록했지만 알림 저장에 실패했어요",
+          message: "맛집 기록은 저장됐어요. 알림함에는 다시 표시되지 않을 수 있어요.",
+        }),
+      );
     }
+    context.setMyPlaceRecords((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+    // 내 기록이 있는 곳은 하트·별로였던 곳으로 두지 않아 서버가 둘 다 지웠습니다. 같은 맛집 맛객과의 신뢰도 달라집니다.
+    context.setLikedPlaceIds((current) => current.filter((item) => item !== created.id));
+    context.setDislikedPlaceIds((current) => current.filter((item) => item !== created.id));
+    context.refreshTasters();
+    if (place.visibility === "public")
+      context.setPlaces((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+    context.setDetail(created);
+    if (isEditing) {
+      context.retryPlaces();
+      // 수정을 마친 상세에서 뒤로 가면 기록 폼 대신 지도로 돌아가도록 경로를 정리합니다.
+      go("map", "", true);
+      go("place", created.id);
+      notify({ kind: "success", title: "맛집 내용을 수정했어요", message: "변경한 내용을 저장했어요." });
+    }
+    return created;
   }
 
   /**

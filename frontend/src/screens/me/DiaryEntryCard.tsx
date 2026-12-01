@@ -1,9 +1,8 @@
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import PlaceCard from "../../components/PlaceCard";
-import { placeNeighborhood } from "../../models/place";
-import { mainCategory } from "../../utils/format";
 import { splitReason } from "../record/recordModel";
+import { placeRowMeta } from "./placeQuote";
 import type { DiaryEntry } from "./diary";
 
 /** 기록 달력의 기록 한 줄(보드 14-01): 사진 · 장소 이름 · "분류 · 동네" · 내가 남긴 한 줄 추천 · >. 공용 맛집 카드 모양입니다. */
@@ -17,7 +16,7 @@ export default function DiaryEntryCard({ entry }: { entry: DiaryEntry }) {
       photo={photo}
       meta={
         <>
-          {[mainCategory(place.category), placeNeighborhood(place)].filter(Boolean).join(" · ")}
+          {placeRowMeta(place)}
           {!isPublic && <span className="r-tag r-place-card__private">나만 보기</span>}
         </>
       }

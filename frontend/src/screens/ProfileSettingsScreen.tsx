@@ -18,8 +18,8 @@ const TITLES: Record<ProfileView, string> = {
 };
 
 /**
- * 프로필 편집(보드 15)입니다. 공개 프로필(15-01)에서 배경 사진(15-02) · 취향 태그(15-03 공개 스타일과 15-04 추천 취향을 합침)로
- * 들어가며, 세 화면이 한 폼을 함께 써서 어디서 저장해도 전부 저장합니다. 하위 화면은 저장하면 공개 프로필 화면으로 돌아갑니다.
+ * 프로필 편집(보드 15)입니다. 공개 프로필(15-01)에서 배경 사진(15-02) · 취향 태그(15-03) · 피하고 싶은 조건(15-04)으로
+ * 들어가며, 네 화면이 한 폼을 함께 써서 어디서 저장해도 전부 저장합니다. 하위 화면은 저장하면 공개 프로필 화면으로 돌아갑니다.
  */
 export default function ProfileSettingsScreen({ profile, view }: { profile: MyProfile; view: ProfileView }) {
   const { accessToken, tasteTags, actions } = useAppData();

@@ -18,7 +18,7 @@ import { errorMessage } from "../../utils/errorMessage";
 import { useCoverDraft } from "./useCoverDraft";
 
 /**
- * 프로필 편집의 네 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03·15-04를 합침) · 피하고 싶은 조건.
+ * 프로필 편집의 네 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03) · 피하고 싶은 조건(15-04).
  * 주소 #profile-edit/<view>로 오가며, 한 폼(useProfileForm)을 함께 써서 어느 화면에서 저장해도 전부 한 번에 저장합니다.
  * 하위 화면에서 저장하지 않고 나가면 그 화면에서 바꾼 것만 저장된 값으로 되돌립니다(discardView).
  */

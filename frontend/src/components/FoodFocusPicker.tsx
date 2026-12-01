@@ -12,7 +12,7 @@ const FOOD_FOCUS_OPTIONS: { value: FoodFocus; label: string; icons: IconName[] }
 
 /**
  * 세 분야를 한눈에 비교하고 키보드로도 고를 수 있는 아이콘 라디오 카드입니다(가입 2단계 보드 04-03).
- * chips면 왼쪽 이름표와 한 줄 칩으로 작게 그립니다(프로필 편집 15-03·15-04는 보드에 분야 카드가 없어 태그 위에 작게 둠).
+ * chips면 왼쪽 이름표와 한 줄 칩으로 작게 그립니다(프로필 편집 취향 태그 15-03은 태그 위에 작게 둠).
  */
 export default function FoodFocusPicker({
   label,

@@ -30,7 +30,7 @@ export default function DeleteRecordSheet({
       </p>
       <p className="r-info-note">
         <Icon name="info" />
-        기록을 삭제해도 가게와 가볼 곳(하트)은 그대로 남고, 다녀온 곳으로 계속 표시돼요.
+        기록을 삭제해도 가게 정보는 그대로 남고, 다녀온 곳(기록할 곳)으로 계속 표시돼요.
       </p>
       {isPrivate ? (
         <p className="r-delete-sheet__private is-done">

@@ -45,7 +45,7 @@ export function groupByDay<T>(
   );
 }
 
-/** 내 장소 목록(가볼 곳 · 내 기록 · 기록할 곳 · 별로였던 곳)의 기간입니다(보드 14-03 "오늘 | 최근 7일 | 그 전"). */
+/** 내 장소 목록(가볼 곳 · 내 기록 · 기록할 곳 · 별로였던 곳)의 기간입니다(보드 13-03 "오늘 | 최근 7일 | 그 전"). */
 export const PERIODS = ["오늘", "최근 7일", "그 전"] as const;
 export type Period = (typeof PERIODS)[number];
 

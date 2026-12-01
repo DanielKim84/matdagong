@@ -7,7 +7,7 @@ import EditNotice from "./EditNotice";
 import type { ProfileForm } from "./useProfileForm";
 
 /**
- * 취향 태그(#profile-edit/taste, 보드 15-03 공개 스타일 태그와 15-04 추천 취향을 하나로 합친 화면)입니다.
+ * 취향 태그(#profile-edit/taste, 보드 15-03. 옛 시안의 공개 스타일 태그와 추천 취향을 하나로 합친 화면)입니다.
  * 가입 때 건너뛴 사람이 가장 많이 고치는 곳이라 확인용이 아니라 고르는 화면으로 둡니다:
  * 지구본 안내 → 작은 분야 칩 줄 → 하트 "취향 태그"(분류마다 흰 줄: 분류 아이콘 · 이름 · 고른 태그 · "선택 N/한도" · ›,
  * 줄을 누르면 그 분류 태그를 모두 펼친 시트, 가입 2단계의 "더 고르기"와 같은 TasteTagPicker) → "태그 제안하기"입니다.

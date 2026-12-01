@@ -7,6 +7,10 @@
   gap: 16px;
   padding: 4px 16px 24px;
 }
+/* 구독 관리(#subscriptions, 보드 16-01·16-02)는 나 탭 하위 화면이라 나 탭 본문(.r-me-body)과 같은 좌우 20px입니다. */
+.r-tasters-manage .r-tasters-body {
+  padding-inline: 20px;
+}
 /* 검색 중 머리 제목(보드 08-02 "맛객 검색"): 로고 줄과 같은 높이에 왼쪽 큰 제목 */
 .r-tasters-search-title {
   margin: 0;

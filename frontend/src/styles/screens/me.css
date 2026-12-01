@@ -224,7 +224,7 @@
   color: var(--color-subtle);
 }
 
-/* ── 기록할 곳(#drafts, 보드 14-03): 공용 가게 줄(.r-collection-row)에 오른쪽 코랄 "기록하기"(지우기는 밀어서 SwipeRow) ── */
+/* ── 기록할 곳(#drafts, 보드 13-03): 공용 가게 줄(.r-collection-row)에 오른쪽 코랄 "기록하기"(지우기는 밀어서 SwipeRow) ── */
 .r-me-draft-row__thumb {
   display: grid;
   width: 96px;
@@ -314,7 +314,7 @@
 .r-me-collections.has-action-bar .r-me-body {
   padding-bottom: calc(110px + env(safe-area-inset-bottom));
 }
-/* 날짜 띠(.r-date-band) 하나와 그 아래 줄 묶음(최근 본 곳 14-02, 기록할 곳 14-03, 내 맛집 모음, 별로였던 곳) */
+/* 날짜 띠(.r-date-band) 하나와 그 아래 줄 묶음(최근 본 곳 14-02, 기록할 곳 13-03, 내 맛집 모음, 별로였던 곳) */
 .r-me-recent-group {
   display: flex;
   flex-direction: column;

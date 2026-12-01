@@ -22,7 +22,7 @@ pdfmetrics.registerFont(TTFont('Malgun', 'C:/Windows/Fonts/malgun.ttf'))
 pdfmetrics.registerFont(TTFont('MalgunBold', 'C:/Windows/Fonts/malgunbd.ttf'))
 STYLE = ParagraphStyle('body', fontName='Malgun', fontSize=11, leading=17, wordWrap='CJK')
 C = canvas.Canvas(str(HERE / 'matdagong-uiux-handoff.pdf'), pagesize=(W, H))
-C.setTitle('맛다공 UI/UX 전체 화면 인수인계 시안 - 2026-11-18')
+C.setTitle('맛다공 UI/UX 화면 보드 - 2026-12-01')
 C.setAuthor('맛다공')
 PAGE = 0
 
@@ -40,7 +40,7 @@ def image(path, x, y, width, height):
     dw, dh = iw * scale, ih * scale
     C.drawImage(str(path), x + (width - dw) / 2, y - dh, width=dw, height=dh, mask='auto')
 
-def page(title, subtitle='검토용 제안 · 실제 앱 미적용'):
+def page(title, subtitle='보드 11~18 실제 앱 화면 · 01~10 시안'):
     global PAGE
     if PAGE:
         C.showPage()
@@ -50,7 +50,7 @@ def page(title, subtitle='검토용 제안 · 실제 앱 미적용'):
     text(subtitle, 49, H - 97, W - 98, 10, False, GRAY)
     C.setStrokeColor(colors.HexColor('#E3E6EA'))
     C.line(48, 39, W - 48, 39)
-    text('2026.11.18 · 맛다공 A · 기획/디자인 전달용', 48, 29, 900, 8, False, GRAY)
+    text('2026.12.01 · 맛다공 A · 기획/디자인 전달용', 48, 29, 900, 8, False, GRAY)
     text(f'{PAGE:02d}', W - 85, 29, 40, 9, True, CORAL)
 
 def info(label, body, x, y, width, size=13):
@@ -66,18 +66,18 @@ RULES = [
 ]
 BOUNDARIES = [
     ('확정 기준', '현재 A 브랜드, 루트 탭 5개, 저장/방문/기록 구분, 맛객별 기록 경계, 공개 프로필과 비공개 추천 취향 분리.'),
-    ('배치 제안', '사진 중심 발견 진입은 피드와 역할이 겹쳐 적용하지 않습니다. 지도·하단 목록 패널을 유지하고, 나의 모음 우선순위·긴 상세의 계층·일부 바로가기와 시트 분리는 검토할 디자인 제안입니다.'),
+    ('보드 상태', '보드 11~18은 다듬기를 마친 실제 앱 화면(예시 데이터)입니다. 01~10은 시안이고 앱은 시안대로 맞추되 보드와 다른 점 문서의 차이만 둡니다. 02~10도 다듬을 때마다 실제 화면으로 바꿉니다.'),
     ('현재 동작 유지', '카카오·네이버 로그인, 가입 3단계, 기록 5단계, 수정 시 장소 고정, 저장·권한·방문 확인 정책.'),
-    ('준비 상태', '유료 구독은 개발 흐름이며 실제 결제·정산·교환·후원은 미연결입니다. 정책 본문은 법률 검토 전 초안입니다.'),
-    ('범위 밖', '실제 앱 전체 UI 교체, DB·인증·보안 변경, 외부 콘솔 등록은 하지 않았습니다. 문서용 인물·장소·점수·수량은 예시입니다.'),
+    ('준비 상태', '유료 구독은 정식 결제 전까지 0원으로 받고 실제 결제·정산·교환·후원은 미연결입니다. 정책 본문은 법률 검토 전 초안입니다.'),
+    ('범위 밖', 'DB·인증·보안 변경과 외부 콘솔 등록은 이 자료에 담지 않습니다. 문서용 인물·장소·점수·수량은 예시입니다.'),
 ]
 
 def make_pdf():
-    page('맛다공 UI/UX 전체 화면 시안', '18개 보드 · 72개 화면/주요 상태 · 2026-11-18')
+    page('맛다공 UI/UX 화면 보드', f"{len(GROUPS)}개 보드 · {sum(len(g['screens']) for g in GROUPS)}개 화면/주요 상태 · 2026-12-01")
     text('새 브랜드와 함께,\n한 끼를 고르는 과정을 더 쉽게.', 54, 680, 1040, 32, True)
     text('사진으로 발견하고, 맛객의 경험으로 판단하고, 나의 장소로 이어지는 밝고 단정한 모바일 경험을 제안합니다.', 55, 563, 1040, 14)
     image(HERE / 'boards/01-overview.png', 48, 500, W - 96, 390)
-    text('실제 앱 캡처·완료된 구현·승인된 정책 문서가 아닙니다. 이미지 속 예시보다 화면별 설명의 동작 기준을 우선합니다.', 55, 99, W - 110, 10, False, GRAY)
+    text('보드 11~18은 실제 앱 화면(예시 데이터), 01~10은 2026-11-18 시안입니다. 승인된 정책 문서가 아니며, 이미지 속 예시보다 화면별 설명의 동작 기준을 우선합니다.', 55, 99, W - 110, 10, False, GRAY)
     page('브랜드 A 사용 기준', '대표 아이콘·로고·배너를 현재 입체 A안으로 갱신')
     image(BRAND / 'brand-identity.png', 48, 704, 578, 635)
     y = 682

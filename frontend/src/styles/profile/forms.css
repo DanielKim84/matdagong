@@ -493,7 +493,7 @@
   color: var(--color-ink);
 }
 
-/* 취향 태그(15-03·15-04를 합친 화면) 맨 위 작은 분야 칩 줄(FoodFocusPicker chips): 왼쪽 이름표 "분야", 오른쪽 칩 */
+/* 취향 태그(보드 15-03) 맨 위 작은 분야 칩 줄(FoodFocusPicker chips): 왼쪽 이름표 "분야", 오른쪽 칩 */
 .profile-settings .food-focus-chips {
   display: flex;
   align-items: center;

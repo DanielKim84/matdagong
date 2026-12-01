@@ -6,11 +6,9 @@ import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
-import { placeNeighborhood, placePhoto } from "../../models/place";
+import { placePhoto } from "../../models/place";
 import { groupByDay } from "../../utils/dateGroups";
-import { formatDistance, mainCategory } from "../../utils/format";
-import { distanceMeters } from "../../utils/geo";
-import { placeQuote } from "./placeQuote";
+import { placeQuote, placeRowMeta } from "./placeQuote";
 
 /**
  * 최근 본 곳(#recent, 보드 14-02): 뒤로 버튼만 있는 바, 큰 제목과 설명, 회색 안내 상자 아래 최근에 연 맛집 줄
@@ -55,15 +53,7 @@ export default function RecentScreen() {
                       </span>
                       <span className="r-collection-row__copy">
                         <b>{place.name}</b>
-                        <small>
-                          {[
-                            mainCategory(place.category),
-                            placeNeighborhood(place),
-                            position ? formatDistance(distanceMeters(position, place)) : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
+                        <small>{placeRowMeta(place, position)}</small>
                         {placeQuote(place) && <q>{placeQuote(place)}</q>}
                       </span>
                       <Icon name="chevron" />
