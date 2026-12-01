@@ -8,6 +8,7 @@ Claude Code, Codex 등 AI 도구는 이 저장소에서 작업하기 전에 이 
 - 개발 환경(다른 PC 세팅 포함): [docs/home-development-setup.md](docs/home-development-setup.md)
 - 화면 구조: [docs/frontend-structure.md](docs/frontend-structure.md), UI 기준: [docs/ui/current-design.md](docs/ui/current-design.md)
 - 모듈·DB·API 경계: [docs/api-boundaries.md](docs/api-boundaries.md), 유료 구독·포인트 규칙: [docs/subscription-payment.md](docs/subscription-payment.md), [docs/point-security.md](docs/point-security.md)
+- 서비스 방향·원칙: [docs/service-direction.md](docs/service-direction.md), 할 일 순서: [docs/roadmap.md](docs/roadmap.md), 아직 만들지 않은 기능 기획: [docs/planned-features.md](docs/planned-features.md)
 - 현재 브랜드 A의 파일·사용 기준: [브랜드 가이드](frontend/public/assets/brand/README.md). 새 UI 시안도 이 기준을 따릅니다.
 - 공통 로그인은 같은 상위 폴더의 `dagong-auth` 저장소입니다.
 
@@ -19,6 +20,7 @@ Claude Code, Codex 등 AI 도구는 이 저장소에서 작업하기 전에 이 
 - 이미 적용된 Flyway 마이그레이션은 고치지 않고 새 버전 파일을 추가합니다.
 - 포트(API 4840·4845, 개발용 화면 5840·5845)와 `localhost` 접속 주소를 바꾸지 않습니다. 새 서버도 API는 48xx, 개발용 화면은 58xx로 둡니다(추후 포인트 4841, 관리자 4842). 사용자가 이미 띄운 서버가 있으면 같은 포트로 또 띄우지 않습니다.
 - 커밋·푸시는 사용자가 요청할 때만 합니다.
+- 새 기능을 제안·기획할 때는 [서비스 방향](docs/service-direction.md)의 원칙과 견주고, 그 문서에서 장기 검토·보류·빼기로 한 기능은 사용자 승인 없이 개발 범위에 넣지 않습니다.
 
 ## 정리는 개발하면서 바로
 

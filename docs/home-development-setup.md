@@ -2,7 +2,7 @@
 
 맛다공(`dagong-matdagong`)과 공통 인증(`dagong-auth`)을 다른 PC에서 회사 PC와 같은 상태로 실행하기 위한 **유일한 기준 문서**입니다. 이 문서와 다른 안내가 있으면 이 문서를 따릅니다.
 
-- 기준 시점: 2026-11-25 (맛다공 API 서버를 하나로 합치고 포트를 API 48xx·개발용 화면 58xx로 바꾼 이후 커밋 기준)
+- 기준: API 서버 48xx·개발용 화면 58xx 포트(끝자리가 같으면 같은 서비스)
 - 이 날짜 전에 설정한 PC는 `dagong-auth\.env`와 `dagong-matdagong\frontend\.env.local`의 주소 포트를 5장대로 고칩니다(옛 4840↔5840, 4845→5845). 카카오·네이버 콘솔 주소(4장)는 두 PC가 같은 앱을 쓰므로 한 번만 바꾸면 됩니다.
 - 두 PC는 **같은 Neon 개발 DB**를 함께 씁니다. 로컬 PostgreSQL이나 Docker는 쓰지 않습니다.
 - 비밀 값(비밀번호, 키)은 이 문서·Git·채팅에 적지 않고, 각 PC의 `.env` 파일에 직접 입력합니다.
@@ -89,9 +89,10 @@ git -C C:\workspace\dagong-matdagong pull
 
 - **DB 사용자는 새로 만들지 않고 위 표의 사용자를 그대로 씁니다.** PC마다 다른 사용자를 쓰면 한쪽이 만든 테이블을 다른 쪽이 고치지 못해(Postgres는 테이블 주인만 구조 변경 가능) Flyway 마이그레이션이 실패합니다.
 - Neon 콘솔에서 비밀번호가 보이지 않으면 회사 PC의 `.env`를 보고 직접 옮겨 적습니다(채팅·메신저·Git으로 보내지 않기). Neon에서 비밀번호를 **재설정하면 회사 PC `.env`도 같이 바꿔야** 합니다.
-- 카카오 앱에는 아래가 등록되어 있어야 합니다(둘 다 `localhost`라 PC가 바뀌어도 그대로 동작, 2026-11-25 포트 변경 때 5840·5845로 바꿈).
+- 카카오 앱에는 아래가 등록되어 있어야 합니다(둘 다 `localhost`라 PC가 바뀌어도 그대로 동작). 같은 앱에서 **카카오맵 > 사용 설정**도 켜 둡니다(지도 SDK와 서버의 카카오 Local API 둘 다 필요).
   - 카카오 로그인 Redirect URI: `http://localhost:5840/login/oauth2/code/kakao`
-  - 플랫폼 Web 도메인: `http://localhost:5845`
+  - 플랫폼 Web 도메인: `http://localhost:5845`(출시할 때 실제 서비스 도메인도 같은 곳에 추가)
+  - JavaScript 키는 브라우저에 그대로 전달되는 키라 보호의 핵심은 허용 도메인을 정확히 등록하는 것이고, REST API 키는 서버에만 두고 밖으로 내보내지 않습니다.
 - 네이버 앱에는 **API 설정 → 네이버 로그인 → PC 웹**에 서비스 URL `http://localhost:5840`, Callback URL `http://localhost:5840/login/oauth2/code/naver`를 등록하고, 제공 정보로 **별명**과 **프로필 사진**(둘 다 추가·선택)을 고릅니다. 카카오 앱 **동의항목**도 닉네임·프로필 사진을 "선택 동의"로 둡니다(사진은 가입할 때 맛객 프로필 사진으로 가져옴). 검수 전에는 **멤버관리**에 등록한 네이버 아이디만 로그인할 수 있습니다.
 
 ---
@@ -165,7 +166,7 @@ VITE_AUTH_CLIENT_ID=matdagong-web-dev
 VITE_AUTH_REDIRECT_URI=http://localhost:5845/auth/callback
 ```
 
-선택 값: `VITE_APP_THEME`(추가 테마를 만든 뒤 해당 `id`로 지정), `VITE_FEATURE_AI_PICK=true`(발견 지도에 AI 추천 칩 표시). 현재 등록된 테마는 기본 테마뿐이므로 `VITE_APP_THEME`는 보통 비워 둡니다.
+선택 값: `VITE_API_BASE_URL`(API 주소, 비우면 개발 서버가 넘겨 주는 `/api`), `VITE_APP_THEME`(추가 테마를 만든 뒤 해당 `id`로 지정), `VITE_FEATURE_AI_PICK=true`(발견 지도에 AI 추천 칩 표시). 현재 등록된 테마는 기본 테마뿐이므로 `VITE_APP_THEME`는 보통 비워 둡니다.
 
 `dagong-auth\frontend`에는 설정 파일이 필요 없습니다.
 
@@ -204,7 +205,7 @@ npm.cmd run dev
 
 - 창 1의 `-x buildFrontend`는 로그인 화면을 JAR에 넣는 빌드를 건너뛰는 옵션입니다. 개발 중에는 창 2의 개발 서버가 로그인 화면을 보여 주므로 필요 없습니다.
 - Gradle 서버는 로그가 `Started ...Application` 이후 `EXECUTING`에서 멈춰 있는 것이 정상입니다(실행 중이라는 뜻).
-- **IntelliJ로 실행할 때**: 각 저장소 루트를 Gradle 프로젝트로 열면 공유 실행 구성(`.run` 폴더)이 보입니다. `Dagong Auth`, `Matdagong API`를 실행하고, 화면 두 개는 터미널에서 `npm.cmd run dev`로 띄웁니다. Project SDK는 21로 맞춥니다.
+- **IntelliJ로 실행할 때**: 각 저장소 루트를 Gradle 프로젝트로 열면 공유 실행 구성(`.run` 폴더)이 보입니다. `Dagong Auth`, `Matdagong API`를 실행하고, 화면 두 개는 터미널에서 `npm.cmd run dev`로 띄웁니다(로그인 화면은 `Dagong Auth React` 실행 구성으로 띄워도 됩니다). Project SDK는 21로 맞춥니다.
 
 ---
 

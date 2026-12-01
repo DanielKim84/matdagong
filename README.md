@@ -15,10 +15,10 @@ C:\workspace\
       ├─ matdagong-api/      # 맛다공 API 서버(실행 jar). 보안·오류 응답·로그인 확인·탈퇴
       ├─ matdagong-place/       # 장소 모듈: 맛집·맛객별 기록·지도 조회·하트·제보
       ├─ matdagong-community/   # 커뮤니티 모듈: 맛객 프로필·취향·구독·알림·신고
-      └─ matdagong-common/      # 공통 코드(토큰 검증, 오류 응답, 두 모듈이 서로 묻는 인터페이스 등)
+      └─ matdagong-common/      # 공통 코드(로그인 계정 읽기, 공통 오류 문구, 두 모듈이 서로 묻는 인터페이스 등)
 ```
 
-맛다공 API는 `matdagong-api` 하나로 실행합니다. 장소·커뮤니티는 그 안에서 도는 기능 모듈(Gradle 모듈)이고, 서로의 코드를 직접 부르지 않고 `matdagong-common`의 `module` 인터페이스(`TasterDirectory`·`PlaceDirectory`)로만 주고받습니다. 모듈 안은 `profile`, `subscription` 같은 기능별 패키지로 나누고 컨트롤러가 HTTP 요청을, 서비스가 처리 규칙과 DB 작업을 맡습니다. 2026-11-25 이전에는 게이트웨이·커뮤니티·장소 서버 세 개였지만, 두 모듈이 늘 서로를 불러 장애 격리의 의미가 없어 하나로 합쳤습니다.
+맛다공 API는 `matdagong-api` 하나로 실행합니다. 장소·커뮤니티는 그 안에서 도는 기능 모듈(Gradle 모듈)이고, 서로의 코드를 직접 부르지 않고 `matdagong-common`의 `module` 인터페이스(`TasterDirectory`·`PlaceDirectory`)로만 주고받습니다. 모듈 안은 `profile`, `subscription` 같은 기능별 패키지로 나누고 컨트롤러가 HTTP 요청을, 서비스가 처리 규칙과 DB 작업을 맡습니다.
 
 ## 로컬 실행
 
@@ -56,7 +56,7 @@ Java 21과 Node.js 24.22.1 이상(24 LTS 계열)을 사용합니다. 프런트 �
 | dagong-auth React 화면 개발 서버     |      5840 | 공통 로그인 화면(개발용)                                  |
 | 맛다공 React 화면 개발 서버          |      5845 | 맛다공 사용자 화면(개발용, `/api`·`/media`를 4845로 넘김) |
 
-경로와 모듈 구성은 [백엔드](backend/README.md)에 있습니다. 요청 본문은 사진 올리기(multipart) 55MB, 장소 기록 JSON(base64 사진 포함) 30MB까지 받습니다.
+경로·모듈 구성과 요청 크기 한도는 [백엔드](backend/README.md)에 있습니다.
 
 ## 기능 상태
 
@@ -68,7 +68,7 @@ Java 21과 Node.js 24.22.1 이상(24 LTS 계열)을 사용합니다. 프런트 �
 - 프로필·배경 이미지, 소개, 취향 태그(공개)와 나만 보는 피하고 싶은 조건, 구독은 커뮤니티 DB에 저장합니다. 배경 사진은 맛객마다 최대 10장까지 등록합니다. 유료 구독은 정식 결제 전이라 0원으로 받습니다([유료 구독·결제 기준](docs/subscription-payment.md)).
 - 알림은 서버가 만듭니다. 화면은 맛집 등록 뒤 장소 ID만 보내고, 커뮤니티 모듈이 장소 모듈에서 본인 기록을 확인해 등록 완료 알림과(공개 기록이면) 구독자 알림을 저장합니다. 새 구독자 알림은 구독 신청 시 만들어지며, 알림은 90일 뒤 정리됩니다.
 - 맛다공 첫 진입은 공통 인증 서버에 Authorization Code + PKCE 로그인을 요청합니다. 로그인하지 않았다면 공통 로그인 화면으로 이동하고, 인증·동의가 끝나면 `/auth/callback`에서 코드를 교환한 뒤 맛다공 홈으로 돌아옵니다. 새 카카오 계정은 첫 인증 때 공통 계정으로 생성됩니다.
-- 포인트는 아직 없습니다. 적립·사용 처리 없이 조회만 있던 원장은 2026-11-25에 지웠고, 포인트 지갑 화면은 "준비 중"으로 남겨 두었습니다(잔액 0P, 서버 호출 없음). 포인트를 붙일 때는 여다공과 함께 쓰는 다공 공통 포인트 서버로 새로 만듭니다([포인트 원장 기준](docs/point-security.md)).
+- 포인트는 아직 없고 포인트 지갑 화면만 "준비 중"으로 남겨 두었습니다([포인트 원장 기준](docs/point-security.md)).
 
 ## 화면과 도메인 문서
 
@@ -79,5 +79,6 @@ Java 21과 Node.js 24.22.1 이상(24 LTS 계열)을 사용합니다. 프런트 �
 - [현재 UI 기준](docs/ui/current-design.md), [테마 관리](docs/ui/theming.md)
 - [백엔드](backend/README.md)
 - [도메인 및 API 경계](docs/api-boundaries.md)
-- [카카오 지도 설정](docs/kakao-map-setup.md)
+- [카카오 지도·장소 연동](docs/kakao-map-setup.md)
 - [유료 구독·결제 기준](docs/subscription-payment.md), [포인트 원장 기준](docs/point-security.md)
+- [서비스 방향과 기획 원칙](docs/service-direction.md), [할 일 목록](docs/roadmap.md), [만들 기능 기획](docs/planned-features.md)
