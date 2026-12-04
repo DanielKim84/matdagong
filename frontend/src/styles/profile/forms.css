@@ -383,10 +383,6 @@
   font-size: 15px;
   font-weight: 700;
 }
-.profile-settings .activity-scope-chips .r-chip .icon {
-  width: 16px;
-  height: 16px;
-}
 
 /* 15-01 아래 하위 화면으로 가는 줄(배경 사진 · 취향 태그) */
 .profile-settings .profile-edit-links {
@@ -517,10 +513,6 @@
   color: var(--color-ink);
   font-size: 15px;
   font-weight: 800;
-}
-.profile-settings .food-focus-chips .icon {
-  width: 16px;
-  height: 16px;
 }
 /* 오른쪽에 붙는 흰 테두리 알약(취향 태그의 "태그 고르기 · 태그 제안받기") */
 .profile-settings .profile-edit-pill {
@@ -780,15 +772,6 @@
   flex: 1;
 }
 /* 분류 칩 앞 색 원 아이콘(GroupIcon, 태그 고르기 분류 제목과 같은 색)을 칩 높이에 맞춰 작게 */
-.r-tag-request__row .r-chip .r-group-icon {
-  width: 24px;
-  height: 24px;
-  margin-left: -8px;
-}
-.r-tag-request__row .r-chip .r-group-icon .icon {
-  width: 14px;
-  height: 14px;
-}
 .r-tag-request__label {
   flex: none;
   color: var(--color-ink);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
+import GroupIcon from "../../components/GroupIcon";
 import Icon from "../../components/Icon";
 import MapCanvas from "../../components/MapCanvas";
 import RecordMenuButton from "../../components/RecordMenuButton";
@@ -147,9 +148,10 @@ export default function MyMapScreen() {
             aria-pressed={scope === option.value}
             onClick={() => changeScope(option.value)}
           >
-            {option.value === "wish" && <Icon name="heart" />}
-            {option.value === "visited" && <Icon name="paw" />}
-            {option.value === "record" && <Icon name="record-pencil" />}
+            {/* 갈래 칩 아이콘은 작은 색 원(지도 마커 · 아래 세 칸과 같은 갈래 색: 가볼 곳 코랄 · 다녀온 곳 탠저린 · 내 기록 스카이) */}
+            {option.value === "wish" && <GroupIcon look={{ icon: "heart", tone: "brand" }} />}
+            {option.value === "visited" && <GroupIcon look={{ icon: "paw", tone: "visited" }} />}
+            {option.value === "record" && <GroupIcon look={{ icon: "record-pencil", tone: "shared" }} />}
             {option.label}
           </button>
         ))}

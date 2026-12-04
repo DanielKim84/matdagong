@@ -741,6 +741,27 @@
   background: var(--neutral-100);
   color: var(--neutral-500);
 }
+.r-group-icon--visited {
+  background: var(--visited-50);
+  color: var(--visited-500);
+}
+.r-group-icon--shared {
+  background: var(--shared-50);
+  color: var(--shared-500);
+}
+/*
+ * 칩 속 작은 색 원(2026-12-04: 태그 제안 분류 칩 모양을 아이콘이 든 칩에 모두): 원 24px · 그림 14px, 칩 왼쪽 여백을 조금 먹어 글자와 붙입니다.
+ * 칩 하나에 원 하나입니다("둘 다"도 지도 · 가게처럼 아이콘 하나). 대상: 분야 · 활동 범위 · 내 지도 범위 · 태그 제안 분류 칩.
+ */
+.r-chip .r-group-icon {
+  width: 24px;
+  height: 24px;
+  margin-left: -8px;
+}
+.r-chip .r-group-icon .icon {
+  width: 14px;
+  height: 14px;
+}
 /*
  * 바탕 없이 색만 넣는 아이콘(Icon className="r-tone--<tone>"): 칩 안 아이콘(분야 · 활동 범위)과 화면 안 제목 앞 아이콘.
  * 메뉴 줄 앞 아이콘만 연한 색 원(.r-group-icon)이고, 같은 뜻이면 원 글자색과 같은 색입니다(2026-12-04).

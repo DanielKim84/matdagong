@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /** 화면 곳곳에서 쓰는 선 아이콘(24×24, 선 굵기는 CSS --icon-stroke)입니다. 아이콘 모양은 ICON_SHAPES에 이름별로 둡니다. */
 export type IconName =
   | "home"
@@ -83,8 +85,9 @@ const ICON_SHAPES: Record<IconName, string> = {
   "file-text": "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M16 13H8M16 17H8M10 9H8",
   // 포크와 숟가락(보드 07-02 스토리 "맛집 보기")
   utensils: "M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7",
-  // 사선이 뚫린 채운 핀(보드 18-01 위치 권한 없음). SOLID라 사선 자리는 evenodd로 비어 바탕색이 보입니다.
-  "pin-off-solid": "M12 22s-8-7-8-13a8 8 0 1 1 16 0c0 6-8 13-8 13ZM8.24 3.83l9 10-1.48 1.34-9-10Z",
+  // 사선이 그어진 채운 핀(보드 18-01 위치 권한 없음). 여기는 핀 몸통만이고, 사선은 Icon이 핀 밖에서 시작해 밖으로 나가게 따로 긋습니다
+  // (사선 둘레는 마스크로 비워 핀과 떨어져 보임, 2026-12-04: 사선이 핀 안에서만 뚫려 어색했음).
+  "pin-off-solid": "M12 22s-8-7-8-13a8 8 0 1 1 16 0c0 6-8 13-8 13Z",
   "user-plus": "M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-1a8 8 0 0 1 12-6.9M19 14v6M16 17h6",
   paw: "M12 12.2c2.5 0 4.3 2.3 5.3 4.1.9 1.7 0 3.9-2.1 3.9-1.3 0-2-.6-3.2-.6s-1.9.6-3.2.6c-2.1 0-3-2.2-2.1-3.9 1-1.8 2.8-4.1 5.3-4.1ZM3.7 10.4a1.9 2.3 0 1 0 3.8 0 1.9 2.3 0 1 0-3.8 0ZM7.5 6.4a2.1 2.5 0 1 0 4.2 0 2.1 2.5 0 1 0-4.2 0ZM12.3 6.4a2.1 2.5 0 1 0 4.2 0 2.1 2.5 0 1 0-4.2 0ZM16.5 10.4a1.9 2.3 0 1 0 3.8 0 1.9 2.3 0 1 0-3.8 0Z",
   coins:
@@ -165,6 +168,20 @@ export default function Icon({
   className?: string;
 }) {
   const isSolid = SOLID_ICONS.has(name);
+  const maskId = useId();
+  if (name === "pin-off-solid") {
+    // 채운 핀 + 핀 밖에서 밖으로 가로지르는 사선. 사선 둘레(굵은 검은 선 마스크)만큼 핀을 비워 사선이 또렷이 보이게 합니다.
+    return (
+      <svg className={className ? `icon ${className}` : "icon"} viewBox="0 0 24 24" aria-hidden="true">
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <path d="M3.2 2.6 20.8 20.2" stroke="black" strokeWidth="5.6" strokeLinecap="round" />
+        </mask>
+        <path d={ICON_SHAPES[name]} fill="currentColor" mask={`url(#${maskId})`} />
+        <path d="M3.2 2.6 20.8 20.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
   return (
     <svg
       className={className ? `icon ${className}` : "icon"}

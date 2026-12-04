@@ -6,7 +6,18 @@ import Icon, { type IconName } from "./Icon";
  * (나 탭 바로 가기 · 설정 · 알림 수신 설정 · 포인트 지갑 칸 · 알림함)이 같은 원을 씁니다(2026-12-04). 그곳들은 같은 뜻이면 같은 색입니다:
  * 구독자 초록 · 기록 파랑 · 소식·포인트 노랑 · 구독한 맛객 청록 · 최근 본 곳 파랑 · 별로였던 곳 회청 · 프로필 코랄.
  */
-export type GroupTone = "amber" | "green" | "clay" | "blue" | "teal" | "brand" | "slate" | "neutral";
+// visited · shared는 내 지도 갈래 색(다녀온 곳 탠저린 · 내 기록 스카이)입니다.
+export type GroupTone =
+  | "amber"
+  | "green"
+  | "clay"
+  | "blue"
+  | "teal"
+  | "brand"
+  | "slate"
+  | "neutral"
+  | "visited"
+  | "shared";
 export type GroupLook = { icon: IconName; tone: GroupTone };
 
 /**

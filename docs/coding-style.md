@@ -86,7 +86,7 @@ npx tsc --noEmit -p .              # frontend 폴더(타입 검사)
 | 카드 안 동작 버튼(기록하기 · 되돌리기 · 선택) | `.r-card-action` + `--primary`(코랄) / `--secondary`(흰 바탕 테두리), 크기는 `--card-action-*` 토큰 |
 | 카드 안 알약(가게 설명 · 상태 · 공개 범위 · 구독 · 작은 점수 칩) | 크기 `--card-pill-height` · `--card-pill-font` · `--card-pill-padding` · `--card-pill-min-width`(theme/base.css), 규칙은 ui.css "카드 안 알약 표준" |
 | 상태 뱃지 색(공개 · 나만 보기 · 다녀온 곳 · 가볼 곳) | `--badge-public-*` · `--badge-private-*` · `--badge-visited-*` · `--badge-wish-*`(theme/base.css). 화면 CSS에서 `--shared-*` 등 팔레트를 직접 짝지어 쓰지 않음 |
-| 메뉴 줄·알림·칸 앞 아이콘(나 탭 바로 가기 · 설정 · 알림 수신 설정 · 포인트 지갑 칸 · 알림함) | `GroupIcon`(연한 색 원, 취향 태그 분류와 같은 부품). 같은 뜻은 같은 색(`GroupIcon.tsx` 주석). 제목 앞 · 칩 속 아이콘은 원 없이 색만 `Icon className="r-tone--<tone>"`(ui.css) |
+| 메뉴 줄·알림·칸 앞 아이콘(나 탭 바로 가기 · 설정 · 알림 수신 설정 · 포인트 지갑 칸 · 알림함) | `GroupIcon`(연한 색 원, 취향 태그 분류와 같은 부품). 같은 뜻은 같은 색(`GroupIcon.tsx` 주석). 칩 속 아이콘은 작은 원(`.r-chip .r-group-icon`, ui.css, 칩 하나에 원 하나), 제목 앞 아이콘은 원 없이 색만 `Icon className="r-tone--<tone>"` |
 | 큰 안내 화면의 기호(연한 코랄 구름 · 입체 심볼 · 반짝이: 기록 완료 · 피드 첫 사용) | `components/BrandAssets`의 `BrandMark`(`.r-brand-mark`, ui.css) |
 | 사람 목록 한 줄(카드: 맛객 탭 · 구독 관리)  | `screens/tasters/TasterCard` (`r-tasters-list` 목록 안 `li`에, 마지막 줄 footer만 화면마다 다름) |
 | 내 장소 줄(사진 · 이름 · "분류 · 동네" · 알약, 모음·최근 본 곳·별로였던 곳·기록할 곳)                                                  | 공용 클래스 `.r-collection-row`(styles/screens/me.css)                                                                                                                                                                                                                                                                                                          |

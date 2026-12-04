@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { go } from "../../app/navigation";
-import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
+import GroupIcon, { type GroupLook, type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import NicknameCheckNote from "../../components/NicknameCheckNote";
 import { MAX_ACTIVITY_REGIONS, MAX_NICKNAME_LENGTH, type ActivityScope } from "../../models/community";
@@ -11,20 +11,13 @@ import EditNotice from "./EditNotice";
 import RegionAddSheet from "./RegionAddSheet";
 import { MAX_INTRO_LENGTH, type ProfileForm, type ProfileView } from "./useProfileForm";
 
-// 칩 아이콘은 바탕 없이 색만(지역 중심 청록 핀 · 여행·드라이브 파랑 차, 취향 태그 여행·나들이 분류와 같은 그림 · 색), 둘 다는 분야 칩처럼 두 아이콘(2026-12-04).
-const ACTIVITY_SCOPE_OPTIONS: { value: ActivityScope; label: string; icons: { name: IconName; tone: GroupTone }[] }[] =
-  [
-    { value: "LOCAL", label: "지역 중심", icons: [{ name: "pin", tone: "teal" }] },
-    { value: "TRAVEL", label: "여행·드라이브", icons: [{ name: "car", tone: "blue" }] },
-    {
-      value: "BOTH",
-      label: "둘 다",
-      icons: [
-        { name: "pin", tone: "teal" },
-        { name: "car", tone: "blue" },
-      ],
-    },
-  ];
+// 칩 아이콘은 작은 색 원 하나(지역 중심 청록 핀 · 여행·드라이브 파랑 차, 취향 태그 여행·나들이 분류와 같은 그림 · 색),
+// 둘 다는 지역과 여행을 아우르는 지도 하나입니다(2026-12-04: 두 아이콘을 한 원에 넣으면 어색했음).
+const ACTIVITY_SCOPE_OPTIONS: { value: ActivityScope; label: string; look: GroupLook }[] = [
+  { value: "LOCAL", label: "지역 중심", look: { icon: "pin", tone: "teal" } },
+  { value: "TRAVEL", label: "여행·드라이브", look: { icon: "car", tone: "blue" } },
+  { value: "BOTH", label: "둘 다", look: { icon: "map", tone: "teal" } },
+];
 
 /**
  * 공개 프로필 편집(보드 15-01): 공개 안내 → 큰 프로필 사진 → 닉네임 · 소개 → 활동 지역("활동 지역 (i) · 최대 3개 선택" 제목,
@@ -160,9 +153,7 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
               className={`r-chip ${form.activityScope === option.value ? "is-on" : ""}`}
               onClick={() => form.changeActivityScope(option.value)}
             >
-              {option.icons.map((icon) => (
-                <Icon key={icon.name} name={icon.name} className={`r-tone--${icon.tone}`} />
-              ))}
+              <GroupIcon look={option.look} />
               {option.label}
             </button>
           ))}
