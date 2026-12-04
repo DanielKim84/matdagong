@@ -93,7 +93,8 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
         title: "다른 가게로 바꿀까요?",
         message: `‘${current.place_name}’에 적은 사진·메뉴·태그·추천 이유는 지워져요.`,
         confirmLabel: "바꿀게요",
-        tone: "danger",
+        tone: "warning",
+        icon: "swap",
       });
       if (!isConfirmed) return;
     }

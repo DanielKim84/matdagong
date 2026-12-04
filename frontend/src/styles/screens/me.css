@@ -5,28 +5,16 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 4px 20px 24px;
+  padding: 4px var(--screen-gutter) 24px;
 }
 .r-me-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.r-me-note {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-}
 /* 글자 목록(계정 설정) */
 .r-me-list {
   padding: 0;
-}
-/* me 화면의 빈 화면(EmptyState className="r-me-empty")만 아이콘·버튼 간격을 조금 띄웁니다. */
-.r-me-empty .r-badge-icon {
-  margin-bottom: 4px;
-}
-.r-me-empty .r-button {
-  margin-top: 6px;
 }
 
 /* ── 나 홈(보드 13-01): 프로필 머리 ── */
@@ -225,19 +213,6 @@
 }
 
 /* ── 기록할 곳(#drafts, 보드 13-03): 공용 가게 줄(.r-collection-row)에 오른쪽 코랄 "기록하기"(지우기는 밀어서 SwipeRow) ── */
-.r-me-draft-row__thumb {
-  display: grid;
-  width: 96px;
-  height: 80px;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--neutral-100);
-  color: var(--neutral-400);
-}
-.r-me-draft-row__thumb .icon {
-  width: 24px;
-  height: 24px;
-}
 .r-me-draft-row__actions {
   display: flex;
   flex: none;
@@ -245,28 +220,6 @@
   align-items: flex-end;
   gap: 2px;
 }
-/* 코랄 작은 "기록하기" 버튼(기록할 곳 줄) */
-.r-me-write-button {
-  display: inline-flex;
-  min-height: 40px;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
-  padding: 0 14px;
-  color: var(--on-strong);
-  font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.r-me-write-button .icon {
-  width: 15px;
-  height: 15px;
-}
-
 /* ── 별로였던 곳(#disliked): 안내 카드 → 몇 곳인지와 달라지는 점 → 사진 카드 ── */
 .r-me-disliked__notice span {
   display: flex;
@@ -283,37 +236,8 @@
   /* 별로였어요는 강조가 아니라 아쉬운 상태라 진한 빨강(700)을 그대로 둡니다. */
   color: var(--brand-700);
 }
-/* 보드 14-04: 별로였던 곳 화면에서만 다른 알약보다 크게 */
-.r-me-disliked .r-collection-row__copy em.is-disliked {
-  padding: 7px 16px;
-  font-size: 14px;
-}
-.r-me-disliked__undo {
-  display: inline-flex;
-  min-height: 40px;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--neutral-200);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  padding: 0 10px;
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.r-me-disliked__undo .icon {
-  width: 15px;
-  height: 15px;
-}
 
-/* ── 내 맛집 모음(보드 13-02~13-04, CollectionsScreen)·최근 본 곳(14-02, RecentScreen)의 가게 줄 ──
-   사진 · 이름 · "분류 · 거리 · 동네"(거리는 위치 권한이 있을 때만, 공개 범위 화면은 방문 날짜) · 한마디 두 줄, 오른쪽 하트·> 또는 공개 범위 고르기. 줄 사이는 옅은 선입니다. */
-.r-me-collections.has-action-bar .r-me-body {
-  padding-bottom: calc(110px + env(safe-area-inset-bottom));
-}
+/* ── 내 맛집 모음(보드 13-02~13-04, CollectionsScreen)·최근 본 곳(14-02, RecentScreen)의 가게 카드는 ui.css "목록 카드"와 아래 .r-collection-row 규칙입니다. ── */
 /* 날짜 띠(.r-date-band) 하나와 그 아래 줄 묶음(최근 본 곳 14-02, 기록할 곳 13-03, 내 맛집 모음, 별로였던 곳) */
 .r-me-recent-group {
   display: flex;
@@ -334,15 +258,78 @@
   border-bottom: 1px solid var(--color-line);
   padding: 12px 0;
 }
-.r-collection-rows--cards {
-  gap: 10px;
-}
+/*
+ * 나 탭 목록 카드(가볼 곳 13-02 모양을 내 기록·기록할 곳·최근 본 곳·별로였던 곳에도). 카드 겉모양과 틈은 ui.css "목록 카드"가 맡고,
+ * 여기서는 카드 위에 얹는 버튼 자리만 정합니다. 오른쪽 버튼이 카드 높이를 다 차지하면 "분류 · 거리 · 동네"가 일찍 잘리므로:
+ * - 하트는 카드 오른쪽 위에 얹고 이름 줄만 그만큼 비웁니다(가볼 곳).
+ * - 기록하기 · 되돌리기 · 공개 범위 칩은 카드 오른쪽 아래에 얹고, 글의 마지막 줄을 그 버튼과 나란한 상태 줄로 둡니다
+ *   (기록할 곳 "방문만 저장됨", 별로였던 곳 "별로였어요", 내 기록 "2026.11.23 기록"). 상태 줄을 버튼 높이만큼 두어 한마디가
+ *   버튼 밑으로 들어가지 않고, 카드도 버튼 때문에 높아지지 않습니다. 새 버튼도 이 목록(:is)에 더하면 같은 자리에 섭니다.
+ */
 .r-collection-rows--cards .r-collection-row {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  padding: 10px 12px;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 5%, transparent);
+  position: relative;
+}
+.r-collection-rows--cards .r-collection-row__heart {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.r-collection-rows--cards .r-collection-row:has(.r-collection-row__heart) .r-collection-row__copy b {
+  padding-right: 36px;
+}
+.r-collection-rows--cards :is(.r-me-draft-row__actions, .r-me-disliked__undo, .r-collection-row__visibility) {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+}
+/* 공개 범위 칩은 카드 안 동작 버튼(ui.css .r-card-action)과 같은 32px · 13px로 줄입니다. */
+.r-collection-rows--cards .r-collection-row__visibility .r-select-chip__button {
+  min-height: var(--card-action-height);
+  height: var(--card-action-height);
+  padding: 0 var(--card-action-padding);
+  font-size: var(--card-action-font);
+}
+/* 버튼과 나란한 상태 줄: 내 기록 날짜(4줄)는 오른쪽 아래 공개 범위 칩(가장 넓은 "나만 보기 ▾") 자리만큼 비웁니다. */
+.r-collection-rows--cards .r-collection-row__date {
+  padding-right: 120px;
+}
+/* 상태 줄 알약(26px)은 오른쪽 아래 버튼(32px)과 가운데가 맞도록 아래를 3px 띄웁니다(내 기록 날짜도 같음). */
+.r-collection-rows--cards
+  .r-collection-row:has(.r-me-draft-row__actions, .r-me-disliked__undo)
+  .r-collection-row__copy
+  > em {
+  margin-bottom: 3px;
+}
+/* 내 기록 날짜도 상태 알약과 같은 26px 줄에 두고 아래 3px를 띄워 오른쪽 아래 공개 범위 칩(32px)과 가운데를 맞춥니다(카드 134px 유지). */
+.r-collection-rows--cards .r-collection-row__date {
+  display: inline-flex;
+  height: var(--card-pill-height);
+  align-items: center;
+  margin-bottom: 3px;
+}
+/*
+ * 상태 줄이 있는 카드(기록할 곳 · 별로였던 곳 · 내 기록)는 상태 줄(4줄)을 글 칸 맨 아래로 내려 오른쪽 아래 버튼과 같은 높이에 둡니다.
+ * 한마디는 모든 목록 카드에서 한 줄이라(아래 .r-collection-row__copy q) 카드 높이가 늘 사진 칸 높이로 같습니다.
+ */
+.r-collection-rows--cards
+  .r-collection-row:has(.r-me-draft-row__actions, .r-me-disliked__undo, .r-collection-row__visibility)
+  .r-collection-row__copy {
+  align-self: stretch;
+}
+.r-collection-rows--cards
+  .r-collection-row:has(.r-me-draft-row__actions, .r-me-disliked__undo)
+  .r-collection-row__copy
+  > em,
+.r-collection-rows--cards .r-collection-row__date {
+  margin-top: auto;
+}
+/* 카드는 통째로 눌러 상세로 가므로 줄 끝 >는 빼고 그 폭을 글에 줍니다(최근 본 곳). */
+.r-collection-rows--cards .r-collection-row__main > .icon {
+  display: none;
+}
+/* 카드 사이는 틈으로 나누므로 밀어서 지우기 줄의 선은 뺍니다. */
+.r-collection-rows--cards .r-swipe-row {
+  border: 0;
 }
 .r-collection-row__main {
   display: flex;
@@ -365,8 +352,8 @@
 }
 .r-collection-row__photo {
   position: relative;
-  width: 124px;
-  height: 96px;
+  width: var(--list-thumb-width);
+  height: var(--list-thumb-height);
   flex: none;
 }
 .r-collection-row__photo .r-place-thumb {
@@ -403,6 +390,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 한마디는 모든 목록 카드에서 한 줄(…), 장소 카드(ui.css .r-place-card__note)와 같은 14px입니다(2026-12-03). */
 .r-collection-row__copy q {
   display: -webkit-box;
   overflow: hidden;
@@ -410,25 +398,35 @@
   font-size: 14px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
-/* 가게 줄 이름 아래 작은 알약(기본 회색). 색은 앱 뱃지 색 표(docs/ui/current-design.md)를 따릅니다. */
+/*
+ * 가게 줄 이름 아래 작은 알약(기본 회색). 색은 앱 뱃지 색 표(docs/ui/current-design.md)를 따르고, 크기는 카드 안 알약 표준
+ * (ui.css "카드 안 알약", 크기 --card-pill-* · 색 --badge-*)입니다.
+ */
 .r-collection-row__copy em {
   display: inline-flex;
+  height: var(--card-pill-height);
   align-items: center;
   gap: 4px;
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
-  padding: 5px 12px;
+  padding: 0 var(--card-pill-padding);
   color: var(--neutral-700);
-  font-size: 13px;
+  font-size: var(--card-pill-font);
   font-style: normal;
   font-weight: 700;
 }
 /* 기록할 곳 "방문만 저장됨/기록 없음": 다녀온 곳 주황(내 지도 다녀온 곳 갈래와 같은 색, 아래 뱃지 색 표 docs/ui/current-design.md) */
 .r-collection-row__copy em.is-visited {
-  background: var(--visited-50);
-  color: var(--visited-700);
+  background: var(--badge-visited-bg);
+  color: var(--badge-visited-fg);
+}
+/* "기록 없음"(기록을 지워 다녀온 곳으로만 남은 곳): 같은 따뜻한 계열의 채운 알약이되 주황 대신 차분한 흙빛(clay)으로
+   "방문만 저장됨"과 나눕니다. 흰 바탕 테두리 알약은 빈칸처럼 보여 바꿨습니다(2026-12-02). */
+.r-collection-row__copy em.is-visited.is-unrecorded {
+  background: var(--clay-100);
+  color: var(--clay-700);
 }
 .r-collection-row__copy em .icon {
   width: 13px;
@@ -445,35 +443,30 @@
   background: none;
   color: var(--color-primary);
 }
+/* 하트 크기는 발견·내 지도 목록 하트(discover.css .r-discover-row__save)와 같은 24px입니다. */
 .r-collection-row__heart .icon {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
 }
-/* 공개 범위 화면은 오른쪽 고르기 칸만큼 사진을 줄입니다. */
-.r-collection-row:has(.r-collection-row__visibility) .r-collection-row__photo {
-  width: 100px;
-  height: 84px;
-}
-/* 공개 범위 고르기: 앱 뱃지 색 표대로 공개는 파랑(내 기록 갈래 색) + 지구, 나만 보기는 회색 + 자물쇠(보드 13-04의 흰·코랄에서 바꿈) */
+/* 공개 범위 고르기: 앱 뱃지 색(--badge-public-* 스카이 + 지구, --badge-private-* 회색 + 자물쇠, 보드 13-04의 흰·코랄에서 바꿈) */
 .r-collection-row__visibility .r-select-chip__button {
   min-width: 104px;
-  background: var(--neutral-100);
-  color: var(--neutral-700);
+  background: var(--badge-private-bg);
+  color: var(--badge-private-fg);
 }
 .r-collection-row__visibility.is-public .r-select-chip__button {
-  background: var(--shared-50);
-  color: var(--shared-700);
+  background: var(--badge-public-bg);
+  color: var(--badge-public-fg);
 }
 
-/* 아주 좁은 폰(360px 미만): 사진과 공개 범위 칩을 줄여 이름·날짜가 칩 밑으로 겹치지 않게 합니다. */
+/* 아주 좁은 폰(360px 미만): 모든 목록 카드의 사진 칸을 줄여 이름·날짜가 버튼 밑으로 겹치지 않게 합니다. */
 @media (max-width: 359px) {
+  :root {
+    --list-thumb-width: 80px;
+    --list-thumb-height: 80px;
+  }
   .r-collection-row__main {
     gap: 10px;
-  }
-  .r-collection-row__photo,
-  .r-collection-row:has(.r-collection-row__visibility) .r-collection-row__photo {
-    width: 72px;
-    height: 64px;
   }
   .r-collection-row__copy b {
     font-size: 17px;
@@ -487,24 +480,6 @@
 }
 
 /* ── 기록 달력(보드 14-01, DiaryScreen) ── */
-/* 위쪽: 뒤로 버튼 옆에 큰 제목 */
-.r-me-diary__head {
-  display: flex;
-  min-height: 60px;
-  align-items: center;
-  gap: 4px;
-  padding: calc(8px + env(safe-area-inset-top)) 12px 0 8px;
-}
-.r-me-diary__head h1 {
-  margin: 0;
-  font-size: 28px;
-}
-.r-me-diary__lead {
-  margin: 0;
-  color: var(--neutral-700);
-  font-size: 14px;
-}
-/* 날짜 띠("3월 21일 (금)의 기록 3개"): 연한 코랄 바탕 */
 /* 달력 카드: 위에 "< 2025년 3월 >", 아래 요일과 날짜 */
 .r-me-calendar {
   border: 1px solid var(--color-line);

@@ -1,18 +1,21 @@
-import { isTrustedTaster, type TrustTaster } from "../models/trust";
+import { primaryScore, type TrustTaster } from "../models/trust";
 import Icon from "./Icon";
 
 /**
  * 맛객 옆 신뢰·취향 칩입니다. 같은 맛집 경험이 있으면 초록 "신뢰 N%"(인증 표시), 프로필 취향이 겹치면 노란 "취향 N%"를
  * 나란히 둡니다. 화면마다 같은 모양을 쓰도록 이 부품 하나로만 그립니다.
- * 믿고 가는 맛객이면 신뢰 칩을 한 단계 진하게, 입맛이 다른 편이면 회색으로 낮춥니다. 보여 줄 값이 없으면 그리지 않습니다.
+ * 신뢰 칩은 믿고 가는 맛객이든 보통이든 같은 초록이고(2026-12-03: 믿고 가는 맛객만 진한 초록이라 같은 신뢰 칩끼리 색이 달랐음,
+ * 믿고 가는 맛객은 지도 핀 별 표식이 알려 줌), 입맛이 다른 편(DIFFERENT)만 회색으로 낮춥니다. 취향 칩은 노랑입니다.
+ * 보여 줄 값이 없으면 그리지 않습니다.
+ * isCompact면 primaryScore대로 신뢰가 있을 때 신뢰 칩 하나, 없으면 취향 칩 하나만 작게 그립니다(자리가 좁은 맛객 목록 줄, 보드 08-01·08-02).
  */
-export default function TasteScore({ taster }: { taster: TrustTaster }) {
-  const hasTrust = taster.trustScore != null;
-  const hasTaste = !!taster.matchScore;
+export default function TasteScore({ taster, isCompact = false }: { taster: TrustTaster; isCompact?: boolean }) {
+  const hasTrust = isCompact ? primaryScore(taster) === "trust" : taster.trustScore != null;
+  const hasTaste = !!taster.matchScore && !(isCompact && primaryScore(taster) === "trust");
+  const trustTone = taster.trustLevel === "DIFFERENT" ? "is-different" : "";
   if (!hasTrust && !hasTaste) return null;
-  const trustTone = isTrustedTaster(taster) ? "is-trusted" : taster.trustLevel === "DIFFERENT" ? "is-different" : "";
   return (
-    <span className="r-scores">
+    <span className={`r-scores ${isCompact ? "r-scores--compact" : ""}`}>
       {hasTrust && (
         <span className={`r-match r-match--trust ${trustTone}`}>
           <Icon name="seal-check" />

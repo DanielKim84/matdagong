@@ -27,7 +27,7 @@ export function ScopeNotice({
         icon="pin"
         title="내 지역을 먼저 등록해 주세요"
         message="프로필 편집에서 주로 다니는 동네를 등록하면, 지금 어디에 있든 그 동네 맛객을 볼 수 있어요."
-        action={{ label: "내 지역 등록하기", onClick: () => go("profile-edit"), variant: "soft" }}
+        action={{ label: "내 지역 등록하기", onClick: () => go("profile-edit") }}
       />
     );
   }

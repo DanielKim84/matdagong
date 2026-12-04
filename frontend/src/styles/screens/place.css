@@ -150,20 +150,20 @@
  * (shared), 나만 보기 회색, 가볼 곳 코랄, 별로였어요 연한 코랄 바탕 진한 빨강. 목록 알약(me.css .r-collection-row__copy em)도 같은 색입니다.
  */
 .r-place-pill.is-visited {
-  background: var(--visited-50);
-  color: var(--visited-700);
+  background: var(--badge-visited-bg);
+  color: var(--badge-visited-fg);
 }
 .r-place-pill.is-public {
-  background: var(--shared-50);
-  color: var(--shared-700);
+  background: var(--badge-public-bg);
+  color: var(--badge-public-fg);
 }
 .r-place-pill.is-private {
-  background: var(--neutral-100);
-  color: var(--neutral-700);
+  background: var(--badge-private-bg);
+  color: var(--badge-private-fg);
 }
 .r-place-pill.is-wish {
-  background: var(--brand-50);
-  color: var(--color-primary);
+  background: var(--badge-wish-bg);
+  color: var(--badge-wish-fg);
 }
 /* 별로였어요: 목록 알약과 같은 연한 코랄 바탕 진한 빨강(뜻이 다른 빨강이라 700) */
 .r-place-pill.is-disliked {

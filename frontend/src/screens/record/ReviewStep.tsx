@@ -43,7 +43,7 @@ function CardHead({
  */
 export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit: (step: RecordStep) => void }) {
   const headline = summaryHeadline(form.headline, form.reason);
-  const meta = recordPlaceMeta(form.selectedPlace?.category_name, form.address);
+  const meta = recordPlaceMeta(form.selectedPlace?.category_name, form.address, form.selectedPlace?.address_name);
   const menus = form.menus.filter((item) => item.name.trim());
   const hasTags = form.tags.length + form.visitConditions.length > 0;
   const canEditPlace = form.steps.includes("place");

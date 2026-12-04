@@ -4,6 +4,7 @@ import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { usePlacePager } from "../hooks/usePlacePager";
 import { useRegionName } from "../hooks/useRegionName";
 import { ApiError } from "../services/http";
+import { orderByMyPlaces, useKakaoPlaceGroups } from "../screens/me/myPlaceCollection";
 import { nearbyEateryPager } from "../services/kakao";
 import { MY_ACTIVITY_CHANGED_EVENT, checkQuickPlaceDuplicate, saveQuickPlaceDraft } from "../services/places";
 import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS } from "../models/place";
@@ -18,21 +19,22 @@ import SubScreen from "./SubScreen";
 /**
  * 빠른 저장(보드 12-04, 전체 화면): 위 바 "빠른 저장"과 오른쪽 (i), 큰 제목과 설명, 연한 코랄 "현재 위치: 동네" 줄(고른 가게까지 거리),
  * "근처 장소"(지금 위치 1km 안 음식점·카페를 가까운 순으로, 기록하기 1단계와 같은 KakaoPlaceList에 고르기 동그라미,
- * 끝에 닿으면 더 불러옴), "방문 확인" 체크, 아래 "저장하기"입니다.
+ * 끝에 닿으면 더 불러옴), 아래 "저장하기"(누르면 오늘 다녀왔는지 확인 창)입니다.
  * 장소만 먼저 임시 저장하고, 사진과 추천 이유는 기록하기의 "임시 저장한 장소 이어서 쓰기"로 나중에 완성합니다.
  * 기록하기와 같은 기준(VISIT_RADIUS_METERS)으로 지금 위치 근처 가게만 저장합니다. 화면을 열면 바로 위치를 확인합니다.
  */
 export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
   const { accessToken, actions } = useAppData();
-  const { alert } = useNotificationDialog();
+  const { alert, confirm } = useNotificationDialog();
   const { location, locationMessage, refreshLocation } = useCurrentLocation(
     `현재 위치 ${VISIT_RADIUS_LABEL} 안의 장소만 저장할 수 있어요.`,
   );
   const region = useRegionName(location);
   const nearby = usePlacePager();
-  const places = nearby.places;
+  // 기록하기 1단계와 같은 기준: 이미 내 기록이 있는 가게는 빼고, 기록할 곳·가볼 곳은 알약을 붙여 위로 올립니다.
+  const groups = useKakaoPlaceGroups();
+  const places = orderByMyPlaces(nearby.places, groups);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [hasVisited, setHasVisited] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
   const selected = places.find((place) => place.id === selectedId);
@@ -62,8 +64,21 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
     });
   }
 
+  /**
+   * 저장 전에 오늘 직접 다녀왔는지 한 번 묻습니다(맛다공은 직접 다녀온 곳만 남김). 예전에는 목록 아래 체크 칸이었는데, 가게 목록이 길어지면
+   * 화면 밖으로 밀려 저장 버튼이 왜 안 켜지는지 알 수 없어서 확인 창으로 바꿨습니다(2026-12-02). 1km 안 확인은 서버도 합니다.
+   */
   async function save() {
-    if (!selected || !hasVisited) return;
+    if (!selected) return;
+    const isVisited = await confirm({
+      title: "오늘 이 가게에 다녀오셨나요?",
+      message: `'${selected.place_name}'에 직접 다녀온 경우에만 저장해 주세요. 저장한 곳은 나 탭 기록할 곳에 남아요.`,
+      confirmLabel: "다녀왔어요",
+      tone: "info",
+      // 다녀온 곳(내 지도 발바닥)과 같은 아이콘입니다.
+      icon: "paw",
+    });
+    if (!isVisited) return;
     setIsBusy(true);
     setError("");
     try {
@@ -118,7 +133,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           className="r-button r-button--primary"
-          disabled={!selected || !hasVisited || isBusy}
+          disabled={!selected || isBusy}
           onClick={() => void save()}
         >
           {isBusy ? "저장하는 중…" : "저장하기"}
@@ -164,6 +179,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
             label="근처 장소"
             caption={`지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운 순`}
             places={places}
+            groups={groups}
             selectedId={selectedId}
             onSelect={(place) => setSelectedId(place.id)}
             location={location}
@@ -177,17 +193,6 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
             }
           />
         )}
-      </section>
-
-      <section className="r-quick-screen__part" aria-labelledby="quick-visit-title">
-        <h3 id="quick-visit-title">방문 확인</h3>
-        <label className="r-quick-screen__visit">
-          <input type="checkbox" checked={hasVisited} onChange={(event) => setHasVisited(event.target.checked)} />
-          <span className="r-quick-screen__box" aria-hidden="true">
-            <Icon name="check" />
-          </span>
-          오늘 이 가게를 방문했어요.
-        </label>
       </section>
 
       {error && (

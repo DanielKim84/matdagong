@@ -2,6 +2,7 @@ import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceCard from "../../components/PlaceCard";
+import PlaceTastersLine from "../../components/PlaceTastersLine";
 import { EmptyState, Skeleton } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import { placePhoto, type Place } from "../../models/place";
@@ -36,7 +37,11 @@ export default function MyMapPlaceList({
   }
   if (!places.length) {
     return (
-      <EmptyState title="지도에 보이는 곳에 내 맛집이 없어요" message="지도를 옮기거나 줄여서 더 넓게 찾아보세요." />
+      <EmptyState
+        icon="map"
+        title="지도에 보이는 곳에 내 맛집이 없어요"
+        message="지도를 옮기거나 줄여서 더 넓게 찾아보세요."
+      />
     );
   }
   return (
@@ -52,6 +57,7 @@ export default function MyMapPlaceList({
                 photo={placePhoto(place, lead, photoFor(place.id))}
                 meta={placeSummary(place, ctx)}
                 detail={<PlaceQuote taster={lead} />}
+                status={<PlaceTastersLine place={place} lead={lead} />}
                 onOpen={() => onOpen(place)}
                 trailing={
                   category === "wish" ? (

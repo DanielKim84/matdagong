@@ -5,11 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 4px 16px 24px;
-}
-/* 구독 관리(#subscriptions, 보드 16-01·16-02)는 나 탭 하위 화면이라 나 탭 본문(.r-me-body)과 같은 좌우 20px입니다. */
-.r-tasters-manage .r-tasters-body {
-  padding-inline: 20px;
+  padding: 4px var(--screen-gutter) 24px;
 }
 /* 검색 중 머리 제목(보드 08-02 "맛객 검색"): 로고 줄과 같은 높이에 왼쪽 큰 제목 */
 .r-tasters-search-title {
@@ -79,12 +75,36 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 4px;
-  background: linear-gradient(to top, color-mix(in srgb, var(--shadow-color) 72%, transparent), transparent 70%);
+  /* 사진 위 흰 글자가 밝은 사진에서도 읽히도록 아래 절반을 진하게 깝니다. */
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--shadow-color) 86%, transparent),
+    color-mix(in srgb, var(--shadow-color) 55%, transparent) 45%,
+    transparent 78%
+  );
   padding: 18px;
+  text-shadow: 0 1px 4px color-mix(in srgb, var(--shadow-color) 70%, transparent);
 }
-.r-tasters-feature__copy em {
-  align-self: flex-start;
-  margin-bottom: 6px;
+/* 맨 위 줄: 왼쪽 "추천 맛객" 이름표 · 오른쪽 점수 칩(아래 맛객 줄과 같은 TasteScore) */
+.r-tasters-feature__top {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* 아래 글 칸(.r-tasters-feature__copy)이 사진 전체를 덮으므로 그 위에 둡니다. */
+  z-index: 1;
+}
+/* 큰 카드의 점수 칩은 이름표와 같은 높이로 키웁니다. */
+.r-tasters-feature__top .r-match {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.r-tasters-feature__label {
   border-radius: var(--radius-pill);
   background: var(--brand-50);
   padding: 6px 12px;
@@ -93,14 +113,35 @@
   font-style: normal;
   font-weight: 700;
 }
-.r-tasters-feature__copy b {
+/* 이름 + 구독자·기록: 한 줄에 못 들어가면 구독자·기록이 통째로 다음 줄로(중간에서 끊기지 않게) */
+.r-tasters-feature__name {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+.r-tasters-feature__name b {
+  min-width: 0;
+  overflow: hidden;
   font-size: 26px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.r-tasters-feature__copy small {
-  font-size: 17px;
+.r-tasters-feature__name small {
+  flex: none;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* 활동 지역은 길이가 들쭉날쭉해 자기 줄에 두고 넘치면 … */
+.r-tasters-feature__area {
+  overflow: hidden;
+  font-size: 16px;
   opacity: 0.92;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.r-tasters-feature__copy > span {
+.r-tasters-feature__intro {
   display: -webkit-box;
   overflow: hidden;
   margin-top: 4px;
@@ -168,13 +209,11 @@
   font-size: 12px;
 }
 /* 맛객 목록: 보드 08-01·08-02의 줄(TasterRows)과 구독 관리의 r-row 목록이 함께 씁니다. */
+/* 카드 모양과 틈은 ui.css "목록 카드"가 맡습니다. */
 .r-tasters-list {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.r-tasters-list > li + li {
-  border-top: 1px solid var(--color-line);
 }
 .r-tasters-list .r-row {
   min-height: 72px;
@@ -186,7 +225,7 @@
   gap: 14px;
   border: 0;
   background: none;
-  padding: 14px 0;
+  padding: 2px 0;
   color: var(--color-ink);
   font-family: var(--font-body);
   text-align: left;
@@ -194,35 +233,64 @@
 .r-tasters-row > .avatar {
   flex: none;
 }
+/*
+ * 사람 카드(TasterCard: 맛객 탭 · 구독 관리 두 화면)는 장소 카드와 같은 134px이고(2026-12-03 사용자 요청: 목록 카드 높이 통일),
+ * 얼굴은 첫인상이라 크게 104px입니다. 줄이 모자란 사람(기록 없는 구독자 등)도 카드 높이는 같고 글은 세로 가운데에 섭니다.
+ */
+.r-tasters-list > li {
+  display: flex;
+  height: 134px;
+  align-items: center;
+}
+.r-tasters-row > .r-tasters-avatar.avatar {
+  width: 104px;
+  height: 104px;
+}
 .r-tasters-row > .icon {
   width: 20px;
   height: 20px;
   flex: none;
   color: var(--color-ink);
 }
+/* 줄 사이 5px: 3px이면 네 줄이 한 덩어리로 붙어 보여 빽빽했고, 134px 카드 안에 네 줄(26 · 18 · 26 · 26)이 들어가는 만큼 띄웁니다. */
 .r-tasters-row__copy {
   display: flex;
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
 }
-.r-tasters-row__name {
+/* 1줄: 닉네임(길면 …) + 점수 칩. 칩은 닉네임 길이와 상관없이 늘 오른쪽 끝입니다. */
+.r-tasters-row__head {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
-.r-tasters-row__name b {
+.r-tasters-row__head > .r-scores {
+  flex: none;
+  margin-left: auto;
+}
+.r-tasters-row__name {
+  min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   font-size: 19px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.r-tasters-row__copy > small {
-  color: var(--neutral-700);
-  font-size: 15px;
+/* 닉네임 → 숫자 → 지역 → 소개 순으로 힘이 빠지도록 숫자는 옅은 회색·보통 굵기입니다. */
+.r-tasters-row__stats {
+  flex: none;
+  color: var(--neutral-500);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.r-tasters-row__stats .is-on {
+  color: var(--color-primary-strong);
+  font-weight: 800;
 }
 .r-tasters-row__intro {
   display: -webkit-box;
@@ -231,7 +299,8 @@
   font-size: 14px;
   line-height: 1.45;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* 4줄: 소개 한마디는 한 줄(…). 목록은 훑어보는 곳이라 분위기만 보이고, 전체 소개는 프로필에서 봅니다(2026-12-03). */
+  -webkit-line-clamp: 1;
 }
 /* ── 구독 관리(보드 16-01·16-02) ── */
 /* 유료(연한 코랄)·무료(회색) 구독자 수 상자 */
@@ -272,62 +341,51 @@
   font-weight: 800;
 }
 /*
- * 구독 줄: 큰 얼굴 · 이름 · 알약(유료 코랄 · 무료 회색 · 활성 초록) · 유료면 "다음 결제"·"만료" 날짜 · >.
- * 내가 구독한 맛객·나를 구독한 사람 줄(보드 16-01·16-02)이 같이 쓰고, 큰 얼굴(84px, 두 목록 같은 크기)과 넉넉한 줄 높이로 맛객 정보가 잘 보이게 합니다.
+ * 사람 카드(TasterCard) 마지막 줄의 구독 알약 줄(내가 구독한 맛객 16-01 · 나를 구독한 사람 16-02): "유료 구독"(코랄) ·
+ * "무료 구독"(회색) · "해지 예약"(노랑) 알약과 날짜 글자. 알약 높이는 1줄 점수 칩·3줄 지역 알약과 같은 26px입니다.
  */
-.r-tasters-sub-row {
-  width: 100%;
-  min-height: 104px;
-  gap: 16px;
-  border-bottom: 1px solid var(--color-line);
-  padding: 14px 0;
-}
-.r-tasters-sub-row .r-tasters-avatar.avatar {
-  width: 84px;
-  height: 84px;
-}
-.r-tasters-sub-row .r-row__copy {
-  gap: 6px;
-}
-.r-tasters-sub-row .r-row__copy > b {
-  font-size: 18px;
-}
-.r-tasters-sub-row .r-row__copy > small {
-  font-size: 15px;
-  color: var(--neutral-700);
-}
-.r-tasters-sub-row:last-child {
-  border-bottom: 0;
-}
-.r-tasters-sub-row > .icon {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  color: var(--neutral-700);
-}
-.r-tasters-sub-row__pills {
+.r-tasters-row__plan {
   display: flex;
+  min-width: 0;
+  align-items: center;
   gap: 6px;
-  margin: 2px 0;
 }
-.r-tasters-sub-row__pills em {
+.r-tasters-row__plan em {
+  display: inline-flex;
+  height: var(--card-pill-height);
+  flex: none;
+  align-items: center;
   border-radius: var(--radius-pill);
-  padding: 5px 12px;
-  font-size: 14px;
+  padding: 0 var(--card-pill-padding);
+  font-size: var(--card-pill-font);
   font-style: normal;
   font-weight: 700;
 }
-.r-tasters-sub-row__pills .is-paid {
+.r-tasters-row__plan small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--neutral-700);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-tasters-row__plan .is-paid {
   background: var(--brand-100);
   color: var(--color-primary);
 }
-.r-tasters-sub-row__pills .is-free {
+.r-tasters-row__plan .is-free {
   background: var(--neutral-100);
   color: var(--neutral-700);
 }
-.r-tasters-sub-row__pills .is-active {
-  background: var(--green-50);
-  color: var(--green-700);
+/* 해지 예약한 유료 구독(그날까지 이용 가능): 같은 카드의 취향 % 노랑과 헷갈리지 않게 회색 + 시계(2026-12-03) */
+.r-tasters-row__plan .is-ending {
+  gap: 4px;
+  background: var(--neutral-100);
+  color: var(--neutral-700);
+}
+.r-tasters-row__plan .is-ending .icon {
+  width: 13px;
+  height: 13px;
 }
 /* 맛객 프로필의 "구독 중 · 무료 · 기간 제한 없음" 글자 */
 .r-tasters-plan {
@@ -357,9 +415,13 @@
 .r-tasters-manage-sheet__head b {
   font-size: 16px;
 }
+/* 구독 설명 줄("유료 3개월 · 2027.01.26까지 (D-54)")은 줄을 바꾸지 않고 넘치면 …(AGENTS.md 크기가 정해진 칸) */
 .r-tasters-manage-sheet__head small {
+  overflow: hidden;
   color: var(--color-muted);
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-tasters-manage-sheet__term {
   display: flex;

@@ -7,12 +7,13 @@ import SubScreen from "../../components/SubScreen";
 import { EmptyState } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import { searchKakaoPlaces } from "../../services/kakao";
-import { placeNeighborhood, placePhoto, type Place } from "../../models/place";
+import { kakaoNeighborhood, placeNeighborhood, placePhoto, type Place } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
 import { formatDistance, formatNumber, mainCategory } from "../../utils/format";
-import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../../utils/geo";
+import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../../utils/geo";
 import type { PlaceContext } from "../discover/discoverModel";
 import { knownPlaceOf, MY_PLACE_CATEGORY_LABELS, myLeadTaster, type MyPlaceCategory } from "./myMapModel";
+import { placeQuote } from "../me/placeQuote";
 
 const SEARCH_MIN_LENGTH = 2;
 
@@ -20,15 +21,17 @@ type Row = {
   key: string;
   name: string;
   place?: Place;
+  /** 사진 없는 칸 아이콘을 고를 가게 분류 */
+  category: string | null;
   meta: string;
-  /** 가게 줄 아래 회색 알약("맛다공 기록 6건", "기록 없음") 또는 내 장소 갈래 이름표 */
+  /** 가게 줄 아래 회색 알약("맛다공 기록 6건", "맛다공 기록 없음" — 기록할 곳의 "기록 없음"과 뜻이 달라 앞에 "맛다공") 또는 내 장소 갈래 이름표 */
   badge: { label: string; category?: MyPlaceCategory };
   onSelect: () => void;
 };
 
 /**
  * 내 지도 전체 장소(보드 06-04, 전체 화면 "장소 검색"): 회색 검색창 아래 가게 줄(사진 · 이름 · "분류 · 동네 · 거리" ·
- * "맛다공 기록 N건 / 기록 없음" · 오른쪽 코랄 "선택")입니다. 검색어가 없으면 내 장소 전부(가볼 곳·다녀온 곳·내 기록)를,
+ * "맛다공 기록 N건 / 맛다공 기록 없음" · 오른쪽 코랄 "선택")입니다. 검색어가 없으면 내 장소 전부(가볼 곳·다녀온 곳·내 기록)를,
  * 검색하면 카카오맵처럼 지역과 상관없이 모든 가게를 보여 주고, 고르면 맛집 상세를 엽니다(맛다공에 없는 가게는 카카오 가게 정보로).
  */
 export default function MyPlacesScreen({
@@ -92,14 +95,13 @@ export default function MyPlacesScreen({
           key: result.id,
           name: result.place_name,
           place: known,
-          meta: [
-            mainCategory(result.category_name),
-            placeNeighborhood({ address: kakaoPlaceAddress(result), lotAddress: null }),
-            distance(kakaoPlaceCoordinates(result)),
-          ]
+          category: result.category_name,
+          meta: [mainCategory(result.category_name), distance(kakaoPlaceCoordinates(result)), kakaoNeighborhood(result)]
             .filter(Boolean)
             .join(" · "),
-          badge: { label: known?.recordCount ? `맛다공 기록 ${formatNumber(known.recordCount)}건` : "기록 없음" },
+          badge: {
+            label: known?.recordCount ? `맛다공 기록 ${formatNumber(known.recordCount)}건` : "맛다공 기록 없음",
+          },
           onSelect: () => (known ? onOpenPlace(known) : onOpenKakao(result)),
         };
       })
@@ -109,7 +111,8 @@ export default function MyPlacesScreen({
           key: place.id,
           name: place.name,
           place,
-          meta: [mainCategory(place.category), placeNeighborhood(place), distance(place)].filter(Boolean).join(" · "),
+          category: place.category,
+          meta: [mainCategory(place.category), distance(place), placeNeighborhood(place)].filter(Boolean).join(" · "),
           badge: { label: MY_PLACE_CATEGORY_LABELS[category], category },
           onSelect: () => onOpenPlace(place),
         };
@@ -171,19 +174,23 @@ export default function MyPlacesScreen({
                     className="r-my-places__thumb"
                   />
                 ) : (
-                  <span className="r-my-places__thumb is-empty" aria-hidden="true">
-                    <Icon name="image" />
-                    <small>사진 없음</small>
-                  </span>
+                  <PlaceThumb fallback="icon" category={row.category} className="r-my-places__thumb" />
                 )}
                 <span className="r-my-places__copy">
                   <b>{row.name}</b>
-                  <small>{row.meta}</small>
+                  <small className="r-list-meta">{row.meta}</small>
+                  {/* 3줄 한마디(다른 장소 카드와 같은 한 줄 추천), 4줄 내 장소 이름표 · 오른쪽 아래 "선택" */}
+                  {row.place && placeQuote(row.place) && <q>{placeQuote(row.place)}</q>}
                   <em className={row.badge.category ? `r-mymap-tag is-${row.badge.category}` : ""}>
                     {row.badge.label}
                   </em>
                 </span>
-                <button type="button" className="r-my-places__pick" onClick={row.onSelect}>
+                <button
+                  type="button"
+                  className="r-card-action r-card-action--primary r-my-places__pick"
+                  onClick={row.onSelect}
+                >
+                  <Icon name="check" />
                   선택
                 </button>
               </li>

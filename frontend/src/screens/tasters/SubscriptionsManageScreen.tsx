@@ -33,7 +33,7 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
 
   return (
     <main className="r-screen r-tasters-manage">
-      <TopBar title={INTRO[tab].title} fallback="my" />
+      <TopBar title={INTRO[tab].title} fallback="my" variant="plain" />
       <div className="r-tasters-body">
         <PageIntro title={INTRO[tab].title} message={INTRO[tab].message} />
 
@@ -42,7 +42,7 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
         ) : tab === "subscribed" ? (
           <>
             {/* 구독한 맛객이 없어도 칩과 수(전체 (0))는 늘 둡니다. 빈 안내는 아래 목록(SubscribedList)이 보여 줍니다. */}
-            <div className="r-chips r-chips--soft" role="group" aria-label="구독 종류">
+            <div className="r-chips r-chips--list" role="group" aria-label="구독 종류">
               {FILTERS.map((option) => (
                 <button
                   key={option.value}

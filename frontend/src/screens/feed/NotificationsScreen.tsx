@@ -8,7 +8,7 @@ import { EmptyState, Skeleton, TopBar } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import type { UserNotification } from "../../models/community";
 import { groupByDay, type DateGroup } from "../../utils/dateGroups";
-import { formatMonthDay, formatRelativeTime, parseTime, startOfDay } from "../../utils/format";
+import { formatDotDate, formatRelativeTime, parseTime, startOfDay } from "../../utils/format";
 
 type NotificationGroup = DateGroup<UserNotification>;
 
@@ -17,7 +17,7 @@ const DAY_GROUPING = { dailyPastDays: 6, olderLabel: "지난 알림" };
 
 /** 줄의 시각: 오늘은 "3시간 전", 그 주의 다른 날은 띠에 날짜가 있어 "오후 3:20", 지난 알림은 "11월 10일" */
 function itemTime(item: UserNotification, group: NotificationGroup): string {
-  if (group.isOlder) return formatMonthDay(item.createdAt);
+  if (group.isOlder) return formatDotDate(item.createdAt);
   const time = parseTime(item.createdAt);
   if (time === null) return "";
   if (time >= startOfDay()) return formatRelativeTime(item.createdAt);

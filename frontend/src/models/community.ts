@@ -42,6 +42,10 @@ export type IncomingSubscription = {
   avatar: string | null;
   avatarVariant: number;
   subscriptionType: "FREE" | "PAID";
+  /** 처음 구독한 시각(ISO-8601). 화면은 "N부터 구독 · N개월째" 한 줄 */
+  subscribedAt: string;
+  /** 유료가 종료일에 이어지는지. false면 해지 예약(종료일까지 이용). 무료는 늘 true */
+  autoRenew: boolean;
 };
 export type UserNotification = {
   /** 알림 종류입니다. 커뮤니티 모듈 NotificationType, DB ck_user_notifications_type과 같은 값입니다. */

@@ -238,7 +238,7 @@
   text-align: center;
 }
 
-/* 회색 둥근 검색창(발견·내 지도·맛객 검색이 같은 모양) */
+/* 회색 둥근 검색창(발견·내 지도 장소 검색·맛객 검색·기록하기 가게 검색이 같은 모양, 2026-12-04에 기록하기의 52px 검색창을 합침) */
 .r-search-field {
   display: flex;
   min-width: 0;
@@ -273,6 +273,14 @@
 .r-search-field input::placeholder {
   color: var(--color-muted);
   font-size: 15px;
+}
+/* 검색 중 글자("찾는 중", 기록하기 가게 검색) */
+.r-search-field__state {
+  flex: none;
+  padding-right: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 .r-search-field input::-webkit-search-cancel-button {
   -webkit-appearance: none;
@@ -577,20 +585,18 @@
   color: var(--color-primary-strong);
 }
 /*
- * 칩 모양 세 가지(보드마다 다름): 기본은 흰 바탕 + 테두리(필터 05-03, 발견 06-01).
- * --soft는 회색으로 채운 칩(목록 거르기·태그 고르기: 보드 13·15·16), 고른 칩은 테두리 없이 연한 코랄로 채웁니다.
- * --tint는 모두 연한 코랄로 채운 조건 칩(맛객 조건 08-01, 검색 결과 05-01)입니다.
+ * 칩 모양(보드마다 다름): 기본은 흰 바탕 + 옅은 테두리, 고르면 연한 코랄(필터 05-03, 발견 06-01, 맛객 조건 08-01).
+ * --list는 목록 위 거르기 칩(가볼 곳·내 기록 분류 13, 구독 관리 종류 16, 포인트 내역 15, 피드 범위 07, 내 지도 범위 06)입니다.
+ *   기본 칩과 같은 모양에 두 글자 기준 최소 폭(--list-chip-min-width)을 두어, 두 글자 칩은 어느 화면이든 같은 폭이고 세 글자부터
+ *   글자 수만큼 늘어납니다. 기록할 곳 기간 탭(.r-segmented--pills)도 같은 폭 규칙입니다(2026-12-03 사용자 요청: 목록마다 거르기
+ *   칩 모양·폭이 달랐음). 목록 위 거르기를 새로 만들면 이 둘 중 하나를 씁니다.
+ * 프로필 편집 취향 태그 · 피할 조건의 칩도 이 기본 모양입니다(2026-12-04: 거기만 회색 채움이라 안 고른 칩 색이 달랐음).
+ * --tint는 모두 연한 코랄로 채운 조건 칩(검색 결과 05-01)입니다.
  */
-.r-chips--soft .r-chip,
-.r-soft-chips .r-chip {
-  border-color: transparent;
-  background: var(--neutral-100);
-  color: var(--neutral-700);
-}
-.r-chips--soft .r-chip.is-on,
-.r-soft-chips .r-chip.is-on {
-  background: var(--brand-100);
-  color: var(--color-primary-strong);
+.r-chips--list .r-chip {
+  min-width: var(--list-chip-min-width);
+  justify-content: center;
+  padding: 0 var(--list-chip-padding);
 }
 .r-chips--tint .r-chip,
 .r-chips--tint .r-select-chip__button {
@@ -598,17 +604,24 @@
   background: var(--brand-50);
   color: var(--color-primary-strong);
 }
-.r-chips--tint .r-select-chip__button .icon {
+.r-chips--tint .r-select-chip__button .icon,
+.r-select-chip.is-on .r-select-chip__button .icon {
   color: var(--color-primary-strong);
 }
-/* 조건 칩 네 개가 한 줄에 다 보이도록(보드 08-01) 칸 여백을 조금 줄입니다. */
-.r-chips--tint {
+/* 고르기 칩(SelectChip)을 고른 상태로 그릴 때(className="is-on")는 .r-chip.is-on과 같은 연한 코랄입니다. */
+.r-select-chip.is-on .r-select-chip__button {
+  border-color: var(--brand-200);
+  background: var(--brand-100);
+  color: var(--color-primary-strong);
+}
+/* 칩 넷이 한 줄에 다 보이도록 칸 여백을 조금 줄입니다(검색 결과 05-01, 맛객 조건 08-01). */
+:is(.r-chips--tint, .r-tasters-filters) {
   gap: 6px;
 }
-.r-chips--tint .r-select-chip__button {
+:is(.r-chips--tint, .r-tasters-filters) .r-select-chip__button {
   padding: 0 10px 0 12px;
 }
-.r-chips--tint .r-chip {
+:is(.r-chips--tint, .r-tasters-filters) .r-chip {
   padding: 0 12px;
 }
 .r-chip--accent {
@@ -1040,7 +1053,10 @@
   color: var(--color-primary-strong);
   font-weight: 800;
 }
-/* 떨어진 알약 탭(보드 13-03 "오늘 · 최근 7일 · 그 전"): 틀 없이 칸마다 테두리 알약입니다. */
+/*
+ * 떨어진 알약 탭(보드 13-03 "오늘 · 최근 7일 · 그 전"): 틀 없이 칸마다 테두리 알약입니다. 목록 위 거르기 칩(.r-chip,
+ * .r-chips--list)과 같은 높이·글자·색이고(2026-12-03), 고른 칸도 칩처럼 굵기는 그대로 두고 연한 코랄로만 채웁니다.
+ */
 .r-segmented--pills {
   gap: 8px;
   border: 0;
@@ -1048,10 +1064,20 @@
   padding: 0;
 }
 .r-segmented--pills button {
+  min-width: var(--list-chip-min-width);
+  min-height: var(--pill-height);
+  flex: none;
+  padding: 0 var(--list-chip-padding);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
-  font-size: 16px;
+  color: var(--neutral-700);
+  font-size: var(--pill-font);
+}
+.r-segmented--pills button[aria-selected="true"] {
+  border-color: var(--brand-200);
+  box-shadow: none;
+  font-weight: 700;
 }
 /* 누르면 앱 모양 목록이 펼쳐지는 알약 칩(components/SelectChip, 보드 05-01 "가까운 곳 ▾"·04-04 정렬) */
 .r-select-chip {
@@ -1176,7 +1202,9 @@
   color: var(--color-primary);
 }
 /* 빈 화면 가운데 그림은 보드처럼 크게(64px 원 · 30px 아이콘) 둡니다. */
+/* 빈 화면(components/ui EmptyState)은 어느 화면이든 같은 모양: 아이콘 원 · 제목 · 설명 · 작은 코랄 버튼, 아이콘과 버튼만 조금 띄웁니다. */
 .r-empty .r-badge-icon {
+  margin-bottom: 4px;
   width: 64px;
   height: 64px;
   border-radius: 50%;
@@ -1216,23 +1244,47 @@
   background: var(--amber-100);
   color: var(--amber-700);
 }
+/* 신뢰 칩은 믿고 가는 맛객이든 보통이든 이 초록 하나입니다(TasteScore). 입맛이 다른 편만 아래 회색입니다. */
 .r-match--trust {
   background: var(--green-100);
   color: var(--green-700);
-}
-.r-match--trust .icon {
-  width: 14px;
-  height: 14px;
-}
-/* 믿고 가는 맛객(신뢰 80% 이상, 함께 다녀온 맛집 10곳 이상): 같은 초록을 한 단계 진하게 */
-.r-match--trust.is-trusted {
-  background: var(--green-200);
-  color: var(--green-800);
 }
 /* 입맛이 다른 편: 구독을 막지 않도록 흐리게만 알립니다. */
 .r-match--trust.is-different {
   background: var(--neutral-100);
   color: var(--color-muted);
+}
+.r-match--trust .icon {
+  width: 14px;
+  height: 14px;
+}
+/*
+ * 카드 안 알약 표준(2026-12-03): 목록 카드 안 작은 알약은 모두 높이 26 · 글자 13 · 좌우 10 · 굵기 700입니다.
+ * 크기는 theme/base.css의 --card-pill-*, 상태 색은 --badge-* 토큰에서 한 번에 바꿉니다(각 규칙은 토큰만 읽음, 2026-12-04).
+ * 가게 설명(.r-list-meta) · 상태(me.css .r-collection-row__copy em, mymap.css .r-my-places__copy em) · 가게 고르기 이름표
+ * (record.css .r-record-result__badge) · 공개 범위(.r-visibility-pill) · 구독(tasters.css .r-tasters-row__plan em) · 아래 점수 칩.
+ * 새 카드 알약도 이 값을 씁니다. 폭은 글자 수만큼이고 두 글자 폭(--card-pill-min-width)보다 좁아지지 않습니다(2026-12-04: "별로였어요"만
+ * 보드 14-04대로 넓던 예외도 없앰).
+ * 좁은 맛객 목록 줄의 작은 점수 칩(TasteScore isCompact, 닉네임 줄 오른쪽 끝)도 같은 크기입니다.
+ */
+:is(
+  .r-collection-row__copy em,
+  .r-my-places__copy em,
+  .r-record-result__badge,
+  .r-tasters-row__plan em,
+  .r-visibility-pill
+) {
+  min-width: var(--card-pill-min-width);
+  justify-content: center;
+}
+.r-scores--compact .r-match {
+  height: var(--card-pill-height);
+  padding: 0 var(--card-pill-padding);
+  font-size: var(--card-pill-font);
+}
+.r-scores--compact .r-match--trust .icon {
+  width: 12px;
+  height: 12px;
 }
 
 /* ── 하트 선택 시트(LikeChoiceSheet): 스토리 보기(100) 위, 확인창(150) 아래에 뜹니다. ── */
@@ -1398,8 +1450,8 @@
   text-align: left;
 }
 .r-place-card .r-place-card__thumb {
-  width: 120px;
-  height: 92px;
+  width: var(--list-thumb-width);
+  height: var(--list-thumb-height);
   flex: none;
   border-radius: var(--radius-sm);
 }
@@ -1429,22 +1481,106 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 내 기록 중 나만 보기 표시(이름 아래 한 줄 안의 작은 태그) */
-.r-place-card__private {
-  height: 24px;
+/* 공개 범위 알약(components/VisibilityPill): 앱 뱃지 색 표대로 공개 스카이 + 지구 · 나만 보기 회색 + 자물쇠, 크기는 카드 안 알약 표준 */
+.r-visibility-pill {
+  display: inline-flex;
+  height: var(--card-pill-height);
   flex: none;
-  padding: 0 9px;
-  font-size: 12px;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--card-pill-padding);
+  font-size: var(--card-pill-font);
+  font-style: normal;
+  font-weight: 700;
+}
+.r-visibility-pill.is-public {
+  background: var(--badge-public-bg);
+  color: var(--badge-public-fg);
+}
+.r-visibility-pill.is-private {
+  background: var(--badge-private-bg);
+  color: var(--badge-private-fg);
+}
+.r-visibility-pill .icon {
+  width: 13px;
+  height: 13px;
 }
 /* 추천 이유·한마디: 두 줄까지 */
+/* 한마디: 나 탭 목록 카드(me.css .r-collection-row__copy q)와 같은 14px · 한 줄(…, 2026-12-03) */
 .r-place-card__note {
   display: -webkit-box;
   overflow: hidden;
   color: var(--color-ink);
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
+}
+/* 4줄 상태 알약(공개 범위 · 기록한 맛객 등, PlaceCard status). 글 칸 폭을 다 써서 안의 점수 칩을 오른쪽 끝에 둘 수 있게 합니다. */
+.r-place-card__status {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+}
+/*
+ * 장소 카드 4줄 "맛객 민지 외 2명" + 점수 칩(components/PlaceTastersLine): 이름은 길면 …, 점수 칩은 줄이지 않고 이름 길이와 상관없이
+ * 늘 오른쪽 끝입니다(2026-12-03 사용자 요청: 이름 길이에 따라 칩 위치가 들쭉날쭉했음, 맛객 카드 1줄 점수 칩과 같은 규칙).
+ */
+.r-place-tasters {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: var(--card-pill-height);
+  align-items: center;
+  gap: 6px;
+}
+.r-place-tasters__names {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--neutral-700);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-place-tasters > .r-scores {
+  flex: none;
+  margin-left: auto;
+}
+/*
+ * 카드 안 동작 버튼(기록할 곳 "기록하기", 별로였던 곳 "되돌리기", 장소 검색 "선택"): 모두 카드 오른쪽 아래에 얹는 같은 크기 버튼
+ * (높이 32 · 글자 13 · 좌우 11 · 모서리 12 · 아이콘 14)이고, 색만 주 동작 코랄(--primary) · 보조 흰 바탕 테두리(--secondary)로
+ * 나눕니다(2026-12-03 사용자 요청: "선택"만 버튼 모양이 달랐음). 내 기록 공개 범위 칩도 같은 32px · 13px입니다(me.css).
+ * 크기는 theme/base.css의 --card-action-* 토큰에서 한 번에 바꿉니다.
+ */
+.r-card-action {
+  display: inline-flex;
+  height: var(--card-action-height);
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--card-action-padding);
+  font-family: var(--font-body);
+  font-size: var(--card-action-font);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.r-card-action .icon {
+  width: 14px;
+  height: 14px;
+}
+.r-card-action--primary {
+  background: var(--color-primary);
+  color: var(--on-strong);
+}
+.r-card-action--secondary {
+  border-color: var(--neutral-200);
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 .r-place-card > .icon {
   width: 20px;
@@ -1452,6 +1588,99 @@
   flex: none;
   color: var(--neutral-700);
   align-self: center;
+}
+
+/*
+ * 목록 카드(2026-12-02 사용자 요청: 장소·사람 목록을 모두 같은 카드로). 흰 바탕 · 옅은 테두리 · 둥근 모서리 · 옅은 그림자이고
+ * 카드 사이는 10px 틈입니다. 대상: 나 탭 목록(.r-collection-rows--cards), 발견·내 지도·기록 달력·맛객 추천 맛집 목록(PlaceCard),
+ * 내 지도 장소 검색(.r-my-places__list), 맛객 줄·구독 관리 목록(.r-tasters-list). 카드는 통째로 눌러 열리므로 줄 끝 >는 뺍니다.
+ * 알림함·설정 메뉴처럼 목록이 아닌 줄은 선으로 나눈 그대로 둡니다.
+ */
+/*
+ * 목록 카드의 사진 칸 크기(나 탭 목록 · 장소 카드 · 장소 검색 · 기록하기/빠른 저장 가게 목록이 함께 씀). 모든 목록·모든 카드가 같은
+ * 정사각 크기입니다(2026-12-02 사용자 요청: 카드마다 사진 크기가 다르면 안 됨, 늘이면 화질도 떨어짐). 높이는 가장 글이 많은
+ * 카드(기록할 곳: 이름 · 설명 알약 · 한마디 한 줄 · 상태 줄 = 112px)에 맞췄고, 글이 더 길면 늘이지 않고 …로 줄입니다.
+ * 아주 좁은 폰은 me.css에서 줄입니다.
+ */
+:root {
+  --list-thumb-width: 112px;
+  --list-thumb-height: 112px;
+}
+:is(.r-collection-rows--cards, .r-place-cards, .r-my-places__list, .r-tasters-list, .r-taster-records-screen__list) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:is(.r-collection-rows--cards .r-collection-row, .r-place-card, .r-my-places__list > li, .r-tasters-list > li),
+.r-place-card:last-child {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 10px 12px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 5%, transparent);
+}
+:is(.r-place-card, .r-tasters-row) > .icon:last-child {
+  display: none;
+}
+/*
+ * 목록 카드의 가게 설명 줄("분류 · 거리 · 동네", .r-list-meta): 옅은 테두리 알약으로 이름·한마디와 층을 나눕니다(2026-12-02).
+ * 같은 회색 글 두 줄이 이어지면 한마디가 묻혀서, 캡처에서 "이름 같은 소제목"(진한 글씨)과 비교한 뒤 이름과 다투지 않는 알약을 골랐습니다.
+ * 상태 알약(방문만 저장됨 · 별로였어요 등, 채운 색)과는 흰 바탕 회색 테두리로 나뉩니다. 넘치면 알약 안에서 …로 줄입니다.
+ * 대상: 나 탭 목록 · 장소 카드(PlaceCard meta) · 내 지도 장소 검색 · 기록하기/빠른 저장 가게 목록 · 맛객 줄의 활동 지역. 각 목록의 small 규칙보다 앞서도록 부모를 붙입니다.
+ */
+:is(.r-collection-row__copy, .r-place-card__meta, .r-my-places__copy, .r-record-result__copy, .r-tasters-row__copy)
+  .r-list-meta {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  align-self: flex-start;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-50);
+  box-shadow: inset 0 0 0 1px var(--neutral-200);
+  padding: 0 var(--card-pill-padding);
+  color: var(--neutral-700);
+  font-size: var(--card-pill-font);
+  font-weight: 600;
+  line-height: var(--card-pill-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/*
+ * 목록 카드의 한 줄 추천·소개 한마디(<q>, 나 탭 목록 · 장소 카드 · 맛객 줄): 회색 정보 줄 사이에서 읽히도록 글자는 한 단계 진하게,
+ * 따옴표만 코랄로 살짝 강조합니다(튀지 않게 글자 색은 그대로).
+ */
+:is(.r-collection-row__copy, .r-place-card__copy, .r-tasters-row__copy, .r-my-places__copy) q {
+  color: var(--neutral-800);
+  quotes: "“" "”";
+}
+:is(.r-collection-row__copy, .r-place-card__copy, .r-tasters-row__copy, .r-my-places__copy) q::before,
+:is(.r-collection-row__copy, .r-place-card__copy, .r-tasters-row__copy, .r-my-places__copy) q::after {
+  color: var(--color-primary);
+}
+/*
+ * 장소 카드 오른쪽 덧붙임(PlaceCard trailing: 하트 · "내 기록" 표시)은 카드 오른쪽 위에 얹습니다. 덧붙임 칸이 카드 높이를 다 차지하면
+ * "분류 · 거리 · 동네"가 일찍 잘리기 때문입니다(나 탭 가볼 곳 카드와 같은 규칙). 이름 줄만 그 자리만큼 비웁니다.
+ */
+.r-place-card {
+  position: relative;
+}
+.r-place-card > :is(.r-discover-row__save, .r-tag) {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin: 0;
+}
+.r-place-card > .r-tag {
+  top: 12px;
+  right: 12px;
+}
+.r-place-card:has(> .r-discover-row__save) .r-place-card__copy > b {
+  padding-right: 36px;
+}
+.r-place-card:has(> .r-tag) .r-place-card__copy > b {
+  padding-right: 64px;
 }
 
 /* ── 목록 행 ── */
@@ -1513,6 +1742,9 @@
 }
 .r-empty b {
   font-size: 18px;
+}
+.r-empty > .r-button {
+  margin-top: 6px;
 }
 .r-empty p {
   margin: 0;
@@ -2225,4 +2457,43 @@
 }
 .r-subscreen__action:disabled {
   color: var(--neutral-400);
+}
+
+/*
+ * 큰 안내 화면의 맛다공 기호(components/BrandAssets BrandMark): 기록 완료(보드 12-02) · 피드 첫 사용(07-04)이 함께 씁니다.
+ * 연한 코랄 구름(보드 07-04, 심볼보다 넓고 조금 아래) 위 입체 심볼과 오른쪽 위 반짝이(바깥으로 퍼지는 둥근 코랄 선 세 개)입니다.
+ */
+.r-brand-mark {
+  position: relative;
+  display: grid;
+  width: 236px;
+  height: 164px;
+  flex: none;
+  place-items: center;
+}
+.r-brand-mark__cloud {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 128px;
+  fill: var(--brand-50);
+}
+/* 입체 심볼(brand-symbol-3d.png)은 그림 둘레에 여백이 있어 조금 크게 둡니다. */
+.r-brand-mark img {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+}
+.r-brand-mark__burst {
+  position: absolute;
+  top: -6px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-linecap: round;
+  stroke-width: 4.5;
 }

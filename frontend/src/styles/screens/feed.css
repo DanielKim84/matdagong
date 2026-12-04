@@ -55,14 +55,14 @@
   margin: 4px 20px 0;
 }
 .r-feed-tabs {
-  padding: 0 20px;
+  padding: 0 var(--screen-gutter);
 }
 
 /* ── 기록 목록: 카드 바탕 없이 줄 사이를 옅은 선으로 나눕니다. ── */
 .r-feed-list {
   display: flex;
   flex-direction: column;
-  padding: 0 20px;
+  padding: 0 var(--screen-gutter);
 }
 .r-feed-card {
   display: flex;
@@ -183,12 +183,6 @@
   gap: 8px;
   padding: 24px 0 16px;
   text-align: center;
-}
-/* 큰 그림이라 입체 심볼(brand-symbol-3d.png)이고, 그림 둘레 여백만큼 평면형보다 크게 둡니다. */
-.r-feed-empty__art {
-  width: 156px;
-  height: 156px;
-  object-fit: contain;
 }
 .r-feed-empty > h3 {
   margin: 8px 0 0;

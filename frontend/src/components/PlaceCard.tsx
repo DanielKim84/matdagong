@@ -12,15 +12,18 @@ export default function PlaceCard({
   photo,
   meta,
   detail,
+  status,
   trailing,
   onOpen,
 }: {
   place: Place;
   photo?: string;
-  /** 이름 아래 한 줄(분류 · 거리 · 날짜 등) */
-  meta?: ReactNode;
-  /** 그 아래 내용(맛객 줄, 추천 이유 등) */
+  /** 2줄: 가게 설명("분류 · 거리 · 동네"). 다른 목록 카드와 같은 옅은 알약(.r-list-meta)으로 그립니다. */
+  meta?: string;
+  /** 3줄: 한마디(한 줄 추천, 한 줄에서 …) */
   detail?: ReactNode;
+  /** 4줄: 상태 알약(공개 범위 등). 나 탭 목록 카드의 상태 줄과 같은 자리입니다. */
+  status?: ReactNode;
   trailing?: ReactNode;
   onOpen: () => void;
 }) {
@@ -30,8 +33,13 @@ export default function PlaceCard({
         <PlaceThumb place={place} photo={photo} fallback="icon" className="r-place-card__thumb" />
         <span className="r-place-card__copy">
           <b>{place.name}</b>
-          {meta && <small className="r-place-card__meta">{meta}</small>}
+          {meta && (
+            <small className="r-place-card__meta">
+              <span className="r-list-meta">{meta}</span>
+            </small>
+          )}
           {detail}
+          {status && <span className="r-place-card__status">{status}</span>}
         </span>
       </button>
       {trailing}

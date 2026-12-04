@@ -52,13 +52,21 @@ public final class SubscriptionModels {
      */
     public record RenewalRequest(@NotNull(message = "자동 연장 여부를 알려 주세요.") Boolean autoRenew, boolean freeAfterEnd) {}
 
+    /**
+     * 내 맛객 프로필을 구독 중인 사람 한 명입니다(나를 구독한 사람, 보드 16-02).
+     *
+     * @param subscribedAt 처음 구독한 시각입니다(무료·유료를 바꿔도 그대로). 화면은 "N부터 구독 · N개월째" 한 줄로 보여 줍니다.
+     * @param autoRenew 유료 구독이 종료일에 다시 이어지는지입니다. false면 해지 예약이라 화면이 "해지 예약" 알약을 붙입니다. 무료는 늘 true입니다.
+     */
     public record IncomingSubscriptionView(
             UUID subscriptionId,
             UUID subscriberAccountId,
             String subscriberNickname,
             String avatar,
             int avatarVariant,
-            SubscriptionType subscriptionType) {}
+            SubscriptionType subscriptionType,
+            Instant subscribedAt,
+            boolean autoRenew) {}
 
     /**
      * 구독 신청 결과입니다. 화면은 신청 뒤 구독 목록을 다시 받으므로 새 구독 내용은 돌려주지 않습니다.

@@ -132,49 +132,10 @@
 }
 
 /* ── 1단계 · 장소 검색(보드 11-01): 회색 알약 검색창 ── */
-.r-record-search {
-  display: flex;
-  min-height: 52px;
-  align-items: center;
-  gap: 10px;
-  border: 1.5px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--neutral-100);
-  padding: 0 8px 0 16px;
-  transition: border-color 0.15s;
-}
-.r-record-search:focus-within {
-  border-color: var(--brand-300);
-  background: var(--color-surface);
-}
-.r-record-search > .icon {
-  width: 22px;
-  height: 22px;
-  color: var(--color-muted);
-}
-.r-record-search input {
-  min-width: 0;
-  min-height: 44px;
-  flex: 1;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--color-ink);
-  font-size: 16px;
-}
-.r-record-search input::placeholder {
-  color: var(--color-muted);
-}
-.r-record-search__state {
-  padding-right: 8px;
-  color: var(--color-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
 .r-record-results {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 /* 카카오 가게 목록(components/KakaoPlaceList): 위 "지금 위치 1km 안 · 가까운 순" 한 줄, 끝의 "가게 더 보기"(닿으면 자동으로 불러옴)와 끝 안내 */
 .r-kakao-places {
@@ -205,15 +166,17 @@
 }
 /* 가게 줄: 왼쪽 사진 칸(맛다공에 기록된 가게면 그 사진, 아니면 분류 기호 — 카카오 검색은 사진을 주지 않음) · 이름 ·
    "분류 · 거리 · 동네", 고른 줄은 연한 코랄 테두리·바탕 */
+/* 다른 목록 카드(ui.css "목록 카드")와 같은 테두리·모서리·안쪽 여백·그림자와 사진 칸 크기입니다. */
 .r-record-result {
   display: flex;
   width: 100%;
   align-items: center;
   gap: 14px;
-  border: 1.5px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
-  padding: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 5%, transparent);
   color: var(--color-ink);
   font-family: var(--font-body);
   text-align: left;
@@ -225,8 +188,8 @@
 }
 .r-record-result__thumb {
   display: grid;
-  width: 88px;
-  height: 64px;
+  width: var(--list-thumb-width);
+  height: var(--list-thumb-height);
   flex: none;
   place-items: center;
   overflow: hidden;
@@ -239,9 +202,11 @@
   height: 100%;
   object-fit: cover;
 }
-.r-record-result__thumb .icon {
-  width: 24px;
-  height: 24px;
+/* 사진 없는 칸은 다른 목록 카드와 같은 PlaceThumb icon(회색 칸 + 그림 아이콘 + "사진 없음")을 칸 가득 채웁니다. */
+.r-record-result__thumb > .r-place-thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
 }
 .r-record-result__copy {
   display: flex;
@@ -257,8 +222,12 @@
   white-space: nowrap;
 }
 .r-record-result__copy small {
+  max-width: 100%;
+  overflow: hidden;
   color: var(--neutral-700);
   font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* 이름 줄: 이름(길면 말줄임) 옆에 내 장소 알약(기록하기 PlaceStep badgeOf). 색은 앱 뱃지 색 표(가볼 곳 코랄 · 기록할 곳 탠저린). */
 .r-record-result__name {
@@ -267,17 +236,21 @@
   align-items: center;
   gap: 6px;
 }
+/* 카드 안 알약 표준(ui.css "카드 안 알약", 크기 --card-pill-* · 색 --badge-*) */
 .r-record-result__badge {
+  display: inline-flex;
+  height: var(--card-pill-height);
   flex: none;
+  align-items: center;
   border-radius: var(--radius-pill);
-  padding: 3px 8px;
-  font-size: 11px;
+  padding: 0 var(--card-pill-padding);
+  font-size: var(--card-pill-font);
   font-style: normal;
   font-weight: 700;
 }
 .r-record-result__badge.is-wish {
-  background: var(--brand-50);
-  color: var(--color-primary);
+  background: var(--badge-wish-bg);
+  color: var(--badge-wish-fg);
 }
 .r-record-result__badge.is-visited {
   background: var(--visited-50);
@@ -1077,34 +1050,6 @@
   gap: 10px;
   text-align: center;
 }
-/* 연한 코랄 동그라미 속 맛다공 기호(보드 12-02) */
-.r-record-done__mark {
-  position: relative;
-  display: grid;
-  width: 164px;
-  height: 164px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--brand-50);
-}
-/* 오른쪽 위 반짝이(RecordDone svg): 동그라미 가운데에서 바깥으로 퍼지는 방향의 둥근 코랄 선 세 개(보드 12-02) */
-.r-record-done__burst {
-  position: absolute;
-  top: -8px;
-  right: -22px;
-  width: 44px;
-  height: 44px;
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-linecap: round;
-  stroke-width: 4.5;
-}
-/* 입체 심볼(brand-symbol-3d.png)은 그림 둘레에 여백이 있어 동그라미보다 조금 작게만 줄입니다. */
-.r-record-done__mark img {
-  width: 150px;
-  height: 150px;
-  object-fit: contain;
-}
 .r-record-done__top h1 {
   margin: 8px 0 0;
   font-size: 32px;
@@ -1129,17 +1074,17 @@
   align-items: center;
   gap: 6px;
   border-radius: var(--radius-pill);
-  background: var(--brand-50);
+  background: var(--badge-private-bg);
   padding: 0 16px;
-  color: var(--color-primary);
+  color: var(--badge-private-fg);
   font-size: 16px;
   font-weight: 800;
   white-space: nowrap;
 }
-/* 흰 글자 대비(4.5:1)를 맞춘 주요 코랄(--color-primary)로 채웁니다. 관계 배지(.r-tag--mine)와 같은 색입니다. */
+/* 공개 범위 색은 앱 뱃지 색 표(docs/ui/current-design.md)대로 공개 스카이 · 나만 보기 회색입니다(내 기록 공개 범위 칩과 같음, 2026-12-03). */
 .r-record-done__badge.is-public {
-  background: var(--color-primary);
-  color: var(--on-strong);
+  background: var(--badge-public-bg);
+  color: var(--badge-public-fg);
 }
 .r-record-done__badge .icon {
   width: 18px;
@@ -1342,47 +1287,6 @@
   margin: 0;
   font-size: 14px;
 }
-.r-quick-screen__visit {
-  display: flex;
-  min-height: 56px;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  padding: 0 16px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.r-quick-screen__visit input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.r-quick-screen__box {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  place-items: center;
-  border: 2px solid var(--neutral-300);
-  border-radius: 6px;
-  color: transparent;
-}
-.r-quick-screen__box .icon {
-  width: 15px;
-  height: 15px;
-}
-.r-quick-screen__visit input:checked + .r-quick-screen__box {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--on-strong);
-}
-.r-quick-screen__visit input:focus-visible + .r-quick-screen__box {
-  outline: 2px solid var(--brand-400);
-  outline-offset: 2px;
-}
-
 /* 저장 실패·단계 안내 상자(보드 18-02): 왼쪽 ! 아이콘, 굵은 안내와 작은 설명, 오른쪽 코랄 테두리 "재시도" */
 .r-record-failure {
   display: flex;

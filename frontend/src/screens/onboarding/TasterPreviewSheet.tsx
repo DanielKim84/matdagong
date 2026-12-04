@@ -47,7 +47,7 @@ export default function TasterPreviewSheet({
             </span>
           </b>
           <small>
-            {[area, `다녀온 곳 ${formatNumber(recordCount)}곳`, `구독자 ${formatNumber(taster.subscriberCount ?? 0)}명`]
+            {[area, `기록 ${formatNumber(recordCount)}곳`, `구독자 ${formatNumber(taster.subscriberCount ?? 0)}명`]
               .filter(Boolean)
               .join(" · ")}
           </small>

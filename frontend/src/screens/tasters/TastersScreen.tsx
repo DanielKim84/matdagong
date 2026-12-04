@@ -13,6 +13,7 @@ import {
   filterBrowseTasters,
   myAreaLabel,
   hasTravelers,
+  recordCounter,
   searchTasters,
   statsByTaster,
   type BrowseSort,
@@ -31,7 +32,8 @@ const SORT_OPTIONS: { value: BrowseSort; label: string }[] = [
   { value: "RECORDS", label: "기록순" },
 ];
 const SUBSCRIPTION_OPTIONS: { value: SubscriptionFilter; label: string }[] = [
-  { value: "ALL", label: "구독" },
+  // 기본값 이름이 "구독"이면 구독 중으로 읽혀서, 무엇을 고르는 칩인지 드러나게 "구독 여부"로 둡니다.
+  { value: "ALL", label: "구독 여부" },
   { value: "SUBSCRIBED", label: "구독 중" },
   { value: "UNSUBSCRIBED", label: "구독 안 함" },
 ];
@@ -57,6 +59,9 @@ export default function TastersScreen() {
   const others = app.tasters.filter((taster) => !app.isMyTasterId(taster.tasterId));
   const keyword = query.trim().toLowerCase();
   const searchResults = searchTasters(others, keyword);
+  // 줄의 "기록 N곳" 알약: 검색 결과는 전체 기록 수, 둘러보기는 고른 지역 안 기록 수(기록순 정렬과 같은 수)입니다.
+  const totalRecordCount = recordCounter("ALL", stats, scopeContext);
+  const scopeRecordCount = recordCounter(scope, stats, scopeContext);
   const isFirstLoad = app.isLoading && !app.tasters.length;
   const list = filterBrowseTasters(others, scope, focus, sort, stats, scopeContext).filter((taster) => {
     if (subscription === "ALL") return true;
@@ -103,9 +108,13 @@ export default function TastersScreen() {
           <section className="r-tasters-section" aria-label="검색 결과">
             <SectionHead title={`검색 결과 ${searchResults.length}명`} />
             {searchResults.length ? (
-              <TasterRows tasters={searchResults} variant="search" />
+              <TasterRows tasters={searchResults} recordCountOf={totalRecordCount} />
             ) : (
-              <EmptyState title="맞는 맛객을 찾지 못했어요" message="다른 닉네임이나 지역, 취향 태그로 찾아보세요." />
+              <EmptyState
+                icon="search"
+                title="맞는 맛객을 찾지 못했어요"
+                message="다른 닉네임이나 지역, 취향 태그로 찾아보세요."
+              />
             )}
           </section>
         ) : isFirstLoad ? (
@@ -120,8 +129,9 @@ export default function TastersScreen() {
         ) : (
           <>
             <h2 className="r-home-title">나와 잘 맞을 맛객을 추천해요</h2>
-            <div className="r-chips r-chips--tint" role="toolbar" aria-label="맛객 조건">
-              <SelectChip label="정렬" value={sort} options={SORT_OPTIONS} onChange={setSort} />
+            {/* 보드 08-01: 정렬 칩은 늘 적용 중이라 코랄, 나머지는 흰 칩이고 기본값이 아닐 때만 코랄입니다. */}
+            <div className="r-chips r-tasters-filters" role="toolbar" aria-label="맛객 조건">
+              <SelectChip label="정렬" value={sort} options={SORT_OPTIONS} onChange={setSort} className="is-on" />
               <TasterFocusChip focus={focus} onFocusChange={setFocus} />
               <TasterRegionButton
                 scope={scope}
@@ -130,24 +140,28 @@ export default function TastersScreen() {
                 myArea={myArea}
                 hasTravel={hasTravelers(others)}
               />
-              <SelectChip label="구독" value={subscription} options={SUBSCRIPTION_OPTIONS} onChange={setSubscription} />
+              <SelectChip
+                label="구독"
+                value={subscription}
+                options={SUBSCRIPTION_OPTIONS}
+                onChange={setSubscription}
+                className={subscription !== "ALL" ? "is-on" : ""}
+              />
             </div>
             {!isScopeReady(scope, location, myArea) ? (
               // 내 주변인데 위치를 모르거나 내 지역이 없으면 목록 대신 안내 하나만 보여 줍니다.
               <ScopeNotice scope={scope} location={location} myArea={myArea} />
             ) : list.length ? (
               <>
-                <RecommendCard taster={list[0]} />
-                {page.shown.length > 0 && <TasterRows tasters={page.shown} variant="recommend" />}
-                <ListMore
-                  hasMore={page.hasMore}
-                  onMore={page.showMore}
-                  itemCount={page.shown.length}
-                  label="맛객 더 보기"
-                />
+                <RecommendCard taster={list[0]} recordCount={scopeRecordCount(list[0])} />
+                {page.shown.length > 0 && (
+                  <TasterRows tasters={page.shown} recordCountOf={scopeRecordCount} sort={sort} />
+                )}
+                <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
               </>
             ) : (
               <EmptyState
+                icon="people"
                 title={
                   scope === "MY_AREA" ? `${myArea}에 기록한 맛객이 아직 없어요` : "이 조건에 맞는 맛객이 아직 없어요"
                 }

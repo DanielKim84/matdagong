@@ -71,11 +71,24 @@ export default function RecordFlow({
     if (targetIndex >= 0) moveTo(targetIndex);
   }
 
-  function next() {
+  async function next() {
     const message = form.validateStep(step);
     if (message) {
       form.setError(message);
       return;
+    }
+    // 새 기록은 1단계를 넘길 때 오늘 직접 다녀왔는지 한 번 묻습니다(빠른 저장과 같은 확인 창, 2026-12-02).
+    // 가볼 곳을 고를 때 시트로 이미 확인했거나 빠른 저장한 곳(이미 다녀온 곳)에서 이어 쓰면 다시 묻지 않습니다.
+    if (step === "place" && !form.isEditing && !form.isVisitConfirmed && form.selectedPlace) {
+      const isVisited = await confirm({
+        title: "오늘 이 가게에 다녀오셨나요?",
+        message: `'${form.selectedPlace.place_name}'에 직접 다녀온 경우에만 기록을 남겨 주세요.`,
+        confirmLabel: "다녀왔어요",
+        tone: "info",
+        icon: "paw",
+      });
+      if (!isVisited) return;
+      form.confirmVisit();
     }
     moveTo(form.isEditing ? reviewIndex : index + 1);
   }
@@ -92,7 +105,8 @@ export default function RecordFlow({
         title: form.isEditing ? "수정을 그만둘까요?" : "기록을 그만둘까요?",
         message: "지금까지 입력한 내용은 저장되지 않아요.",
         confirmLabel: "그만둘게요",
-        tone: "danger",
+        tone: "warning",
+        icon: "close",
       }))
     )
       return;
@@ -102,7 +116,7 @@ export default function RecordFlow({
   async function save() {
     const info = {
       name: form.name,
-      meta: recordPlaceMeta(form.selectedPlace?.category_name, form.address),
+      meta: recordPlaceMeta(form.selectedPlace?.category_name, form.address, form.selectedPlace?.address_name),
       photo: form.photos[0],
       visibility: form.visibility,
     };
@@ -205,7 +219,7 @@ export default function RecordFlow({
             type="button"
             className="r-button r-button--primary r-button--block"
             disabled={form.isBusy}
-            onClick={next}
+            onClick={() => void next()}
           >
             {form.isEditing ? "완료" : NEXT_LABELS[step]}
           </button>

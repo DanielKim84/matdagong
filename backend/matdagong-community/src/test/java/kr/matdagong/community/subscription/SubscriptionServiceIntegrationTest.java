@@ -47,6 +47,8 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(service.subscribers(FIRST_TASTER)).singleElement().satisfies(view -> {
             assertThat(view.subscriberNickname()).isEqualTo("나");
             assertThat(view.subscriptionId()).isEqualTo(subscription.subscriptionId());
+            // 화면이 "N부터 구독"을 보여 주도록 구독 시작 시각을 함께 줍니다.
+            assertThat(view.subscribedAt()).isNotNull();
         });
         assertThat(notifications.list(FIRST_TASTER).items()).singleElement().satisfies(item -> {
             assertThat(item.notificationType()).isEqualTo(NotificationType.NEW_SUBSCRIBER);

@@ -1,14 +1,18 @@
+import { useMemo } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import { EmptyState } from "../../components/ui";
-import TasterAvatar from "../../components/TasterAvatar";
 import { useListPage } from "../../hooks/useListPage";
+import { formatDotDate } from "../../utils/format";
+import TasterCard from "./TasterCard";
+import { cardStatsOf, statsByTaster } from "./tasterData";
 
 /**
  * 나를 구독한 사람(보드 16-02): 연한 코랄 "유료 구독자 N명" · 회색 "무료 구독자 N명" 상자, "총 구독자 N명",
- * 줄(얼굴 · 이름 · "유료 구독/무료 구독" 알약 · >)입니다. 유료 구독은 수익과 바로 이어지므로 위에 모읍니다.
+ * 공통 사람 카드(TasterCard: 닉네임 · 점수 / 구독자·기록 / 활동 지역)에 마지막 줄로 "유료 구독/무료 구독" 알약(해지 예약한 유료면
+ * 노란 "해지 예약"도)과 "N부터 구독"을 둡니다. 유료 구독은 수익과 바로 이어지므로 위에 모읍니다.
  * 맛객 프로필이 있는 사람만 눌러서 프로필로 갑니다. 구독자가 없어도 두 상자(0명)와 "총 구독자 0명"은 그대로 두고, 그 아래에만
  * 빈 목록 안내를 둡니다(보드 16-02 모양이 늘 보이게).
  */
@@ -18,6 +22,7 @@ export default function IncomingList() {
     (left, right) => Number(right.subscriptionType === "PAID") - Number(left.subscriptionType === "PAID"),
   );
   const page = useListPage(subscriptions);
+  const stats = useMemo(() => statsByTaster(app.places), [app.places]);
   const paidCount = subscriptions.filter((item) => item.subscriptionType === "PAID").length;
 
   return (
@@ -48,45 +53,44 @@ export default function IncomingList() {
         />
       )}
 
-      <div className="r-tasters-list">
+      <ul className="r-tasters-list">
         {page.shown.map((subscription) => {
           const known = app.tasterById.get(subscription.subscriberAccountId);
           const isPaid = subscription.subscriptionType === "PAID";
-          const content = (
-            <>
-              <TasterAvatar
-                className="r-tasters-avatar r-tasters-avatar--md"
-                taster={{
-                  tasterName: subscription.subscriberNickname,
-                  avatar: subscription.avatar ?? known?.avatar,
-                  avatarVariant: subscription.avatarVariant,
-                }}
+          return (
+            <li key={subscription.subscriptionId}>
+              <TasterCard
+                taster={
+                  known ?? {
+                    tasterId: subscription.subscriberAccountId,
+                    tasterName: subscription.subscriberNickname,
+                    avatar: subscription.avatar ?? "",
+                    avatarVariant: subscription.avatarVariant,
+                    note: "",
+                  }
+                }
+                stats={cardStatsOf(known, stats)}
+                footer={
+                  <span className="r-tasters-row__plan">
+                    <em className={isPaid ? "is-paid" : "is-free"}>{isPaid ? "유료 구독" : "무료 구독"}</em>
+                    {isPaid && !subscription.autoRenew && (
+                      <em className="is-ending">
+                        <Icon name="clock" />
+                        해지 예약
+                      </em>
+                    )}
+                    {/* 무료·유료 모두 같은 "N부터 구독"(며칠째인지는 날짜로 알 수 있고, 다음 연장일은 구독한 사람이 볼 정보라 뺌, 2026-12-03) */}
+                    <small>{formatDotDate(subscription.subscribedAt)}부터 구독</small>
+                  </span>
+                }
+                // 맛객 프로필이 있는 사람만 눌러서 프로필로 갑니다.
+                onClick={known ? () => go("profile", known.tasterId) : undefined}
+                label={known ? `${known.tasterName} 프로필 보기` : undefined}
               />
-              <span className="r-row__copy">
-                <b>{subscription.subscriberNickname}</b>
-                <span className="r-tasters-sub-row__pills">
-                  <em className={isPaid ? "is-paid" : "is-free"}>{isPaid ? "유료 구독" : "무료 구독"}</em>
-                </span>
-              </span>
-              {known && <Icon name="chevron" />}
-            </>
-          );
-          return known ? (
-            <button
-              type="button"
-              className="r-row r-tasters-sub-row"
-              key={subscription.subscriptionId}
-              onClick={() => go("profile", known.tasterId)}
-            >
-              {content}
-            </button>
-          ) : (
-            <div className="r-row r-tasters-sub-row" key={subscription.subscriptionId}>
-              {content}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
       <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
     </>
   );

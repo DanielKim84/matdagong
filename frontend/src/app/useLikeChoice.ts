@@ -58,7 +58,12 @@ export function useLikeChoice(options: Options) {
       await setPlaceLiked(accessToken, placeId, true);
       options.setLikedPlaceIds(withId(placeId));
       options.setDislikedPlaceIds(withoutId(placeId));
-      notify({ kind: "success", title: "가볼 곳에 저장했어요", message: "내 지도의 가볼 곳에서 다시 볼 수 있어요." });
+      notify({
+        kind: "success",
+        title: "가볼 곳에 저장했어요",
+        message: "내 지도의 가볼 곳에서 다시 볼 수 있어요.",
+        icon: "heart",
+      });
     } catch (cause) {
       notify({
         kind: "error",
@@ -128,6 +133,7 @@ export function useLikeChoice(options: Options) {
         notify({
           kind: "info",
           title: "직접 다녀온 곳만 별로였다고 남길 수 있어요",
+          icon: "pin-off",
           message: visitCheckMessage(check.status),
         });
         return false;

@@ -57,9 +57,9 @@ export function summaryHeadline(headline: string, reason: string): string {
   return headline.trim() || reason.split("\n")[0] || "";
 }
 
-/** 확인·완료 화면 장소 카드의 "분류 · 동네" 한 줄입니다(보드 12-01·12-02). */
-export function recordPlaceMeta(categoryName: string | undefined, address: string): string {
-  return [shortCategory(categoryName ?? ""), placeNeighborhood({ address, lotAddress: null })]
+/** 확인·완료 화면 장소 카드의 "분류 · 동네" 한 줄입니다(보드 12-01·12-02). 동은 지번 주소(lotAddress)에서 찾습니다. */
+export function recordPlaceMeta(categoryName: string | undefined, address: string, lotAddress?: string | null): string {
+  return [shortCategory(categoryName ?? ""), placeNeighborhood({ address, lotAddress: lotAddress ?? null })]
     .filter(Boolean)
     .join(" · ");
 }

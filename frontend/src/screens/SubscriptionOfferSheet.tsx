@@ -35,6 +35,7 @@ export default function SubscriptionOfferSheet() {
         title: "무료 구독은 한 명만 할 수 있어요",
         message: `지금 ${freeName} 맛객을 무료로 구독 중이에요. ${freeName} 맛객의 무료 구독을 풀고 ${taster.tasterName} 맛객을 무료로 구독할까요? 둘 다 구독하려면 유료 구독(지금은 무료)을 골라 주세요.`,
         tone: "warning",
+        icon: "people",
         confirmLabel: "바꿔서 구독하기",
       });
       if (!isAccepted) return;

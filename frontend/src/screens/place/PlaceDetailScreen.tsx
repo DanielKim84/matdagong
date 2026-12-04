@@ -47,7 +47,12 @@ export default function PlaceDetailScreen() {
             secondaryAction={home}
           />
         ) : (
-          <EmptyState title="맛집 정보를 찾을 수 없어요" message="삭제되었거나 볼 수 없는 기록이에요." action={home} />
+          <EmptyState
+            icon="store"
+            title="맛집 정보를 찾을 수 없어요"
+            message="삭제되었거나 볼 수 없는 기록이에요."
+            action={home}
+          />
         )}
       </main>
     );

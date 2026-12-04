@@ -4,13 +4,26 @@ import { createPortal } from "react-dom";
 import { usePageScrollLock } from "../hooks/usePageScrollLock";
 import Icon, { type IconName } from "./Icon";
 
-type NoticeTone = "danger" | "info" | "success" | "warning";
+/**
+ * 창의 뜻(색과 기본 아이콘): danger 지우기처럼 되돌릴 수 없는 확인(휴지통), error 실패 안내(느낌표), warning 주의가 필요한 확인(느낌표, 노랑),
+ * info 안내(i), success 끝남(체크). 뜻에 더 맞는 아이콘이 있으면 icon으로 바꿉니다(로그아웃·공개 범위·구독 등).
+ */
+type NoticeTone = "danger" | "error" | "info" | "success" | "warning";
+const TONE_ICONS: Record<NoticeTone, IconName> = {
+  danger: "trash",
+  error: "alert",
+  info: "info",
+  success: "check",
+  warning: "alert",
+};
 type DialogOptions = {
   title: string;
   message: string;
   /** 한 줄 값(예: 유료 구독 해지 예약의 이용 종료일)을 보여 주는 상자입니다. */
   detail?: { label: string; value: string };
   tone?: NoticeTone;
+  /** 톤의 기본 아이콘(TONE_ICONS) 대신 쓸 아이콘입니다. */
+  icon?: IconName;
   confirmLabel?: string;
   /** 확인창의 왼쪽 버튼 글(기본 "취소"). 두 선택지 중 하나를 고르는 확인창(예: "이어 가지 않기")에서 바꿉니다. */
   cancelLabel?: string;
@@ -96,14 +109,7 @@ export function NotificationDialogProvider({ children }: { children: ReactNode }
     };
   }, [request, finish]);
 
-  const icon: IconName =
-    request?.tone === "success"
-      ? "check"
-      : request?.tone === "info"
-        ? "message"
-        : request?.tone === "warning"
-          ? "sparkle"
-          : "trash";
+  const icon: IconName = request?.icon ?? TONE_ICONS[request?.tone ?? "danger"];
 
   return (
     <NotificationContext.Provider value={{ confirm, alert }}>

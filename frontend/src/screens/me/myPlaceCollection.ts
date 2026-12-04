@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { useAppData } from "../../app/AppData";
-import type { Place } from "../../models/place";
+import { KAKAO_PROVIDER_CODE, type Place } from "../../models/place";
+import type { QuickPlaceDraft } from "../../services/places";
 import { categoryOf, myMapPlaces, type MyPlaceCategory, type MyPlaceSources } from "../mymap/myMapModel";
 
 /**
@@ -28,4 +30,36 @@ export function useMyPlaceEntries(): MyPlaceEntry[] {
     likedPlaceIds: app.likedPlaceIds,
     visitedPlaceIds: app.visitedPlaceIds.filter((id) => !app.dislikedPlaceIds.includes(id)),
   });
+}
+
+/** 빠른 저장 목록이 없을 때 쓰는 빈 목록(매번 새 배열이면 useMemo가 매번 다시 계산함) */
+const NO_DRAFTS: QuickPlaceDraft[] = [];
+
+/**
+ * 카카오 가게 id → 내 장소 갈래(나 탭·내 지도와 같은 useMyPlaceEntries 기준)입니다. 기록하기 1단계와 빠른 저장의 가게 목록이 함께 씁니다.
+ * 기록할 곳은 아직 장소 정보가 없는 빠른 저장(drafts)도 넣습니다.
+ */
+export function useKakaoPlaceGroups(drafts: QuickPlaceDraft[] = NO_DRAFTS): Map<string, MyPlaceCategory> {
+  const myPlaces = useMyPlaceEntries();
+  return useMemo(() => {
+    const groups = new Map<string, MyPlaceCategory>();
+    myPlaces.forEach(({ place, group }) => {
+      if (place.providerCode === KAKAO_PROVIDER_CODE) groups.set(place.providerPlaceId, group);
+    });
+    drafts.forEach((draft) => {
+      if (draft.providerCode === KAKAO_PROVIDER_CODE && !groups.has(draft.providerPlaceId)) {
+        groups.set(draft.providerPlaceId, "visited");
+      }
+    });
+    return groups;
+  }, [myPlaces, drafts]);
+}
+
+/** 이미 내 기록이 있는 가게는 빼고, 기록할 곳·가볼 곳은 받은 순서(가까운 순)를 지킨 채 위로 올립니다. */
+export function orderByMyPlaces<T extends { id: string }>(results: T[], groups: Map<string, MyPlaceCategory>): T[] {
+  const unrecorded = results.filter((result) => groups.get(result.id) !== "record");
+  return [
+    ...unrecorded.filter((result) => groups.has(result.id)),
+    ...unrecorded.filter((result) => !groups.has(result.id)),
+  ];
 }

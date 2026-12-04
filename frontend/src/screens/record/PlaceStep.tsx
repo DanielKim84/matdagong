@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import KakaoPlaceList from "../../components/KakaoPlaceList";
 import { EmptyState } from "../../components/ui";
-import { KAKAO_PROVIDER_CODE, VISIT_RADIUS_LABEL } from "../../models/place";
-import { useMyPlaceEntries } from "../me/myPlaceCollection";
-import type { MyPlaceCategory } from "../mymap/myMapModel";
+import { VISIT_RADIUS_LABEL } from "../../models/place";
+import { orderByMyPlaces, useKakaoPlaceGroups } from "../me/myPlaceCollection";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
@@ -21,26 +20,9 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
   const { selectedPlace, location } = form;
   const query = form.placeSearch.trim();
   const list = query ? form.placeResults : form.nearbyPlaces;
-  const myPlaces = useMyPlaceEntries();
-  // 카카오 가게 id → 내 장소 갈래(나 탭·내 지도와 같은 useMyPlaceEntries 기준). 기록할 곳은 아직 장소 정보가 없는 빠른 저장(drafts)도 넣습니다.
-  const groupByKakaoId = useMemo(() => {
-    const groups = new Map<string, MyPlaceCategory>();
-    myPlaces.forEach(({ place, group }) => {
-      if (place.providerCode === KAKAO_PROVIDER_CODE) groups.set(place.providerPlaceId, group);
-    });
-    form.drafts.forEach((draft) => {
-      if (draft.providerCode === KAKAO_PROVIDER_CODE && !groups.has(draft.providerPlaceId)) {
-        groups.set(draft.providerPlaceId, "visited");
-      }
-    });
-    return groups;
-  }, [myPlaces, form.drafts]);
-  // 내 기록이 있는 가게는 빼고, 기록할 곳·가볼 곳은 받은 순서(가까운 순)를 지킨 채 위로 올립니다.
-  const unrecorded = list.places.filter((result) => groupByKakaoId.get(result.id) !== "record");
-  const listed = [
-    ...unrecorded.filter((result) => groupByKakaoId.has(result.id)),
-    ...unrecorded.filter((result) => !groupByKakaoId.has(result.id)),
-  ];
+  // 카카오 가게 → 내 장소 갈래. 내 기록이 있는 가게는 빼고 기록할 곳·가볼 곳은 위로(빠른 저장 목록과 같음, myPlaceCollection).
+  const groups = useKakaoPlaceGroups(form.drafts);
+  const listed = orderByMyPlaces(list.places, groups);
   // 받은 쪽이 모두 내 기록이라 빈 목록이면 끝에 닿을 줄이 없으니, 남은 쪽이 있을 때 바로 이어 받습니다.
   const isAllRecorded = list.places.length > 0 && !listed.length;
   useEffect(() => {
@@ -98,7 +80,8 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
         </div>
       )}
 
-      <label className="r-record-search">
+      {/* 발견·내 지도·맛객과 같은 회색 둥근 검색창(ui.css .r-search-field) */}
+      <label className="r-search-field">
         <Icon name="search" />
         <span className="visually-hidden">가게 이름 검색</span>
         <input
@@ -115,7 +98,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
           }}
         />
         {form.isSearchingPlaces && (
-          <span className="r-record-search__state" role="status">
+          <span className="r-search-field__state" role="status">
             찾는 중
           </span>
         )}
@@ -136,17 +119,13 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
           isLoadingMore={list.isLoadingMore}
           onLoadMore={() => void list.loadMore()}
           endNote={query ? "" : "찾는 가게가 안 보이면 위에서 이름으로 검색해 보세요."}
-          badgeOf={(result) => {
-            const group = groupByKakaoId.get(result.id);
-            if (group === "wish") return <em className="r-record-result__badge is-wish">가볼 곳</em>;
-            if (group === "visited") return <em className="r-record-result__badge is-visited">기록할 곳</em>;
-            return null;
-          }}
+          groups={groups}
         />
       )}
 
       {query && form.hasSearched && !form.isSearchingPlaces && !rows.length && !form.placeResults.hasMore && (
         <EmptyState
+          icon="search"
           className="r-record-empty"
           title={
             form.placeResults.places.length
@@ -155,7 +134,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
           }
           message={
             form.placeResults.places.length
-              ? "고치려면 나 탭의 내 기록에서 ‘수정’을 눌러 주세요."
+              ? "고치려면 나 탭 내 기록에서 공개 범위 칩을 눌러 ‘기록 수정’을 골라 주세요."
               : "가게 근처에서 다시 검색하거나, 이름을 조금 다르게 적어 보세요."
           }
         />

@@ -3,7 +3,8 @@
  * 실제 앱(App)을 그대로 그리고, 서버 요청(fetch)·현재 위치만 아래 문서용 예시 데이터로 바꿉니다. 로그인·서버·DB는 쓰지 않습니다.
  * 배포 빌드에는 들어가지 않습니다(vite build 입력은 frontend/index.html 하나).
  *
- * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(기록·프로필 저장 실패).
+ * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(기록·프로필 저장 실패), ?empty=1(목록이 모두 빈 계정).
+ * 보드용 캡처는 shoot.mjs가 이 페이지를 헤드리스 크롬으로 열어 자동으로 찍습니다.
  * 예시 데이터의 모양은 services/*.ts 응답 형식과 맞춥니다. 응답 형식이 바뀌면 여기도 함께 고칩니다.
  */
 import { createRoot } from "react-dom/client";
@@ -432,8 +433,8 @@ const PLACES = [
       rec(
         "t-minji",
         "바지락이 아낌없이 들어가요",
-        [{ name: "바지락 칼국수", price: 9000, photo: photo("visit-2") }],
-        [photo("visit-2")],
+        [{ name: "바지락 칼국수", price: 9000, photo: shot("beef-soup") }],
+        [shot("beef-soup")],
         [
           ["면·국수", "CUISINE"],
           ["국물이 진한", "TASTE"],
@@ -453,8 +454,8 @@ const PLACES = [
       rec(
         "t-jun",
         "양지 쌀국수 국물이 깔끔해요",
-        [{ name: "양지 쌀국수", price: 11000, photo: photo("thumb-real") }],
-        [photo("thumb-real")],
+        [{ name: "양지 쌀국수", price: 11000, photo: shot("doenjang-stew") }],
+        [shot("doenjang-stew")],
         [
           ["아시안", "CUISINE"],
           ["국물이 진한", "TASTE"],
@@ -638,6 +639,8 @@ const INCOMING = [
     avatar: location.origin + shot("grilled-pork"),
     avatarVariant: 2,
     subscriptionType: "FREE",
+    subscribedAt: ago(12, 0),
+    autoRenew: true,
   },
   {
     subscriptionId: "i2",
@@ -646,6 +649,8 @@ const INCOMING = [
     avatar: location.origin + shot("bibimbap"),
     avatarVariant: 6,
     subscriptionType: "FREE",
+    subscribedAt: ago(1, 1),
+    autoRenew: true,
   },
   {
     subscriptionId: "i3",
@@ -654,6 +659,8 @@ const INCOMING = [
     avatar: location.origin + photo("taster-minji"),
     avatarVariant: 1,
     subscriptionType: "PAID",
+    subscribedAt: ago(40, 0),
+    autoRenew: true,
   },
 ];
 
@@ -739,6 +746,25 @@ function respond(method: string, path: string, query: URLSearchParams): unknown 
     return { registered: true, displayName: NICKNAME, email: null, loginProviders: ["KAKAO"], profileImageUrl: null };
   }
   const api = path.replace(/^\/api\/v1/, "");
+  // ?empty=1: 목록이 모두 빈 계정(빈 화면 안내·빈 목록 모양 확인용, 2026-12-04)
+  if (method === "GET" && params.get("empty") === "1") {
+    if (api === "/notifications") return { unreadCount: 0, items: [] };
+    if (
+      [
+        "/places",
+        "/places/records/mine",
+        "/places/recent",
+        "/places/drafts",
+        "/places/likes",
+        "/places/visits",
+        "/places/dislikes",
+        "/tasters",
+        "/subscriptions",
+        "/subscriptions/subscribers",
+      ].includes(api)
+    )
+      return [];
+  }
   if (method === "GET") {
     if (api === "/places") {
       const q = query.get("q") ?? "";

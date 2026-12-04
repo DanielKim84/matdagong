@@ -1,4 +1,5 @@
 import { go } from "../../app/navigation";
+import { BrandMark } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
 
 export type RecordDoneInfo = {
@@ -29,13 +30,7 @@ export default function RecordDone({ info, onMore }: { info: RecordDoneInfo; onM
         </button>
       </div>
       <section className="r-record-done__top">
-        <span className="r-record-done__mark" aria-hidden="true">
-          <img src="/assets/brand/brand-symbol-3d.png" alt="" />
-          {/* 보드 12-02의 반짝이: 동그라미 오른쪽 위에서 바깥으로 퍼지는 짧고 굵은 코랄 선 세 개 */}
-          <svg className="r-record-done__burst" viewBox="0 0 40 40">
-            <path d="M5 15 L8 5 M16 21 L23 12 M23 32 L33 27" />
-          </svg>
-        </span>
+        <BrandMark />
         <h1 className="r-display">기록이 저장되었어요!</h1>
         <div className="r-record-done__status" role="status">
           <span className={`r-record-done__badge ${isPublic ? "is-public" : ""}`}>

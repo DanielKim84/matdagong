@@ -63,6 +63,7 @@ export default function SignupTasteStep({
           <EmptyState tone="loading" title="취향 목록을 불러오고 있어요…" />
         ) : hasNoTags ? (
           <EmptyState
+            icon="tag"
             tone={tagsState === "error" ? "error" : "empty"}
             title="취향 목록을 불러오지 못했어요"
             message="가입을 먼저 마치고, 설정에서 취향을 골라 주세요."

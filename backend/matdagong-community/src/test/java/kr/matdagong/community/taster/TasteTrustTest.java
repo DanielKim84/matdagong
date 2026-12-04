@@ -37,17 +37,18 @@ class TasteTrustTest {
     }
 
     @Test
-    void 함께_다녀온_맛집이_10곳_미만이면_퍼센트와_상관없이_알아_가는_중이다() {
-        assertThat(TasteTrust.evaluate(stats(9, 0, 100), 100).level()).isEqualTo(TrustLevel.LEARNING);
-        assertThat(TasteTrust.evaluate(stats(0, 9, 0), 0).level()).isEqualTo(TrustLevel.LEARNING);
+    void 함께_다녀온_맛집이_5곳_미만이면_퍼센트와_상관없이_알아_가는_중이다() {
+        assertThat(TasteTrust.evaluate(stats(4, 0, 100), 100).level()).isEqualTo(TrustLevel.LEARNING);
+        assertThat(TasteTrust.evaluate(stats(0, 4, 0), 0).level()).isEqualTo(TrustLevel.LEARNING);
+        assertThat(TasteTrust.evaluate(stats(5, 0, 100), 100).level()).isEqualTo(TrustLevel.TRUSTED);
     }
 
     @Test
     void 신뢰_80_이상이면_믿고_가는_맛객이고_10_미만이면_입맛이_다른_편이다() {
-        assertThat(TasteTrust.levelOf(79, 10)).isEqualTo(TrustLevel.NORMAL);
-        assertThat(TasteTrust.levelOf(80, 10)).isEqualTo(TrustLevel.TRUSTED);
-        assertThat(TasteTrust.levelOf(100, 10)).isEqualTo(TrustLevel.TRUSTED);
-        assertThat(TasteTrust.levelOf(10, 10)).isEqualTo(TrustLevel.NORMAL);
-        assertThat(TasteTrust.levelOf(9, 10)).isEqualTo(TrustLevel.DIFFERENT);
+        assertThat(TasteTrust.levelOf(79, 5)).isEqualTo(TrustLevel.NORMAL);
+        assertThat(TasteTrust.levelOf(80, 5)).isEqualTo(TrustLevel.TRUSTED);
+        assertThat(TasteTrust.levelOf(100, 5)).isEqualTo(TrustLevel.TRUSTED);
+        assertThat(TasteTrust.levelOf(10, 5)).isEqualTo(TrustLevel.NORMAL);
+        assertThat(TasteTrust.levelOf(9, 5)).isEqualTo(TrustLevel.DIFFERENT);
     }
 }

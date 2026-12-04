@@ -1,52 +1,36 @@
-import type { ReactNode } from "react";
 import { go } from "../../app/navigation";
-import Icon from "../../components/Icon";
-import TasterAvatar from "../../components/TasterAvatar";
 import type { Taster } from "../../models/place";
-import { matchScoreLabel } from "../../models/trust";
-import { activityLabel, introOf } from "./tasterData";
+import TasterCard from "./TasterCard";
+import { introOf, type BrowseSort } from "./tasterData";
 
 /**
- * 맛객 목록 줄입니다. 큰 얼굴, 이름, 소개 한마디, 오른쪽 > 이고 카드 바탕 없이 줄 사이를 옅은 선으로 나눕니다.
- * - recommend(보드 08-01 추천 아래 줄): 이름 아래 "취향 N% · 지역"
- * - search(보드 08-02 검색 결과): 이름 옆 초록 "취향 N%" 알약, 그 아래 지역
+ * 맛객 목록 줄(맛객 탭 추천 아래 줄 08-01, 검색 결과 08-02)입니다. 공통 사람 카드(TasterCard)에 마지막 줄로 소개 한마디 한 줄(…)을
+ * 둡니다. 맛객 탭은 처음 보는 사람을 고르는 곳이라 소개가 꼭 필요하고, 목록은 훑어보는 곳이라 한 줄만 보이고 전체 소개는 프로필에서
+ * 봅니다. sort를 주면 그 기준의 수(구독자순 · 기록순)만 코랄로 강조합니다.
  */
-export default function TasterRows({ tasters, variant }: { tasters: Taster[]; variant: "recommend" | "search" }) {
+export default function TasterRows({
+  tasters,
+  recordCountOf,
+  sort,
+}: {
+  tasters: Taster[];
+  recordCountOf: (taster: Taster) => number;
+  sort?: BrowseSort;
+}) {
   return (
     <ul className="r-tasters-list">
-      {tasters.map((taster) => {
-        const area = activityLabel(taster);
-        const score = matchScoreLabel(taster);
-        return (
-          <li key={taster.tasterId}>
-            <button type="button" className="r-tasters-row" onClick={() => go("profile", taster.tasterId)}>
-              <TasterRowCopy
-                taster={taster}
-                badge={variant === "search" && score && <span className="r-match r-match--trust">{score}</span>}
-                meta={variant === "search" ? area : [score, area].filter(Boolean).join(" · ")}
-              />
-              <Icon name="chevron" />
-            </button>
-          </li>
-        );
-      })}
+      {tasters.map((taster) => (
+        <li key={taster.tasterId}>
+          <TasterCard
+            taster={taster}
+            stats={{ subscriberCount: taster.subscriberCount ?? 0, recordCount: recordCountOf(taster) }}
+            sort={sort}
+            footer={<q className="r-tasters-row__intro">{introOf(taster)}</q>}
+            onClick={() => go("profile", taster.tasterId)}
+            label={`${taster.tasterName} 프로필 보기`}
+          />
+        </li>
+      ))}
     </ul>
-  );
-}
-
-/** 맛객 줄 안쪽(큰 얼굴 · 이름과 옆 알약 · 회색 한 줄 · “소개 한마디”)입니다. 오른쪽 >는 줄이 붙입니다. */
-function TasterRowCopy({ taster, badge, meta }: { taster: Taster; badge?: ReactNode; meta?: string | null }) {
-  return (
-    <>
-      <TasterAvatar taster={taster} className="r-tasters-avatar r-tasters-avatar--lg" />
-      <span className="r-tasters-row__copy">
-        <span className="r-tasters-row__name">
-          <b>{taster.tasterName}</b>
-          {badge}
-        </span>
-        {meta && <small>{meta}</small>}
-        <span className="r-tasters-row__intro">“{introOf(taster)}”</span>
-      </span>
-    </>
   );
 }

@@ -16,7 +16,10 @@ export function startOfDay(now = new Date()): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 }
 
-/** "3시간 전", "어제", "10월 26일"처럼 기록 시각을 짧게 보여 줍니다. 값이 없거나 읽을 수 없으면 빈 문자열입니다. */
+/**
+ * "3시간 전", "어제", "3일 전"처럼 기록 시각을 짧게 보여 주고, 일주일이 지나면 다른 날짜와 같은 "2026.10.26"입니다.
+ * 값이 없거나 읽을 수 없으면 빈 문자열입니다.
+ */
 export function formatRelativeTime(value?: string | null): string {
   const time = parseTime(value);
   if (time === null) return "";
@@ -28,16 +31,19 @@ export function formatRelativeTime(value?: string | null): string {
   const days = Math.floor(hours / 24);
   if (days === 1) return "어제";
   if (days < 7) return `${days}일 전`;
-  return formatMonthDay(time);
+  return formatDotDate(time);
 }
 
-/** "10월 26일". 읽을 수 없는 값은 빈 문자열입니다. */
+/** "10월 26일". 요일이 붙는 묶음 머리(기록 달력 "12월 2일 (수)의 기록")에만 씁니다. 날짜 하나를 알릴 때는 formatDotDate입니다. */
 export function formatMonthDay(value?: string | number | Date | null): string {
   const time = parseTime(value);
   return time === null ? "" : new Date(time).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
 }
 
-/** "2025.03.31"처럼 점으로 나눈 날짜(기기 시간대)입니다. 읽을 수 없는 값은 빈 문자열입니다. */
+/**
+ * "2025.03.31"처럼 점으로 나눈 날짜(기기 시간대)입니다. 앱에서 날짜 하나를 알릴 때는 모두 이 형식입니다(목록 카드 · 구독 다음 연장 ·
+ * 구독 관리 시트 · 알림 · 맛객 프로필, 2026-12-04). 읽을 수 없는 값은 빈 문자열입니다.
+ */
 export function formatDotDate(value?: string | number | Date | null): string {
   const time = parseTime(value);
   if (time === null) return "";

@@ -187,11 +187,13 @@ export function EmptyState({
   className = "",
 }: EmptyStateProps) {
   const role = tone === "error" ? "alert" : tone === "loading" ? "status" : undefined;
+  // 오류 화면은 아이콘을 따로 주지 않아도 경고 아이콘을 둡니다(빈 화면은 모두 아이콘 원 + 제목 + 설명 모양, 2026-12-04).
+  const shownIcon = icon ?? (tone === "error" ? "alert" : undefined);
   return (
     <div className={`r-empty ${className}`} role={role}>
-      {icon && (
+      {shownIcon && (
         <span className="r-badge-icon r-empty__icon" aria-hidden="true">
-          <Icon name={icon} />
+          <Icon name={shownIcon} />
         </span>
       )}
       <b>{title}</b>
@@ -200,7 +202,7 @@ export function EmptyState({
       {action && (
         <button
           type="button"
-          className={`r-button r-button--${action.variant ?? "secondary"} r-button--pill`}
+          className={`r-button r-button--${action.variant ?? "primary"} r-button--pill`}
           onClick={action.onClick}
         >
           {action.label}

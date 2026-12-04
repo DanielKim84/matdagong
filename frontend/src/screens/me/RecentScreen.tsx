@@ -2,6 +2,7 @@ import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
+import PlaceTastersLine from "../../components/PlaceTastersLine";
 import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
@@ -19,11 +20,11 @@ import { placeQuote, placeRowMeta } from "./placeQuote";
 export default function RecentScreen() {
   const app = useAppData();
   const position = useGrantedPosition();
-  // 최근 본 곳은 15일까지만 남아(장소 모듈 RecentPlaceService.RETENTION_DAYS) 모두 날마다 나뉩니다. 시각을 모르는 곳만 "이전"에 모읍니다.
+  // 최근 본 곳은 15일까지만 남아(장소 모듈 RecentPlaceService.RETENTION_DAYS) 모두 날마다 나뉩니다. 시각을 모르는 곳만 "그 전"에 모읍니다(다른 목록의 기간 이름과 같음).
   const page = useListPage(app.recentPlaces);
   const groups = groupByDay(page.shown, (place) => app.recentViewedAt[place.id], {
     dailyPastDays: 15,
-    olderLabel: "이전",
+    olderLabel: "그 전",
   });
   return (
     <main className="r-screen r-me-collections">
@@ -40,7 +41,7 @@ export default function RecentScreen() {
               <p className="r-date-band">
                 {group.label} <small>{group.items.length}곳</small>
               </p>
-              <ul className="r-collection-rows">
+              <ul className="r-collection-rows r-collection-rows--cards">
                 {group.items.map((place) => (
                   <li key={place.id} className="r-collection-row">
                     <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
@@ -53,8 +54,9 @@ export default function RecentScreen() {
                       </span>
                       <span className="r-collection-row__copy">
                         <b>{place.name}</b>
-                        <small>{placeRowMeta(place, position)}</small>
+                        <small className="r-list-meta">{placeRowMeta(place, position)}</small>
                         {placeQuote(place) && <q>{placeQuote(place)}</q>}
+                        <PlaceTastersLine place={place} />
                       </span>
                       <Icon name="chevron" />
                     </button>
@@ -69,7 +71,6 @@ export default function RecentScreen() {
             title="최근 본 맛집이 없어요"
             message="맛집 상세를 열어 보면 이곳에 차례로 남아요."
             action={{ label: "맛집 둘러보기", onClick: () => go("home"), variant: "primary" }}
-            className="r-me-empty"
           />
         )}
         <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />

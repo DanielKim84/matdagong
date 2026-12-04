@@ -32,6 +32,7 @@ export default function WalletScreen() {
     app.actions.notify({
       kind: "info",
       title: `${label} 기능은 준비 중이에요`,
+      icon: "clock",
       message: "기능이 열리면 이곳에서 바로 이용할 수 있어요.",
     });
   }
@@ -65,7 +66,7 @@ export default function WalletScreen() {
 
         <section className="r-me-section">
           <SectionHead title="포인트 내역">
-            <div className="r-chips r-chips--soft" role="group" aria-label="내역 거르기">
+            <div className="r-chips r-chips--list" role="group" aria-label="내역 거르기">
               {HISTORY_FILTERS.map((option) => (
                 <button
                   key={option.value}
@@ -83,7 +84,6 @@ export default function WalletScreen() {
             icon="clock"
             title="포인트는 준비 중이에요"
             message="적립이 시작되면 이곳에 포인트 내역이 쌓여요."
-            className="r-me-empty"
           />
         </section>
       </div>

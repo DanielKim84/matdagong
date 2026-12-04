@@ -26,7 +26,7 @@ import {
 } from "../models/community";
 import type { Taster } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
-import { formatMonthDay } from "../utils/format";
+import { formatDotDate } from "../utils/format";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
 
 /**
@@ -104,7 +104,7 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
           ? {
               kind: "success",
               title: "해지를 예약했어요",
-              message: `${formatMonthDay(subscription.endAt)}까지 이용할 수 있어요.${freeAfterEnd ? " 그 뒤에는 무료 구독으로 이어 가요." : ""}`,
+              message: `${formatDotDate(subscription.endAt)}까지 이용할 수 있어요.${freeAfterEnd ? " 그 뒤에는 무료 구독으로 이어 가요." : ""}`,
             }
           : { kind: "success", title: "구독을 해지했어요", message: "언제든 다시 구독할 수 있어요." },
       );
@@ -140,7 +140,7 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
       notify({
         kind: "success",
         title: "해지 예약을 취소했어요",
-        message: `${formatMonthDay(subscription.endAt)}부터 같은 기간으로 자동 연장돼요.`,
+        message: `${formatDotDate(subscription.endAt)}부터 같은 기간으로 자동 연장돼요.`,
       });
     } catch (cause) {
       notify({

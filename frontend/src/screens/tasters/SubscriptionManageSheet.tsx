@@ -6,7 +6,7 @@ import Sheet from "../../components/Sheet";
 import TasterAvatar from "../../components/TasterAvatar";
 import type { ActiveSubscription } from "../../models/community";
 import type { Taster } from "../../models/place";
-import { formatMonthDay } from "../../utils/format";
+import { formatDotDate } from "../../utils/format";
 import {
   askEndSubscription,
   confirmResumeSubscription,
@@ -81,11 +81,11 @@ export default function SubscriptionManageSheet({
           <span>남은 기간</span>
           <b>{remainingDays !== null ? `${remainingDays}일` : "확인할 수 없음"}</b>
           <small>
-            {formatMonthDay(subscription.startAt)} 시작
+            {formatDotDate(subscription.startAt)} 시작
             {subscription.endAt &&
               (isReserved
-                ? ` · ${formatMonthDay(subscription.endAt)} 이용 종료(해지 예약)${subscription.freeAfterEnd ? " · 그 뒤 무료 구독" : ""}`
-                : ` · ${formatMonthDay(subscription.endAt)} 자동 연장`)}
+                ? ` · ${formatDotDate(subscription.endAt)} 이용 종료(해지 예약)${subscription.freeAfterEnd ? " · 그 뒤 무료 구독" : ""}`
+                : ` · ${formatDotDate(subscription.endAt)} 자동 연장`)}
           </small>
           {subscription.priceAmount === 0 && <small>정식 결제 전이라 지금은 무료로 이용해요.</small>}
         </div>

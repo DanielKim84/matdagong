@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { back, go } from "../../app/navigation";
+import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
-import { EmptyState } from "../../components/ui";
+import { EmptyState, PageIntro, TopBar } from "../../components/ui";
 import {
   dayKey,
   entriesInMonth,
@@ -18,7 +18,7 @@ import { useDiaryEntries } from "./useDiaryEntries";
 
 /**
  * 기록 달력(#diary/<연-월>, 보드 14-01): 뒤로 버튼 옆 큰 "기록 달력"과 한 줄 설명, 카드 안 "< 2025년 3월 >"와 날짜(기록한 날은 연한
- * 코랄 원, 고른 날은 코랄 원), 아래 "3월 21일 (금)의 기록 N개" 띠와 기록 줄입니다. 처음에는 그 달 가장 최근 기록한 날을 고르고,
+ * 코랄 원, 고른 날은 코랄 원), 아래 "3월 21일 (금)의 기록 N곳" 띠(기록 하나가 맛집 한 곳이라 다른 목록처럼 "곳")와 기록 줄입니다. 처음에는 그 달 가장 최근 기록한 날을 고르고,
  * 고른 날을 다시 누르면 그 달 기록 전부를 보여 줍니다.
  * 보던 달은 주소에 담아(이동 기록은 늘리지 않고 바꿈) 상세에 다녀와도 그 달로 돌아옵니다. 날짜가 없는 기록은 맨 아래에 따로 둡니다.
  */
@@ -38,14 +38,10 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
 
   return (
     <main className="r-screen r-me-diary">
-      <header className="r-me-diary__head">
-        <button type="button" className="r-icon-button" onClick={() => back("my")} aria-label="이전 화면으로 돌아가기">
-          <Icon name="back" />
-        </button>
-        <h1 className="r-display">기록 달력</h1>
-      </header>
+      {/* 다른 나 탭 화면(최근 본 곳·기록할 곳 등)과 같은 머리: 뒤로 버튼만 있는 막대 + 큰 제목·설명(2026-12-04) */}
+      <TopBar title="기록 달력" fallback="my" variant="plain" />
       <div className="r-me-body">
-        <p className="r-me-diary__lead">날짜별로 남긴 기록을 찾아보세요.</p>
+        <PageIntro title="기록 달력" message="날짜별로 남긴 기록을 찾아보세요." />
         {/* 기록이 하나도 없어도 달력은 늘 그리고(기록한 날 표시만 없음), 아래 목록 자리에만 첫 기록 안내를 둡니다. */}
         <CalendarView
           year={year}
@@ -58,7 +54,7 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
         />
         {undated.length > 0 && (
           <section className="r-me-section">
-            <p className="r-date-band">날짜 없는 기록 {undated.length}개</p>
+            <p className="r-date-band">날짜 없는 기록 {undated.length}곳</p>
             {undated.map((entry) => (
               <DiaryEntryCard key={entry.place.id} entry={entry} />
             ))}
@@ -165,8 +161,8 @@ function CalendarView({
       <section className="r-me-section">
         <p className="r-date-band">
           {selectedDate
-            ? `${formatDay(selectedDate)}의 기록 ${shown.length}개`
-            : `${month + 1}월 기록 ${shown.length}개`}
+            ? `${formatDay(selectedDate)}의 기록 ${shown.length}곳`
+            : `${month + 1}월 기록 ${shown.length}곳`}
         </p>
         {shown.length ? (
           shown.map((entry) => <DiaryEntryCard key={entry.place.id} entry={entry} />)
@@ -175,11 +171,10 @@ function CalendarView({
             icon="book"
             title="아직 기록이 없어요"
             message="다녀온 맛집을 기록하면 이곳 달력에 쌓여요."
-            action={{ label: "첫 기록 남기기", onClick: () => go("register"), variant: "primary" }}
-            className="r-me-empty"
+            action={{ label: "기록 남기기", onClick: () => go("register") }}
           />
         ) : (
-          <p className="r-me-note r-muted">이 달에는 남긴 기록이 없어요.</p>
+          <EmptyState icon="book" title="이 달에는 남긴 기록이 없어요" />
         )}
       </section>
     </>

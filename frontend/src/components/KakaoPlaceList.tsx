@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { useAppData } from "../app/AppData";
-import { isSameKakaoPlace, placeNeighborhood, placePhoto } from "../models/place";
-import { formatDistance, shortCategory } from "../utils/format";
-import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
+import { isSameKakaoPlace, kakaoNeighborhood, placePhoto } from "../models/place";
+import { formatDistance, mainCategory } from "../utils/format";
+import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
+import type { MyPlaceCategory } from "../screens/mymap/myMapModel";
 import Icon from "./Icon";
+import PlaceThumb from "./PlaceThumb";
 import ListMore from "./ListMore";
 import SearchHighlight from "./SearchHighlight";
 
@@ -11,7 +13,7 @@ import SearchHighlight from "./SearchHighlight";
  * 기록하기 1단계(보드 11-01)와 빠른 저장(12-04)이 함께 쓰는 카카오 가게 목록입니다. 위에 "지금 위치 1km 안 · 가까운 순"처럼
  * 어떤 목록인지 한 줄로 알리고, 줄마다 사진 칸 · 이름(검색어 강조) · "분류 · 거리 · 동네", 고른 줄은 연한 코랄입니다.
  * 사진 칸: 카카오 장소 검색은 사진을 주지 않아, 맛다공에 이미 기록된 가게면 그 기록 사진(placePhoto)을, 아니면 분류 기호를 둡니다.
- * 목록 끝에 닿으면(또는 "가게 더 보기"를 누르면) onLoadMore로 다음 묶음을 붙여, 근처 가게가 더 있다는 것을 보여 줍니다.
+ * 목록 끝에 닿으면(또는 "더 보기"를 누르면) onLoadMore로 다음 묶음을 붙여, 근처 가게가 더 있다는 것을 보여 줍니다.
  * trailing은 줄 오른쪽에 붙일 표시(빠른 저장의 고르기 동그라미), badgeOf는 이름 옆 알약(기록하기의 가볼 곳·기록할 곳)입니다.
  */
 export default function KakaoPlaceList({
@@ -27,7 +29,7 @@ export default function KakaoPlaceList({
   onLoadMore,
   endNote,
   trailing,
-  badgeOf,
+  groups,
 }: {
   label: string;
   caption: string;
@@ -42,7 +44,8 @@ export default function KakaoPlaceList({
   /** 더 받을 가게가 없을 때 목록 아래에 남길 안내(없으면 비움) */
   endNote?: string;
   trailing?: ReactNode;
-  badgeOf?: (place: KakaoPlaceResult) => ReactNode;
+  /** 카카오 가게 id → 내 장소 갈래(useKakaoPlaceGroups). 주면 가볼 곳(코랄)·기록할 곳(탠저린) 알약을 이름 옆에 붙입니다. */
+  groups?: Map<string, MyPlaceCategory>;
 }) {
   const app = useAppData();
 
@@ -74,7 +77,8 @@ export default function KakaoPlaceList({
                 {photo ? (
                   <img src={photo} alt="" loading="lazy" decoding="async" />
                 ) : (
-                  <Icon name={/카페|디저트|베이커리/.test(result.category_name) ? "coffee" : "fork"} />
+                  // 다른 목록 카드와 같은 사진 없는 칸(PlaceThumb icon)
+                  <PlaceThumb fallback="icon" category={result.category_name} />
                 )}
               </span>
               <span className="r-record-result__copy">
@@ -82,13 +86,17 @@ export default function KakaoPlaceList({
                   <b>
                     <SearchHighlight text={result.place_name} query={query} />
                   </b>
-                  {badgeOf?.(result)}
+                  {groups?.get(result.id) === "wish" && <em className="r-record-result__badge is-wish">가볼 곳</em>}
+                  {groups?.get(result.id) === "visited" && (
+                    <em className="r-record-result__badge is-visited">다녀온 곳</em>
+                  )}
                 </span>
-                <small>
+                <small className="r-list-meta">
                   {[
-                    shortCategory(result.category_name),
+                    // 다른 목록 카드와 같은 "분류 첫 단계 · 거리 · 동네"(보드 11-01 "한식 · 350m · 연남동")
+                    mainCategory(result.category_name),
                     location ? formatDistance(distanceMeters(location, kakaoPlaceCoordinates(result))) : "",
-                    placeNeighborhood({ address: kakaoPlaceAddress(result), lotAddress: null }),
+                    kakaoNeighborhood(result),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -104,7 +112,6 @@ export default function KakaoPlaceList({
           hasMore
           onMore={onLoadMore}
           itemCount={places.length}
-          label="가게 더 보기"
           isLoading={isLoadingMore}
           loadingLabel="가게를 더 불러오는 중…"
         />

@@ -2,6 +2,7 @@ import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceCard from "../../components/PlaceCard";
+import PlaceTastersLine from "../../components/PlaceTastersLine";
 import { EmptyState, Skeleton } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import { isMyTaster, placePhoto, type Place } from "../../models/place";
@@ -45,10 +46,11 @@ export default function DiscoverPlaceList({
                     photo={placePhoto(place, lead, photoFor(place.id))}
                     meta={placeSummary(place, ctx)}
                     detail={<PlaceQuote taster={lead} />}
+                    status={<PlaceTastersLine place={place} lead={lead} />}
                     onOpen={() => onOpen(place)}
                     trailing={
                       hasMyRecord ? (
-                        <span className="r-tag r-tag--mine r-discover-row__mine">내 기록</span>
+                        <span className="r-tag r-mymap-tag is-record r-discover-row__mine">내 기록</span>
                       ) : (
                         <button
                           type="button"
@@ -69,7 +71,7 @@ export default function DiscoverPlaceList({
           <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
         </>
       ) : (
-        <EmptyState title="이 지역에는 맛집이 없어요" message="지도를 옮겨 다른 지역을 둘러보세요." />
+        <EmptyState icon="map" title="이 지역에는 맛집이 없어요" message="지도를 옮겨 다른 지역을 둘러보세요." />
       )}
     </>
   );

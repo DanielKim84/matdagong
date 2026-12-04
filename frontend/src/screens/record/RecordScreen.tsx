@@ -40,6 +40,7 @@ export default function RecordScreen() {
           />
         ) : (
           <EmptyState
+            icon="pencil"
             title="수정할 기록을 찾지 못했어요"
             message="삭제됐거나 내 기록이 아닐 수 있어요."
             action={{ label: "돌아가기", onClick: () => back("my") }}

@@ -3,6 +3,7 @@ import { useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
+import PlaceTastersLine from "../../components/PlaceTastersLine";
 import PlaceThumb from "../../components/PlaceThumb";
 import SelectChip from "../../components/SelectChip";
 import SwipeRow from "../../components/SwipeRow";
@@ -69,7 +70,9 @@ function cuisineOf(place: Place): string {
  * "최근 7일", "그 전" — 기록할 곳·별로였던 곳과 같은 groupByPeriod), 가게 줄입니다.
  * - 가볼 곳: 하트한 날로 나눔. 분류 칩(전체 · 한식 · …), 줄은 사진 · 이름 · "분류 · 거리 · 동네" · 한마디 · 오른쪽 코랄 하트(누르면 하트 풀기 시트).
  * - 내 기록: 기록한 날로 나눔. 전체 · 공개 · 나만 보기 칩, 줄마다 기록 날짜 · 한마디 · 공개 범위 고르기(공개 파랑 / 나만 보기 회색,
- *   바꾸기 전에 확인 useRecordVisibilityChange, 다시 받기 전까지 바꾼 값으로 먼저 보임, 목록 맨 아래 "기록 수정"), 아래 "내 기록 남기기".
+ *   바꾸기 전에 확인 useRecordVisibilityChange, 다시 받기 전까지 바꾼 값으로 먼저 보임, 목록 맨 아래 "기록 수정").
+ *   이미 남긴 기록을 보는 화면이라 아래 "내 기록 남기기" 버튼은 두지 않습니다(2026-12-04 사용자 결정, 보드 13-04와 다름).
+ *   기록이 하나도 없을 때만 빈 화면에 "기록 남기기"를 둡니다.
  *   줄을 왼쪽으로 밀거나 꾹 누르면 "지우기"(SwipeRow, 기록할 곳·알림과 같음)가 나오고, 누르면 맛집 상세와 같은 삭제 확인 시트
  *   (DeleteRecordSheet, 보드 18-03)를 엽니다.
  * 칩으로 거르면 칩 아래에 날짜 띠와 같은 연한 코랄 띠로 "조건에 맞는 곳 N곳"을 보여 줍니다(제목의 N곳은 그 갈래 전체 수).
@@ -119,8 +122,8 @@ export default function CollectionsScreen() {
   const isLoadingFirst = app.isLoading && !base.length;
 
   return (
-    <main className={`r-screen r-me-collections ${filter === "record" ? "has-action-bar" : ""}`}>
-      <TopBar title={title} fallback="my" />
+    <main className="r-screen r-me-collections">
+      <TopBar title={title} fallback="my" variant="plain" />
       <div className="r-me-body">
         <PageIntro
           title={`${title} ${base.length}곳`}
@@ -128,7 +131,7 @@ export default function CollectionsScreen() {
           icon={MY_PLACE_CATEGORY_ICONS[filter]}
         />
         {/* 칩은 목록이 비어도 늘 둡니다(내 기록은 "전체 (0)"처럼 수까지). */}
-        <div className="r-chips r-chips--soft" role="group" aria-label={`${title} 거르기`}>
+        <div className="r-chips r-chips--list" role="group" aria-label={`${title} 거르기`}>
           {chips.map((option) => (
             <button
               key={option.value}
@@ -156,8 +159,8 @@ export default function CollectionsScreen() {
               <p className="r-date-band">
                 {band.label} <small>{band.items.length}곳</small>
               </p>
-              {/* 가볼 곳은 줄마다 흰 카드(보드 13-02), 내 기록은 옅은 선으로 나눈 줄(13-04)입니다. */}
-              <ul className={`r-collection-rows ${filter === "wish" ? "r-collection-rows--cards" : ""}`}>
+              {/* 줄마다 흰 카드(보드 13-02 가볼 곳 모양, 내 기록도 같은 카드로 시험 적용 2026-12-02) */}
+              <ul className="r-collection-rows r-collection-rows--cards">
                 {band.items.map((entry) => {
                   const { place } = entry;
                   const photo = placePhoto(place, myRecordOf(place), app.photoFor(place.id));
@@ -172,10 +175,14 @@ export default function CollectionsScreen() {
                         </span>
                         <span className="r-collection-row__copy">
                           <b>{place.name}</b>
-                          {filter === "record"
-                            ? recordedDate && <small>{recordedDate} 기록</small>
-                            : meta && <small>{meta}</small>}
+                          {meta && <small className="r-list-meta">{meta}</small>}
                           {quote && <q>{quote}</q>}
+                          {/* 가볼 곳은 4줄에 이 가게를 기록한 맛객(발견·최근 본 곳과 같음) */}
+                          {filter === "wish" && <PlaceTastersLine place={place} />}
+                          {/* 내 기록은 4줄 상태 줄에 기록한 날짜(오른쪽 아래 공개 범위 칩과 한 줄) */}
+                          {filter === "record" && recordedDate && (
+                            <small className="r-collection-row__date">{recordedDate}</small>
+                          )}
                         </span>
                       </button>
                       {filter === "wish" ? (
@@ -238,11 +245,12 @@ export default function CollectionsScreen() {
             title={base.length ? "이 조건에 맞는 곳이 없어요" : EMPTY_COPY[filter].title}
             message={base.length ? "다른 칩을 골라 보세요." : EMPTY_COPY[filter].message}
             action={
-              filter === "wish" && !base.length
-                ? { label: "내 지도에서 찾기", onClick: () => go("mymap"), variant: "primary" }
-                : undefined
+              base.length
+                ? undefined
+                : filter === "wish"
+                  ? { label: "내 지도에서 찾기", onClick: () => go("mymap") }
+                  : { label: "기록 남기기", onClick: () => go("register") }
             }
-            className="r-me-empty"
           />
         )}
         {filter === "record" && shown.length > 0 && (
@@ -264,14 +272,6 @@ export default function CollectionsScreen() {
           }}
           onClose={() => setDeleting(null)}
         />
-      )}
-
-      {filter === "record" && (
-        <div className="r-action-bar">
-          <button type="button" className="r-button r-button--primary r-button--block" onClick={() => go("register")}>
-            <Icon name="pencil" />내 기록 남기기
-          </button>
-        </div>
       )}
     </main>
   );

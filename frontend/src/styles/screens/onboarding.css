@@ -651,7 +651,7 @@
   color: var(--color-muted);
 }
 
-/* 6쪽 나를 구독한 사람(구독 관리 tasters.css .r-tasters-incoming-summary·.r-tasters-sub-row와 같은 모양을 작게)과
+/* 6쪽 나를 구독한 사람(구독 관리 tasters.css .r-tasters-incoming-summary와 사람 카드 구독 알약 줄 .r-tasters-row__plan을 작게)과
    기록 → 구독자 → 구독 수익 흐름 */
 .r-intro-subscribers {
   display: flex;

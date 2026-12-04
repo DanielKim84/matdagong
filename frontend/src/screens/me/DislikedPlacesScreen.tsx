@@ -7,7 +7,8 @@ import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import { placePhoto, type Place } from "../../models/place";
 import { groupByPeriod } from "../../utils/dateGroups";
-import { placeRowMeta } from "./placeQuote";
+import { useGrantedPosition } from "../../hooks/useGrantedPosition";
+import { placeQuote, placeRowMeta } from "./placeQuote";
 
 /**
  * 별로였던 곳(#disliked, 보드 14-04): 하트를 풀며 '다녀왔는데 별로였어요'를 고른 곳입니다. 발견·내 지도의 지도에는 마커가 없고,
@@ -17,6 +18,8 @@ import { placeRowMeta } from "./placeQuote";
  * 되돌리면 지도에 다시 보이고, 맛객과의 신뢰(경험 엇갈림)에서도 빠집니다.
  */
 export default function DislikedPlacesScreen() {
+  // 설명 알약의 거리는 위치 권한이 이미 있을 때만(다른 나 탭 목록과 같음)
+  const position = useGrantedPosition();
   const app = useAppData();
   const known = new Map([...app.places, ...app.recentPlaces].map((place) => [place.id, place]));
   const disliked = app.dislikedPlaceIds.flatMap((id): Place[] => {
@@ -44,7 +47,7 @@ export default function DislikedPlacesScreen() {
               <p className="r-date-band">
                 {band.label} <small>{band.items.length}곳</small>
               </p>
-              <ul className="r-collection-rows">
+              <ul className="r-collection-rows r-collection-rows--cards">
                 {band.items.map((place) => (
                   <li key={place.id} className="r-collection-row">
                     <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
@@ -57,13 +60,14 @@ export default function DislikedPlacesScreen() {
                       </span>
                       <span className="r-collection-row__copy">
                         <b>{place.name}</b>
-                        <small>{placeRowMeta(place)}</small>
+                        <small className="r-list-meta">{placeRowMeta(place, position)}</small>
+                        {placeQuote(place) && <q>{placeQuote(place)}</q>}
                         <em className="is-disliked">별로였어요</em>
                       </span>
                     </button>
                     <button
                       type="button"
-                      className="r-me-disliked__undo"
+                      className="r-card-action r-card-action--secondary r-me-disliked__undo"
                       onClick={() => void app.actions.undoDislike(place.id)}
                     >
                       <Icon name="rotate-ccw" />
@@ -82,7 +86,6 @@ export default function DislikedPlacesScreen() {
             title="아직 별로였던 곳이 없어요"
             message="다녀왔는데 별로였던 곳을 ‘별로였어요’로 남기면 이곳에 모여요. 잘못 골랐다면 여기서 되돌릴 수 있어요."
             action={{ label: "내 지도로 가기", onClick: () => go("mymap"), variant: "primary" }}
-            className="r-me-empty"
           />
         )}
         <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />

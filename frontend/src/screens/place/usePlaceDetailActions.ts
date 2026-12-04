@@ -87,6 +87,7 @@ export function usePlaceDetailActions(place: Place, isVisited: boolean) {
       message:
         "이 맛집이 발견과 내 지도의 지도에서 빠지고, 추천한 맛객과의 신뢰에도 반영돼요. 나 탭의 별로였던 곳에서 되돌릴 수 있어요.",
       tone: "warning",
+      icon: "pin-off",
       confirmLabel: "별로였어요",
     });
     if (isAccepted) await actions.markDisliked(place.id);

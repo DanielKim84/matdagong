@@ -19,6 +19,8 @@ export type ToRecordItem = {
   name: string;
   category: string | null;
   address: string;
+  /** 지번 주소. 동네 이름(placeNeighborhood)을 찾는 데 씁니다(대표 주소는 도로명일 때가 많아 동이 없음). */
+  lotAddress: string | null;
   /** 빠른 저장한 시각, 아니면 다녀온 곳이 된 시각. 기간 띠에 씁니다. */
   at: string | undefined;
   placeId: string | null;
@@ -72,6 +74,7 @@ export function useQuickPlaceDrafts(visitedPlaces: Place[]) {
       name: place.name,
       category: place.category,
       address: place.address,
+      lotAddress: place.lotAddress,
       at: draft?.savedAt ?? app.markedAt.visited[place.id],
       placeId: place.id,
       place,
@@ -87,6 +90,7 @@ export function useQuickPlaceDrafts(visitedPlaces: Place[]) {
       name: draft.placeName,
       category: draft.category,
       address: draft.address,
+      lotAddress: draft.lotAddress,
       at: draft.savedAt,
       placeId: draft.placeId,
       draft,

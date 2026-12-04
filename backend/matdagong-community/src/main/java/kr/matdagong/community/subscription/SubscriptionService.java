@@ -73,13 +73,14 @@ public class SubscriptionService {
                 subscriberId);
     }
 
-    /** 내 맛객 프로필을 지금 이용 중인 회차로 구독 중인 사용자를 반환합니다. 화면(받은 구독 목록)은 기간을 보여 주지 않아 회차 값은 보내지 않습니다. */
+    /** 내 맛객 프로필을 지금 이용 중인 회차로 구독 중인 사용자를 반환합니다. 화면이 구독 시작일과 해지 예약 여부를 보여 줍니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public List<IncomingSubscriptionView> subscribers(UUID targetAccountId) {
         expireEndedSubscriptions();
         return jdbc.query(
                 """
-                SELECT s.subscription_id, s.subscriber_id, p.nickname, p.avatar_variant, %s, s.subscription_type
+                SELECT s.subscription_id, s.subscriber_id, p.nickname, p.avatar_variant, %s, s.subscription_type,
+                       s.reg_dt, s.auto_renew
                 FROM user_subscriptions s
                 JOIN user_profiles p ON p.account_id = s.subscriber_id
                 JOIN user_subscription_history period
@@ -96,7 +97,9 @@ public class SubscriptionService {
                             rs.getString("nickname"),
                             ProfileQueries.avatarUrl(rs, subscriberId),
                             rs.getInt("avatar_variant"),
-                            SubscriptionType.valueOf(rs.getString("subscription_type")));
+                            SubscriptionType.valueOf(rs.getString("subscription_type")),
+                            JdbcTimes.instant(rs, "reg_dt"),
+                            rs.getBoolean("auto_renew"));
                 },
                 targetAccountId);
     }

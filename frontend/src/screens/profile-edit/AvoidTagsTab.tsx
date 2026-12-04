@@ -27,7 +27,7 @@ export default function AvoidTagsTab({
   onRequestTag: (kind: TagRequestKind) => void;
 }) {
   return (
-    <section className="settings-panel taste-settings-panel r-soft-chips" aria-label="피하고 싶은 조건 설정">
+    <section className="settings-panel taste-settings-panel" aria-label="피하고 싶은 조건 설정">
       <EditNotice
         icon="lock"
         title="나만 보는 설정입니다"

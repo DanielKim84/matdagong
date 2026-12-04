@@ -52,6 +52,7 @@ export default function TasterProfileScreen() {
           <EmptyState tone="loading" title="맛객 정보를 불러오고 있어요…" />
         ) : (
           <EmptyState
+            icon="user"
             title="맛객 정보를 찾을 수 없어요"
             message="프로필을 비공개로 바꿨거나 탈퇴한 맛객일 수 있어요."
             action={{ label: "맛객 찾기로 가기", onClick: () => go("tasters") }}

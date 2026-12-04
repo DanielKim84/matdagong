@@ -23,7 +23,7 @@ export default function TasteTagsTab({
   onRequestTag: (kind: TagRequestKind) => void;
 }) {
   return (
-    <section className="settings-panel taste-settings-panel r-soft-chips" aria-label="취향 태그 설정">
+    <section className="settings-panel taste-settings-panel" aria-label="취향 태그 설정">
       <EditNotice
         icon="globe"
         title="내 취향 태그입니다"

@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(18px + env(safe-area-inset-top)) 16px 14px 20px;
+  padding: calc(18px + env(safe-area-inset-top)) 16px 14px var(--screen-gutter);
 }
 .r-mymap__head h1 {
   margin: 0;
@@ -32,14 +32,14 @@
 }
 /* 범위 칩(전체 · 가볼 곳 · 다녀온 곳 · 내 기록) */
 .r-mymap__scopes {
-  padding: 0 16px;
+  padding: 0 var(--screen-gutter);
 }
 
 /* 지도 아래 가볼 곳 · 다녀온 곳 · 내 기록 세 칸 */
 .r-mymap__stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin: 16px 16px 0;
+  margin: 16px var(--screen-gutter) 0;
   padding: 0;
   list-style: none;
 }
@@ -106,23 +106,23 @@
 }
 .r-mymap-tag.is-visited {
   border-color: var(--visited-200);
-  background: var(--visited-50);
-  color: var(--visited-700);
+  background: var(--badge-visited-bg);
+  color: var(--badge-visited-fg);
 }
 .r-mymap-tag.is-record {
   border-color: var(--shared-200);
-  background: var(--shared-50);
-  color: var(--shared-700);
+  background: var(--badge-public-bg);
+  color: var(--badge-public-fg);
 }
 
 /* "전체 장소 보기 N곳 >"(장소 검색 화면 06-04로): 옅은 테두리 한 줄 */
 .r-mymap__all {
   display: flex;
-  width: calc(100% - 32px);
+  width: calc(100% - var(--screen-gutter) * 2);
   min-height: 62px;
   align-items: center;
   gap: 12px;
-  margin: 16px 16px 24px;
+  margin: 16px var(--screen-gutter) 24px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -172,42 +172,40 @@
   padding: 0;
   list-style: none;
 }
+/*
+ * 장소 검색 카드(카드 겉모양은 ui.css "목록 카드"): "선택"은 카드 오른쪽 아래에 얹고 아래 갈래 알약 줄과 나란히 둡니다
+ * (나 탭 기록할 곳 카드와 같은 규칙). 버튼 칸이 카드 높이를 다 차지하지 않아 "분류 · 거리 · 동네"가 한 줄에 들어갑니다.
+ */
 .r-my-places__list > li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid var(--color-line);
-  padding: 12px 0;
 }
 .r-my-places__thumb {
-  width: 112px;
-  height: 84px;
+  width: var(--list-thumb-width);
+  height: var(--list-thumb-height);
   flex: none;
   border-radius: var(--radius-sm);
 }
-.r-my-places__thumb.is-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  background: var(--neutral-100);
-  color: var(--neutral-500);
-}
-.r-my-places__thumb.is-empty .icon {
-  width: 22px;
-  height: 22px;
-}
-.r-my-places__thumb.is-empty small {
-  font-size: 11px;
-}
+/* 1줄 이름 · 2줄 설명 · 3줄 한마디 · 4줄 내 장소 이름표(오른쪽 아래 "선택"과 한 줄, 글 칸 맨 아래) — 나 탭 기록할 곳 카드와 같은 줄 규칙 */
 .r-my-places__copy {
   display: flex;
   min-width: 0;
   flex: 1;
   flex-direction: column;
   align-items: flex-start;
+  align-self: stretch;
   gap: 4px;
+}
+.r-my-places__copy q {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
 }
 .r-my-places__copy b {
   max-width: 100%;
@@ -218,30 +216,34 @@
   white-space: nowrap;
 }
 .r-my-places__copy small {
+  max-width: 100%;
+  overflow: hidden;
   color: var(--neutral-700);
-  font-size: 15px;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+/* 카드 안 알약 표준(ui.css "카드 안 알약", 크기는 theme/base.css --card-pill-*). 글 칸 맨 아래로 내리고, 오른쪽 아래 "선택"과 가운데가 맞게 아래를 3px 띄웁니다. */
 .r-my-places__copy em {
+  display: inline-flex;
+  height: var(--card-pill-height);
+  align-items: center;
+  margin-top: auto;
+  margin-bottom: 3px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
-  padding: 5px 12px;
+  padding: 0 var(--card-pill-padding);
   color: var(--neutral-700);
-  font-size: 14px;
+  font-size: var(--card-pill-font);
   font-style: normal;
   font-weight: 700;
 }
+/* "선택"은 카드 안 동작 버튼(ui.css .r-card-action)이고, 여기서는 카드 오른쪽 아래 자리만 정합니다. */
 .r-my-places__pick {
-  min-height: 38px;
-  flex: none;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
-  padding: 0 14px;
-  color: var(--on-strong);
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 800;
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
 }
 
 /* 지금 지도 범위에 내 장소가 없을 때 지도 아래 한 줄 안내 */
@@ -250,7 +252,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin: 10px 16px 0;
+  margin: 10px var(--screen-gutter) 0;
   color: var(--neutral-700);
   font-size: 13px;
 }

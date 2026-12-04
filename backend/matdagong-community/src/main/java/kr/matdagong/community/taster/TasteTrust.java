@@ -14,8 +14,11 @@ final class TasteTrust {
     static final int TAG_WEIGHT = 30;
     /** 취향 일치: 맛객 목록의 취향 %(내 취향 태그·분야와 그 맛객의 취향 태그·분야) */
     static final int TASTE_WEIGHT = 20;
-    /** 표본이 적으면 퍼센트가 쉽게 100%가 되므로, 함께 다녀온 맛집이 이만큼 쌓여야 등급을 줍니다. */
-    static final int MIN_SHARED_PLACES = 10;
+    /**
+     * 표본이 적으면 퍼센트가 쉽게 100%가 되므로, 함께 다녀온 맛집이 이만큼 쌓여야 등급을 줍니다. 보통 겹치는 곳이 2~3곳이라
+     * 2026-12-02에 10곳에서 5곳으로 낮췄습니다. 화면(models/trust hasSettledTrust)은 이 등급(LEARNING인지)으로 점수를 보여 줍니다.
+     */
+    static final int MIN_SHARED_PLACES = 5;
 
     private TasteTrust() {}
 

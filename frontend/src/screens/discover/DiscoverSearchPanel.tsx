@@ -55,6 +55,7 @@ export default function DiscoverSearchPanel({
       app.actions.notify({
         kind: "info",
         title: "내 위치가 필요해요",
+        icon: "locate",
         message: "위치 권한을 켜면 가까운 곳부터 볼 수 있어요.",
       });
       return;
@@ -66,6 +67,7 @@ export default function DiscoverSearchPanel({
     app.actions.notify({
       kind: "info",
       title: "AI 추천은 준비 중이에요",
+      icon: "sparkle",
       message: "맛객 기록을 근거로 골라 주는 추천을 준비하고 있어요.",
     });
   }

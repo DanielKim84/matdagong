@@ -59,6 +59,7 @@ export default function AccountSettingsScreen() {
       message: `다시 이용하려면 ${connectedLabel}로 로그인해 주세요.`,
       confirmLabel: "로그아웃",
       tone: "warning",
+      icon: "logout",
     });
     if (isConfirmed) app.actions.logout();
   }
@@ -100,6 +101,7 @@ export default function AccountSettingsScreen() {
         app.actions.notify({
           kind: "info",
           title: "서비스 소개는 준비 중이에요",
+          icon: "clock",
           message: "곧 이곳에서 맛다공을 소개해 드릴게요.",
         }),
     },

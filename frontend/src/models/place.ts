@@ -32,10 +32,36 @@ export type Place = {
   tasters: Taster[];
 };
 
-/** 주소에서 동네(읍·면·동·가) 이름만 꺼냅니다. "서울 마포구 연남동 223-1" → "연남동". 못 찾으면 시·군·구입니다. */
+/** 동네(읍·면·동·가)입니다. "종로3가"·"천호2동"처럼 숫자가 붙은 것도 받고, 숫자로 시작하는 아파트 "101동"은 뺍니다. */
+const NEIGHBORHOOD_PART = /^[가-힣]+\d*(동|읍|면|가)$/;
+/** 도로명("세종대로"·"동교로46길"). 동이 없는 도로명 주소에서 대신 씁니다. */
+const ROAD_PART = /^[가-힣\d]+(로|길)$/;
+
+/**
+ * 가게 줄·맛집 상세에 쓰는 동네 이름입니다. 동만으로는 어디인지 바로 알기 어려워 바로 앞 시·군·구를 붙입니다
+ * ("서울 마포구 연남동 223-1" → "마포구 연남동", "제주특별자치도 제주시 노형동" → "제주시 노형동",
+ * "경기 성남시 분당구 정자동" → "분당구 정자동"). 줄이 길어져 두 줄이 되지 않도록 시·도와 건물 번호는 붙이지 않고,
+ * 시·도 바로 다음이 동이면(세종) 동만 씁니다. 동은 지번 주소에만 있어 lotAddress를 먼저 보고, 도로명 주소뿐이라 동이 없으면
+ * 도로명을 대신 씁니다("서울 중구 세종대로 110" → "중구 세종대로"). 둘 다 못 찾으면 시·군·구입니다.
+ */
 export function placeNeighborhood(place: Pick<Place, "lotAddress" | "address">): string {
-  const parts = (place.lotAddress || place.address || "").split(/\s+/);
-  return parts.find((part) => /(동|읍|면|가)$/.test(part) && !/\d/.test(part)) ?? parts[1] ?? "";
+  const parts = (place.lotAddress || place.address || "").split(/\s+/).filter(Boolean);
+  const neighborhood = parts.findIndex((part) => NEIGHBORHOOD_PART.test(part));
+  const index = neighborhood >= 0 ? neighborhood : parts.findIndex((part, at) => at > 1 && ROAD_PART.test(part));
+  if (index < 0) return parts[1] ?? "";
+  const district = index > 1 && /(시|군|구)$/.test(parts[index - 1]) ? parts[index - 1] : "";
+  return [district, parts[index]].filter(Boolean).join(" ");
+}
+
+/**
+ * 카카오 검색 결과의 동네입니다(placeNeighborhood). 대표 주소(kakaoPlaceAddress)는 도로명이라 동이 없어서
+ * 지번 주소(address_name)에서 동을 찾습니다. 기록하기·빠른 저장 가게 목록과 내 지도 장소 검색이 씁니다.
+ */
+export function kakaoNeighborhood(result: Pick<KakaoPlaceResult, "address_name" | "road_address_name">): string {
+  return placeNeighborhood({
+    address: result.road_address_name || result.address_name,
+    lotAddress: result.address_name || null,
+  });
 }
 
 /**

@@ -25,6 +25,7 @@ export function useRecordVisibilityChange() {
         : "남긴 사진·메뉴·태그는 그대로 두고, 다른 사람의 지도와 피드에서는 빠져요. 내 기록에는 그대로 남아요.",
       confirmLabel: shouldMakePublic ? "공유할게요" : "그만할게요",
       tone: "info",
+      icon: shouldMakePublic ? "globe" : "lock",
     });
     if (!isConfirmed) return false;
     setIsSaving(true);

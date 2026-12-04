@@ -28,6 +28,7 @@ export default function SortToggle({
       actions.notify({
         kind: "info",
         title: "내 위치가 필요해요",
+        icon: "locate",
         message: "지도 오른쪽 아래의 ‘내 위치’를 켜면 가까운 순으로 볼 수 있어요.",
       });
       return;

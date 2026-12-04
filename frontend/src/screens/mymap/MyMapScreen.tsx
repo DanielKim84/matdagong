@@ -138,7 +138,7 @@ export default function MyMapScreen() {
         <RecordMenuButton />
       </header>
 
-      <div className="r-chips r-mymap__scopes" role="toolbar" aria-label="내 지도 범위">
+      <div className="r-chips r-chips--list r-mymap__scopes" role="toolbar" aria-label="내 지도 범위">
         {MY_MAP_SCOPES.map((option) => (
           <button
             key={option.value}

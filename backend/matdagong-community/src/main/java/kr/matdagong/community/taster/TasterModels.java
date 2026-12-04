@@ -33,7 +33,7 @@ public final class TasterModels {
 
     /**
      * 신뢰 %에 붙는 등급입니다. 등급을 잘게 나누지 않고 '믿고 가는 맛객' 하나만 둡니다.
-     * 함께 다녀온 맛집이 10곳 미만이면 퍼센트와 상관없이 LEARNING입니다.
+     * 함께 다녀온 맛집이 5곳(TasteTrust.MIN_SHARED_PLACES) 미만이면 퍼센트와 상관없이 LEARNING입니다.
      */
     public enum TrustLevel {
         /** 아직 알아 가는 중 */

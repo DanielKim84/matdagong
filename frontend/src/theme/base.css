@@ -36,6 +36,36 @@
   /* 칩(.r-chip)·작은 둥근 버튼(.r-button--pill, 정렬·지역 고르기 등) 높이. 누르는 영역은 .r-chip::after가 44px로 맞춥니다. */
   --pill-height: 42px;
   --pill-font: 15px;
+  /* 화면 본문 좌우 여백: 탭 첫 화면(발견·내 지도·맛객·피드)과 나 탭 하위 화면이 같은 값이라 목록 카드 폭이 어디서나 같습니다(2026-12-04). */
+  --screen-gutter: 20px;
+  /*
+   * 목록 카드 안 알약(가게 설명 · 상태 · 공개 범위 · 구독 · 작은 점수 칩, ui.css "카드 안 알약 표준") 크기. 최소 폭은 두 글자 폭이고
+   * 세 글자부터 글자 수만큼 늘어납니다. 알약 크기를 바꿀 때는 이 네 줄만 고칩니다.
+   */
+  --card-pill-height: 26px;
+  --card-pill-font: 13px;
+  --card-pill-padding: 10px;
+  --card-pill-min-width: calc(var(--card-pill-font) * 2 + var(--card-pill-padding) * 2);
+  /* 목록 카드 오른쪽 아래 동작 버튼(기록하기 · 되돌리기 · 선택, ui.css .r-card-action)과 내 기록 공개 범위 칩 크기 */
+  --card-action-height: 32px;
+  --card-action-font: 13px;
+  --card-action-padding: 11px;
+  /*
+   * 상태 뱃지 색(앱 뱃지 색 표, docs/ui/current-design.md): 공개 스카이 · 나만 보기 회색 · 다녀온 곳 주황 · 가볼 곳 코랄.
+   * 공개 범위 알약 · 기록 완료 뱃지 · 내 기록 공개 범위 칩 · 맛집 상세 관계 알약 · 목록 상태 알약 · 내 지도 이름표가 모두 이 값을 읽습니다.
+   */
+  --badge-public-bg: var(--shared-50);
+  --badge-public-fg: var(--shared-700);
+  --badge-private-bg: var(--neutral-100);
+  --badge-private-fg: var(--neutral-700);
+  --badge-visited-bg: var(--visited-50);
+  --badge-visited-fg: var(--visited-700);
+  --badge-wish-bg: var(--brand-50);
+  --badge-wish-fg: var(--color-primary);
+  /* 목록 위 거르기 칩·기간 탭의 좌우 여백과 최소 폭: 두 글자(글자 크기 × 2 + 좌우 여백)가 최소 폭이라 두 글자 칩은 모두 같은 폭이고
+     한 글자도 그 폭, 세 글자부터는 글자 수만큼 늘어납니다(2026-12-03, ui.css .r-chips--list · .r-segmented--pills). */
+  --list-chip-padding: 24px;
+  --list-chip-min-width: calc(var(--pill-font) * 2 + var(--list-chip-padding) * 2);
   --row-title-font: 16px; /* 목록 줄 제목(.r-row__copy b) */
   --icon-stroke: 2; /* 선 아이콘(components/Icon) 굵기. 보드 아이콘 선은 24px에서 약 2px입니다. */
   font-family: var(--font-body);

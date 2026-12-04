@@ -1,4 +1,4 @@
-/** 맛다공 그림 자산(음식 예시 사진, 맛객 아바타·배경, 지도 위 내 위치·맛객 핀 미리 보기)입니다. */
+/** 맛다공 그림 자산(음식 예시 사진, 맛객 아바타·배경, 지도 위 내 위치·맛객 핀 미리 보기, 큰 안내 화면의 기호)입니다. */
 import { useState } from "react";
 import type { Place } from "../models/place";
 import { stableHash } from "../utils/stableHash";
@@ -149,6 +149,30 @@ export function TasterMapMarker({
           dangerouslySetInnerHTML={{ __html: TRUST_BADGE_SVG }}
         />
       )}
+    </span>
+  );
+}
+
+/**
+ * 큰 안내 화면의 맛다공 기호: 연한 코랄 구름(보드 07-04) 위 입체 심볼(큰 그림이라 입체형, 브랜드 README)과 오른쪽 위 반짝이입니다.
+ * 기록 완료(보드 12-02)와 피드 첫 사용(07-04)이 같은 모양을 씁니다(2026-12-04: 구름이 "함께 나눈다"는 느낌이라 둘 다 구름).
+ * 크기·색은 ui.css `.r-brand-mark`에서 한 번에 바꿉니다.
+ */
+export function BrandMark() {
+  return (
+    <span className="r-brand-mark" aria-hidden="true">
+      {/* 구름: 왼쪽 아래 · 가운데 위 · 오른쪽 봉우리 세 개와 납작한 밑동(보드 07-04) */}
+      <svg className="r-brand-mark__cloud" viewBox="0 0 240 150">
+        <circle cx="70" cy="95" r="46" />
+        <circle cx="128" cy="66" r="58" />
+        <circle cx="184" cy="94" r="42" />
+        <rect x="58" y="78" width="140" height="64" rx="32" />
+      </svg>
+      <img src="/assets/brand/brand-symbol-3d.png" alt="" />
+      {/* 반짝이: 동그라미 오른쪽 위에서 바깥으로 퍼지는 짧고 굵은 코랄 선 세 개 */}
+      <svg className="r-brand-mark__burst" viewBox="0 0 40 40">
+        <path d="M5 15 L8 5 M16 21 L23 12 M23 32 L33 27" />
+      </svg>
     </span>
   );
 }

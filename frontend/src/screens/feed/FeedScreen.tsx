@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
-import { Avatar } from "../../components/BrandAssets";
+import { Avatar, BrandMark } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import TasterAvatar from "../../components/TasterAvatar";
@@ -98,7 +98,7 @@ export default function FeedScreen() {
       <TopBar title="맛다공 피드" isBrand right={<NotificationButton />} />
       {/* 구독한 맛객이 없어도 제목과 구독 · 전체 탭은 늘 두어 전체 기록으로 바로 넘어갈 수 있게 합니다(아래 07-04 안내만 바뀜). */}
       <h2 className="r-home-title r-feed__title">맛객들의 새로운 기록</h2>
-      <div className="r-chips r-feed-tabs" role="tablist" aria-label="피드 범위">
+      <div className="r-chips r-chips--list r-feed-tabs" role="tablist" aria-label="피드 범위">
         {(
           [
             { value: "subscribed", label: "구독" },
@@ -158,29 +158,21 @@ export default function FeedScreen() {
           <EmptySubscriptions />
         ) : records.length === 0 ? (
           <EmptyState
+            icon="book"
             title={tab === "subscribed" ? "구독한 맛객의 새 기록이 아직 없어요" : "아직 공개된 기록이 없어요"}
             message={
               tab === "subscribed"
                 ? "새 기록이 올라오면 이곳과 알림으로 알려 드릴게요."
                 : "맛객들이 기록을 남기면 이곳에 모여요."
             }
-            action={
-              tab === "subscribed"
-                ? { label: "전체 기록 보기", onClick: () => changeTab("all"), variant: "soft" }
-                : undefined
-            }
+            action={tab === "subscribed" ? { label: "전체 기록 보기", onClick: () => changeTab("all") } : undefined}
           />
         ) : (
           <>
             {page.shown.map((record) => (
               <FeedCard key={record.key} record={record} />
             ))}
-            <ListMore
-              hasMore={page.hasMore}
-              onMore={page.showMore}
-              itemCount={page.shown.length}
-              label="기록 더 보기"
-            />
+            <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
           </>
         )}
       </section>
@@ -190,13 +182,13 @@ export default function FeedScreen() {
   );
 }
 
-/** 구독한 맛객이 없을 때(보드 07-04): 로고 그림과 안내, 맛객 추천받기 · 맛객 둘러보기, "이런 맛객은 어때요?" 세 명. */
+/** 구독한 맛객이 없을 때(보드 07-04): 기호(BrandMark, 기록 완료와 같은 동그라미 · 반짝이)와 안내, 맛객 추천받기 · 맛객 둘러보기, "이런 맛객은 어때요?" 세 명. */
 function EmptySubscriptions() {
   const { recommendedTasters, actions } = useAppData();
   const picks = recommendedTasters.slice(0, EMPTY_PICK_LIMIT);
   return (
     <div className="r-feed-empty">
-      <img className="r-feed-empty__art" src="/assets/brand/brand-symbol-3d.png" alt="" />
+      <BrandMark />
       <h3>아직 구독한 맛객이 없어요</h3>
       <p>
         좋아하는 맛객을 구독하고

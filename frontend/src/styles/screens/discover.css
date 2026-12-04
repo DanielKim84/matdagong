@@ -9,7 +9,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 4px 16px 0;
+  padding: 4px var(--screen-gutter) 0;
 }
 
 /* 지역 버튼(로고 오른쪽): 핀 · 동네 이름 · 아래 화살표 */
@@ -163,7 +163,7 @@
   height: min(300px, 40dvh);
   flex: none;
   overflow: hidden;
-  margin: 16px 16px 0;
+  margin: 16px var(--screen-gutter) 0;
   border-radius: var(--radius-card);
   background: var(--neutral-100);
   /* 지도 SDK가 그 안에 겹쳐 그리는 요소가 카드 둥근 모서리 밖으로 나오지 않게 합니다. */
@@ -287,18 +287,16 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 20px 16px 16px;
+  padding: 20px var(--screen-gutter) 16px;
 }
 .r-discover__list > .r-section-head {
   align-items: center;
 }
 /* 지도에서 고른 곳: 목록 맨 위에 연한 코랄 바탕으로 표시합니다. */
+/* 지도에서 고른 가게 카드: 목록 카드 모양 그대로 바탕·테두리만 연한 코랄 */
 .r-discover__list li.is-focused .r-place-card {
-  margin: 4px -10px;
-  border-bottom: 0;
-  border-radius: var(--radius-md);
+  border-color: var(--brand-200);
   background: var(--brand-50);
-  padding: 10px;
 }
 
 /* 장소 목록 행의 오른쪽 하트·내 기록 표시. 줄 모양은 공용 PlaceCard(ui.css)입니다. */

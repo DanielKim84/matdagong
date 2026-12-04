@@ -12,12 +12,13 @@ import type {
   TasterReportReason,
   UserNotification,
 } from "../models/community";
+import type { IconName } from "../components/Icon";
 import type { NewPlace, Place, Taster } from "../models/place";
 import type { MarkedAt } from "./useMyPlaces";
 
-/** 안내창 종류입니다. 확인창 tone으로 바꿔 띄웁니다(error → danger, 나머지는 같은 이름). */
+/** 안내창 종류입니다. 확인창 tone으로 같은 이름 그대로 띄웁니다(실패는 느낌표, 안내는 i, 끝남은 체크). icon으로 뜻에 맞는 아이콘을 고릅니다. */
 export type NoticeKind = "info" | "success" | "error";
-export type AppNotice = { kind: NoticeKind; title: string; message: string };
+export type AppNotice = { kind: NoticeKind; title: string; message: string; icon?: IconName };
 /** 서버가 이유를 알려 주지 않은 실패 안내의 기본 문구입니다. */
 export const RETRY_LATER_MESSAGE = "잠시 후 다시 시도해 주세요.";
 

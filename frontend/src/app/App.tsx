@@ -32,10 +32,7 @@ import { usePlaceSearch } from "./usePlaceSearch";
 
 type Props = { accessToken: string; displayName: string; loginProviders: string[]; onLogout: () => void };
 
-const NOTICE_TONES = { info: "info", success: "success", error: "danger" } as const satisfies Record<
-  NoticeKind,
-  string
->;
+const NOTICE_TONES = { info: "info", success: "success", error: "error" } as const satisfies Record<NoticeKind, string>;
 
 export default function App(props: Props) {
   return (
@@ -56,7 +53,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     (notice: AppNotice) => {
       // 로그인 만료로 재로그인을 시작했다면 동시에 실패한 요청들의 오류 안내는 띄우지 않습니다.
       if (isSessionExpiring()) return;
-      void alert({ title: notice.title, message: notice.message, tone: NOTICE_TONES[notice.kind] });
+      void alert({ title: notice.title, message: notice.message, tone: NOTICE_TONES[notice.kind], icon: notice.icon });
     },
     [alert],
   );

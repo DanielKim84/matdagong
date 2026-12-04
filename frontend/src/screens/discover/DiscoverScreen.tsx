@@ -193,6 +193,7 @@ export default function DiscoverScreen() {
     app.actions.notify({
       kind: "info",
       title: "위치 권한을 켜 주세요",
+      icon: "locate",
       message:
         "브라우저 주소창 왼쪽의 자물쇠(휴대폰은 설정 › 앱 › 위치)에서 위치를 허용해 주세요. 허용하면 바로 내 위치로 옮겨요.",
     });
@@ -219,20 +220,23 @@ export default function DiscoverScreen() {
   } else if (!isFirstLoad && !filtered.length) {
     fallback = app.query
       ? {
+          icon: "search",
           title: `‘${app.query}’ 검색 결과가 없어요`,
           message: "맛집 이름이나 음식 종류, 동네 이름으로 다시 찾아보세요.",
           action: { label: "검색어 지우기", onClick: () => app.setQuery("") },
         }
       : hasFilterChanges
         ? {
+            icon: "filter",
             title: "조건에 맞는 맛집이 없어요",
             message: "필터를 줄이면 더 많은 곳을 볼 수 있어요.",
             action: { label: "조건 초기화", onClick: () => changeFilters(DEFAULT_FILTERS) },
           }
         : {
+            icon: "pin",
             title: "아직 맛집 기록이 없어요",
             message: "다녀온 맛집을 기록하면 지도에 바로 나타나요.",
-            action: { label: "첫 기록 남기기", onClick: () => go("register") },
+            action: { label: "기록 남기기", onClick: () => go("register") },
           };
   }
   const fallbackView = fallback && <EmptyState {...fallback} className="r-discover-empty" />;
