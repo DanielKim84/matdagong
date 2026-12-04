@@ -576,17 +576,12 @@
   height: 52px;
   flex: none;
   place-items: center;
+  /* 색은 종류별 연한 색 원(ui.css .r-group-icon--<tone>), 여기서는 크기와 둥근 네모 모양만 정합니다. */
   border-radius: var(--radius-md);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
 }
 .r-feed-noti__icon .icon {
   width: 26px;
   height: 26px;
-}
-.r-feed-noti__icon.is-amber {
-  background: var(--amber-50);
-  color: var(--amber-600);
 }
 .r-feed-noti__copy {
   display: flex;

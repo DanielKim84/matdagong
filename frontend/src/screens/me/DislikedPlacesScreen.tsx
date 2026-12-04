@@ -33,7 +33,12 @@ export default function DislikedPlacesScreen() {
     <main className="r-screen r-me-disliked">
       <TopBar title="별로였던 곳" fallback="my" variant="plain" />
       <div className="r-me-body">
-        <PageIntro title={`별로였던 곳 ${disliked.length}곳`} message="지도에서 뺀 곳을 확인하고 되돌릴 수 있어요." />
+        {/* 말머리 아이콘은 나 탭 바로 가기 줄과 같은 그림입니다(가볼 곳 · 기록할 곳 · 내 기록처럼, 2026-12-04). */}
+        <PageIntro
+          title={`별로였던 곳 ${disliked.length}곳`}
+          message="지도에서 뺀 곳을 확인하고 되돌릴 수 있어요."
+          icon="pin-off"
+        />
         <p className="r-info-note r-me-disliked__notice">
           <Icon name="info" />
           <span>

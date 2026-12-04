@@ -1,6 +1,7 @@
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
+import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatNumber } from "../../utils/format";
 import {
@@ -14,7 +15,7 @@ import { useMyPlaceEntries } from "./myPlaceCollection";
 import { useDiaryEntries } from "./useDiaryEntries";
 
 /** 바로 가기 한 줄. meta는 이름 오른쪽 회색 글자(예: 나를 구독한 사람 "3명")입니다. */
-type MeLink = { icon: IconName; label: string; onClick: () => void; meta?: string };
+type MeLink = { icon: IconName; tone: GroupTone; label: string; onClick: () => void; meta?: string };
 
 /**
  * 숫자 칸 세 개: 가볼 곳 · 기록할 곳 · 내 기록. 내 지도의 세 갈래(가볼 곳 · 다녀온 곳 · 내 기록)와 같은 아이콘·색이고, 다녀온 곳만
@@ -27,27 +28,35 @@ const STAT_LABELS: Record<MyPlaceCategory, string> = { ...MY_PLACE_CATEGORY_LABE
  * 바로 가기 줄(보드 13-01 다섯 줄 + 나를 구독한 사람). 나를 구독한 사람은 수익과 바로 이어져 내가 구독한 맛객 안에서 한 번 더
  * 들어가지 않고 바로 열도록 그 아래 따로 둡니다(보드 16-02 화면). 포인트 지갑은 포인트 서버를 붙이기 전까지
  * "준비 중" 화면이고, 공개 범위는 내 기록에서 바꿉니다. 빠른 장소 기록은 위 숫자 칸의 "기록할 곳"이 대신합니다.
- * 줄마다 오른쪽에 수를 둡니다(나를 구독한 사람만 있으면 들쭉날쭉해 보여서, 2026-11-30). 이미 받아 둔 값이라 서버를 더 부르지 않고,
+ * 줄 앞 아이콘은 취향 태그 분류와 같은 연한 색 원(GroupIcon, 뜻별 색은 그 파일 주석)이고, 줄마다 오른쪽에 수를 둡니다(나를 구독한 사람만 있으면 들쭉날쭉해 보여서, 2026-11-30). 이미 받아 둔 값이라 서버를 더 부르지 않고,
  * 포인트는 아직 없어 "준비 중"입니다.
  */
 function linksOf(counts: { subscribed: number; incoming: number; recent: number; disliked: number }): MeLink[] {
   return [
     {
       icon: "people",
+      tone: "teal",
       label: "내가 구독한 맛객",
       onClick: () => go("subscriptions"),
       meta: `${counts.subscribed}명`,
     },
     {
       icon: "user-plus",
+      tone: "green",
       label: "나를 구독한 사람",
       onClick: () => go("subscriptions", "incoming"),
       meta: `${counts.incoming}명`,
     },
-    { icon: "clock", label: "최근 본 곳", onClick: () => go("recent"), meta: `${counts.recent}곳` },
+    { icon: "clock", tone: "blue", label: "최근 본 곳", onClick: () => go("recent"), meta: `${counts.recent}곳` },
     // 하트를 풀며 별로였어요를 고른 곳은 지도에서 빠지므로, 잘못 고른 곳을 되돌릴 수 있게 둡니다.
-    { icon: "pin-off", label: "별로였던 곳", onClick: () => go("disliked"), meta: `${counts.disliked}곳` },
-    { icon: "coins", label: "포인트 지갑", onClick: () => go("wallet"), meta: "준비 중" },
+    {
+      icon: "pin-off",
+      tone: "slate",
+      label: "별로였던 곳",
+      onClick: () => go("disliked"),
+      meta: `${counts.disliked}곳`,
+    },
+    { icon: "coins", tone: "amber", label: "포인트 지갑", onClick: () => go("wallet"), meta: "준비 중" },
   ];
 }
 
@@ -136,7 +145,7 @@ export default function MeScreen() {
           }).map((link) => (
             <li key={link.label}>
               <button type="button" onClick={link.onClick}>
-                <Icon name={link.icon} />
+                <GroupIcon look={link} />
                 <b>{link.label}</b>
                 {link.meta && <small>{link.meta}</small>}
                 <Icon name="chevron" />

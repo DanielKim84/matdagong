@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
+import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import { useNotificationDialog } from "../../components/NotificationDialog";
 import SubScreen from "../../components/SubScreen";
@@ -19,22 +20,36 @@ import { useNotificationSettings } from "./useNotificationSettings";
 // Apple은 아이폰 앱을 출시할 때 iOS에서만 붙일 예정이라 지금은 두지 않습니다.
 
 // 알림 줄의 왼쪽 코랄 아이콘(보드 17-02: 새 기록 연필 · 새 구독자 사람들 · 서비스 소식 확성기)
-const NOTIFICATION_OPTIONS: { key: keyof NotificationSettings; label: string; description: string; icon: IconName }[] =
-  [
-    {
-      key: "tasterNewPlace",
-      label: "새 기록",
-      description: "구독한 맛객이 새 맛집을 공개하면 알려드려요.",
-      icon: "pencil",
-    },
-    { key: "newSubscriber", label: "새 구독자", description: "새로운 구독자가 생기면 알려드려요.", icon: "people" },
-    {
-      key: "serviceNews",
-      label: "서비스 소식",
-      description: "맛다공의 새로운 기능과 중요한 소식을 알려드려요.",
-      icon: "megaphone",
-    },
-  ];
+// 줄 앞 아이콘은 연한 색 원(GroupIcon)이고, 알림함(NotificationsScreen)의 같은 종류 알림과 같은 색입니다.
+const NOTIFICATION_OPTIONS: {
+  key: keyof NotificationSettings;
+  label: string;
+  description: string;
+  icon: IconName;
+  tone: GroupTone;
+}[] = [
+  {
+    key: "tasterNewPlace",
+    label: "새 기록",
+    description: "구독한 맛객이 새 맛집을 공개하면 알려드려요.",
+    icon: "pencil",
+    tone: "blue",
+  },
+  {
+    key: "newSubscriber",
+    label: "새 구독자",
+    description: "새로운 구독자가 생기면 알려드려요.",
+    icon: "people",
+    tone: "green",
+  },
+  {
+    key: "serviceNews",
+    label: "서비스 소식",
+    description: "맛다공의 새로운 기능과 중요한 소식을 알려드려요.",
+    icon: "megaphone",
+    tone: "amber",
+  },
+];
 
 /**
  * 설정(#settings, 보드 17-01): 뒤로 옆 "설정", 내 프로필 줄("나의 맛다공"), 연결 계정(카카오·네이버 아이콘과 연결됨 알약),
@@ -89,13 +104,15 @@ export default function AccountSettingsScreen() {
     app.actions.logout();
   }
 
-  const links: { icon: IconName; label: string; onClick: () => void }[] = [
-    { icon: "user", label: "프로필 정보", onClick: () => go("profile-edit") },
-    { icon: "bell", label: "알림 설정", onClick: () => setOpen("alerts") },
-    { icon: "file-text", label: "이용약관 · 개인정보", onClick: () => go("policy", "terms") },
+  // 줄 앞 아이콘은 나 탭 바로 가기와 같은 연한 색 원(GroupIcon)입니다. 로그아웃은 위험한 동작이라 코랄 글자 그대로 둡니다.
+  const links: { icon: IconName; tone: GroupTone; label: string; onClick: () => void }[] = [
+    { icon: "user", tone: "brand", label: "프로필 정보", onClick: () => go("profile-edit") },
+    { icon: "bell", tone: "amber", label: "알림 설정", onClick: () => setOpen("alerts") },
+    { icon: "file-text", tone: "slate", label: "이용약관 · 개인정보", onClick: () => go("policy", "terms") },
     // 서비스 소개(다공·맛다공 운영 정보)는 보드 17-01 자리만 두고 내용은 준비 중입니다.
     {
       icon: "info",
+      tone: "blue",
       label: "서비스 소개",
       onClick: () =>
         app.actions.notify({
@@ -105,7 +122,7 @@ export default function AccountSettingsScreen() {
           message: "곧 이곳에서 맛다공을 소개해 드릴게요.",
         }),
     },
-    { icon: "help", label: "맛다공 앱 소개", onClick: () => go("intro") },
+    { icon: "help", tone: "teal", label: "맛다공 앱 소개", onClick: () => go("intro") },
   ];
 
   return (
@@ -160,7 +177,7 @@ export default function AccountSettingsScreen() {
           {links.map((link) => (
             <li key={link.label}>
               <button type="button" onClick={link.onClick}>
-                <Icon name={link.icon} />
+                <GroupIcon look={link} />
                 <b>{link.label}</b>
                 <Icon name="chevron" />
               </button>
@@ -193,7 +210,7 @@ export default function AccountSettingsScreen() {
                 const isOn = notificationSettings.settings?.[option.key] ?? false;
                 return (
                   <div className="r-row r-me-setting r-me-setting--alert" key={option.key}>
-                    <Icon name={option.icon} />
+                    <GroupIcon look={option} />
                     <span className="r-row__copy">
                       <b>{option.label}</b>
                       <small>{option.description}</small>

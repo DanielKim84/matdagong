@@ -35,6 +35,7 @@ window.__click = async (target) => {
  * 기록 완료(12-02)는 저장까지 가야 나오는 화면이라 같은 부품(RecordDone)을 예시 기록으로 바로 그립니다.
  */
 const SHOTS = {
+  "07-03": { hash: "notifications" },
   "07-04": { hash: "feed", query: "empty=1" },
   "11-01": { hash: "register" },
   "12-02": {
@@ -75,6 +76,7 @@ const SHOTS = {
   "16-02": { hash: "subscriptions/incoming" },
   "16-04": { hash: "wallet" },
   "17-01": { hash: "settings" },
+  "17-02": { hash: "settings", steps: [`await __click("알림 설정")`] },
   "18-01": { hash: "home", query: "loc=denied" },
 };
 

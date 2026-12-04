@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import { EmptyState, PageIntro, SectionHead, TopBar } from "../../components/ui";
 
 // 포인트는 충전하지 않고 활동(유료 구독 수익 등)으로만 쌓입니다. 쌓인 포인트를 쓰는 방법들입니다(보드 16-04 세 칸).
 // 교환하기는 상품권 교환, 후원하기는 맛객·개발사 후원, 구독료 내기는 포인트로 유료 구독료를 내는 것입니다(docs/point-security.md).
-const PENDING_ACTIONS: { label: string; icon: IconName }[] = [
-  { label: "교환하기", icon: "swap" },
-  { label: "후원하기", icon: "heart" },
-  { label: "구독료 내기", icon: "crown" },
+// 칸 아이콘은 연한 색 원(GroupIcon)입니다.
+const PENDING_ACTIONS: { label: string; icon: IconName; tone: GroupTone }[] = [
+  { label: "교환하기", icon: "swap", tone: "blue" },
+  { label: "후원하기", icon: "heart", tone: "brand" },
+  { label: "구독료 내기", icon: "crown", tone: "amber" },
 ];
 
 type HistoryFilter = "all" | "plus" | "minus";
@@ -39,9 +41,10 @@ export default function WalletScreen() {
 
   return (
     <main className="r-screen r-me-wallet">
-      <TopBar title="포인트 지갑" fallback="my" />
+      {/* 나 탭의 다른 모아 보는 화면과 같은 말머리: 뒤로만 있는 바 + 큰 제목 앞 아이콘(나 탭 줄과 같은 그림) + 설명(2026-12-04) */}
+      <TopBar title="포인트 지갑" fallback="my" variant="plain" />
       <div className="r-me-body">
-        <PageIntro title="포인트 지갑" message="맛다공 활동으로 모은 포인트를 확인하세요." />
+        <PageIntro title="포인트 지갑" message="맛다공 활동으로 모은 포인트를 확인하세요." icon="coins" />
         <section className="r-me-balance" aria-label="보유 포인트">
           <span className="r-me-balance__icon" aria-hidden="true">
             <Icon name="coins" />
@@ -57,7 +60,7 @@ export default function WalletScreen() {
         <div className="r-me-tiles">
           {PENDING_ACTIONS.map((action) => (
             <button type="button" key={action.label} className="r-me-tile" onClick={() => notifyPending(action.label)}>
-              <Icon name={action.icon} />
+              <GroupIcon look={action} />
               <span className="r-me-tile__label">{action.label}</span>
               <small className="r-me-tile__caption">준비 중</small>
             </button>

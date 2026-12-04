@@ -1,8 +1,12 @@
 import { isTasteTagGroup, type TasteTagGroup } from "../models/tasteTags";
 import Icon, { type IconName } from "./Icon";
 
-/** 묶음 머리의 연한 색 원 색입니다. ui.css의 .r-group-icon--<tone>과 짝입니다. */
-type GroupTone = "amber" | "green" | "clay" | "blue" | "teal" | "brand" | "slate" | "neutral";
+/**
+ * 연한 색 원 색입니다. ui.css의 .r-group-icon--<tone>과 짝입니다. 취향 태그 분류 말고도 뜻마다 아이콘이 붙는 메뉴 줄 · 알림
+ * (나 탭 바로 가기 · 설정 · 알림 수신 설정 · 포인트 지갑 칸 · 알림함)이 같은 원을 씁니다(2026-12-04). 그곳들은 같은 뜻이면 같은 색입니다:
+ * 구독자 초록 · 기록 파랑 · 소식·포인트 노랑 · 구독한 맛객 청록 · 최근 본 곳 파랑 · 별로였던 곳 회청 · 프로필 코랄.
+ */
+export type GroupTone = "amber" | "green" | "clay" | "blue" | "teal" | "brand" | "slate" | "neutral";
 export type GroupLook = { icon: IconName; tone: GroupTone };
 
 /**

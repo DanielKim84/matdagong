@@ -41,7 +41,7 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
       {/* 다른 나 탭 화면(최근 본 곳·기록할 곳 등)과 같은 머리: 뒤로 버튼만 있는 막대 + 큰 제목·설명(2026-12-04) */}
       <TopBar title="기록 달력" fallback="my" variant="plain" />
       <div className="r-me-body">
-        <PageIntro title="기록 달력" message="날짜별로 남긴 기록을 찾아보세요." />
+        <PageIntro title="기록 달력" message="날짜별로 남긴 기록을 찾아보세요." icon="book" />
         {/* 기록이 하나도 없어도 달력은 늘 그리고(기록한 날 표시만 없음), 아래 목록 자리에만 첫 기록 안내를 둡니다. */}
         <CalendarView
           year={year}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import type { IconName } from "../../components/Icon";
 import { PageIntro, Skeleton, TopBar } from "../../components/ui";
 import IncomingList from "./IncomingList";
 import SubscribedList from "./SubscribedList";
@@ -14,9 +15,10 @@ const FILTERS: { value: SubscriptionFilter; label: string }[] = [
   { value: "PAID", label: "유료" },
 ];
 
-const INTRO: Record<Tab, { title: string; message: string }> = {
-  subscribed: { title: "내가 구독한 맛객", message: "관심 있는 맛객의 소식을 구독해 보세요." },
-  incoming: { title: "나를 구독한 사람", message: "내 소식을 구독하는 맛객들이에요." },
+// 말머리 아이콘은 나 탭 바로 가기 줄과 같은 그림입니다(2026-12-04).
+const INTRO: Record<Tab, { title: string; message: string; icon: IconName }> = {
+  subscribed: { title: "내가 구독한 맛객", message: "관심 있는 맛객의 소식을 구독해 보세요.", icon: "people" },
+  incoming: { title: "나를 구독한 사람", message: "내 소식을 구독하는 맛객들이에요.", icon: "user-plus" },
 };
 
 /**
@@ -35,7 +37,7 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
     <main className="r-screen r-tasters-manage">
       <TopBar title={INTRO[tab].title} fallback="my" variant="plain" />
       <div className="r-tasters-body">
-        <PageIntro title={INTRO[tab].title} message={INTRO[tab].message} />
+        <PageIntro title={INTRO[tab].title} message={INTRO[tab].message} icon={INTRO[tab].icon} />
 
         {app.isLoading && !app.subscriptions.length && !app.incomingSubscriptions.length ? (
           <Skeleton shape="row" count={3} label="구독 정보를 불러오고 있어요…" />

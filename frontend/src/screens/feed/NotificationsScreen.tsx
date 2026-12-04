@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
+import type { GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import SwipeRow from "../../components/SwipeRow";
@@ -24,12 +25,15 @@ function itemTime(item: UserNotification, group: NotificationGroup): string {
   return new Date(time).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
 }
 
-/** 알림 종류별 아이콘과 바탕색 */
-function describeKind(item: UserNotification): { icon: IconName; tone: "brand" | "amber" } {
-  if (item.notificationType === "NEW_SUBSCRIBER") return { icon: "user", tone: "brand" };
+/**
+ * 알림 종류별 아이콘과 연한 색 원 색(GroupIcon 색): 알림 수신 설정(AccountSettingsScreen)의 같은 종류와 같은 색입니다.
+ * 새 구독자 초록 · 맛다공 소식 노랑 · 새 기록 파랑.
+ */
+function describeKind(item: UserNotification): { icon: IconName; tone: GroupTone } {
+  if (item.notificationType === "NEW_SUBSCRIBER") return { icon: "user", tone: "green" };
   if (item.notificationType === "SYSTEM_NOTICE") return { icon: "bell", tone: "amber" };
-  if (item.notificationType === "PLACE_RECORD_CREATED") return { icon: "pin", tone: "brand" };
-  return { icon: "fork", tone: "brand" };
+  if (item.notificationType === "PLACE_RECORD_CREATED") return { icon: "pin", tone: "blue" };
+  return { icon: "fork", tone: "blue" };
 }
 
 /** 알림을 누르면 갈 곳: 장소 알림은 맛집 상세, 구독자 알림은 구독 관리의 나를 구독 탭. 갈 곳이 없으면 null입니다. */
@@ -131,7 +135,7 @@ export default function NotificationsScreen() {
                             resolveTarget(item)?.();
                           }}
                         >
-                          <span className={`r-feed-noti__icon is-${kind.tone}`}>
+                          <span className={`r-feed-noti__icon r-group-icon r-group-icon--${kind.tone}`}>
                             <Icon name={kind.icon} />
                           </span>
                           <span className="r-feed-noti__copy">
