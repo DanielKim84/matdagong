@@ -154,25 +154,27 @@ export function TasterMapMarker({
 }
 
 /**
- * 큰 안내 화면의 맛다공 기호: 연한 코랄 구름(보드 07-04) 위 입체 심볼(큰 그림이라 입체형, 브랜드 README)과 오른쪽 위 반짝이입니다.
+ * 큰 안내 화면의 맛다공 기호: 연한 코랄 구름(보드 07-04 모양 그대로) 위 입체 심볼(큰 그림이라 입체형, 브랜드 README)과 오른쪽 위 반짝이입니다.
  * 기록 완료(보드 12-02)와 피드 첫 사용(07-04)이 같은 모양을 씁니다(2026-12-04: 구름이 "함께 나눈다"는 느낌이라 둘 다 구름).
  * 크기·색은 ui.css `.r-brand-mark`에서 한 번에 바꿉니다.
  */
 export function BrandMark() {
   return (
     <span className="r-brand-mark" aria-hidden="true">
-      {/* 구름: 왼쪽 아래 · 가운데 위 · 오른쪽 봉우리 세 개와 납작한 밑동(보드 07-04) */}
-      <svg className="r-brand-mark__cloud" viewBox="0 0 240 150">
-        <circle cx="70" cy="95" r="46" />
-        <circle cx="128" cy="66" r="58" />
-        <circle cx="184" cy="94" r="42" />
-        <rect x="58" y="78" width="140" height="64" rx="32" />
+      {/*
+       * 보드 07-04 그림에서 잰 좌표(800×520 칸)입니다. 구름은 타원 넷(왼쪽 봉우리 · 심볼 오른쪽 위로 크게 솟은 봉우리 · 오른쪽 봉우리 · 밑동)이라
+       * 오른쪽 위로 살짝 기운 모양이고, 반짝이는 심볼 고리 오른쪽 위에 바짝 붙습니다. 심볼 자리는 ui.css .r-brand-mark img가 같은 칸에 맞춥니다.
+       */}
+      <svg className="r-brand-mark__art" viewBox="0 0 800 520">
+        <g className="r-brand-mark__cloud">
+          <ellipse cx="181" cy="298" rx="124" ry="140" />
+          <ellipse cx="449" cy="244" rx="192" ry="181" />
+          <ellipse cx="645" cy="365" rx="113" ry="122" />
+          <ellipse cx="458" cy="363" rx="243" ry="129" />
+        </g>
+        <path className="r-brand-mark__burst" d="M616 104 L636 60 M651 136 L689 112 M672 186 L720 177" />
       </svg>
       <img src="/assets/brand/brand-symbol-3d.png" alt="" />
-      {/* 반짝이: 동그라미 오른쪽 위에서 바깥으로 퍼지는 짧고 굵은 코랄 선 세 개 */}
-      <svg className="r-brand-mark__burst" viewBox="0 0 40 40">
-        <path d="M5 15 L8 5 M16 21 L23 12 M23 32 L33 27" />
-      </svg>
     </span>
   );
 }
