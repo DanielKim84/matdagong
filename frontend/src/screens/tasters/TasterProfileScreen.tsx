@@ -122,12 +122,20 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
               <dt>나와 취향</dt>
             </div>
           )}
-          {!isOwn && taster.trustScore != null && (
-            <div className="is-trust">
-              <dd>{taster.trustScore}%</dd>
-              <dt>신뢰</dt>
-            </div>
-          )}
+          {/* 입맛이 다른 편은 목록 칩(TasteScore)과 같이 % 대신 회색 "다름"으로 알립니다. */}
+          {!isOwn &&
+            taster.trustScore != null &&
+            (taster.trustLevel === "DIFFERENT" ? (
+              <div className="is-different">
+                <dd>다름</dd>
+                <dt>입맛</dt>
+              </div>
+            ) : (
+              <div className="is-trust">
+                <dd>{taster.trustScore}%</dd>
+                <dt>신뢰</dt>
+              </div>
+            ))}
           <div>
             <dd>{formatNumber(taster.subscriberCount)}</dd>
             <dt>구독자</dt>

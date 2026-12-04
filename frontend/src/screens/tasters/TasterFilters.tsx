@@ -1,7 +1,5 @@
-import { useState } from "react";
-import { createPortal } from "react-dom";
-import Icon, { type IconName } from "../../components/Icon";
-import Sheet from "../../components/Sheet";
+import type { IconName } from "../../components/Icon";
+import SelectChip from "../../components/SelectChip";
 import { NEARBY_RADIUS_KM, type TasterFocusFilter, type TasterScope } from "./tasterData";
 import type { OnDemandLocation } from "./useOnDemandLocation";
 
@@ -11,14 +9,14 @@ const FOCUS_OPTIONS: { value: TasterFocusFilter; label: string }[] = [
   { value: "CAFE_DESSERT", label: "카페·디저트" },
 ];
 
-const SCOPE_OPTIONS: { value: TasterScope; label: string; icon: IconName }[] = [
-  { value: "ALL", label: "전체 지역", icon: "map" },
-  { value: "NEARBY", label: "내 주변", icon: "locate" },
-  { value: "MY_AREA", label: "내 지역", icon: "pin" },
-  { value: "TRAVEL", label: "여행·드라이브", icon: "route" },
-];
+const SCOPE_LABELS: Record<TasterScope, string> = {
+  ALL: "전체 지역",
+  NEARBY: "내 주변",
+  MY_AREA: "내 지역",
+  TRAVEL: "여행·드라이브",
+};
 
-/** 지역 고르기 시트에서 이름 아래 붙이는 한 줄 설명입니다. */
+/** 지역 고르기 목록에서 이름 아래 붙이는 한 줄 설명입니다. */
 function scopeDescription(scope: TasterScope, myArea: string | null): string {
   if (scope === "NEARBY") return `지금 위치 ${NEARBY_RADIUS_KM}km 안에 기록을 남긴 맛객`;
   if (scope === "MY_AREA") return myArea ? `${myArea}에서 활동하는 맛객` : "프로필에 동네를 등록하면 볼 수 있어요";
@@ -26,145 +24,82 @@ function scopeDescription(scope: TasterScope, myArea: string | null): string {
   return "지역 상관없이 모든 맛객";
 }
 
-/**
- * 맛객 탭의 "활동 지역 ▾" 칩(보드 08-01): 지금 지역을 보여 주고, 누르면 아래에서 지역 고르기 시트가 열립니다.
- * 내 주변은 지금 위치(회사 등), 내 지역은 프로필에 등록한 내 활동 지역(집 등)이라 둘을 따로 둡니다. 내 주변을 고르면 그때 위치를 묻습니다.
- * 아래 맛객 목록이 이 지역을 따릅니다.
+/*
+ * 맛객 탭 조건 칩(보드 08-01)은 추천 ▾ · 분야 ▾ · 활동 지역 ▾ · 구독 여부 ▾ 넷 다 같은 고르기 칩(SelectChip)입니다:
+ * 누르면 칩 바로 아래에 목록이 펼쳐집니다(2026-12-04 사용자 요청: 분야·지역만 아래에서 올라오는 시트라 같은 조건 줄인데 동작이 달랐음).
+ * 기본값이 아니면 칩이 연한 코랄입니다. 아래 맛객 목록이 이 조건을 따릅니다. action은 목록 맨 아래 "전체 초기화" 줄입니다(TastersScreen).
  */
-export function TasterRegionButton({
+
+type ResetAction = { label: string; icon: IconName; onPick: () => void };
+
+/** "분야 ▾": 전체 · 식당 · 카페·디저트. 전체면 칩에 "분야", 아니면 고른 분야가 보입니다. */
+export function TasterFocusChip({
+  focus,
+  onFocusChange,
+  action,
+}: {
+  focus: TasterFocusFilter;
+  onFocusChange: (focus: TasterFocusFilter) => void;
+  action?: ResetAction;
+}) {
+  return (
+    <SelectChip
+      label="분야"
+      chipLabel={focus === "ALL" ? "분야" : undefined}
+      value={focus}
+      options={FOCUS_OPTIONS}
+      onChange={onFocusChange}
+      action={action}
+      className={focus !== "ALL" ? "is-on" : ""}
+    />
+  );
+}
+
+/**
+ * "활동 지역 ▾": 전체 지역 · 내 주변 · 내 지역 · 여행·드라이브(여행 맛객이 있을 때만), 줄마다 한 줄 설명.
+ * 내 주변은 지금 위치(회사 등), 내 지역은 프로필에 등록한 내 활동 지역(집 등)이라 둘을 따로 둡니다. 내 주변을 고르면 그때 위치를 묻습니다.
+ */
+export function TasterRegionChip({
   scope,
   onScopeChange,
   location,
   myArea,
   hasTravel,
+  action,
 }: {
   scope: TasterScope;
   onScopeChange: (scope: TasterScope) => void;
   location: OnDemandLocation;
   myArea: string | null;
   hasTravel: boolean;
+  action?: ResetAction;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const options = SCOPE_OPTIONS.filter((option) => option.value !== "TRAVEL" || hasTravel);
+  const options = (Object.keys(SCOPE_LABELS) as TasterScope[])
+    .filter((value) => value !== "TRAVEL" || hasTravel)
+    .map((value) => ({ value, label: SCOPE_LABELS[value], description: scopeDescription(value, myArea) }));
   // 내 지역은 "마포구"처럼 동네 이름으로 보여 줘 어느 지역인지 바로 알 수 있게 합니다. 여러 곳이면 "마포구 외 1"입니다.
   const areas = myArea?.split(" · ") ?? [];
-  const label =
+  const chipLabel =
     scope === "MY_AREA" && myArea
       ? areas.length > 1
         ? `${areas[0]} 외 ${areas.length - 1}`
         : myArea
       : scope === "ALL"
         ? "활동 지역"
-        : SCOPE_OPTIONS.find((option) => option.value === scope)?.label;
-
-  function choose(next: TasterScope) {
-    onScopeChange(next);
-    if (next === "NEARBY") location.ensure();
-    setIsOpen(false);
-  }
+        : undefined;
 
   return (
-    <>
-      <button
-        type="button"
-        className={`r-chip ${scope !== "ALL" ? "is-on" : ""}`}
-        aria-haspopup="dialog"
-        aria-label={`지역 고르기, 지금 ${label}`}
-        onClick={() => setIsOpen(true)}
-      >
-        {label}
-        <Icon name="chevron-down" />
-      </button>
-      {/* 칩 줄이 가로로 넘기는 영역이라 시트가 그 안에 갇히지 않게 body에 그립니다. */}
-      {isOpen &&
-        createPortal(
-          <Sheet title="어느 지역 맛객을 볼까요?" onClose={() => setIsOpen(false)} className="r-tasters-region-sheet">
-            <ul className="r-tasters-region-sheet__list">
-              {options.map((option) => (
-                <li key={option.value}>
-                  <button
-                    type="button"
-                    className={scope === option.value ? "is-on" : ""}
-                    aria-pressed={scope === option.value}
-                    onClick={() => choose(option.value)}
-                  >
-                    <span className="r-tasters-region-sheet__icon">
-                      <Icon name={option.icon} />
-                    </span>
-                    <span className="r-tasters-region-sheet__copy">
-                      <b>{option.label}</b>
-                      <small>{scopeDescription(option.value, myArea)}</small>
-                    </span>
-                    {scope === option.value && <Icon name="check" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Sheet>,
-          document.body,
-        )}
-    </>
-  );
-}
-
-/**
- * 맛객 탭의 "분야 ▾" 칩(보드 08-01): 누르면 전체 · 식당 · 카페·디저트를 고르는 시트가 열립니다. 전체가 아니면 칩에 고른 분야가 보입니다.
- * 지역과 마찬가지로 아래 두 섹션이 모두 이 분야를 따릅니다.
- */
-export function TasterFocusChip({
-  focus,
-  onFocusChange,
-}: {
-  focus: TasterFocusFilter;
-  onFocusChange: (focus: TasterFocusFilter) => void;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const label = focus === "ALL" ? "분야" : FOCUS_OPTIONS.find((option) => option.value === focus)?.label;
-  return (
-    <>
-      <button
-        type="button"
-        className={`r-chip ${focus !== "ALL" ? "is-on" : ""}`}
-        aria-haspopup="dialog"
-        aria-label={`분야 고르기, 지금 ${FOCUS_OPTIONS.find((option) => option.value === focus)?.label}`}
-        onClick={() => setIsOpen(true)}
-      >
-        {label}
-        <Icon name="chevron-down" />
-      </button>
-      {isOpen &&
-        createPortal(
-          <Sheet title="어떤 분야 맛객을 볼까요?" onClose={() => setIsOpen(false)} className="r-tasters-region-sheet">
-            <ul className="r-tasters-region-sheet__list">
-              {FOCUS_OPTIONS.map((option) => (
-                <li key={option.value}>
-                  <button
-                    type="button"
-                    className={focus === option.value ? "is-on" : ""}
-                    aria-pressed={focus === option.value}
-                    onClick={() => {
-                      onFocusChange(option.value);
-                      setIsOpen(false);
-                    }}
-                  >
-                    <span className="r-tasters-region-sheet__icon">
-                      <Icon
-                        name={
-                          option.value === "CAFE_DESSERT" ? "coffee" : option.value === "RESTAURANT" ? "fork" : "people"
-                        }
-                      />
-                    </span>
-                    <span className="r-tasters-region-sheet__copy">
-                      <b>{option.label}</b>
-                    </span>
-                    {focus === option.value && <Icon name="check" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Sheet>,
-          document.body,
-        )}
-    </>
+    <SelectChip
+      label="활동 지역"
+      chipLabel={chipLabel}
+      value={scope}
+      options={options}
+      onChange={(next) => {
+        onScopeChange(next);
+        if (next === "NEARBY") location.ensure();
+      }}
+      action={action}
+      className={scope !== "ALL" ? "is-on" : ""}
+    />
   );
 }

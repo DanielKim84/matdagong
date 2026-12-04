@@ -32,7 +32,8 @@ export default function TasteTagsTab({
       <FoodFocusPicker label="분야" value={form.tasterFocus} onChange={form.changeTasterFocus} variant="chips" />
       <section className="taste-settings-block" aria-labelledby="taste-like-title">
         <h2 id="taste-like-title" className="taste-section-heading">
-          <Icon name="heart" />
+          {/* 제목 앞 아이콘은 말머리처럼 바탕 없이 색만(공개 프로필 편집의 "취향 태그" 줄과 같은 하트 · 코랄) */}
+          <Icon name="heart" className="r-tone--brand" />
           취향 태그
         </h2>
         <p>좋아하는 음식과 분위기를 골라요. 분야에 따라 고를 수 있는 분류가 달라요.</p>

@@ -410,10 +410,14 @@
   font-family: var(--font-body);
   text-align: left;
 }
-.profile-settings .profile-edit-links button > .icon:first-child {
-  width: 20px;
-  height: 20px;
-  color: var(--neutral-700);
+/* 줄 앞 아이콘: 연한 색 원(GroupIcon) 34px · 그림 18px */
+.profile-settings .profile-edit-links .r-group-icon {
+  width: 34px;
+  height: 34px;
+}
+.profile-settings .profile-edit-links .r-group-icon .icon {
+  width: 18px;
+  height: 18px;
 }
 .profile-settings .profile-edit-links b {
   flex: 1;
@@ -435,12 +439,21 @@
   margin: 0;
 }
 .profile-settings .cover-edit-view__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 4px;
   color: var(--color-ink);
   font-size: 20px;
 }
+/* 제목 앞 아이콘: 바탕 없이 색만(이름표 .r-tone--blue, 공개 프로필 편집의 "배경 사진" 줄 원과 같은 파랑), 아래 설명은 제목 글자에 맞춤 */
+.profile-settings .cover-edit-view__head h2 > .icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
 .profile-settings .cover-edit-view__head p {
-  margin: 0;
+  margin: 0 0 0 32px;
   color: var(--color-muted);
   font-size: 13px;
 }
@@ -557,17 +570,19 @@
   font-size: 19px;
   font-weight: 800;
 }
+/* 제목 앞 아이콘: 말머리처럼 바탕 없이 색만(줄 앞 메뉴 아이콘만 연한 색 원). 색은 이름표(.r-tone--*, 공개 프로필 편집 줄의 원 색과 같음)가 정합니다. */
 .profile-settings .taste-section-heading > .icon {
   width: 24px;
   height: 24px;
-  color: var(--color-primary);
+  flex: none;
 }
 .profile-settings .taste-section-heading small {
   font-size: 13px;
   font-weight: 600;
 }
+/* 제목 아래 설명은 제목 글자 첫머리에 맞춥니다(아이콘 24px + 틈 8px). */
 .profile-settings .taste-settings-block > p {
-  margin: 0 0 4px 30px;
+  margin: 0 0 4px 32px;
   font-size: 14px;
   line-height: 1.5;
 }
@@ -634,6 +649,35 @@
   min-width: 76px;
   justify-content: center;
   border-color: transparent;
+}
+/* 고른 지역 칩: 이름 오른쪽 작은 x(누르는 영역 32px)만 빼기입니다. 칩 자체는 눌러도 아무 일이 없습니다. */
+.profile-settings .activity-region-chip {
+  gap: 2px;
+  padding-right: 6px;
+}
+/* 칩의 누르는 영역 층(ui.css .r-chip::after)이 칩 위를 덮어 x에 터치가 닿지 않으므로 x를 그 위로 올립니다. */
+.profile-settings .activity-region-chip__remove {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  margin-right: -2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  padding: 0;
+  color: var(--color-primary-strong);
+}
+.profile-settings .activity-region-chip__remove:hover,
+.profile-settings .activity-region-chip__remove:focus-visible {
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+.profile-settings .activity-region-chip__remove .icon {
+  width: 14px;
+  height: 14px;
 }
 .profile-settings .activity-region-row__empty {
   color: var(--color-muted);

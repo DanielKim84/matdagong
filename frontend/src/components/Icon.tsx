@@ -154,11 +154,20 @@ const ICON_SHAPES: Record<IconName, string> = {
  */
 const SOLID_ICONS: ReadonlySet<IconName> = new Set<IconName>(["paw", "more", "record-pencil", "pin-off-solid"]);
 
-export default function Icon({ name, filled = false }: { name: IconName; filled?: boolean }) {
+/** className은 색 이름표 등을 더할 때 씁니다(예: "r-tone--amber", 바탕 없이 색만 넣는 칩 · 제목 아이콘, ui.css). */
+export default function Icon({
+  name,
+  filled = false,
+  className,
+}: {
+  name: IconName;
+  filled?: boolean;
+  className?: string;
+}) {
   const isSolid = SOLID_ICONS.has(name);
   return (
     <svg
-      className="icon"
+      className={className ? `icon ${className}` : "icon"}
       viewBox="0 0 24 24"
       fill={filled || isSolid ? "currentColor" : "none"}
       fillRule={isSolid || filled ? "evenodd" : undefined}

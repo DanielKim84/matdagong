@@ -1,4 +1,3 @@
-import GroupIcon, { type GroupLook } from "../../components/GroupIcon";
 import Icon from "../../components/Icon";
 import TasteTagPicker from "../../components/TasteTagPicker";
 import { TASTE_TAG_GROUPS } from "../../models/tasteTags";
@@ -16,8 +15,6 @@ const AVOID_LIMIT = TASTE_TAG_GROUPS.find((group) => group.id === "VISIT")?.limi
  * 맛집은 목록·지도에서 빠집니다. 다만 이 화면에서는 분류 이름 대신 보드 15-04처럼 금지 표시와 "피하고 싶은 조건"으로 보여 줍니다.
  * 자물쇠 안내 → 금지 표시 "피하고 싶은 조건 N/한도"와 한 줄 설명 → 칩(흰 카드 안, 누르면 바로 고름) → "조건 제안하기"입니다.
  */
-/** 제목 앞 금지 표시(보드 15-04). 매장 이용 분류 아이콘(가게) 대신 이 화면의 뜻을 보여 줍니다. */
-const AVOID_LOOK: GroupLook = { icon: "ban", tone: "brand" };
 
 export default function AvoidTagsTab({
   form,
@@ -35,7 +32,8 @@ export default function AvoidTagsTab({
       />
       <section className="taste-settings-block" aria-labelledby="avoid-visit-title">
         <h2 id="avoid-visit-title" className="taste-section-heading">
-          <GroupIcon look={AVOID_LOOK} />
+          {/* 제목 앞 금지 표시(보드 15-04): 매장 이용 분류 아이콘(가게) 대신 이 화면의 뜻을 보여 주고, 공개 프로필 편집 줄과 같은 그림 · 회청입니다. */}
+          <Icon name="ban" className="r-tone--slate" />
           피하고 싶은 조건{" "}
           <small>
             {form.excludedTags.length} / {AVOID_LIMIT}

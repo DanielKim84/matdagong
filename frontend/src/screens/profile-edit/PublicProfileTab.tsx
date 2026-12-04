@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { go } from "../../app/navigation";
+import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import NicknameCheckNote from "../../components/NicknameCheckNote";
 import { MAX_ACTIVITY_REGIONS, MAX_NICKNAME_LENGTH, type ActivityScope } from "../../models/community";
@@ -10,11 +11,20 @@ import EditNotice from "./EditNotice";
 import RegionAddSheet from "./RegionAddSheet";
 import { MAX_INTRO_LENGTH, type ProfileForm, type ProfileView } from "./useProfileForm";
 
-const ACTIVITY_SCOPE_OPTIONS: { value: ActivityScope; label: string; icon: IconName }[] = [
-  { value: "LOCAL", label: "지역 중심", icon: "pin" },
-  { value: "TRAVEL", label: "여행·드라이브", icon: "route" },
-  { value: "BOTH", label: "둘 다", icon: "home" },
-];
+// 칩 아이콘은 바탕 없이 색만(지역 중심 청록 핀 · 여행·드라이브 파랑 차, 취향 태그 여행·나들이 분류와 같은 그림 · 색), 둘 다는 분야 칩처럼 두 아이콘(2026-12-04).
+const ACTIVITY_SCOPE_OPTIONS: { value: ActivityScope; label: string; icons: { name: IconName; tone: GroupTone }[] }[] =
+  [
+    { value: "LOCAL", label: "지역 중심", icons: [{ name: "pin", tone: "teal" }] },
+    { value: "TRAVEL", label: "여행·드라이브", icons: [{ name: "car", tone: "blue" }] },
+    {
+      value: "BOTH",
+      label: "둘 다",
+      icons: [
+        { name: "pin", tone: "teal" },
+        { name: "car", tone: "blue" },
+      ],
+    },
+  ];
 
 /**
  * 공개 프로필 편집(보드 15-01): 공개 안내 → 큰 프로필 사진 → 닉네임 · 소개 → 활동 지역("활동 지역 (i) · 최대 3개 선택" 제목,
@@ -26,17 +36,20 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
   const [isRegionHelpOpen, setIsRegionHelpOpen] = useState(false);
   const coverCount = form.cover.gallery.length;
   const canAddRegion = form.activityRegions.length < MAX_ACTIVITY_REGIONS;
-  const rows: { view: ProfileView; icon: IconName; label: string; meta: string }[] = [
-    { view: "cover", icon: "image", label: "배경 사진", meta: `${coverCount}/${MAX_COVER_COUNT}` },
+  // 줄 앞 아이콘은 나 탭 · 설정 메뉴와 같은 연한 색 원(GroupIcon)이고, 들어간 화면의 제목 아이콘과 같은 그림 · 색입니다(2026-12-04).
+  const rows: { view: ProfileView; icon: IconName; tone: GroupTone; label: string; meta: string }[] = [
+    { view: "cover", icon: "image", tone: "blue", label: "배경 사진", meta: `${coverCount}/${MAX_COVER_COUNT}` },
     {
       view: "taste",
-      icon: "tag",
+      icon: "heart",
+      tone: "brand",
       label: "취향 태그",
       meta: form.tasteTags.length ? `${form.tasteTags.length}개` : "선택",
     },
     {
       view: "avoid",
-      icon: "lock",
+      icon: "ban",
+      tone: "slate",
       label: "피하고 싶은 조건",
       meta: form.excludedTags.length ? `나만 보기 · ${form.excludedTags.length}개` : "나만 보기",
     },
@@ -101,24 +114,28 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
         </legend>
         {isRegionHelpOpen && (
           <p className="activity-region-help__text" role="status">
-            고른 지역 칩을 누르면 빠지고, + 로 지역을 더해요. 여행·드라이브를 고르면 지역 없이 공개돼요.
+            고른 지역 칩의 x를 누르면 빠지고, + 로 지역을 더해요. 여행·드라이브를 고르면 지역 없이 공개돼요.
           </p>
         )}
-        {/* 여행·드라이브는 한 지역에 묶이지 않아 지역을 고르지 않습니다. 고른 지역은 이름표 칩(누르면 빼기)과 끝의 작은 + 버튼입니다. */}
+        {/*
+         * 여행·드라이브는 한 지역에 묶이지 않아 지역을 고르지 않습니다. 고른 지역은 이름표 칩과 끝의 작은 + 버튼입니다.
+         * 칩 줄은 옆으로 넘기는 곳이라 칩 전체를 누르면 빠지게 두면 넘기다 잘못 눌러 자꾸 빠져서, 칩 안의 작은 x만 빼기입니다(2026-12-04).
+         */}
         {form.activityScope !== "TRAVEL" && (
           <div className="activity-region-row">
             <div className="r-chips activity-region-chips" aria-label="고른 활동 지역">
               {form.activityRegions.map((region) => (
-                <button
-                  key={region}
-                  type="button"
-                  className="r-chip is-on"
-                  onClick={() => form.removeActivityRegion(region)}
-                  aria-label={`${region} 빼기`}
-                  title={region}
-                >
+                <span key={region} className="r-chip is-on activity-region-chip" title={region}>
                   {regionLabel(region)}
-                </button>
+                  <button
+                    type="button"
+                    className="activity-region-chip__remove"
+                    onClick={() => form.removeActivityRegion(region)}
+                    aria-label={`${region} 빼기`}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </span>
               ))}
               {!form.activityRegions.length && <span className="activity-region-row__empty">지역을 골라 주세요</span>}
             </div>
@@ -143,7 +160,9 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
               className={`r-chip ${form.activityScope === option.value ? "is-on" : ""}`}
               onClick={() => form.changeActivityScope(option.value)}
             >
-              <Icon name={option.icon} />
+              {option.icons.map((icon) => (
+                <Icon key={icon.name} name={icon.name} className={`r-tone--${icon.tone}`} />
+              ))}
               {option.label}
             </button>
           ))}
@@ -163,7 +182,7 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
         {rows.map((row) => (
           <li key={row.view}>
             <button type="button" onClick={() => go("profile-edit", row.view)}>
-              <Icon name={row.icon} />
+              <GroupIcon look={row} />
               <b>{row.label}</b>
               <small>{row.meta}</small>
               <Icon name="chevron" />

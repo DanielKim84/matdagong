@@ -6,7 +6,7 @@ import SelectChip from "../../components/SelectChip";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import RecommendCard from "./RecommendCard";
-import { TasterFocusChip, TasterRegionButton } from "./TasterFilters";
+import { TasterFocusChip, TasterRegionChip } from "./TasterFilters";
 import TasterRows from "./TasterRows";
 import { ScopeNotice, isScopeReady } from "./TasterScopeNotice";
 import {
@@ -50,6 +50,17 @@ export default function TastersScreen() {
   const [focus, setFocus] = useState<TasterFocusFilter>("ALL");
   const [sort, setSort] = useState<BrowseSort>("TASTE");
   const [subscription, setSubscription] = useState<SubscriptionFilter>("ALL");
+  // 조건이 하나라도 기본값(추천 · 분야 전체 · 전체 지역 · 구독 여부 전체)이 아니면 고르기 목록 맨 아래 "전체 초기화"로 한 번에 되돌립니다.
+  const isFiltered = sort !== "TASTE" || focus !== "ALL" || scope !== "ALL" || subscription !== "ALL";
+  function resetFilters() {
+    setSort("TASTE");
+    setFocus("ALL");
+    setScope("ALL");
+    setSubscription("ALL");
+  }
+  const resetAction = isFiltered
+    ? { label: "전체 초기화", icon: "rotate-ccw" as const, onPick: resetFilters }
+    : undefined;
   const location = useOnDemandLocation();
   const myAreas = app.myProfile?.activityScope === "TRAVEL" ? [] : (app.myProfile?.activityRegions ?? []);
   const myArea = myAreaLabel(app.myProfile);
@@ -129,22 +140,35 @@ export default function TastersScreen() {
         ) : (
           <>
             <h2 className="r-home-title">나와 잘 맞을 맛객을 추천해요</h2>
-            {/* 보드 08-01: 정렬 칩은 늘 적용 중이라 코랄, 나머지는 흰 칩이고 기본값이 아닐 때만 코랄입니다. */}
+            {/*
+             * 보드 08-01: 정렬 칩은 늘 적용 중이라 코랄, 나머지는 흰 칩이고 기본값이 아닐 때만 코랄입니다. 넷 다 같은 고르기 칩(SelectChip)이고,
+             * 기본값이 아닌 조건이 하나라도 있으면 어느 칩을 펼쳐도 목록 맨 아래에 "전체 초기화" 줄이 있어 넷을 한 번에 되돌립니다
+             * (2026-12-04: 칩 줄에 초기화 칩을 따로 띄우니 배치가 갑자기 바뀌어 이상했음).
+             */}
             <div className="r-chips r-tasters-filters" role="toolbar" aria-label="맛객 조건">
-              <SelectChip label="정렬" value={sort} options={SORT_OPTIONS} onChange={setSort} className="is-on" />
-              <TasterFocusChip focus={focus} onFocusChange={setFocus} />
-              <TasterRegionButton
+              <SelectChip
+                label="정렬"
+                value={sort}
+                options={SORT_OPTIONS}
+                onChange={setSort}
+                action={resetAction}
+                className="is-on"
+              />
+              <TasterFocusChip focus={focus} onFocusChange={setFocus} action={resetAction} />
+              <TasterRegionChip
                 scope={scope}
                 onScopeChange={setScope}
                 location={location}
                 myArea={myArea}
                 hasTravel={hasTravelers(others)}
+                action={resetAction}
               />
               <SelectChip
                 label="구독"
                 value={subscription}
                 options={SUBSCRIPTION_OPTIONS}
                 onChange={setSubscription}
+                action={resetAction}
                 className={subscription !== "ALL" ? "is-on" : ""}
               />
             </div>
@@ -166,6 +190,8 @@ export default function TastersScreen() {
                   scope === "MY_AREA" ? `${myArea}에 기록한 맛객이 아직 없어요` : "이 조건에 맞는 맛객이 아직 없어요"
                 }
                 message="위쪽 칩에서 다른 조건을 골라 보세요."
+                // 발견의 "조건 초기화"와 같은 이름으로 조건을 한 번에 되돌립니다.
+                action={isFiltered ? { label: "조건 초기화", onClick: resetFilters } : undefined}
               />
             )}
           </>

@@ -1,13 +1,24 @@
 import { useId } from "react";
 import type { FoodFocus } from "../models/community";
+import type { GroupTone } from "./GroupIcon";
 import Icon, { type IconName } from "./Icon";
 
 /** 찾는 분야 세 가지입니다(가입 취향 단계와 프로필 편집이 이 부품으로 함께 고름). */
-/** "둘 다"는 포크와 컵 아이콘을 나란히 둡니다(보드 04-03). */
-const FOOD_FOCUS_OPTIONS: { value: FoodFocus; label: string; icons: IconName[] }[] = [
-  { value: "RESTAURANT", label: "식당", icons: ["fork"] },
-  { value: "CAFE_DESSERT", label: "카페", icons: ["coffee"] },
-  { value: "BOTH", label: "둘 다", icons: ["fork", "coffee"] },
+/**
+ * "둘 다"는 포크와 컵 아이콘을 나란히 둡니다(보드 04-03). 아이콘 색은 취향 태그 분류와 같은 뜻 색입니다(GroupIcon: 음식 종류 노랑 포크 ·
+ * 카페·디저트 흙빛 컵), 바탕 없이 색만(2026-12-04).
+ */
+const FOOD_FOCUS_OPTIONS: { value: FoodFocus; label: string; icons: { name: IconName; tone: GroupTone }[] }[] = [
+  { value: "RESTAURANT", label: "식당", icons: [{ name: "fork", tone: "amber" }] },
+  { value: "CAFE_DESSERT", label: "카페", icons: [{ name: "coffee", tone: "clay" }] },
+  {
+    value: "BOTH",
+    label: "둘 다",
+    icons: [
+      { name: "fork", tone: "amber" },
+      { name: "coffee", tone: "clay" },
+    ],
+  },
 ];
 
 /**
@@ -41,7 +52,7 @@ export default function FoodFocusPicker({
               onClick={() => onChange(option.value)}
             >
               {option.icons.map((icon) => (
-                <Icon key={icon} name={icon} />
+                <Icon key={icon.name} name={icon.name} className={`r-tone--${icon.tone}`} />
               ))}
               {option.label}
             </button>
@@ -66,7 +77,7 @@ export default function FoodFocusPicker({
             />
             <span>
               {option.icons.map((icon) => (
-                <Icon key={icon} name={icon} />
+                <Icon key={icon.name} name={icon.name} className={`r-tone--${icon.tone}`} />
               ))}
               <b>{option.label}</b>
             </span>

@@ -93,8 +93,9 @@ const TASTERS = [
     subscriberCount: 37,
     profileTags: ["국밥·찌개", "해장", "현지인 단골집"],
     matchScore: 58,
-    trustScore: null,
-    trustLevel: null,
+    // 입맛이 다른 편(함께 다녀온 곳이 5곳 이상인데 거의 다 엇갈림) 예시: 칩은 회색 "입맛 다름"
+    trustScore: 6,
+    trustLevel: "DIFFERENT",
   },
 ];
 

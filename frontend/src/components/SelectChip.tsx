@@ -8,6 +8,8 @@ import Icon, { type IconName } from "./Icon";
  * 목록은 body에 그려 가로로 넘기는 칩 줄(overflow)이나 키운 화면(useFitZoom) 안에서도 잘리거나 어긋나지 않습니다.
  * 바깥을 누르거나 Esc를 누르면 닫힙니다. label은 화면 읽기용 이름, icon은 글자 앞 작은 아이콘입니다(보드 13-04 공개 범위).
  * action을 주면 고르기 줄 아래 구분선 뒤에 값이 아닌 동작 한 줄(아이콘 · 글자)을 더 둡니다(내 기록 목록의 "기록 수정").
+ * chipLabel은 칩에 고른 값 대신 보일 글자(기본값일 때 "분야"·"활동 지역"처럼 무엇을 고르는 칩인지), 줄의 description은
+ * 이름 아래 작은 회색 설명입니다(맛객 활동 지역).
  */
 export default function SelectChip<T extends string>({
   label,
@@ -16,14 +18,16 @@ export default function SelectChip<T extends string>({
   onChange,
   icon,
   action,
+  chipLabel,
   className = "",
 }: {
   label: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; description?: string }[];
   onChange: (value: T) => void;
   icon?: IconName;
   action?: { label: string; icon: IconName; onPick: () => void };
+  chipLabel?: string;
   className?: string;
 }) {
   const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
@@ -36,10 +40,15 @@ export default function SelectChip<T extends string>({
   function open() {
     const box = button.current?.getBoundingClientRect();
     if (!box) return;
-    // 칩 아래에 붙이되, 화면 오른쪽을 넘으면 칩 오른쪽 끝에 맞춥니다.
-    const width = Math.max(box.width, 168);
+    // 칩 아래에 붙이되, 화면 오른쪽을 넘으면 칩 오른쪽 끝에 맞춥니다. 설명이 붙은 목록은 설명이 두 줄 안에 들도록 넓게 둡니다.
+    const hasDescription = options.some((option) => option.description);
+    const width = Math.min(Math.max(box.width, hasDescription ? 272 : 168), window.innerWidth - 24);
     const left = Math.min(box.left, window.innerWidth - width - 12);
-    setMenuStyle({ top: box.bottom + 6, left: Math.max(12, left), minWidth: width });
+    setMenuStyle({
+      top: box.bottom + 6,
+      left: Math.max(12, left),
+      ...(hasDescription ? { width } : { minWidth: width }),
+    });
   }
 
   useEffect(() => {
@@ -88,7 +97,7 @@ export default function SelectChip<T extends string>({
         onClick={() => (isOpen ? setMenuStyle(null) : open())}
       >
         {icon && <Icon name={icon} />}
-        <span>{current?.label}</span>
+        <span>{chipLabel ?? current?.label}</span>
         <Icon name="chevron-down" />
       </button>
       {menuStyle &&
@@ -105,7 +114,14 @@ export default function SelectChip<T extends string>({
                     className={isOn ? "is-on" : ""}
                     onClick={() => pick(option.value)}
                   >
-                    {option.label}
+                    {option.description ? (
+                      <span className="r-select-menu__copy">
+                        {option.label}
+                        <small>{option.description}</small>
+                      </span>
+                    ) : (
+                      option.label
+                    )}
                     {isOn && <Icon name="check" />}
                   </button>
                 </li>

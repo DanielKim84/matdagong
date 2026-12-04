@@ -12,7 +12,9 @@ export default function CoverEditView({ form }: { form: ProfileForm }) {
         middle={
           <>
             <div className="cover-edit-view__head">
+              {/* 제목 앞 아이콘: 공개 프로필 편집의 "배경 사진" 줄과 같은 그림 · 파랑, 바탕 없이 색만 */}
               <h2>
+                <Icon name="image" className="r-tone--blue" />
                 배경 사진 ({form.cover.gallery.length}/{MAX_COVER_COUNT})
               </h2>
               <p>최대 {MAX_COVER_COUNT}장까지 등록할 수 있어요.</p>

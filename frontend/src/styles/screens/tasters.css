@@ -151,63 +151,6 @@
   -webkit-line-clamp: 2;
 }
 
-/* 지역 고르기 시트: 줄마다 아이콘, 이름과 한 줄 설명, 고른 줄은 코랄 체크 */
-.r-tasters-region-sheet__list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0 0 8px;
-  list-style: none;
-}
-.r-tasters-region-sheet__list button {
-  display: flex;
-  width: 100%;
-  min-height: 64px;
-  align-items: center;
-  gap: 12px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  padding: 8px 10px;
-  color: var(--color-ink);
-  text-align: left;
-}
-.r-tasters-region-sheet__list button.is-on {
-  background: var(--brand-50);
-}
-.r-tasters-region-sheet__list button > .icon {
-  flex: none;
-  color: var(--color-primary);
-}
-.r-tasters-region-sheet__icon {
-  display: inline-flex;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--neutral-100);
-  color: var(--color-muted);
-}
-.r-tasters-region-sheet__list button.is-on .r-tasters-region-sheet__icon {
-  background: var(--color-surface);
-  color: var(--color-primary);
-}
-.r-tasters-region-sheet__copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-}
-.r-tasters-region-sheet__copy b {
-  font-size: 15px;
-}
-.r-tasters-region-sheet__copy small {
-  color: var(--color-muted);
-  font-size: 12px;
-}
 /* 맛객 목록: 보드 08-01·08-02의 줄(TasterRows)과 구독 관리의 r-row 목록이 함께 씁니다. */
 /* 카드 모양과 틈은 ui.css "목록 카드"가 맡습니다. */
 .r-tasters-list {
@@ -598,6 +541,10 @@
 }
 .r-tasters-stats .is-trust dd {
   color: var(--green-700);
+}
+/* 입맛이 다른 편: 목록 칩(.r-match--trust.is-different)과 같은 회색 */
+.r-tasters-stats .is-different dd {
+  color: var(--color-muted);
 }
 /* 활동 지역 · 주요 분야 · 최근 기록 상자 */
 .r-tasters-facts {
