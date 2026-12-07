@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import SubScreen from "../../components/SubScreen";
-import { Segmented } from "../../components/ui";
+import { EmptyState, Segmented } from "../../components/ui";
 import { useRegionCatalog } from "../../hooks/useRegionCatalog";
 import { shortSidoName, sidoOrder, type RegionData } from "../../models/region";
 
@@ -141,7 +141,12 @@ export default function RegionScreen({
             ))}
           </ul>
         ) : (
-          <p className="r-region-sheet__empty">‘{keyword.trim()}’에 맞는 지역이 없어요. 시·구 이름으로 찾아보세요.</p>
+          <EmptyState
+            icon="search"
+            title={`‘${keyword.trim()}’에 맞는 지역이 없어요`}
+            message="시·구 이름으로 찾아보세요."
+            action={{ label: "검색어 지우기", onClick: () => setKeyword("") }}
+          />
         )
       ) : (
         <>

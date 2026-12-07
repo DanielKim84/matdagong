@@ -208,7 +208,14 @@
   background: var(--brand-50);
   color: var(--color-primary);
 }
-.profile-settings .region-picker-menu > small {
+/* 검색 결과 없음: 한 줄 안내 + "검색어 지우기" 글자 버튼 */
+.profile-settings .region-picker-menu > .region-picker__empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 4px;
   color: var(--color-muted);
   font-size: 13px;
 }

@@ -208,6 +208,7 @@ export default function MyPlacesScreen({
                 ? "지역 이름을 함께 넣어 보세요."
                 : "가고 싶은 가게를 찾아 하트를 누르면 가볼 곳으로 저장돼요. 다녀온 곳은 기록해 보세요."
             }
+            action={results ? { label: "검색어 지우기", onClick: () => setQuery("") } : undefined}
           />
         )
       )}

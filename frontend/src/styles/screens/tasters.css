@@ -331,14 +331,6 @@
   height: 13px;
 }
 /* 맛객 프로필의 "구독 중 · 무료 · 기간 제한 없음" 글자 */
-.r-tasters-plan {
-  color: var(--neutral-700);
-  font-size: 13px;
-  font-weight: 700;
-}
-.r-tasters-plan.is-free {
-  color: var(--color-primary-strong);
-}
 
 /* 구독 관리 시트 */
 .r-tasters-manage-sheet {
@@ -480,21 +472,16 @@
   margin: 4px 0 0;
   font-size: 32px;
 }
+/* 이름 아래 소개: 두 줄까지(넘치면 …와 "더 보기", components/MoreText · ui.css .r-more-text) */
 .r-tasters-hero__intro {
   max-width: 320px;
-  margin: 0;
   color: var(--neutral-700);
   font-size: 15px;
   line-height: 1.6;
-  white-space: pre-line;
-  word-break: keep-all;
 }
-.r-tasters-hero .r-tasters-plan {
-  display: inline-flex;
-  min-height: 28px;
-  align-items: center;
-  padding: 0 10px;
-  font-size: 12px;
+/* 프로필 이름 아래 구독 상태 줄(SubscriptionPlan): 목록과 같은 알약, 가운데 정렬 */
+.r-tasters-hero__plan {
+  justify-content: center;
 }
 /* 구독하기·구독 중·프로필 편집(ProfileActionBar): 소개 아래 큰 버튼 하나 */
 .r-tasters-subscribe.r-button {

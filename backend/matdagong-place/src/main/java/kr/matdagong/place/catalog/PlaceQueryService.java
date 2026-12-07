@@ -31,9 +31,8 @@ public class PlaceQueryService {
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<PlaceView> findAll(String query, UUID viewerId) {
-        String filter = query == null ? "" : query.trim();
-        // 검색어의 %, _ 는 글자 그대로 찾습니다.
-        String pattern = LikePatterns.contains(filter);
+        // 띄어 쓴 단어마다 이름 · 분류 · 주소 중 한 곳에 맞아야 합니다("서울 국밥"). 검색어의 %, _ 는 글자 그대로 찾습니다.
+        String[] patterns = LikePatterns.containsEachWord(query);
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
         List<UUID> ids = jdbc.query(
                 """
@@ -44,18 +43,17 @@ public class PlaceQueryService {
                                  AND NOT (r.account_id = ANY(?::uuid[])))
                        OR EXISTS (SELECT 1 FROM user_place_likes l WHERE l.account_id = ? AND l.place_id = p.place_id)
                        OR EXISTS (SELECT 1 FROM user_place_visits v WHERE v.account_id = ? AND v.place_id = p.place_id))
-                  AND (? = '' OR p.place_name ILIKE ? ESCAPE '\\'
-                       OR p.category ILIKE ? ESCAPE '\\' OR p.address ILIKE ? ESCAPE '\\')
+                  AND NOT EXISTS (SELECT 1 FROM unnest(?::text[]) AS w(pattern)
+                                  WHERE NOT (p.place_name ILIKE w.pattern ESCAPE '\\'
+                                             OR p.category ILIKE w.pattern ESCAPE '\\'
+                                             OR p.address ILIKE w.pattern ESCAPE '\\'))
                 ORDER BY p.place_id
                 """,
                 (rs, row) -> rs.getObject("place_id", UUID.class),
                 hiddenIds,
                 viewerId,
                 viewerId,
-                filter,
-                pattern,
-                pattern,
-                pattern);
+                patterns);
         return loader.load(ids, viewerId, PlaceViewLoader.RecordScope.PUBLIC_ONLY, hiddenIds);
     }
 

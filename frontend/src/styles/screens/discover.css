@@ -470,6 +470,13 @@
 }
 .r-region-sheet__mine,
 .r-region-sheet .r-segmented,
+/* 지역 목록을 불러오는 중 · 불러오지 못함 한 줄 안내 */
+.r-region-sheet__empty {
+  margin: 24px 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  text-align: center;
+}
 .r-region-sheet__grid {
   flex: none;
 }
@@ -579,12 +586,6 @@
   height: 16px;
   margin-left: auto;
   color: var(--color-muted);
-}
-.r-region-sheet__empty {
-  margin: 24px 0;
-  color: var(--color-muted);
-  font-size: 14px;
-  text-align: center;
 }
 
 /* ── 위치 권한 없음(보드 18-01, LocationDeniedCard): 연한 코랄 원 아이콘 · 제목 · 설명 · 회색 안내 상자 · 위치 켜기 / 직접 지역 선택 ── */

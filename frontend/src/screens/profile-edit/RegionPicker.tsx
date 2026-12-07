@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { matchesAllWords } from "../../utils/search";
 import Icon from "../../components/Icon";
 
 // 목록이 이보다 길면 위에 검색 칸을 보여 줍니다.
@@ -23,7 +24,8 @@ export default function RegionPicker({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
-  const filteredOptions = query ? options.filter((option) => option.includes(query.trim())) : options;
+  // 띄어 쓴 단어마다 맞는 지역(utils/search, 다른 검색과 같은 규칙)
+  const filteredOptions = options.filter((option) => matchesAllWords([option], query));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -90,7 +92,13 @@ export default function RegionPicker({
               </button>
             ))
           ) : (
-            <small>검색 결과가 없어요.</small>
+            // 펼친 목록 안이라 빈 화면 대신 한 줄 안내와 글자 버튼(다른 검색의 "검색어 지우기"와 같은 이름)
+            <p className="region-picker__empty">
+              검색 결과가 없어요.
+              <button type="button" className="r-text-button" onClick={() => setQuery("")}>
+                검색어 지우기
+              </button>
+            </p>
           )}
         </div>
       )}

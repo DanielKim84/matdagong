@@ -3,6 +3,7 @@
  * App이 그릴 때마다 부르며, 결과는 useAppData()로 화면에 넘어갑니다.
  */
 import type { ActiveSubscription, IncomingSubscription, MyProfile } from "../models/community";
+import { matchesAllWords } from "../utils/search";
 import { MY_TASTER_ID, type Place, type Taster } from "../models/place";
 import { compareByTrust, isTrustedTaster } from "../models/trust";
 
@@ -100,7 +101,8 @@ export function enrichPlaces({
     .map(enrichPlace);
   const privateRecords = registered
     .filter((place) => place.tasters.some((taster) => taster.visibility === "PRIVATE"))
-    .filter((place) => !query || `${place.name} ${place.address}`.includes(query));
+    // 서버 장소 검색과 같은 규칙: 띄어 쓴 단어마다 이름 · 분류 · 주소 중 어딘가에 맞아야 합니다(utils/search).
+    .filter((place) => matchesAllWords([place.name, place.category, place.address], query));
   const activePlace =
     detail?.id === routeId
       ? enrichPlace(detail)

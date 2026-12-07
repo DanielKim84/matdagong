@@ -137,6 +137,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
               ? "고치려면 나 탭 내 기록에서 공개 범위 칩을 눌러 ‘기록 수정’을 골라 주세요."
               : "가게 근처에서 다시 검색하거나, 이름을 조금 다르게 적어 보세요."
           }
+          action={{ label: "검색어 지우기", onClick: () => form.changePlaceSearch("") }}
         />
       )}
 

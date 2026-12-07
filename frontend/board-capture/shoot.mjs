@@ -28,6 +28,14 @@ window.__click = async (target) => {
   el.click();
   await window.__wait(700);
 };
+// React 입력칸에 글자를 넣습니다(값만 바꾸면 화면이 모르므로 입력 이벤트까지).
+window.__type = async (selector, text) => {
+  const input = document.querySelector(selector);
+  if (!input) throw new Error("찾지 못함: " + selector);
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, text);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await window.__wait(900);
+};
 `;
 
 /**
@@ -37,6 +45,16 @@ window.__click = async (target) => {
 const SHOTS = {
   "07-03": { hash: "notifications" },
   "07-04": { hash: "feed", query: "empty=1" },
+  "08-01": { hash: "tasters" },
+  "08-02": { hash: "tasters", steps: [`await __type(".r-tasters input, input[type=search]", "연남")`] },
+  "08-03": { hash: "profile/t-minji" },
+  // 프로필 하단: 추천 맛집 · 공개 태그 · 활동 지역이 보이게 아래로
+  "08-04": {
+    hash: "profile/t-minji",
+    steps: [
+      `window.scrollTo(0, document.body.scrollHeight); document.querySelector(".r-screen")?.scrollTo?.(0, 99999); await __wait(600)`,
+    ],
+  },
   "11-01": { hash: "register" },
   "12-02": {
     hash: "my",

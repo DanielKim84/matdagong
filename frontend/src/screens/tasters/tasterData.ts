@@ -1,5 +1,6 @@
 /** 맛객 탭·맛객 프로필·구독 관리가 함께 쓰는 맛객 목록 계산, 표시 문구, 구독 해지(예약)·예약 취소 확인입니다. */
 import type { useNotificationDialog } from "../../components/NotificationDialog";
+import { matchesAllWords, searchWords } from "../../utils/search";
 import type { ActiveSubscription, MyProfile } from "../../models/community";
 import type { Place, Taster } from "../../models/place";
 import { regionContains, regionLabel, regionsOverlap } from "../../models/region";
@@ -177,13 +178,12 @@ export function recordCounter(
  * 신뢰 % → 취향 %)으로 줄 세웁니다.
  */
 export function searchTasters(tasters: Taster[], keyword: string): Taster[] {
-  if (!keyword) return [];
-  const isNameMatch = (taster: Taster) => taster.tasterName.toLowerCase().includes(keyword);
+  if (!searchWords(keyword).length) return [];
+  // 띄어 쓴 단어마다 닉네임 · 소개 · 활동 지역 · 취향 태그 중 어딘가에 맞아야 합니다("서울 맛객", 보드 08-02).
+  const isNameMatch = (taster: Taster) => matchesAllWords([taster.tasterName], keyword);
   return tasters
     .filter((taster) =>
-      [taster.tasterName, taster.intro, ...(taster.activityRegions ?? []), ...tagsOf(taster)].some((text) =>
-        text?.toLowerCase().includes(keyword),
-      ),
+      matchesAllWords([taster.tasterName, taster.intro, ...(taster.activityRegions ?? []), ...tagsOf(taster)], keyword),
     )
     .sort((left, right) => Number(isNameMatch(right)) - Number(isNameMatch(left)) || compareByTrust(left, right));
 }

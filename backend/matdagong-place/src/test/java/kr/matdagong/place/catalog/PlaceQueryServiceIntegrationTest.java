@@ -47,6 +47,14 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 띄어_쓴_검색어는_단어마다_이름_분류_주소_어딘가에_모두_맞는_곳을_찾는다() {
+        // 예시 가게는 모두 분류 "한식" · 주소 "서울 중구 을지로 1"입니다.
+        assertThat(names("서울 국밥")).containsExactlyInAnyOrder("국밥집", "100% 국밥");
+        assertThat(names("한식  면_")).containsExactly("면_식당");
+        assertThat(names("부산 국밥")).isEmpty();
+    }
+
+    @Test
     void 가려진_맛객의_기록은_다른_사람에게_빠지고_본인에게만_보인다() {
         PlaceQueryService hiddenAware = new PlaceQueryService(
                 jdbc,

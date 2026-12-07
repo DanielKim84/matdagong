@@ -11,5 +11,8 @@ class LikePatternsTest {
         assertThat(LikePatterns.escape("100%_국밥\\집")).isEqualTo("100\\%\\_국밥\\\\집");
         assertThat(LikePatterns.contains("%")).isEqualTo("%\\%%");
         assertThat(LikePatterns.contains("국밥")).isEqualTo("%국밥%");
+        assertThat(LikePatterns.containsEachWord("  서울   국밥 서울 ")).containsExactly("%서울%", "%국밥%");
+        assertThat(LikePatterns.containsEachWord(" ")).isEmpty();
+        assertThat(LikePatterns.containsEachWord(null)).isEmpty();
     }
 }

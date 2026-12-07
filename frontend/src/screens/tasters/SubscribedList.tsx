@@ -1,13 +1,12 @@
 import { useMemo, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
-import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import { EmptyState } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import type { ActiveSubscription } from "../../models/community";
-import { formatDotDate } from "../../utils/format";
 import SubscriptionManageSheet from "./SubscriptionManageSheet";
+import SubscriptionPlan from "./SubscriptionPlan";
 import type { SubscriptionFilter } from "./SubscriptionsManageScreen";
 import TasterCard from "./TasterCard";
 import { cardStatsOf, statsByTaster, subscribedTaster } from "./tasterData";
@@ -46,29 +45,12 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
       <ul className="r-tasters-list">
         {page.shown.map((subscription) => {
           const taster = subscribedTaster(app.tasterById, subscription);
-          const isFree = subscription.subscriptionType === "FREE";
           return (
             <li key={subscription.subscriptionId}>
               <TasterCard
                 taster={taster}
                 stats={cardStatsOf(app.tasterById.get(subscription.targetAccountId), stats)}
-                footer={
-                  <span className="r-tasters-row__plan">
-                    <em className={isFree ? "is-free" : "is-paid"}>{isFree ? "무료 구독" : "유료 구독"}</em>
-                    {/* 이 목록은 늘 지금 구독 중인 것만 받으므로 "활성"은 붙이지 않고, 끝나도록 예약한 유료 구독만 알립니다. */}
-                    {!isFree && !subscription.autoRenew && (
-                      <em className="is-ending">
-                        <Icon name="clock" />
-                        해지 예약
-                      </em>
-                    )}
-                    {!isFree && subscription.endAt && (
-                      <small>
-                        {subscription.autoRenew ? "다음 연장" : "만료"} {formatDotDate(subscription.endAt)}
-                      </small>
-                    )}
-                  </span>
-                }
+                footer={<SubscriptionPlan subscription={subscription} />}
                 onClick={() => setManaging(subscription)}
                 label={`${taster.tasterName} 구독 관리`}
               />

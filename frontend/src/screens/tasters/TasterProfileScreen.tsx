@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
 import Icon from "../../components/Icon";
+import MoreText from "../../components/MoreText";
 import { EmptyState, SectionHead, TopBar } from "../../components/ui";
 import TasterAvatar from "../../components/TasterAvatar";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
@@ -10,20 +11,12 @@ import { formatNumber } from "../../utils/format";
 import { sharePageWithNotice } from "../../utils/placeLinks";
 import ProfileActionBar from "./ProfileActionBar";
 import ProfileCoverGallery from "./ProfileCoverGallery";
+import SubscriptionPlan from "./SubscriptionPlan";
 import TasteGroups from "./TasteGroups";
 import TasterRecords from "./TasterRecords";
 import TasterRecordsScreen from "./TasterRecordsScreen";
 import TasterReportButton from "./TasterReportButton";
-import {
-  activityLabel,
-  coversOf,
-  focusLabel,
-  introOf,
-  planLabel,
-  recordsOf,
-  tagsOf,
-  tasterFromProfile,
-} from "./tasterData";
+import { activityLabel, coversOf, focusLabel, introOf, recordsOf, tagsOf, tasterFromProfile } from "./tasterData";
 
 /**
  * 맛객 프로필(#profile/<accountId>, 보드 01-03·08-03·08-04): 둥글게 깎인 배경 사진 위 큰 얼굴 · 이름 · 소개,
@@ -101,12 +94,10 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
         <section className="r-tasters-hero" aria-label={`${taster.tasterName} 소개`}>
           <TasterAvatar taster={taster} className="r-tasters-avatar r-tasters-avatar--hero" />
           <h1 className="r-display">{taster.tasterName}</h1>
-          <p className="r-tasters-hero__intro">{introOf(taster)}</p>
-          {subscription && (
-            <span className={`r-tasters-plan ${subscription.subscriptionType === "FREE" ? "is-free" : ""}`}>
-              구독 중 · {planLabel(subscription)}
-            </span>
-          )}
+          {/* 소개는 한 칸뿐이라 보드처럼 아래 "소개" 칸에 한 번 더 두지 않고, 두 줄 넘으면 더 보기로 펼칩니다(2026-12-07). */}
+          <MoreText text={introOf(taster)} className="r-tasters-hero__intro" />
+          {/* 구독 중이면 내가 구독한 맛객 목록과 같은 상태 줄(유료 코랄 · 무료 회색 알약, 유료는 다음 연장 날짜) */}
+          {subscription && <SubscriptionPlan subscription={subscription} className="r-tasters-hero__plan" />}
         </section>
 
         <ProfileActionBar taster={taster} isOwn={isOwn} />

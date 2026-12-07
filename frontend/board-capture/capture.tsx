@@ -57,7 +57,9 @@ const TASTERS = [
     tasterFocus: "RESTAURANT",
     activityScope: "BOTH",
     activityRegions: ["연남동", "서교동"],
-    intro: "노포와 국물 요리를 좋아해요.",
+    // 소개가 두 줄을 넘는 예시(맛객 프로필 이름 아래 … · 더 보기)
+    intro:
+      "노포와 국물 요리를 좋아해요. 서교동 골목 백반집부터 망원 시장 칼국수까지, 오래된 가게를 찾아다니며 메뉴와 가격을 꼼꼼히 남겨요.",
     subscriberCount: 64,
     profileTags: ["노포", "국물이 진한", "술 한잔"],
     matchScore: 74,

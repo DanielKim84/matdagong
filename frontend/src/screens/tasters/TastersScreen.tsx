@@ -125,6 +125,8 @@ export default function TastersScreen() {
                 icon="search"
                 title="맞는 맛객을 찾지 못했어요"
                 message="다른 닉네임이나 지역, 취향 태그로 찾아보세요."
+                // 검색 결과가 없으면 어느 검색이든 "검색어 지우기"(발견 · 내 지도 · 기록하기 · 지역 선택과 같음)
+                action={{ label: "검색어 지우기", onClick: () => setQuery("") }}
               />
             )}
           </section>

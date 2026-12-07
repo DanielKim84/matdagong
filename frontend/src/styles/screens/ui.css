@@ -2556,3 +2556,20 @@
   max-width: none;
   height: auto;
 }
+
+/* 정해 둔 줄 수까지 보여 주고 넘치면 …와 "더 보기"(components/MoreText, 줄 수는 부품이 정함). 펼치면 전체 글입니다. */
+.r-more-text {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  white-space: pre-line;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+}
+.r-more-text.is-open {
+  display: block;
+}
+.r-more-text__button {
+  margin-top: -4px;
+  font-size: 13px;
+}
