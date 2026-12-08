@@ -253,6 +253,7 @@ npm.cmd run dev
 
 - 회사 PC의 `.env`, `.env.local`, `auth-signing.p12` 파일을 복사해 옮기지 않습니다. 각 PC에서 새로 만듭니다.
 - 비밀 값은 Git·채팅·메신저에 붙여 넣지 않습니다.
+- 서버 테스트(`gradlew test`)의 DB 테스트는 테스트마다 임시 PostgreSQL을 이 PC에 띄웁니다. UAC가 꺼진 회사 PC에서는 뜨지 않아 GitHub Actions(`.github/workflows/test.yml`)가 대신 돌립니다. 집 PC로 옮겨 거기서 돌리게 되면, 배포 설정(CI)으로 이어 쓰지 않을 경우 그 파일을 지웁니다(2026-12-08).
 - Neon 개발 DB에는 테스트 데이터만 넣습니다. 두 PC가 같은 데이터를 보므로, 한쪽에서 지운 데이터는 다른 쪽에서도 사라집니다.
 
 ---
