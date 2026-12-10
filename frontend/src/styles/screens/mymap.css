@@ -17,7 +17,7 @@
 }
 .r-mymap__head p {
   margin: 6px 0 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.5;
   word-break: keep-all;
@@ -145,9 +145,10 @@
   font-size: 18px;
   font-weight: 700;
 }
+/* 줄 끝 화살표는 20px(.r-me-links와 같음) */
 .r-mymap__all > .icon:last-child {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   color: var(--color-ink);
 }
 
@@ -218,7 +219,7 @@
 .r-my-places__copy small {
   max-width: 100%;
   overflow: hidden;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -234,7 +235,7 @@
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
   padding: 0 var(--card-pill-padding);
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: var(--card-pill-font);
   font-style: normal;
   font-weight: 700;
@@ -253,6 +254,6 @@
   justify-content: center;
   gap: 6px;
   margin: 10px var(--screen-gutter) 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
 }

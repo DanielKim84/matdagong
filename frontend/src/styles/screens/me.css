@@ -53,7 +53,7 @@
 }
 .r-me-head__copy > p {
   margin: 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.5;
   word-break: keep-all;
@@ -75,7 +75,8 @@
   padding: 0 8px;
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 12.5px;
+  /* 작은 글자 버튼은 13px로 맞춥니다(신고하기 · 탈퇴 등). */
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -122,23 +123,25 @@
   font-weight: 600;
 }
 /* 줄 앞 아이콘: 연한 색 원(GroupIcon) 36px · 그림 19px. 로그아웃만 원 없이 코랄 아이콘입니다. */
+/* 메뉴 줄 앞 아이콘 원은 어디서나 40px · 그림 20px(알림 설정 줄 · 프로필 편집 줄 · 포인트 지갑 칸과 같음, 2026-12-10) */
 .r-me-links .r-group-icon {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
 }
 .r-me-links .r-group-icon .icon {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
 }
 .r-me-links .r-me-links__danger > .icon {
   width: 24px;
   height: 24px;
   flex: none;
 }
+/* 줄 끝 화살표 >는 어디서나 20px(설정 프로필 줄 · 맛객 프로필 더보기 · 내 지도 전체 기록과 같음) */
 .r-me-links button > .icon:last-child {
-  width: 18px;
-  height: 18px;
-  color: var(--neutral-700);
+  width: 20px;
+  height: 20px;
+  color: var(--color-text-sub);
 }
 
 /* ── 이번 주 기록 달력(보드 13-01) ── */
@@ -167,13 +170,13 @@
 }
 .r-me-week__head small {
   flex: 1;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
 }
 .r-me-week__head .icon {
   width: 18px;
   height: 18px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-me-week__days {
   display: grid;
@@ -357,7 +360,7 @@
   width: 20px;
   height: 20px;
   flex: none;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-collection-row__photo {
   position: relative;
@@ -394,7 +397,7 @@
 /* 날짜·분류 한 줄은 "기록"만 따로 꺾이지 않게 한 줄로 두고, 넘치면 말줄임합니다. */
 .r-collection-row__copy small {
   overflow: hidden;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -421,7 +424,7 @@
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
   padding: 0 var(--card-pill-padding);
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: var(--card-pill-font);
   font-style: normal;
   font-weight: 700;
@@ -641,11 +644,12 @@
   flex-direction: column;
   gap: 8px;
 }
+/* 작은 묶음 제목: 다른 화면 묶음 제목(취향 태그 · 근처 기록 · 포인트 내역)과 같은 19px */
 .r-me-group__title {
   margin: 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
 }
 /* 설정 맨 위 내 프로필 줄(보드 17-01) */
@@ -678,7 +682,7 @@
   font-size: 22px;
 }
 .r-me-settings__profile small {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -686,7 +690,7 @@
   width: 20px;
   height: 20px;
   flex: none;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 /* 연결 계정 위 회색 안내 줄 */
 .r-me-settings__note {
@@ -694,11 +698,13 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  border-radius: var(--radius-sm);
+  /* 회색 안내 상자(.r-info-note)와 같은 모양 */
+  border-radius: var(--radius-md);
   background: var(--neutral-100);
-  padding: 10px 12px;
-  color: var(--neutral-700);
-  font-size: 13px;
+  padding: 12px 14px;
+  color: var(--color-text-sub);
+  /* ⓘ 안내 상자(.r-info-note)와 같은 14px */
+  font-size: 14px;
 }
 .r-me-settings__note .icon {
   width: 16px;
@@ -720,7 +726,7 @@
 }
 .r-me-setting--alert .r-row__copy small {
   max-width: 220px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.5;
   white-space: normal;
@@ -757,7 +763,7 @@
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
   padding: 6px 12px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
   font-weight: 700;
 }
@@ -859,13 +865,14 @@
   border-radius: var(--radius-md);
   background: var(--brand-50);
   padding: 14px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
   line-height: 1.5;
 }
+/* 분홍 안내 상자 아이콘은 공개 프로필 편집 안내(.profile-edit-notice)와 같은 24px */
 .r-me-alerts__notice > .icon {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex: none;
   color: var(--color-primary);
 }
@@ -924,7 +931,7 @@
 }
 .r-me-withdraw-screen__lead {
   margin: 0 0 20px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.6;
 }
@@ -956,7 +963,7 @@
 .r-me-withdraw-screen__box ul {
   margin: 10px 0 0;
   padding-left: 48px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.8;
 }
@@ -964,7 +971,7 @@
   margin: 8px 0 0;
   /* 제목 글자(아이콘 22px + 간격 8px) 아래로 맞춥니다(보드 18-04). */
   padding-left: 30px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -972,7 +979,7 @@
 /* ── 이용약관·개인정보 처리방침(#policy) ── */
 .r-me-policy__date {
   margin: 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
 }
 .r-me-policy__doc {

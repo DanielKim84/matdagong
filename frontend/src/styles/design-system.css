@@ -8,7 +8,11 @@
 .profile-settings :is(h1, h2, h3, b, legend) {
   color: var(--color-ink);
 }
-.profile-settings :is(p, small) {
+/* 프로필 편집의 설명 문단은 설명 글자색, 글자 수 · 형식 안내(small)는 흐린 안내 색입니다. */
+.profile-settings p {
+  color: var(--color-text-sub);
+}
+.profile-settings small {
   color: var(--color-muted);
 }
 .activity-region-picker .region-picker-trigger {

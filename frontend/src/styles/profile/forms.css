@@ -86,7 +86,7 @@
   gap: 8px;
 }
 .profile-settings .profile-edit-field > span {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
   font-weight: 700;
 }
@@ -155,7 +155,7 @@
   gap: 8px;
 }
 .profile-settings .region-picker-field > span {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
   font-weight: 700;
 }
@@ -237,27 +237,28 @@
   );
   padding: 18px 20px calc(14px + env(safe-area-inset-bottom));
 }
+/* 저장 버튼은 다른 화면 큰 버튼과 같은 높이(--control-height 56px) · 그림자 없음입니다(2026-12-10). */
 .profile-settings .settings-save-bar > button {
-  min-height: 52px;
+  min-height: var(--control-height);
   border-radius: var(--radius-control);
   font-size: 16px;
   font-weight: 700;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
 /* ═════════════ 프로필 편집 네 화면(보드 15) ═════════════ */
 
 /* 맨 위 안내 상자: 공개(지구본) · 나만 보기(자물쇠). 연한 코랄 바탕에 코랄 아이콘·제목 */
+/* 분홍 안내 상자는 어디서나 모서리 14px(--radius-md) · 여백 14px · 아이콘 24px입니다(공개 프로필 편집 · 알림 설정 · 빠른 저장, 2026-12-10). */
 .profile-settings .profile-edit-notice {
   display: flex;
   gap: 12px;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-md);
   background: var(--brand-50);
-  padding: 14px 16px;
+  padding: 14px;
 }
 .profile-settings .profile-edit-notice > .icon {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex: none;
   color: var(--color-primary);
 }
@@ -271,7 +272,7 @@
   font-weight: 700;
 }
 .profile-settings .profile-edit-notice small {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.55;
   word-break: keep-all;
@@ -322,7 +323,7 @@
   padding: 0;
   color: var(--color-primary);
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -370,7 +371,7 @@
   right: 14px;
   bottom: 16px;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .profile-settings .profile-edit-input.is-multiline > small {
   bottom: 10px;
@@ -392,8 +393,10 @@
 }
 
 /* 15-01 아래 하위 화면으로 가는 줄(배경 사진 · 취향 태그) */
+/* 메뉴 칸은 화면 안 내용 상자 모서리 14px(공용 카드 .r-card의 22px 대신, .taste-settings-avoid와 같음) */
 .profile-settings .profile-edit-links {
   margin: 0;
+  border-radius: var(--radius-md);
   padding: 0 16px;
   list-style: none;
 }
@@ -413,14 +416,14 @@
   font-family: var(--font-body);
   text-align: left;
 }
-/* 줄 앞 아이콘: 연한 색 원(GroupIcon) 34px · 그림 18px */
+/* 줄 앞 아이콘: 연한 색 원(GroupIcon) 40px · 그림 20px. 나 탭 · 설정 · 알림 설정 메뉴 줄과 같은 크기입니다. */
 .profile-settings .profile-edit-links .r-group-icon {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
 }
 .profile-settings .profile-edit-links .r-group-icon .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 .profile-settings .profile-edit-links b {
   flex: 1;
@@ -457,8 +460,9 @@
 }
 .profile-settings .cover-edit-view__head p {
   margin: 0 0 0 32px;
-  color: var(--color-muted);
-  font-size: 13px;
+  color: var(--color-text-sub);
+  /* 제목 아래 설명은 취향 설정 설명(.taste-settings-block > p)과 같은 15px */
+  font-size: 15px;
 }
 .profile-settings .cover-edit-view .profile-edit-cover-thumbnails {
   margin: 0;
@@ -498,7 +502,7 @@
   border: 0;
   border-radius: var(--radius-md);
   background: var(--neutral-50);
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 700;
@@ -582,7 +586,7 @@
 /* 제목 아래 설명은 제목 글자 첫머리에 맞춥니다(아이콘 24px + 틈 8px). */
 .profile-settings .taste-settings-block > p {
   margin: 0 0 4px 32px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
 }
 /* 취향 태그: 분류 줄(TasteTagPicker 줄+시트)은 가입 2단계 "더 고르기"와 같은 모양이고, 위아래만 띄웁니다. */
@@ -590,10 +594,11 @@
   margin: 6px 0 4px;
 }
 /* 피하고 싶은 조건: 매장 이용 태그 칩을 흰 카드 안에 바로 펼쳐 누르면 바로 고릅니다. */
+/* 화면 안 내용 상자는 모서리 14px(--radius-md)입니다. 22px(--radius-card)는 사진이 든 목록 카드 · 큰 지도 · 포인트 잔액처럼 큰 덩어리에만 씁니다(2026-12-10). */
 .profile-settings .taste-settings-avoid {
   margin: 6px 0 4px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   padding: 14px;
 }
@@ -897,7 +902,7 @@
 }
 .r-tag-request__status.is-rejected {
   background: var(--neutral-100);
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 /* 내 제안 자세히 보기 시트: 분류 · 상태 · 제안한 날 줄, 내가 쓴 설명, 검토 결과(오른쪽 작은 검토 날짜), 확인 */
 .r-tag-request-detail dl {

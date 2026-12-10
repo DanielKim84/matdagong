@@ -44,7 +44,7 @@
 }
 .auth-start-brand__tagline {
   margin: 8px 0 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 17px;
   font-weight: 600;
 }
@@ -94,7 +94,7 @@
 }
 .auth-start-message {
   margin: 10px 0 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 17px;
   font-weight: 500;
   line-height: 1.65;

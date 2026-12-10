@@ -11,17 +11,20 @@ import { errorMessage } from "../../utils/errorMessage";
  */
 const MEMO_MAX = 300;
 
-// 보드 10-04처럼 굵은 이름과 한 줄 설명을 둔 고르기 줄입니다. 보드에 없는 "전화"는 화면에서 고르지 않습니다.
+// 보드 10-04처럼 굵은 이름과 한 줄 설명을 둔 고르기 줄입니다. "전화번호"는 보드에 없지만 맛집 상세 위치 칸에
+// 전화번호와 전화 걸기가 있어 넣었습니다(2026-12-08, 서버 PlaceReportReason.WRONG_PHONE).
 const REASONS: { value: PlaceReportReason; label: string; description: string }[] = [
   { value: "CLOSED", label: "폐업", description: "더 이상 운영하지 않아요." },
   { value: "WRONG_NAME", label: "이름", description: "가게 이름이 달라요." },
   { value: "WRONG_ADDRESS", label: "주소", description: "주소 정보가 올바르지 않아요." },
+  { value: "WRONG_PHONE", label: "전화번호", description: "전화번호가 달라요." },
   { value: "WRONG_LOCATION", label: "위치", description: "지도상 위치가 맞지 않아요." },
   { value: "OTHER", label: "기타", description: "위 항목에 해당하지 않는 제보예요." },
 ];
 
 /**
- * 맛집 상세 "정보 제보"(보드 10-04, 전체 화면): 큰 제목 "가게 정보 제보"와 설명, 제보 이유 고르기 줄, 필수 설명 칸(0/300), 아래 "제보하기".
+ * 맛집 상세 "정보 제보"(보드 10-04, 전체 화면): 큰 제목 "가게 정보 제보"와 설명, 제보 이유 고르기 줄, 설명 칸(0/300), 아래 "제보하기".
+ * 설명은 "기타"일 때만 필수입니다(보드 10-04 설명, 서버 PlaceReportService와 같은 규칙). 폐업·위치처럼 이유만으로 뜻이 분명하면 바로 보냅니다.
  * 맛객이 남긴 기록 내용이 아니라 모두가 함께 보는 가게 정보에 대한 제보이고, 관리자가 확인해 고칩니다.
  */
 export default function PlaceReportScreen({ place, onClose }: { place: Place; onClose: () => void }) {
@@ -30,7 +33,9 @@ export default function PlaceReportScreen({ place, onClose }: { place: Place; on
   const [memo, setMemo] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
-  const canSend = !!reason && memo.trim().length > 0 && !isSending;
+  const needsMemo = reason === "OTHER";
+  const canSend = !!reason && (!needsMemo || memo.trim().length > 0) && !isSending;
+  const memoHint = needsMemo ? "(필수)" : "(선택)";
 
   async function submit() {
     if (!reason || !canSend) return;
@@ -88,12 +93,12 @@ export default function PlaceReportScreen({ place, onClose }: { place: Place; on
         ))}
       </div>
       <label className="r-report-sheet__memo">
-        <span className="visually-hidden">잘못된 내용 (필수)</span>
+        <span className="visually-hidden">잘못된 내용 {memoHint}</span>
         <textarea
           value={memo}
           maxLength={MEMO_MAX}
           rows={5}
-          placeholder="잘못된 내용을 자세히 알려주세요. (필수)"
+          placeholder={`잘못된 내용을 자세히 알려주세요. ${memoHint}`}
           onChange={(event) => setMemo(event.target.value)}
           disabled={isSending}
         />

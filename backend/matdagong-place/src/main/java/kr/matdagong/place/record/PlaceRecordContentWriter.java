@@ -107,7 +107,8 @@ class PlaceRecordContentWriter {
         for (MenuInput menu : menus) {
             UUID existingMenuId = photos.menuPhotoId(menu.photo());
             if (existingMenuId != null) {
-                updates.add(new Object[] {menu.name().trim(), menu.price(), index++, existingMenuId, recordId});
+                String name = menu.name().trim();
+                updates.add(new Object[] {name, menu.price(), name, menu.price(), index++, existingMenuId, recordId});
                 continue;
             }
             // 메뉴 사진은 MenuInput에서 꼭 받습니다(화면 recordValidation menuStepError와 같은 규칙).
@@ -122,8 +123,18 @@ class PlaceRecordContentWriter {
                 menuPhoto.mimeType()
             });
         }
+        // 기록일(checked_dt)은 이름·가격이 바뀐 메뉴만 오늘로 바꿉니다(순서·사진만 바뀌면 그대로, V29). 새 메뉴는 칼럼 기본값 now()입니다.
+        // 맛집 상세 대표 메뉴의 "N개월 전 기록"(화면 PlaceMenus)이 이 날짜를 씁니다.
         batch(
-                "UPDATE restaurant_record_menus SET menu_name = ?, price_amt = ?, sort_no = ? WHERE menu_id = ? AND record_id = ?",
+                """
+                UPDATE restaurant_record_menus
+                SET checked_dt = CASE
+                        WHEN menu_name IS DISTINCT FROM ?::text OR price_amt IS DISTINCT FROM ?::integer THEN now()
+                        ELSE checked_dt
+                    END,
+                    menu_name = ?, price_amt = ?, sort_no = ?
+                WHERE menu_id = ? AND record_id = ?
+                """,
                 updates);
         batch(
                 """

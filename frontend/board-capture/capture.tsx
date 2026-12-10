@@ -105,7 +105,8 @@ type Rec = {
   tasterId: string;
   tasterName: string;
   note: string;
-  menus: { name: string; price: number; photo: string }[];
+  // checkedAt은 서버 MenuView.checkedAt(맛객이 이름·가격을 적은 시각)입니다. 예시는 기록을 남긴 날과 같게 둡니다.
+  menus: { name: string; price: number; photo: string; checkedAt?: string }[];
   photos: string[];
   tags: string[];
   tagGroups: Record<string, string>;
@@ -126,7 +127,7 @@ const rec = (
   tasterId,
   tasterName: tasterId === ME ? NICKNAME : (TASTERS.find((t) => t.tasterId === tasterId)?.tasterName ?? ""),
   note,
-  menus,
+  menus: menus.map((menu) => ({ ...menu, checkedAt: ago(days) })),
   photos,
   tags: tags.map(([name]) => name),
   tagGroups: Object.fromEntries(tags),
@@ -231,7 +232,8 @@ const PLACES = [
           ["양이 넉넉한", "TASTE"],
         ],
         [],
-        12,
+        // 대표 메뉴 "6개월 전 기록"과 "6개월이 지난 메뉴" 안내 예시: p2에서 › 로 준을 고르면 보입니다(보드 09는 구독한 민지가 먼저라 "어제 기록").
+        200,
       ),
     ],
   ),

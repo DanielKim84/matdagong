@@ -124,14 +124,16 @@ public class PlaceViewLoader {
         jdbc.query(
                 """
                 SELECT r.place_id, r.account_id, r.author_name, r.reason, r.visibility, r.reg_dt,
-                       menus.menu_ids, menus.menu_names, menus.prices, menus.has_photos,
+                       menus.menu_ids, menus.menu_names, menus.prices, menus.has_photos, menus.checked_ats,
                        tags.tag_names, tags.tag_groups, conditions.condition_names, photos.photo_ids
                 FROM restaurant_records r
                 LEFT JOIN LATERAL (
                     SELECT array_agg(m.menu_id ORDER BY m.sort_no) AS menu_ids,
                            array_agg(m.menu_name ORDER BY m.sort_no) AS menu_names,
                            array_agg(m.price_amt ORDER BY m.sort_no) AS prices,
-                           array_agg(m.photo_data IS NOT NULL ORDER BY m.sort_no) AS has_photos
+                           array_agg(m.photo_data IS NOT NULL ORDER BY m.sort_no) AS has_photos,
+                           array_agg(to_char(m.checked_dt AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                                     ORDER BY m.sort_no) AS checked_ats
                     FROM restaurant_record_menus m WHERE m.record_id = r.record_id
                 ) menus ON true
                 LEFT JOIN LATERAL (
@@ -168,11 +170,13 @@ public class PlaceViewLoader {
         List<String> menuNames = JdbcArrays.strings(rs, "menu_names");
         List<Integer> prices = JdbcArrays.integers(rs, "prices");
         List<Boolean> hasPhotos = JdbcArrays.booleans(rs, "has_photos");
+        // checked_dt는 SQL에서 UTC ISO 글자로 바꿔 받습니다(timestamptz[]는 JDBC가 시간대 없이 돌려줘서).
+        List<String> checkedAts = JdbcArrays.strings(rs, "checked_ats");
         List<MenuView> menus = new ArrayList<>();
         for (int index = 0; index < menuIds.size(); index++) {
             String photo =
                     hasPhotos.get(index) ? mediaUrl(MediaUrlSigner.MENU_PHOTO, menuIds.get(index), visibility) : null;
-            menus.add(new MenuView(menuNames.get(index), prices.get(index), photo));
+            menus.add(new MenuView(menuNames.get(index), prices.get(index), photo, checkedAts.get(index)));
         }
 
         List<String> tags = JdbcArrays.strings(rs, "tag_names");

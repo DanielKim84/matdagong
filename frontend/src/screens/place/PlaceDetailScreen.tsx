@@ -64,7 +64,10 @@ function PlaceDetail({ place }: { place: Place }) {
   const app = useAppData();
   const { actions } = app;
   const records = placeRecords(place, app.subscriptionIds);
-  const [selectedId, setSelectedId] = useState(() => records[0]?.tasterId ?? "");
+  // 사람이 ‹ ›로 고르기 전에는 늘 맨 앞 맛객(위 대표 맛객 한마디와 같은 사람)입니다. 처음 값으로 굳히면 구독 목록이
+  // 늦게 와 순서가 바뀔 때 위 한마디와 아래 추천 이유가 다른 맛객이 됩니다.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const selectedId = chosenId ?? records[0]?.tasterId ?? "";
   const selectedIndex = Math.max(
     0,
     records.findIndex((record) => record.tasterId === selectedId),
@@ -96,7 +99,7 @@ function PlaceDetail({ place }: { place: Place }) {
   const isScrolled = useScrolledPast(heroEnd);
 
   function selectTaster(tasterId: string) {
-    setSelectedId(tasterId);
+    setChosenId(tasterId);
     setViewer(null);
   }
 

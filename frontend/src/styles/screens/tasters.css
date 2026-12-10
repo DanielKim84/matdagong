@@ -223,10 +223,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 닉네임 → 숫자 → 지역 → 소개 순으로 힘이 빠지도록 숫자는 옅은 회색·보통 굵기입니다. */
+/* 닉네임 → 숫자 → 지역 → 소개 순으로 힘이 빠지도록 숫자는 보통 굵기입니다. 색은 맛집 카드 정보 줄(.r-list-meta)과 같은 설명 글자색입니다. */
 .r-tasters-row__stats {
   flex: none;
-  color: var(--neutral-500);
+  color: var(--color-text-sub);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -238,7 +238,7 @@
 .r-tasters-row__intro {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.45;
   -webkit-box-orient: vertical;
@@ -265,7 +265,7 @@
   background: var(--brand-100);
 }
 .r-tasters-incoming-summary small {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 14px;
   font-weight: 700;
 }
@@ -307,7 +307,7 @@
 .r-tasters-row__plan small {
   min-width: 0;
   overflow: hidden;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -318,13 +318,13 @@
 }
 .r-tasters-row__plan .is-free {
   background: var(--neutral-100);
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 /* 해지 예약한 유료 구독(그날까지 이용 가능): 같은 카드의 취향 % 노랑과 헷갈리지 않게 회색 + 시계(2026-12-03) */
 .r-tasters-row__plan .is-ending {
   gap: 4px;
   background: var(--neutral-100);
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-tasters-row__plan .is-ending .icon {
   width: 13px;
@@ -394,7 +394,8 @@
 /* 위쪽 흰 바: 배경 사진이 보이는 동안은 이름을 숨기고(아래 큰 이름이 있으므로), 지나가면 보여 줍니다. */
 .r-tasters-profile > .r-topbar h1 {
   overflow: hidden;
-  font-size: 18px;
+  /* 하위 화면 위쪽 바 제목(19px)과 같은 크기 */
+  font-size: 19px;
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: opacity 0.2s ease;
@@ -475,7 +476,7 @@
 /* 이름 아래 소개: 두 줄까지(넘치면 …와 "더 보기", components/MoreText · ui.css .r-more-text) */
 .r-tasters-hero__intro {
   max-width: 320px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.6;
 }
@@ -483,11 +484,7 @@
 .r-tasters-hero__plan {
   justify-content: center;
 }
-/* 구독하기·구독 중·프로필 편집(ProfileActionBar): 소개 아래 큰 버튼 하나 */
-.r-tasters-subscribe.r-button {
-  min-height: 50px;
-  border-radius: var(--radius-sm);
-}
+/* 구독하기·구독 중·프로필 편집(ProfileActionBar): 소개 아래 큰 버튼 하나. 크기 · 모서리는 공용 큰 버튼(.r-button, 56px · 16px) 그대로입니다. */
 .r-tasters-subscribe.is-subscribed {
   border-color: var(--color-primary);
   color: var(--color-primary);
@@ -518,9 +515,10 @@
   font-size: 20px;
   font-weight: 800;
 }
+/* 숫자 칸 이름: 나를 구독한 사람 요약 칸(.r-tasters-incoming-summary small)과 같은 14px · 설명 글자색 */
 .r-tasters-stats dt {
-  color: var(--color-muted);
-  font-size: 12px;
+  color: var(--color-text-sub);
+  font-size: 14px;
   font-weight: 600;
 }
 .r-tasters-stats .is-taste dd {
@@ -565,7 +563,7 @@
 }
 .r-tasters-facts dd {
   margin: 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 17px;
   text-align: right;
 }
@@ -719,7 +717,7 @@
   font-weight: 800;
 }
 .r-tasters-offer__plans small {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.5;
 }
@@ -748,9 +746,10 @@
   margin-right: -12px;
   color: var(--color-ink);
 }
+/* 줄 끝 화살표는 20px(.r-me-links와 같음) */
 .r-tasters-section__more .icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 /* 추천 맛집 전체 목록: 공용 맛집 카드(PlaceCard)를 세로로 */
 .r-taster-records-screen__list {

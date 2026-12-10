@@ -30,6 +30,7 @@ public class PlaceReportService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "맛집 정보를 찾을 수 없어요.");
         }
         String memo = request.memo() == null ? "" : request.memo().trim();
+        // 설명은 "기타"만 필수입니다. 화면 PlaceReportScreen도 같은 규칙으로 제보하기 버튼을 켭니다.
         if (request.reason() == PlaceReportReason.OTHER && memo.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "어떤 정보가 다른지 적어 주세요.");
         }

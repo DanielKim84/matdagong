@@ -181,8 +181,9 @@ export function isCafeCategory(category?: string | null): boolean {
 /**
  * 맛객이 직접 추천한 메뉴명과 가격입니다. 가격을 모르면 비워 둘 수 있습니다. 서버는 가격·사진이 없으면 null을 보내므로
  * 읽는 쪽은 값이 있는지만 봅니다(=== undefined로 비교하지 않음).
+ * checkedAt은 서버가 정하는 "맛객이 이름·가격을 적은 시각"(MenuView.checkedAt)이라 저장할 때는 보내지 않습니다.
  */
-export type RecommendedMenu = { name: string; price?: number; photo?: string };
+export type RecommendedMenu = { name: string; price?: number; photo?: string; checkedAt?: string };
 
 /** 기록하기가 저장할 때 보내는 새 기록입니다(recordPayload.buildNewPlace가 만듦). */
 export type NewPlace = {

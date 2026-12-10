@@ -5,7 +5,7 @@
  *
  *   node frontend/board-capture/shoot.mjs <저장 폴더> [화면 ID ...]
  *
- * 화면 ID를 주면 그 화면만 찍습니다. 아래 SHOTS에 없는 화면(기록 단계 2~4 · 저장 실패처럼 입력이 필요한 화면)은
+ * 화면 ID를 주면 그 화면만 찍습니다. 아래 SHOTS에 없는 화면(기록 단계 2~5 · 저장 실패처럼 사진 · 글 입력이 필요한 화면)은
  * 브라우저에서 직접 찍어 같은 폴더에 같은 이름으로 둡니다.
  */
 import { spawn } from "node:child_process";
@@ -27,6 +27,14 @@ window.__click = async (target) => {
   if (!el) throw new Error("찾지 못함: " + target);
   el.click();
   await window.__wait(700);
+};
+// 제목 글자로 찾은 칸을 위쪽 바 바로 아래로 올립니다(긴 화면을 부분별로 찍을 때).
+window.__scrollToTitle = async (text) => {
+  const el = [...document.querySelectorAll("h2, h3")].find((h) => h.textContent.trim().startsWith(text));
+  if (!el) throw new Error("찾지 못함: " + text);
+  el.style.scrollMarginTop = "72px";
+  el.scrollIntoView({ block: "start" });
+  await window.__wait(600);
 };
 // React 입력칸에 글자를 넣습니다(값만 바꾸면 화면이 모르므로 입력 이벤트까지).
 window.__type = async (selector, text) => {
@@ -55,6 +63,30 @@ const SHOTS = {
       `window.scrollTo(0, document.body.scrollHeight); document.querySelector(".r-screen")?.scrollTo?.(0, 99999); await __wait(600)`,
     ],
   },
+  // 맛집 상세: 맛객 둘이 기록한 예시 가게(p2)를 상단 · 추천 이유 · 메뉴와 사진 · 위치로 나눠 찍습니다.
+  "09-01": { hash: "place/p2" },
+  "09-02": { hash: "place/p2", steps: [`await __scrollToTitle("맛객의 추천 이유")`] },
+  "09-03": { hash: "place/p2", steps: [`await __scrollToTitle("대표 메뉴")`] },
+  "09-04": { hash: "place/p2", steps: [`await __scrollToTitle("위치")`] },
+  // 상세의 주요 동작: 큰 사진 크게 보기(p2) · 가볼 곳에 담은 곳의 하트 풀기(p3) · 내 기록 공개 범위(p1) · 정보 제보(p2)
+  "10-01": { hash: "place/p2", steps: [`await __click(".r-place-hero button[aria-label*='크게 보기']")`] },
+  // 10-02·10-04는 시안처럼 조건 줄이 보이는 "별로였어요"·설명이 필수인 "기타"를 고른 모습으로 찍습니다.
+  "10-02": {
+    hash: "place/p3",
+    steps: [
+      `await __click("[aria-label='하트 풀기']")`,
+      `__byText("별로였어요", ".r-option").click(); await __wait(500)`,
+    ],
+  },
+  "10-03": { hash: "place/p1", steps: [`await __click("내 기록 관리")`, `await __click("공개 범위 바꾸기")`] },
+  "10-04": {
+    hash: "place/p2",
+    steps: [
+      `await __scrollToTitle("위치")`,
+      `await __click("정보 제보")`,
+      `__byText("기타", ".r-option").click(); await __wait(500)`,
+    ],
+  },
   "11-01": { hash: "register" },
   "12-02": {
     hash: "my",
@@ -74,6 +106,7 @@ const SHOTS = {
     ],
   },
   // 빠른 저장: 내 지도 "기록하기" → "빠른 저장", 맨 위 가게를 고른 모양
+  "12-03": { hash: "register/p1" },
   "12-04": {
     hash: "mymap",
     steps: [`await __click(".r-record-fab")`, `await __click("빠른 저장")`, `await __click(".r-record-result")`],
@@ -92,10 +125,15 @@ const SHOTS = {
   "15-04": { hash: "profile-edit/avoid" },
   "16-01": { hash: "subscriptions" },
   "16-02": { hash: "subscriptions/incoming" },
+  "16-03": { hash: "profile/t-sora", steps: [`await __click("구독하기")`] },
   "16-04": { hash: "wallet" },
   "17-01": { hash: "settings" },
   "17-02": { hash: "settings", steps: [`await __click("알림 설정")`] },
+  "17-03": { hash: "policy/terms" },
+  "17-04": { hash: "profile-edit/taste", steps: [`await __click("태그 제안")`] },
   "18-01": { hash: "home", query: "loc=denied" },
+  "18-03": { hash: "place/p1", steps: [`await __click("내 기록 관리")`, `await __click("기록 지우기")`] },
+  "18-04": { hash: "settings", steps: [`await __click("맛다공 탈퇴")`] },
 };
 
 const outDir = process.argv[2];

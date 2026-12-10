@@ -34,6 +34,28 @@ export function formatRelativeTime(value?: string | null): string {
   return formatDotDate(time);
 }
 
+/** 그 시각부터 지금까지 지난 달 수(30.4일을 한 달로 셈)입니다. 읽을 수 없으면 null입니다. */
+export function monthsSince(value?: string | null): number | null {
+  const time = parseTime(value);
+  return time === null ? null : Math.max(0, Math.floor((Date.now() - time) / (DAY_MS * 30.4)));
+}
+
+/**
+ * "오늘", "어제", "12일 전", "3개월 전", "1년 전"처럼 날짜가 얼마나 지났는지만 짧게 알립니다. 시각보다 "얼마나 오래된
+ * 정보인가"가 중요한 곳(맛집 상세 대표 메뉴의 "N개월 전 기록")에 씁니다. 읽을 수 없으면 빈 문자열입니다.
+ */
+export function formatAge(value?: string | null): string {
+  const time = parseTime(value);
+  if (time === null) return "";
+  const days = Math.round((startOfDay() - startOfDay(new Date(time))) / DAY_MS);
+  if (days <= 0) return "오늘";
+  if (days === 1) return "어제";
+  const months = monthsSince(value) ?? 0;
+  if (months < 1) return `${days}일 전`;
+  if (months < 12) return `${months}개월 전`;
+  return `${Math.floor(months / 12)}년 전`;
+}
+
 /** "10월 26일". 요일이 붙는 묶음 머리(기록 달력 "12월 2일 (수)의 기록")에만 씁니다. 날짜 하나를 알릴 때는 formatDotDate입니다. */
 export function formatMonthDay(value?: string | number | Date | null): string {
   const time = parseTime(value);

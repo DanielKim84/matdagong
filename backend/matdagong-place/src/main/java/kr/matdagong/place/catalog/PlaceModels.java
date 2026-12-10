@@ -58,8 +58,14 @@ public final class PlaceModels {
             RecordVisibility visibility,
             String recordedAt) {}
 
-    /** photo는 메뉴 사진 주소입니다. 비공개 기록이면 만료 서명이 붙은 주소입니다. */
-    public record MenuView(String name, Integer price, String photo) {}
+    /**
+     * 기록 속 대표 메뉴 한 줄입니다.
+     *
+     * @param photo 메뉴 사진 주소입니다. 비공개 기록이면 만료 서명이 붙은 주소입니다.
+     * @param checkedAt 맛객이 이름·가격을 적은 시각(UTC ISO-8601, restaurant_record_menus.checked_dt)입니다. 맛집 상세
+     *     대표 메뉴의 "N개월 전 기록"에 씁니다. 공개 설정만 바꾸면 그대로라 기록 수정일과 다릅니다.
+     */
+    public record MenuView(String name, Integer price, String photo, String checkedAt) {}
 
     /**
      * 내가 표시한 장소(하트·별로였어요·다녀온 곳)와 표시한 시각(ISO-8601)입니다. 화면이 목록을 날짜 띠로 나눌 때 씁니다.

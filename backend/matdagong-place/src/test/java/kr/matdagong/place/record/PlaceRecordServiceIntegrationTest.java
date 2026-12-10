@@ -122,6 +122,40 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 메뉴_기록일은_이름이나_가격이_바뀐_메뉴만_새로워지고_순서나_공개_설정만_바꾸면_그대로다() {
+        service.createRecord(
+                FIRST,
+                FIRST_AUTHOR,
+                unverified("국밥집"),
+                request(
+                        "국밥집",
+                        RecordVisibility.PRIVATE,
+                        List.of(new MenuInput("국밥", 9000, PNG), new MenuInput("수육", 15000, PNG)),
+                        List.of(PNG)));
+        jdbc.update("UPDATE restaurant_record_menus SET checked_dt = TIMESTAMPTZ '2026-01-02 03:04:05+00'");
+        TasterRecordView before = service.findMine(FIRST).get(0).tasters().get(0);
+        assertThat(before.menus()).extracting(MenuView::checkedAt).containsOnly("2026-01-02T03:04:05Z");
+
+        // 순서를 바꾸고 공개로 돌리면서 수육 가격만 올립니다.
+        service.createRecord(
+                FIRST,
+                FIRST_AUTHOR,
+                unverified("국밥집"),
+                request(
+                        "국밥집",
+                        RecordVisibility.PUBLIC,
+                        List.of(
+                                new MenuInput("수육", 16000, before.menus().get(1).photo()),
+                                new MenuInput("국밥", 9000, before.menus().get(0).photo())),
+                        before.photos()));
+
+        TasterRecordView after = service.findMine(FIRST).get(0).tasters().get(0);
+        assertThat(after.menus()).extracting(MenuView::name).containsExactly("수육", "국밥");
+        assertThat(after.menus().get(0).checkedAt()).isNotEqualTo("2026-01-02T03:04:05Z");
+        assertThat(after.menus().get(1).checkedAt()).isEqualTo("2026-01-02T03:04:05Z");
+    }
+
+    @Test
     void 같은_가게를_여러_맛객이_등록하면_기록은_각자_쌓이고_가게_정보는_카카오_확인_값으로만_바뀐다() {
         PlaceView created = service.createRecord(
                 FIRST,

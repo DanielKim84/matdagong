@@ -4,7 +4,10 @@
  */
 :root {
   --color-ink: var(--neutral-800);
-  --color-muted: var(--neutral-500);
+  /* 설명 글자: 화면 안내 문단 · 선택지 설명 · ⓘ 안내 상자 · 카드 정보 줄 · 숫자 칸 이름처럼 읽어야 하는 보조 글은 모두 이 색 하나로 맞춥니다. */
+  --color-text-sub: var(--neutral-750);
+  /* 흐린 안내: 글자 수(5 / 12) · 형식 안내 · 입력칸 안 흐린 글씨 · 약한 버튼. 설명 글자보다 한 단계 옅게 두어 실제 입력한 글과 구분합니다. */
+  --color-muted: var(--neutral-600);
   /* 비활성 글자·장식 아이콘 전용입니다. 대비가 2.7이라 읽어야 하는 글자·placeholder·뜻 있는 아이콘에는 --color-muted를 씁니다. */
   --color-subtle: var(--neutral-400);
   --color-line: var(--neutral-150);
@@ -57,7 +60,7 @@
   --badge-public-bg: var(--shared-50);
   --badge-public-fg: var(--shared-700);
   --badge-private-bg: var(--neutral-100);
-  --badge-private-fg: var(--neutral-700);
+  --badge-private-fg: var(--color-text-sub);
   --badge-visited-bg: var(--visited-50);
   --badge-visited-fg: var(--visited-700);
   --badge-wish-bg: var(--brand-50);

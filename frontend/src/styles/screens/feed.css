@@ -158,14 +158,14 @@
   width: 20px;
   height: 20px;
   flex: none;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-feed-card__more {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-feed-card__note {
   margin: 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.55;
   word-break: keep-all;
@@ -600,7 +600,7 @@
   font-weight: 800;
 }
 .r-feed-noti__copy span {
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   overflow-wrap: anywhere;
 }
 .r-feed-noti__copy time {

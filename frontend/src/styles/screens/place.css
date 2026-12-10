@@ -6,7 +6,8 @@
 /* 위쪽 흰 바: 큰 사진이 보이는 동안은 가게 이름을 숨기고(사진 바로 아래 큰 이름이 있으므로), 지나가면 보여 줍니다. */
 .r-place > .r-topbar h1 {
   overflow: hidden;
-  font-size: 18px;
+  /* 하위 화면 위쪽 바 제목(19px)과 같은 크기 */
+  font-size: 19px;
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 1;
@@ -123,7 +124,7 @@
 }
 .r-place-title__meta {
   margin: 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 17px;
 }
 .r-place-pills {
@@ -140,7 +141,7 @@
   border-radius: var(--radius-pill);
   background: var(--neutral-100);
   padding: 0 11px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -182,13 +183,14 @@
   gap: 14px;
   padding: 22px 0;
 }
+/* 회색 안내 상자(.r-info-note)와 같은 모양 · 글자 */
 .r-place-note {
   margin: 0;
   border-radius: var(--radius-md);
   background: var(--color-surface-soft);
   padding: 12px 14px;
-  color: var(--color-muted);
-  font-size: 13px;
+  color: var(--color-text-sub);
+  font-size: 14px;
   line-height: 1.6;
   word-break: keep-all;
 }
@@ -250,7 +252,7 @@
   width: 20px;
   height: 20px;
   flex: none;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-place-lead__quote,
 .r-place-record__quote {
@@ -305,7 +307,7 @@
 }
 .r-place-record-menu {
   margin-right: -10px;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-place-records__write {
   margin-top: 4px;
@@ -489,17 +491,32 @@
   flex-direction: column;
   gap: 2px;
 }
-.r-place-record__menu-text span {
+.r-place-record__menu-text > span:first-child {
   overflow: hidden;
   font-size: 18px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 가격 · "N개월 전 기록"(PlaceMenus). 가격을 비워 둔 메뉴는 기록일만 보입니다. 칸이 좁으면 기록일을 …로 줄입니다. */
+.r-place-record__menu-meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
 .r-place-record__menu-text b {
-  color: var(--neutral-700);
+  flex: none;
+  color: var(--color-text-sub);
   font-size: 17px;
   font-weight: 500;
+}
+.r-place-record__menu-meta small {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
 }
 /* ── 맛집 사진(보드 09-03): 모든 맛객의 대표 사진을 둥근 큰 칸에서 넘깁니다(큰 사진 PlaceHero와 같은 부품). ── */
 .r-place-gallery .r-place-hero {
@@ -507,10 +524,7 @@
   border-radius: var(--radius-md);
 }
 
-/* ── 맨 아래 전체 폭 "정보 제보"(보드 09-04). 보드의 위치 아래 두 칸 버튼은 하단 고정 바와 겹쳐 두지 않습니다. ── */
-.r-place-report .r-button {
-  min-height: 50px;
-}
+/* 맨 아래 전체 폭 "정보 제보"(보드 09-04)는 공용 큰 버튼 크기 그대로입니다. 보드의 위치 아래 두 칸 버튼은 하단 고정 바와 겹쳐 두지 않습니다. */
 
 /* ── 위치(보드 09-04): 주소 · 전화 · 작은 지도 ── */
 .r-place-location {
@@ -554,7 +568,7 @@
   border-radius: 50%;
   background: none;
   padding: 0;
-  color: var(--neutral-700);
+  color: var(--color-text-sub);
 }
 .r-place-info__action.is-call {
   background: var(--brand-50);
