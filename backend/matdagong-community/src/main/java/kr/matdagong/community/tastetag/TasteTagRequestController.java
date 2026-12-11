@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,8 +32,9 @@ public class TasteTagRequestController {
         return requests.create(AuthenticatedAccount.id(jwt), request);
     }
 
+    /** 제안 화면은 종류(취향 태그 · 매장 이용 조건)마다 따로 열려 그 종류의 내 제안만 보여 주므로, 종류를 받아 그 종류만 돌려줍니다. */
     @GetMapping("/mine")
-    public List<TagRequestView> mine(@AuthenticationPrincipal Jwt jwt) {
-        return requests.mine(AuthenticatedAccount.id(jwt));
+    public List<TagRequestView> mine(@AuthenticationPrincipal Jwt jwt, @RequestParam TagRequestType type) {
+        return requests.mine(AuthenticatedAccount.id(jwt), type);
     }
 }

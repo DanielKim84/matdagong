@@ -11,7 +11,7 @@ import { EmptyState, PageIntro, Segmented, Skeleton, TopBar } from "../../compon
 import { useListPage } from "../../hooks/useListPage";
 import { kakaoPlaceFromPlace, kakaoPlaceFromQuickDraft } from "../../services/places";
 import { placeNeighborhood, placePhoto } from "../../models/place";
-import { groupByPeriod, periodOf, PERIODS, type Period } from "../../utils/dateGroups";
+import { countByGroup, groupByPeriod, periodOf, PERIODS } from "../../utils/dateGroups";
 import { mainCategory } from "../../utils/format";
 import { STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
 import { MY_PLACE_CATEGORY_ICONS } from "../mymap/myMapModel";
@@ -28,8 +28,9 @@ type Tab = (typeof TABS)[number];
  * "기록할 곳"으로 엽니다(내 지도에서는 같은 곳을 "다녀온 곳" 갈래로 부름). 빠른 저장한 곳과 기록을 지운 곳이 함께 들어가고,
  * 기록을 남기면 내 기록으로, 별로였어요를 고르면 별로였던 곳으로 옮겨져 한 장소는 한 목록에만 나옵니다.
  * 큰 제목과 설명, 회색 안내, "전체 | 오늘 | 최근 7일 | 그 전" 탭(처음은 전체), 기간 띠("오늘 · 11월 27일 (금) 2곳", 전체에서는
- * 기간마다 띠), 가게 줄(사진 · 이름 · "분류 · 동네" · 주황 "방문만 저장됨/기록 없음" · 코랄 "기록하기")입니다. 줄을 왼쪽으로 밀거나
- * 꾹 누르면 "지우기"(SwipeRow, 알림과 같음)가 나오고, 누르면 그냥 지우기(다녀온 곳에서 빠짐) · 별로였어요를 고르는 시트를 엽니다.
+ * 기간마다 띠), 가게 줄(사진 · 이름 · "분류 · 거리 · 동네"(placeRowMeta) · 주황 "방문만 저장됨/기록 없음" · 코랄 "기록하기")입니다.
+ * 줄을 왼쪽으로 밀거나 꾹 누르면 "지우기"(SwipeRow, 알림과 같음)가 나오고, 누르면 그냥 지우기(다녀온 곳에서 빠짐) · 별로였어요를
+ * 고르는 시트를 엽니다.
  */
 export default function QuickDraftsScreen() {
   const visitedPlaces = useMyPlaceEntries()
@@ -39,9 +40,8 @@ export default function QuickDraftsScreen() {
   const [tab, setTab] = useState<Tab>("전체");
   const [swipedKey, setSwipedKey] = useState<string | null>(null);
   const [removing, setRemoving] = useState<ToRecordItem | null>(null);
-  const counts = Object.fromEntries(
-    PERIODS.map((period) => [period, items.filter((item) => periodOf(item.at) === period).length]),
-  ) as Record<Period, number>;
+  // 띠의 "N곳"은 20개씩 보여 준 만큼이 아니라 기간 전체 수입니다(다른 나 탭 목록과 같은 countByGroup).
+  const counts = countByGroup(groupByPeriod(items, (item) => item.at));
   const shown = tab === "전체" ? items : items.filter((item) => periodOf(item.at) === tab);
   const page = useListPage(shown, tab);
   const bands = groupByPeriod(page.shown, (item) => item.at);
@@ -89,7 +89,7 @@ export default function QuickDraftsScreen() {
               bands.map((band) => (
                 <section className="r-me-recent-group" key={band.key} aria-label={band.label}>
                   <p className="r-date-band">
-                    {band.label} <small>{counts[band.key as Period]}곳</small>
+                    {band.label} <small>{counts[band.key]}곳</small>
                   </p>
                   <ul className="r-collection-rows r-collection-rows--cards">
                     {band.items.map((item) => (

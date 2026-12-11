@@ -4,12 +4,10 @@ import static kr.matdagong.place.catalog.PlaceModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.catalog.PlaceViewLoader;
-import kr.matdagong.place.media.MediaUrlSigner;
 import kr.matdagong.place.profile.TestHiddenTasters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,8 +24,7 @@ class RecentPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("restaurant_places, user_recent_places");
-        PlaceViewLoader loader = new PlaceViewLoader(
-                jdbc, new MediaUrlSigner("integration-key", Duration.ofHours(6)), TestHiddenTasters.none());
+        PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
         recentPlaces = new RecentPlaceService(jdbc, loader);
     }
 

@@ -239,8 +239,11 @@ public class NotificationService {
     }
 
     /**
-     * 이 맛객을 지금 이용 중인 회차로 구독하고, 구독 맛객 새 기록 알림을 끄지 않은 사용자입니다. 알림을 만드는 쓰기 중에
-     * 만료 정리(SubscriptionService.expireEndedSubscriptions)를 따로 돌리지 않도록, 끝난 유료 회차는 end_dt로 직접 거릅니다.
+     * 이 맛객을 구독 중이고, 구독 맛객 새 기록 알림을 끄지 않은 사용자입니다. 알림을 만드는 쓰기 중에 만료 정리
+     * (SubscriptionService.expireEndedSubscriptions)를 따로 돌리지 않도록, 끝난 유료 회차는 end_dt로 직접 거릅니다.
+     * 다만 종료일이 지났어도 자동 연장(auto_renew)이거나 끝나면 무료로 이어 가기(free_after_end)를 고른 구독은 만료 정리 때 이어지므로
+     * (다음 회차 · 무료 구독) 아직 정리 전이어도 구독 중으로 보고 알립니다. 해지한 무료 구독(subscription_st INACTIVE)과
+     * 취소된 회차(period_st CANCELED)는 위 조건에서 빠지고, 해지 예약만 한 유료 구독은 종료일까지만 받습니다.
      */
     private List<UUID> subscribersToNotify(UUID tasterId) {
         return jdbc.query(
@@ -254,7 +257,8 @@ public class NotificationService {
                   ON setting.account_id = subscription.subscriber_id
                 WHERE subscription.target_account_id = ?
                   AND subscription.subscription_st = 'ACTIVE'
-                  AND (period.end_dt IS NULL OR period.end_dt > now())
+                  AND (period.end_dt IS NULL OR period.end_dt > now()
+                       OR subscription.auto_renew OR subscription.free_after_end)
                   AND COALESCE(setting.notify_taster_new_place, TRUE)
                 """,
                 (rs, row) -> rs.getObject(1, UUID.class),

@@ -13,7 +13,6 @@ export default function ProfileActionBar({ taster, isOwn }: { taster: Taster; is
   const app = useAppData();
   const [isManaging, setIsManaging] = useState(false);
   const subscription = app.subscriptions.find((item) => item.targetAccountId === taster.tasterId);
-  const isSubscribed = !!subscription || app.subscriptionIds.includes(taster.tasterId);
 
   if (isOwn) {
     return (
@@ -26,18 +25,17 @@ export default function ProfileActionBar({ taster, isOwn }: { taster: Taster; is
       </button>
     );
   }
-  return isSubscribed ? (
+  return subscription ? (
     <>
       <button
         type="button"
         className="r-button r-button--secondary r-button--block r-tasters-subscribe is-subscribed"
-        disabled={!subscription}
         onClick={() => setIsManaging(true)}
         aria-label={`${taster.tasterName} 구독 중, 눌러서 구독 관리`}
       >
         <Icon name="check" /> 구독 중
       </button>
-      {isManaging && subscription && (
+      {isManaging && (
         <SubscriptionManageSheet
           subscription={subscription}
           taster={taster}

@@ -92,7 +92,7 @@ class PlaceRecordContentWriter {
                 .toList();
         for (UUID menuId : keptMenuIds) {
             if (!Boolean.TRUE.equals(existingHasPhoto.get(menuId))) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다른 맛집의 메뉴 사진은 수정 기록에 포함할 수 없습니다.");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다른 맛집의 메뉴 사진은 수정 기록에 넣을 수 없어요.");
             }
         }
         jdbc.update(
@@ -190,7 +190,7 @@ class PlaceRecordContentWriter {
                 .filter(Objects::nonNull)
                 .toList();
         if (!existingPhotoIds.containsAll(keptPhotoIds)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다른 맛집의 사진은 수정 기록에 포함할 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다른 맛집의 사진은 수정 기록에 넣을 수 없어요.");
         }
         jdbc.update(
                 "DELETE FROM restaurant_record_photos WHERE record_id = ? AND NOT (photo_id = ANY(?::uuid[]))",

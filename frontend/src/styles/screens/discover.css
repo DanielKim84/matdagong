@@ -342,7 +342,8 @@
 .r-discover-guide__title {
   margin: 4px 0 14px;
   color: var(--color-ink);
-  font-size: 20px;
+  /* 작은 묶음 제목(19px, docs/ui/current-design.md 글자 역할) */
+  font-size: 19px;
   font-weight: 800;
 }
 .r-discover-guide__title small {
@@ -395,9 +396,16 @@
 .r-discover-guide__art > * {
   transform: scale(0.62);
 }
-/* 내 위치 캐릭터는 핀보다 커서 더 줄입니다. */
+/* 내 위치 캐릭터는 핀보다 커서 더 줄입니다. 64px 그림이 34px 칸보다 넓어 칸 왼쪽에 붙은 채 오른쪽 글자를 덮었으므로
+   칸 가운데에 겹쳐 놓고 줄입니다(2026-12-10). */
+.r-discover-guide__art {
+  position: relative;
+}
 .r-discover-guide__art > .my-position-marker {
-  transform: scale(0.42);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.42);
 }
 .r-discover-guide__copy {
   display: flex;
@@ -413,7 +421,8 @@
 }
 .r-discover-guide__copy small {
   color: var(--color-text-sub);
-  font-size: 12px;
+  /* 앱에서 가장 작은 글자 역할(13px)에 맞춤 — 12px는 쓰지 않습니다 */
+  font-size: 13px;
   line-height: 1.45;
   word-break: keep-all;
 }
@@ -452,7 +461,8 @@
   gap: 6px;
   margin: 12px 0 0;
   color: var(--color-text-sub);
-  font-size: 13px;
+  /* ⓘ 안내 글자(14px, .r-info-note와 같음) */
+  font-size: 14px;
 }
 .r-discover-filter__note .icon {
   width: 16px;

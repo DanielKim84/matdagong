@@ -181,19 +181,23 @@ export default function MediaStep({ form }: { form: RecordForm }) {
           const isStarted = isMenuStarted(item);
           const isNameMissing = isStarted && !item.name.trim();
           const isPriceMissing = isStarted && !item.price;
-          const isPhotoMissing = isStarted && !item.photo;
+          // 사진을 읽는 동안은 "준비 중"으로 두고 빠진 칸 표시를 하지 않습니다(그동안 "다음"은 막힘, useRecordMenus).
+          const isPhotoLoading = form.loadingPhotoIndexes.includes(index);
+          const isPhotoMissing = isStarted && !item.photo && !isPhotoLoading;
           return (
             <div className="r-record-dish" key={index}>
-              <label className={`r-record-dish__photo ${isPhotoMissing ? "is-missing" : ""}`}>
+              <label
+                className={`r-record-dish__photo ${isPhotoMissing ? "is-missing" : ""} ${isPhotoLoading ? "is-busy" : ""}`}
+              >
                 {item.photo ? (
                   <>
                     <img src={item.photo} alt="" />
-                    <span className="r-record-dish__photo-change">바꾸기</span>
+                    <span className="r-record-dish__photo-change">{isPhotoLoading ? "준비 중" : "바꾸기"}</span>
                   </>
                 ) : (
                   <>
                     <Icon name="camera" />
-                    <small>사진</small>
+                    <small>{isPhotoLoading ? "준비 중" : "사진"}</small>
                   </>
                 )}
                 {photoInput}

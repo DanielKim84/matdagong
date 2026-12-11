@@ -7,7 +7,7 @@ import { NotificationDialogProvider, useNotificationDialog } from "../components
 import TabBar, { tabForScreen } from "../components/TabBar";
 import SubscriptionOfferSheet from "../screens/SubscriptionOfferSheet";
 import { isKakaoOnlyPlaceId, kakaoPlaceForRoute } from "../screens/place/kakaoPlaceDetail";
-import { isSessionExpiring } from "../services/http";
+import { ApiError, isSessionExpiring } from "../services/http";
 import {
   getPlace,
   getRecentPlaces,
@@ -17,7 +17,14 @@ import {
 } from "../services/places";
 import { MY_TASTER_ID, type Place, type Taster } from "../models/place";
 import { accountIdFromAccessToken } from "../utils/accessToken";
-import { AppDataContext, RETRY_LATER_MESSAGE, type AppData, type AppNotice, type NoticeKind } from "./AppData";
+import {
+  AppDataContext,
+  RETRY_LATER_MESSAGE,
+  type AppData,
+  type AppNotice,
+  type NoticeKind,
+  type PlaceDetailStatus,
+} from "./AppData";
 import { enrichPlaces } from "./enrichPlaces";
 import LikeChoiceSheet from "./LikeChoiceSheet";
 import { useRoute } from "./navigation";
@@ -48,6 +55,10 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const route = useRoute();
   const [subscriptionTarget, setSubscriptionTarget] = useState<Taster | null>(null);
   const [detail, setDetail] = useState<Place | null>(null);
+  // 상세 요청의 상태는 지도 검색(usePlaceSearch)과 따로 둡니다. 검색 목록에 없는 곳(공유 링크, 검색어가 걸린 상태)을 열면
+  // 응답 전에 "찾을 수 없어요"가 잠깐 보이고, 네트워크 실패도 "없는 맛집"으로 보이던 것을 나눕니다(404만 없는 맛집).
+  const [detailState, setDetailState] = useState<{ id: string; status: PlaceDetailStatus } | null>(null);
+  const [detailRetryCount, setDetailRetryCount] = useState(0);
 
   const notify = useCallback(
     (notice: AppNotice) => {
@@ -62,8 +73,8 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const community = useCommunity(accessToken, displayName, notify);
   const { myProfile, refreshCommunity, reloadTasters } = community;
   const search = usePlaceSearch(accessToken, route.screen);
-  const { setPlaces } = search;
-  const myPlaces = useMyPlaces({ accessToken, screen: route.screen, notify, setPlaces, refreshCommunity });
+  const { setPlaces, query } = search;
+  const myPlaces = useMyPlaces({ accessToken, screen: route.screen, notify, setPlaces, query, refreshCommunity });
   const { setMyPlaceRecords, setRecentPlaces, setLikedPlaceIds, setDislikedPlaceIds, applyMarks } = myPlaces;
   /** 장소 응답의 작성자가 나인지 확인합니다. 프로필 응답 전에도 JWT subject로 알아봅니다. */
   const isMyTasterId = (tasterId: string) =>
@@ -82,17 +93,30 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
 
   useEffect(() => {
     let active = true;
-    if (route.screen === "place" && route.id && !isKakaoOnlyPlaceId(route.id)) {
-      getPlace(accessToken, route.id)
+    const id = route.id;
+    if (route.screen === "place" && id && !isKakaoOnlyPlaceId(id)) {
+      setDetailState({ id, status: "loading" });
+      getPlace(accessToken, id)
         .then((place) => {
-          if (active) setDetail(place);
+          if (!active) return;
+          setDetail(place);
+          setDetailState({ id, status: "loaded" });
         })
-        .catch(() => {});
+        .catch((cause: unknown) => {
+          if (!active) return;
+          setDetailState({ id, status: cause instanceof ApiError && cause.status === 404 ? "missing" : "failed" });
+        });
     }
     return () => {
       active = false;
     };
-  }, [route.screen, route.id, accessToken]);
+  }, [route.screen, route.id, accessToken, detailRetryCount]);
+  // 맛다공에 없는 카카오 가게는 서버에 묻지 않으므로, 검색 결과를 잃었으면(새로고침 등) 없는 맛집입니다.
+  const placeDetailStatus: PlaceDetailStatus = isKakaoOnlyPlaceId(route.id)
+    ? "missing"
+    : detailState?.id === route.id
+      ? detailState.status
+      : "loading";
 
   // 내 지도 검색에서 고른, 맛다공에 아직 없는 카카오 가게는 서버에 묻지 않고 검색 결과로 상세를 엽니다.
   const kakaoDetail = useMemo(
@@ -151,7 +175,6 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const records = recordActions({
     accessToken,
     route,
-    query: search.query,
     notify,
     addNotification: notifications.add,
     refreshTasters,
@@ -167,13 +190,16 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
    * 카카오에서 고른 가게를 가볼 곳으로 저장하고, 지도 목록과 하트 상태에 바로 넣습니다.
    * 내 기록이 있는 가게는 서버가 하트하지 않으므로 하트 목록에도 넣지 않습니다.
    */
-  async function saveWishPlace(result: KakaoPlaceResult): Promise<Place> {
+  async function saveWishPlace(result: KakaoPlaceResult): Promise<{ place: Place; isOwnRecord: boolean }> {
     const saved = await requestWishPlace(accessToken, result);
     setPlaces((list) => [...list.filter((place) => place.id !== saved.id), saved]);
-    if (!saved.tasters.some((taster) => isMyTasterId(taster.tasterId))) {
+    // 내 기록이 있는 가게는 서버가 하트를 넣지 않습니다(WishService). 하트가 들어가면 서버가 별로였던 곳 표시를 지우므로 화면도 같이 뺍니다.
+    const isOwnRecord = saved.tasters.some((taster) => isMyTasterId(taster.tasterId));
+    if (!isOwnRecord) {
       setLikedPlaceIds((ids) => (ids.includes(saved.id) ? ids : [...ids, saved.id]));
+      setDislikedPlaceIds((ids) => ids.filter((id) => id !== saved.id));
     }
-    return saved;
+    return { place: saved, isOwnRecord };
   }
 
   function openSubscription(tasterId: string) {
@@ -210,7 +236,9 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     currentFreeSubscription: community.subscriptions.find((subscription) => subscription.subscriptionType === "FREE"),
     incomingSubscriptions: community.incomingSubscriptions,
     reportedTasterIds: community.reportedTasterIds,
+    communityStatus: community.communityStatus,
     tasters: views.tasters,
+    browseTasters: views.browseTasters,
     tasterById: views.tasterById,
     recommendedTasters: views.recommendedTasters,
     tasteTags: community.tasteTags,
@@ -219,14 +247,18 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     isNotificationLoading: notifications.isLoading,
     notificationError: notifications.error,
     hasUnread: notifications.feed.unreadCount > 0,
+    myPlacesStatus: myPlaces.status,
     isLoading: search.isLoading,
     error: search.error,
+    placeDetailStatus,
     query: search.query,
     setQuery: search.setQuery,
     isMyTasterId,
     photoFor: views.photoFor,
     actions: {
       retry: search.retry,
+      retryPlaceDetail: () => setDetailRetryCount((count) => count + 1),
+      reloadMyPlaces: myPlaces.reload,
       notify,
       chooseLike: likeChoice.chooseLike,
       saveWishPlace,
@@ -234,6 +266,8 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
       markDisliked: likeChoice.markDisliked,
       openSubscription,
       closeSubscription: () => setSubscriptionTarget(null),
+      subscribe: community.subscribe,
+      reloadSubscriptions: community.reloadSubscriptions,
       endSubscription: community.endSubscription,
       resumeSubscription: community.resumeSubscription,
       upgradeToPaid: community.upgradeToPaid,

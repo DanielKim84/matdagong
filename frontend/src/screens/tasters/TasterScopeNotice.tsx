@@ -1,4 +1,4 @@
-/** 맛객 탭에서 고른 지역을 아직 거를 수 없을 때(위치를 모르거나 내 지역이 없음) 두 섹션 대신 띄우는 안내입니다. */
+/** 맛객 탭에서 고른 지역을 아직 거를 수 없을 때(위치를 모르거나 내 지역이 없음) 맛객 목록 대신 띄우는 안내입니다. */
 import { go } from "../../app/navigation";
 import { EmptyState } from "../../components/ui";
 import { NEARBY_RADIUS_KM, type TasterScope } from "./tasterData";

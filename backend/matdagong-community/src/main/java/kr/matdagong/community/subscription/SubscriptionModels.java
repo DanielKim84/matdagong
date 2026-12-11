@@ -55,7 +55,7 @@ public final class SubscriptionModels {
     /**
      * 내 맛객 프로필을 구독 중인 사람 한 명입니다(나를 구독한 사람, 보드 16-02).
      *
-     * @param subscribedAt 처음 구독한 시각입니다(무료·유료를 바꿔도 그대로). 화면은 "N부터 구독 · N개월째" 한 줄로 보여 줍니다.
+     * @param subscribedAt 처음 구독한 시각입니다(무료·유료를 바꿔도 그대로). 화면은 "N부터 구독" 한 줄로 보여 줍니다("N개월째"는 2026-12-03에 뺌).
      * @param autoRenew 유료 구독이 종료일에 다시 이어지는지입니다. false면 해지 예약이라 화면이 "해지 예약" 알약을 붙입니다. 무료는 늘 true입니다.
      */
     public record IncomingSubscriptionView(

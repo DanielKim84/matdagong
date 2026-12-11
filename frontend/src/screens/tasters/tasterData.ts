@@ -17,7 +17,7 @@ type TasterStats = { count: number };
 export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
 
 /**
- * 맛객 탭의 지역 조건(분야 조건과 함께 취향 맞는 맛객·맛객 둘러보기가 모두 따름): 전체 지역 · 내 주변(지금 위치 가까이에 기록) ·
+ * 맛객 탭의 지역 조건(분야 조건과 함께 큰 추천 카드 · 맛객 목록이 모두 따름): 전체 지역 · 내 주변(지금 위치 가까이에 기록) ·
  * 내 지역(프로필에 등록한 내 활동 지역) · 여행·드라이브 맛객
  */
 export type TasterScope = "ALL" | "NEARBY" | "MY_AREA" | "TRAVEL";
@@ -175,15 +175,19 @@ export function recordCounter(
 /**
  * 닉네임·소개·지역·취향 태그에 검색어가 들어간 맛객입니다(보드 08-02). keyword는 소문자로 다듬어 넘깁니다.
  * 이름으로 찾는 일이 가장 많아 닉네임에 검색어가 든 맛객을 먼저, 그 안에서는 맛객 탭 추천순(compareByTrust: 믿고 가는 맛객 →
- * 신뢰 % → 취향 %)으로 줄 세웁니다.
+ * 신뢰 % → 취향 % → 입맛 다름)으로 줄 세웁니다.
  */
 export function searchTasters(tasters: Taster[], keyword: string): Taster[] {
   if (!searchWords(keyword).length) return [];
   // 띄어 쓴 단어마다 닉네임 · 소개 · 활동 지역 · 취향 태그 중 어딘가에 맞아야 합니다("서울 맛객", 보드 08-02).
+  // 활동 지역은 카드에 보이는 글자(activityLabel: "여행·드라이브", "마포구 · 여행")도 넣어 "여행"으로도 찾게 합니다.
   const isNameMatch = (taster: Taster) => matchesAllWords([taster.tasterName], keyword);
   return tasters
     .filter((taster) =>
-      matchesAllWords([taster.tasterName, taster.intro, ...(taster.activityRegions ?? []), ...tagsOf(taster)], keyword),
+      matchesAllWords(
+        [taster.tasterName, taster.intro, ...(taster.activityRegions ?? []), activityLabel(taster), ...tagsOf(taster)],
+        keyword,
+      ),
     )
     .sort((left, right) => Number(isNameMatch(right)) - Number(isNameMatch(left)) || compareByTrust(left, right));
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RETRY_LATER_MESSAGE } from "../app/AppData";
 import GroupIcon, { tagGroupLook } from "../components/GroupIcon";
 import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
@@ -13,7 +14,7 @@ import { formatDotDate } from "../utils/format";
 // 설명은 서버가 300자까지 받지만 보드 17-04처럼 화면에서는 100자까지 받습니다.
 const MAX_NAME_LENGTH = 30;
 const MAX_REASON_LENGTH = 100;
-/** 내 제안에 보여 줄 최근 제안 수. 서버(TasteTagRequestService.RECENT_REQUEST_LIMIT)도 20건만 돌려줍니다. */
+/** 내 제안에 보여 줄 최근 제안 수. 서버(TasteTagRequestService.RECENT_REQUEST_LIMIT)도 종류별로 20건만 돌려줍니다. */
 const HISTORY_LIMIT = 20;
 
 const STATUS_LABELS: Record<TagRequest["status"], string> = {
@@ -92,7 +93,8 @@ export default function TasteTagRequestScreen({
   kind: TagRequestKind;
   onClose: () => void;
   onRequest: (input: TagRequestInput) => Promise<TagRequest>;
-  onLoad: () => Promise<TagRequest[]>;
+  /** 그 종류의 내 제안만 받습니다(서버가 종류별로 20건). */
+  onLoad: (requestType: TagRequestKind) => Promise<TagRequest[]>;
 }) {
   const [name, setName] = useState("");
   const [tagGroup, setTagGroup] = useState<TasteTagGroup>(GROUPS[0]);
@@ -106,12 +108,11 @@ export default function TasteTagRequestScreen({
   const [opened, setOpened] = useState<TagRequest | null>(null);
   const copy = COPY[kind];
   const isPlaceInfo = kind === "PLACE_INFO";
-  const shownRequests = requests.filter((item) => item.requestType === kind);
 
   useEffect(() => {
     // 화면을 닫은 뒤 도착한 응답이 상태를 바꾸지 않게 합니다.
     let active = true;
-    onLoad()
+    onLoad(kind)
       .then((items) => {
         if (active) setRequests(items);
       })
@@ -124,13 +125,13 @@ export default function TasteTagRequestScreen({
     return () => {
       active = false;
     };
-  }, [onLoad]);
+  }, [onLoad, kind]);
 
   async function reloadHistory() {
     setIsLoading(true);
     setHasHistoryError(false);
     try {
-      setRequests(await onLoad());
+      setRequests(await onLoad(kind));
     } catch {
       setHasHistoryError(true);
     } finally {
@@ -253,16 +254,20 @@ export default function TasteTagRequestScreen({
         <h3 id="tag-request-history-title">
           내 제안 <small>제안은 즉시 전체 사전에 등록되는 것이 아닙니다.</small>
         </h3>
-        {isLoading && <p className="r-muted">불러오는 중…</p>}
-        {hasHistoryError && (
-          <p className="r-muted" role="status">
-            제안 내역을 확인하지 못했어요.{" "}
-            <button type="button" className="r-text-button" onClick={() => void reloadHistory()}>
-              다시 불러오기
-            </button>
-          </p>
+        {/* 불러오는 중·실패는 앱 공용 EmptyState로 둡니다. 실패해도 방금 보낸 제안(requests)은 아래 목록에 그대로 보입니다. */}
+        {isLoading && !requests.length && (
+          <EmptyState tone="loading" title="제안 내역을 불러오고 있어요…" className="r-card" />
         )}
-        {!isLoading && !hasHistoryError && !shownRequests.length && (
+        {hasHistoryError && (
+          <EmptyState
+            tone="error"
+            title="제안 내역을 불러오지 못했어요"
+            message={RETRY_LATER_MESSAGE}
+            action={{ label: "다시 불러오기", onClick: () => void reloadHistory() }}
+            className="r-card"
+          />
+        )}
+        {!isLoading && !hasHistoryError && !requests.length && (
           <EmptyState
             icon="tag"
             title={copy.emptyTitle}
@@ -270,9 +275,9 @@ export default function TasteTagRequestScreen({
             className="r-card"
           />
         )}
-        {shownRequests.length > 0 && (
+        {requests.length > 0 && (
           <ul>
-            {shownRequests.slice(0, HISTORY_LIMIT).map((item) => (
+            {requests.slice(0, HISTORY_LIMIT).map((item) => (
               <li key={item.requestId}>
                 <button type="button" onClick={() => setOpened(item)} aria-label={`${item.tagName} 제안 자세히 보기`}>
                   <em>{groupLabelOf(item)}</em>

@@ -3,7 +3,6 @@ package kr.matdagong.place.wish;
 import static kr.matdagong.place.wish.WishModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Duration;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
@@ -12,7 +11,6 @@ import kr.matdagong.place.catalog.PlaceViewLoader;
 import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.NearbyPlaceGuard;
-import kr.matdagong.place.media.MediaUrlSigner;
 import kr.matdagong.place.profile.TestHiddenTasters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,8 +39,7 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits");
-        PlaceViewLoader loader = new PlaceViewLoader(
-                jdbc, new MediaUrlSigner("integration-key", Duration.ofHours(6)), TestHiddenTasters.none());
+        PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
         places = new PlaceQueryService(jdbc, loader, TestHiddenTasters.none());
         likes = new PlaceLikeService(jdbc, new NearbyPlaceGuard(jdbc));
         wishes = new WishService(jdbc, places, likes);

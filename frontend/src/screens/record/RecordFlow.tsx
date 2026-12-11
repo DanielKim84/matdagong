@@ -46,7 +46,7 @@ export default function RecordFlow({
   const isLast = step === "review";
   // 수정은 확인 화면이 첫 화면이고, 각 단계는 고치고 돌아오는 곳입니다.
   const isEditHome = form.isEditing && isLast;
-  // 저장을 눌렀다가 실패해 같은 화면에 남았는지(재시도 버튼을 보여 줌)
+  // 저장을 눌렀다가 실패해 같은 화면에 남았는지(실패 상자를 보여 줌, 재시도 버튼은 form.canRetrySave일 때만)
   const [hasSaveFailed, setHasSaveFailed] = useState(false);
 
   // 맛집 상세·빠른 기록이 가게를 정해 넘겼으면 사진·메뉴 단계부터 시작합니다.
@@ -175,17 +175,20 @@ export default function RecordFlow({
           </div>
         )}
 
-        {/* 저장 실패(보드 18-02)는 보드처럼 위쪽에 두고 입력을 그대로 둔 채 재시도할 수 있게 합니다. */}
+        {/* 저장 실패(보드 18-02)는 보드처럼 위쪽에 두고 입력을 그대로 둔 채 재시도할 수 있게 합니다.
+            403·409처럼 다시 보내도 같은 실패(form.canRetrySave가 false)는 재시도 없이 서버 문구만 보여 줍니다. */}
         {form.error && hasSaveFailed && (
           <div className="r-error-box r-record-failure" role="alert">
             <Icon name="alert" />
             <span>
               <b>{form.error}</b>
-              <small>입력 내용은 유지돼요. 다시 시도해 주세요.</small>
+              {form.canRetrySave && <small>입력 내용은 유지돼요. 다시 시도해 주세요.</small>}
             </span>
-            <button type="button" disabled={form.isSaving} onClick={() => void save()}>
-              재시도
-            </button>
+            {form.canRetrySave && (
+              <button type="button" disabled={form.isSaving} onClick={() => void save()}>
+                재시도
+              </button>
+            )}
           </div>
         )}
 
@@ -209,7 +212,7 @@ export default function RecordFlow({
           <button
             type="button"
             className="r-button r-button--primary r-button--block"
-            disabled={form.isBusy || form.isSaving}
+            disabled={form.isBusy || form.isMenuPhotoBusy || form.isSaving}
             onClick={() => void save()}
           >
             {form.isSaving ? "저장하는 중…" : form.isEditing ? "수정 저장" : "저장하기"}
@@ -218,7 +221,7 @@ export default function RecordFlow({
           <button
             type="button"
             className="r-button r-button--primary r-button--block"
-            disabled={form.isBusy}
+            disabled={form.isBusy || form.isMenuPhotoBusy}
             onClick={() => void next()}
           >
             {form.isEditing ? "완료" : NEXT_LABELS[step]}

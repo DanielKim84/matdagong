@@ -62,7 +62,7 @@ public class PlaceLikeService {
             return;
         }
         if (hasOwnRecord(accountId, placeId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "내가 등록한 맛집은 내 맛집으로 중복 저장할 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "내가 기록한 맛집은 하트 없이도 내 맛집에 있어요.");
         }
         removeDislike(accountId, placeId);
         jdbc.update(
@@ -83,7 +83,7 @@ public class PlaceLikeService {
             return;
         }
         if (hasOwnRecord(accountId, placeId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "내가 등록한 맛집은 별로였던 곳으로 남길 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "내가 기록한 맛집은 별로였던 곳으로 남길 수 없어요.");
         }
         requireVisitProof(accountId, placeId, device);
         removeLike(accountId, placeId);

@@ -3,7 +3,7 @@ import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon, { type IconName } from "../../components/Icon";
 import Sheet from "../../components/Sheet";
-import { isMyTaster } from "../../models/place";
+import { isMyTaster, type RecordVisibility } from "../../models/place";
 import TasterReportSheet from "../tasters/TasterReportSheet";
 import type { PlaceRecord } from "./placeRecords";
 import DeleteRecordSheet from "./DeleteRecordSheet";
@@ -34,9 +34,8 @@ export default function PlaceRecordMenu({
   /** 신고할 때 어떤 기록이었는지 함께 보냅니다. */
   placeId: string;
   onEditOwn: () => void;
-  onChangeOwnVisibility: (visibility: "PUBLIC" | "PRIVATE") => void;
-  /** 내 기록을 지웁니다. 지웠으면 true입니다. */
-  onDeleteOwn: () => Promise<boolean>;
+  onChangeOwnVisibility: (visibility: RecordVisibility) => void;
+  onDeleteOwn: () => void;
 }) {
   const { subscriptionIds, reportedTasterIds, actions } = useAppData();
   const [open, setOpen] = useState<"menu" | "visibility" | "delete" | "report" | null>(null);
@@ -171,7 +170,7 @@ export default function PlaceRecordMenu({
           }}
           onDelete={() => {
             close();
-            void onDeleteOwn();
+            onDeleteOwn();
           }}
           onClose={close}
         />

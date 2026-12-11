@@ -26,8 +26,10 @@ public class PlaceQueryService {
     }
 
     /**
-     * 공개 기록이 있거나 내가 하트했거나 다녀온 장소를 반환합니다. 기록이 없는 가볼 곳·다녀온 곳은 저장한 사람의 목록에만
-     * 나옵니다. 목록에는 공개 기록만 담고, 내 비공개 기록은 상세·내 기록 조회에서만 보여줍니다.
+     * 공개 기록이 있거나 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소를 반환합니다. 기록이 없는 가볼 곳·다녀온 곳·별로였던
+     * 곳(기록할 곳에서 빠른 저장 가게를 "별로였어요"로 정리한 경우 등)은 남긴 사람 본인의 목록에만 나옵니다(화면의 별로였던 곳은
+     * 이 목록에서 장소를 찾음). 어느 조건으로 나오든 목록에는 공개 기록만 담고 신고로 가려진 맛객의 기록은 빼며(loader의
+     * PUBLIC_ONLY·hiddenIds), 내 비공개 기록은 상세·내 기록 조회에서만 보여줍니다.
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<PlaceView> findAll(String query, UUID viewerId) {
@@ -42,7 +44,8 @@ public class PlaceQueryService {
                                WHERE r.place_id = p.place_id AND r.visibility = 'PUBLIC'
                                  AND NOT (r.account_id = ANY(?::uuid[])))
                        OR EXISTS (SELECT 1 FROM user_place_likes l WHERE l.account_id = ? AND l.place_id = p.place_id)
-                       OR EXISTS (SELECT 1 FROM user_place_visits v WHERE v.account_id = ? AND v.place_id = p.place_id))
+                       OR EXISTS (SELECT 1 FROM user_place_visits v WHERE v.account_id = ? AND v.place_id = p.place_id)
+                       OR EXISTS (SELECT 1 FROM user_place_dislikes d WHERE d.account_id = ? AND d.place_id = p.place_id))
                   AND NOT EXISTS (SELECT 1 FROM unnest(?::text[]) AS w(pattern)
                                   WHERE NOT (p.place_name ILIKE w.pattern ESCAPE '\\'
                                              OR p.category ILIKE w.pattern ESCAPE '\\'
@@ -51,6 +54,7 @@ public class PlaceQueryService {
                 """,
                 (rs, row) -> rs.getObject("place_id", UUID.class),
                 hiddenIds,
+                viewerId,
                 viewerId,
                 viewerId,
                 patterns);

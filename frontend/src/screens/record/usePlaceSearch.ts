@@ -15,11 +15,9 @@ const SEARCH_MIN_LENGTH = 2;
  */
 export function usePlaceSearch({
   location,
-  selectedPlace,
   setError,
 }: {
   location: Coordinates | null;
-  selectedPlace: KakaoPlaceResult | null;
   setError: (message: string) => void;
 }) {
   const [placeSearch, setPlaceSearch] = useState("");
@@ -64,12 +62,13 @@ export function usePlaceSearch({
     nearby.start(() => nearbyEateryPager(location, VISIT_RADIUS_METERS)).catch(() => undefined);
   }, [location]);
 
-  // 위치가 없거나 이미 장소를 골랐으면 검색하지 않습니다.
+  // 위치가 없거나 검색어가 짧으면 검색하지 않습니다. 이미 고른 장소가 있어도("장소 수정"으로 돌아와 새 이름을 칠 때) 찾습니다.
+  // 장소를 고르면 resetSearch가 검색어를 비워 기다리던 검색도 함께 취소됩니다.
   useEffect(() => {
-    if (selectedPlace || !location || placeSearch.trim().length < SEARCH_MIN_LENGTH) return;
+    if (!location || placeSearch.trim().length < SEARCH_MIN_LENGTH) return;
     const timer = window.setTimeout(() => void findPlaces(placeSearch, true), SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [placeSearch, location, selectedPlace]);
+  }, [placeSearch, location]);
 
   return {
     placeSearch,

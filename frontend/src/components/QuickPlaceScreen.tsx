@@ -20,7 +20,7 @@ import SubScreen from "./SubScreen";
  * 빠른 저장(보드 12-04, 전체 화면): 위 바 "빠른 저장"과 오른쪽 (i), 큰 제목과 설명, 연한 코랄 "현재 위치: 동네" 줄(고른 가게까지 거리),
  * "근처 장소"(지금 위치 1km 안 음식점·카페를 가까운 순으로, 기록하기 1단계와 같은 KakaoPlaceList에 고르기 동그라미,
  * 끝에 닿으면 더 불러옴), 아래 "저장하기"(누르면 오늘 다녀왔는지 확인 창)입니다.
- * 장소만 먼저 임시 저장하고, 사진과 추천 이유는 기록하기의 "임시 저장한 장소 이어서 쓰기"로 나중에 완성합니다.
+ * 장소만 먼저 임시 저장하고, 사진과 추천 이유는 기록하기의 "빠른 저장한 곳 이어서 쓰기"(PlaceStep)로 나중에 완성합니다.
  * 기록하기와 같은 기준(VISIT_RADIUS_METERS)으로 지금 위치 근처 가게만 저장합니다. 화면을 열면 바로 위치를 확인합니다.
  */
 export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
@@ -99,18 +99,15 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
       onClose();
       await alert({
         title: "장소를 먼저 저장했어요",
-        message: `${selected.place_name}을(를) 저장했어요. 기록하기에서 ‘임시 저장한 장소 이어서 쓰기’를 누르면 기록을 이어서 완성할 수 있어요.`,
+        message: `${selected.place_name}을(를) 저장했어요. 기록하기에서 ‘빠른 저장한 곳 이어서 쓰기’를 누르면 기록을 이어서 완성할 수 있어요.`,
         tone: "success",
       });
     } catch (cause) {
       const message = errorMessage(cause, "장소를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
-      // 확인과 저장 사이에 다른 기기에서 같은 장소를 저장했다면 서버가 409로 알려 줍니다.
+      // 확인과 저장 사이에 다른 기기에서 같은 장소를 기록·저장했다면 서버가 409로 알려 줍니다(QuickDraftService: 이미 기록한
+      // 곳 · 이미 빠른 저장한 곳). 경우는 서버 문구로 나누지 않고 그 문구를 그대로 보여 줍니다.
       if (cause instanceof ApiError && cause.status === 409) {
-        await alert({
-          title: message.includes("이미 맛집으로 등록된") ? "이미 맛집으로 등록됐어요" : "이미 빠른 저장에 있어요",
-          message,
-          tone: "info",
-        });
+        await alert({ title: "이미 저장된 가게예요", message, tone: "info" });
       } else {
         setError(message);
       }
@@ -196,7 +193,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
       </section>
 
       {error && (
-        <p className="r-error-box" role="status">
+        <p className="r-error-box" role="alert">
           {error}
         </p>
       )}

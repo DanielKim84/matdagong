@@ -1,12 +1,9 @@
 import Icon from "../../components/Icon";
 import TasteTagPicker from "../../components/TasteTagPicker";
-import { TASTE_TAG_GROUPS } from "../../models/tasteTags";
+import { MAX_AVOID_TAGS } from "../../models/tasteTags";
 import type { TagRequestKind } from "../TasteTagRequestScreen";
 import EditNotice from "./EditNotice";
 import type { ProfileForm } from "./useProfileForm";
-
-/** 피하고 싶은 조건의 최대 수. 태그 사전의 매장 이용(VISIT) 분류 한도를 그대로 씁니다. */
-const AVOID_LIMIT = TASTE_TAG_GROUPS.find((group) => group.id === "VISIT")?.limit ?? 5;
 
 /**
  * 피하고 싶은 조건(#profile-edit/avoid)입니다. 취향 태그(공개)와 달리 나만 보는 설정이라 화면을 따로 둡니다.
@@ -36,7 +33,7 @@ export default function AvoidTagsTab({
           <Icon name="ban" className="r-tone--slate" />
           피하고 싶은 조건{" "}
           <small>
-            {form.excludedTags.length} / {AVOID_LIMIT}
+            {form.excludedTags.length} / {MAX_AVOID_TAGS}
           </small>
         </h2>
         <p>가기 싫은 조건을 골라 주세요. 예를 들어 웨이팅이 싫다면 "웨이팅 있는 곳"을 골라요.</p>

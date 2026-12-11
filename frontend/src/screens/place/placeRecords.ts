@@ -27,14 +27,13 @@ export function recordMenus(record: PlaceRecord): RecommendedMenu[] {
 }
 
 /**
- * 한 맛객의 취향 태그와 매장 이용 정보를 사전의 분류 순서대로 묶습니다(매장 이용은 취향 태그 뒤).
+ * 한 맛객의 취향 태그를 사전의 분류 순서대로 묶습니다("이런 스타일이에요", PlaceTasterRecord). 매장 이용 정보(VISIT)는 보드 09-04처럼
+ * 위치 칸의 "맛객이 남긴 이용 정보"(PlaceInfo)가 따로 보여 주므로 여기에 넣지 않습니다.
  * 분류는 기록에 태그마다 저장된 값(tagGroups)을 씁니다. 장소 모듈이 분류 없는 태그를 받지 않으므로(DB도 막음)
  * 태그 사전을 다시 찾지 않습니다.
  */
 export function recordTagGroups(record: PlaceRecord): TagGroupSection[] {
-  const visitConditions: string[] = record.visitConditions ?? [];
-  return groupTagsByDictionary([...(record.tags ?? []), ...visitConditions], (tag) => {
-    if (visitConditions.includes(tag)) return "VISIT";
+  return groupTagsByDictionary(record.tags ?? [], (tag) => {
     const saved = record.tagGroups?.[tag];
     return isTasteTagGroup(saved) && saved !== "VISIT" ? saved : undefined;
   });
@@ -55,19 +54,13 @@ export function placeRecords(place: Place, subscribedIds: string[]): PlaceRecord
   );
 }
 
-/** 서명 주소의 쿼리·해시를 떼어 같은 사진인지 비교할 열쇠로 씁니다. */
-function photoKey(src: string): string {
-  return src.split(/[?#]/, 1)[0];
-}
-
 /** 고른 맛객 기록의 사진과 메뉴 사진을 한 줄로 모읍니다. 같은 주소의 사진은 한 번만 넣습니다. */
 export function collectPhotos(record: PlaceRecord): PlacePhoto[] {
   const seen = new Set<string>();
   const photos: PlacePhoto[] = [];
   const add = (photo: PlacePhoto) => {
-    const key = photoKey(photo.src);
-    if (!photo.src || seen.has(key)) return;
-    seen.add(key);
+    if (!photo.src || seen.has(photo.src)) return;
+    seen.add(photo.src);
     photos.push(photo);
   };
   (record.photos ?? []).forEach((src) => add({ src, record }));
@@ -91,18 +84,16 @@ export function placeGalleryPhotos(records: PlaceRecord[]): PlacePhoto[] {
   return records
     .flatMap((record) => collectPhotos(record).filter((photo) => !photo.isMenu))
     .filter((photo) => {
-      const key = photoKey(photo.src);
-      if (seen.has(key)) return false;
-      seen.add(key);
+      if (seen.has(photo.src)) return false;
+      seen.add(photo.src);
       return true;
     });
 }
 
-/** 서명 주소의 쿼리를 빼고 비교해 사진 보기에서 몇 번째 사진인지 찾습니다. 없으면 -1입니다. */
+/** 사진 보기에서 몇 번째 사진인지 찾습니다(사진 주소는 고정 주소라 그대로 비교). 없으면 -1입니다. */
 export function photoIndexOf(photos: PlacePhoto[], src?: string): number {
   if (!src) return -1;
-  const key = photoKey(src);
-  return photos.findIndex((photo) => photoKey(photo.src) === key);
+  return photos.findIndex((photo) => photo.src === src);
 }
 
 /** 위도·경도가 숫자이고 (0, 0)이 아닌지 봅니다. 좌표가 비어 0으로 온 장소는 지도에 그리지 않습니다. */

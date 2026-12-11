@@ -73,17 +73,21 @@ public class TasteTagRequestService {
         }
     }
 
-    /** 본인의 최근 제안 20건을 최신순으로 돌려줍니다. */
+    /**
+     * 본인의 그 종류 제안 최근 20건을 최신순으로 돌려줍니다. 두 종류를 섞어 20건으로 자르면 한 종류만 많이 보낸 사람은 다른 종류
+     * 화면의 내 제안이 비어 보이므로 종류별로 셉니다(화면 TasteTagRequestScreen이 종류마다 따로 부름).
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
-    public List<TagRequestView> mine(UUID accountId) {
+    public List<TagRequestView> mine(UUID accountId, TagRequestType requestType) {
         return jdbc.query(
                 """
                 SELECT request_id, request_type, tag_name, tag_group, request_st, request_rsn, review_note, reg_dt, review_dt
-                FROM taste_tag_requests WHERE account_id = ?
+                FROM taste_tag_requests WHERE account_id = ? AND request_type = ?
                 ORDER BY reg_dt DESC LIMIT ?
                 """,
                 REQUEST_MAPPER,
                 accountId,
+                requestType.name(),
                 RECENT_REQUEST_LIMIT);
     }
 

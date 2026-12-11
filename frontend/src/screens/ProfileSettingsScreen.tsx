@@ -28,7 +28,7 @@ export default function ProfileSettingsScreen({ profile, view }: { profile: MyPr
     profile,
     options: tasteTags,
     onSave: actions.saveProfile,
-    onError: (message) => actions.notify({ kind: "error", title: "프로필을 저장하지 못했어요", message }),
+    onError: (message, title = "프로필을 저장하지 못했어요") => actions.notify({ kind: "error", title, message }),
   });
   // 열린 제안 화면의 종류(취향 태그 · 매장 이용 조건). 닫혀 있으면 null입니다.
   const [requestKind, setRequestKind] = useState<TagRequestKind | null>(null);

@@ -149,7 +149,7 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThatThrownBy(() -> likes.setDisliked(ME, placeId.toString(), true, NO_LOCATION))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-                    assertThat(exception.getReason()).isEqualTo("내가 등록한 맛집은 별로였던 곳으로 남길 수 없습니다.");
+                    assertThat(exception.getReason()).isEqualTo("내가 기록한 맛집은 별로였던 곳으로 남길 수 없어요.");
                 });
     }
 

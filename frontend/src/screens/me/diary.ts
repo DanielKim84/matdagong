@@ -14,7 +14,7 @@ export type DiaryEntry = {
 
 export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
-/** 내 기록 목록을 다이어리 항목으로 바꿉니다. 최근 기록이 먼저, 시각이 없는 기록은 맨 뒤입니다. */
+/** 내 기록 목록을 다이어리 항목으로 바꿉니다. 최근 기록이 먼저입니다(내 기록은 서버가 늘 기록 시각을 주므로 날짜 없는 항목은 없음). */
 export function diaryEntries(
   places: Place[],
   isMine: (tasterId: string) => boolean,

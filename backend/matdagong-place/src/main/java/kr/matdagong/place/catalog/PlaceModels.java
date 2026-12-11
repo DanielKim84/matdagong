@@ -43,8 +43,8 @@ public final class PlaceModels {
     /**
      * 맛객 한 명이 이 장소에 남긴 기록입니다. 작성자 사진·캐릭터는 담지 않고 화면이 커뮤니티 프로필에서 채웁니다.
      *
-     * @param photos 기록 사진 주소입니다. 비공개 기록이면 만료 서명이 붙은 주소입니다.
-     * @param recordedAt 기록을 남긴 시각(ISO-8601)입니다. 피드 최신순과 기록 일기 달력에 씁니다.
+     * @param photos 기록 사진 주소(PlaceMediaUrls)입니다. 공개·나만 보기 기록 모두 같은 고정 주소입니다.
+     * @param recordedAt 기록을 남긴 시각(ISO-8601)입니다. 피드 최신순, 기록 일기 달력, 모음과 맛객 프로필의 기록 정렬에 씁니다.
      */
     public record TasterRecordView(
             String tasterId,
@@ -61,7 +61,7 @@ public final class PlaceModels {
     /**
      * 기록 속 대표 메뉴 한 줄입니다.
      *
-     * @param photo 메뉴 사진 주소입니다. 비공개 기록이면 만료 서명이 붙은 주소입니다.
+     * @param photo 메뉴 사진 주소(PlaceMediaUrls)입니다.
      * @param checkedAt 맛객이 이름·가격을 적은 시각(UTC ISO-8601, restaurant_record_menus.checked_dt)입니다. 맛집 상세
      *     대표 메뉴의 "N개월 전 기록"에 씁니다. 공개 설정만 바꾸면 그대로라 기록 수정일과 다릅니다.
      */

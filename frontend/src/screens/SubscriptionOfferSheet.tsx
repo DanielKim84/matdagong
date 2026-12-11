@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { RETRY_LATER_MESSAGE, useAppData } from "../app/AppData";
+import { useAppData } from "../app/AppData";
 import Icon from "../components/Icon";
 import { useNotificationDialog } from "../components/NotificationDialog";
 import SubScreen from "../components/SubScreen";
-import { createSubscription } from "../services/community";
-import { PRELAUNCH_PAID_TERM_MONTHS } from "../models/community";
+import { ApiError } from "../services/http";
+import type { ActiveSubscription } from "../models/community";
 import { errorMessage } from "../utils/errorMessage";
 
 /**
@@ -12,50 +12,47 @@ import { errorMessage } from "../utils/errorMessage";
  * 글이 사진에 들어 있어 화면 읽기용 글만 따로 둠), 큰 아이콘과 글의 무료 구독 · 유료 구독 설명 줄, 아래 "무료로 구독하기"와
  * "유료로 구독하기 · 지금은 무료"입니다. 구독할 맛객은 useAppData().subscriptionTarget입니다.
  * - 무료: 버튼은 언제나 "무료로 구독하기"이고, 무료 구독은 한 명만이라 이미 다른 맛객을 무료로 구독 중이면 누르는 순간 확인 창으로
- *   "○○ 무료 구독을 풀고 △△를 무료로 구독할까요?"를 묻습니다(설명 줄·버튼 글은 바꾸지 않음).
+ *   "○○ 맛객의 무료 구독을 풀고 △△ 맛객을 무료로 구독할까요?"를 묻습니다(설명 줄·버튼 글은 바꾸지 않음).
  * - 유료: 정식 결제 전이라 0원이고 기간을 고르지 않고 1개월씩 자동 연장합니다(PRELAUNCH_PAID_TERM_MONTHS, docs/subscription-payment.md).
- *   보드는 "유료 구독 (준비 중)"으로 막아 두었지만, 무료 한 명 정책 때문에 여러 맛객을 구독할 수 없어 2026-11-27에 열었습니다.
+ *   옛 보드 시안은 "유료 구독 (준비 중)"으로 막았지만, 무료 한 명 정책 때문에 여러 맛객을 구독할 수 없어 2026-11-27에 열었고
+ *   지금 보드 16-03도 "유료로 구독하기 · 지금은 무료"입니다.
  */
 export default function SubscriptionOfferSheet() {
-  const { accessToken, subscriptionTarget, currentFreeSubscription, actions } = useAppData();
+  const { subscriptionTarget, currentFreeSubscription, actions } = useAppData();
   const { confirm } = useNotificationDialog();
   const [submitting, setSubmitting] = useState<"FREE" | "PAID" | null>(null);
   const [error, setError] = useState("");
 
   if (!subscriptionTarget) return null;
   const taster = subscriptionTarget;
-  const currentFreeTasterId = currentFreeSubscription?.targetAccountId;
-  const isReplacingFree = !!currentFreeTasterId && currentFreeTasterId !== taster.tasterId;
-  const freeName = currentFreeSubscription?.targetNickname ?? "기존 맛객";
+  const isOtherFree = (subscription?: ActiveSubscription): subscription is ActiveSubscription =>
+    subscription?.subscriptionType === "FREE" && subscription.targetAccountId !== taster.tasterId;
+
+  /** 다른 맛객의 무료 구독을 풀고 이 맛객으로 바꿀지 묻습니다. */
+  function confirmReplacement(currentFree: ActiveSubscription) {
+    const freeName = currentFree.targetNickname;
+    return confirm({
+      title: "무료 구독은 한 명만 할 수 있어요",
+      message: `지금 ${freeName} 맛객을 무료로 구독 중이에요. ${freeName} 맛객의 무료 구독을 풀고 ${taster.tasterName} 맛객을 무료로 구독할까요? 둘 다 구독하려면 유료 구독(지금은 무료)을 골라 주세요.`,
+      tone: "warning",
+      icon: "people",
+      confirmLabel: "바꿔서 구독하기",
+    });
+  }
 
   async function subscribe(type: "FREE" | "PAID") {
-    let isReplacementConfirmed = false;
-    if (type === "FREE" && isReplacingFree) {
-      const isAccepted = await confirm({
-        title: "무료 구독은 한 명만 할 수 있어요",
-        message: `지금 ${freeName} 맛객을 무료로 구독 중이에요. ${freeName} 맛객의 무료 구독을 풀고 ${taster.tasterName} 맛객을 무료로 구독할까요? 둘 다 구독하려면 유료 구독(지금은 무료)을 골라 주세요.`,
-        tone: "warning",
-        icon: "people",
-        confirmLabel: "바꿔서 구독하기",
-      });
-      if (!isAccepted) return;
-      isReplacementConfirmed = true;
-    }
+    const needsReplacement = type === "FREE" && isOtherFree(currentFreeSubscription);
+    if (needsReplacement && !(await confirmReplacement(currentFreeSubscription))) return;
+    await submit(type, needsReplacement);
+  }
+
+  async function submit(type: "FREE" | "PAID", isReplacementConfirmed: boolean) {
     setSubmitting(type);
     setError("");
     try {
-      const result =
-        type === "FREE"
-          ? await createSubscription(accessToken, taster.tasterId, "FREE", null, isReplacementConfirmed)
-          : await createSubscription(accessToken, taster.tasterId, "PAID", PRELAUNCH_PAID_TERM_MONTHS);
+      // 새 구독 목록을 반영한 뒤 돌아오므로, 시트가 닫힌 뒤 같은 맛객을 바로 또 구독하지 않습니다(useCommunity.subscribe).
+      const result = await actions.subscribe(taster.tasterId, type, isReplacementConfirmed);
       actions.closeSubscription();
-      void actions.refreshCommunity().catch((cause: unknown) =>
-        actions.notify({
-          kind: "error",
-          title: "구독 정보를 새로고침하지 못했어요",
-          message: errorMessage(cause, RETRY_LATER_MESSAGE),
-        }),
-      );
       actions.notify(
         type === "PAID"
           ? {
@@ -72,8 +69,17 @@ export default function SubscriptionOfferSheet() {
             },
       );
     } catch (cause) {
-      setError(errorMessage(cause, "구독을 완료하지 못했어요."));
       setSubmitting(null);
+      // 화면의 구독 목록이 늦어 다른 맛객의 무료 구독을 몰랐으면 서버가 409("기존 무료 구독 변경을 확인해 주세요")로 막습니다.
+      // 409는 "이미 구독 중"도 같아 상태 코드만으로 나누지 않고, 구독 목록을 다시 받아 다른 무료 구독이 있으면 교체 확인을 다시 띄웁니다.
+      if (type === "FREE" && !isReplacementConfirmed && cause instanceof ApiError && cause.status === 409) {
+        const latestFree = (await actions.reloadSubscriptions().catch(() => [])).find(isOtherFree);
+        if (latestFree) {
+          if (await confirmReplacement(latestFree)) await submit("FREE", true);
+          return;
+        }
+      }
+      setError(errorMessage(cause, "구독을 완료하지 못했어요."));
     }
   }
 
@@ -84,6 +90,12 @@ export default function SubscriptionOfferSheet() {
       className="r-tasters-offer"
       footer={
         <div className="r-tasters-offer__buttons">
+          {/* 실패 글은 본문 끝에 두면 작은 화면에서 아래 고정 버튼 줄에 가려 보이지 않아, 버튼 바로 위에 둡니다. */}
+          {error && (
+            <p className="r-error-text" role="alert">
+              {error}
+            </p>
+          )}
           <button
             type="button"
             className="r-button r-button--primary r-button--block"
@@ -133,12 +145,6 @@ export default function SubscriptionOfferSheet() {
           </span>
         </li>
       </ul>
-
-      {error && (
-        <p className="r-error-text" role="alert">
-          {error}
-        </p>
-      )}
     </SubScreen>
   );
 }

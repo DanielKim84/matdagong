@@ -28,11 +28,9 @@ export type RegisterDraftForm = {
   menus: RegisterDraftMenu[];
   tags: string[];
   visitConditions: string[];
-  foodKind: "RESTAURANT" | "CAFE_DESSERT";
   visibility: "private" | "public";
   photos: string[];
   visitedConfirmed: boolean;
-  activeDraftId: string | null;
 };
 
 type StoredRegisterDraft = RegisterDraftForm & {
@@ -49,21 +47,6 @@ type RegisterDraftSaveResult = "saved" | "saved-without-photos" | "failed";
 /** 사용자가 이번에 새로 고른 사진은 data URL이고, 이미 저장된 사진은 /media/... 주소입니다. */
 function isNewPhoto(source: string): boolean {
   return source.startsWith("data:");
-}
-
-/** 서명된 비공개 사진 주소(?exp=...&sig=...)도 같은 사진으로 비교할 수 있도록 경로만 남깁니다. */
-function mediaPath(source: string): string {
-  return source.split(/[?#]/, 1)[0];
-}
-
-/**
- * 복원한 기존 사진 주소의 서명이 만료됐을 수 있으므로, 새로 받은 기록에 같은 사진이 있으면 그 주소로 바꿉니다.
- * 찾지 못한 주소는 그대로 둡니다. 서버는 쿼리 유무와 관계없이 기존 사진 참조로 받습니다.
- */
-export function refreshMediaUrl(source: string, currentSources: readonly string[]): string {
-  if (isNewPhoto(source)) return source;
-  const path = mediaPath(source);
-  return currentSources.find((candidate) => mediaPath(candidate) === path) ?? source;
 }
 
 export function clearRegisterDraft(): void {
@@ -105,18 +88,13 @@ export function saveRegisterDraft(form: RegisterDraftForm, accountId: string | n
   return "failed";
 }
 
-/** 복원할 사진은 이미지 data URL, 같은 출처의 상대 경로(/media/...), https 주소만 받습니다. */
+/**
+ * 복원할 사진은 새로 고른 이미지 data URL과 이미 저장된 사진의 같은 출처 상대 경로(/media/..., 서버 PlaceMediaUrls)만 받습니다.
+ */
 function isRestorablePhoto(value: unknown): value is string {
   return (
-    typeof value === "string" &&
-    (value.startsWith("data:image/") ||
-      value.startsWith("https://") ||
-      (value.startsWith("/") && !value.startsWith("//")))
+    typeof value === "string" && (value.startsWith("data:image/") || (value.startsWith("/") && !value.startsWith("//")))
   );
-}
-
-function stringOrNull(value: unknown): string | null {
-  return typeof value === "string" && value ? value : null;
 }
 
 function stringOrEmpty(value: unknown): string {
@@ -203,11 +181,9 @@ export function readRegisterDraft(accountId: string | null, editPlaceId: string 
       menus: menus.length ? menus : [{ name: "", price: "" }],
       tags: stringList(value.tags),
       visitConditions: stringList(value.visitConditions),
-      foodKind: value.foodKind === "CAFE_DESSERT" ? "CAFE_DESSERT" : "RESTAURANT",
       visibility: value.visibility === "public" ? "public" : "private",
       photos: (Array.isArray(value.photos) ? value.photos.filter(isRestorablePhoto) : []).slice(0, MAX_RESTORED_PHOTOS),
       visitedConfirmed: value.visitedConfirmed === true,
-      activeDraftId: stringOrNull(value.activeDraftId),
     },
   };
 }

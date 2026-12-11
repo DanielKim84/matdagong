@@ -31,26 +31,28 @@ export default function PlaceDetailScreen() {
   const app = useAppData();
   const place = app.activePlace;
   if (!place) {
-    const hasFailed = !app.isLoading && !!app.error;
+    // 지도 목록에 없는 곳은 상세 요청(placeDetailStatus)을 기다립니다. 없는 맛집(404)과 네트워크 등 실패를 나눠 알립니다.
+    const status = app.placeDetailStatus;
     const home: EmptyStateAction = { label: "발견으로 돌아가기", onClick: () => go("home"), variant: "primary" };
     return (
       <main className="r-screen r-place-missing">
         <TopBar title="맛집 상세" fallback="home" />
-        {app.isLoading ? (
+        {status === "loading" ? (
           <Skeleton shape="line" count={3} label="맛집을 불러오고 있어요…" className="r-place-skeleton" />
-        ) : hasFailed ? (
+        ) : status === "failed" ? (
           <EmptyState
             tone="error"
             title="맛집을 불러오지 못했어요"
             message={RETRY_LATER_MESSAGE}
-            action={{ label: "다시 불러오기", onClick: app.actions.retry }}
-            secondaryAction={home}
+            action={{ label: "다시 불러오기", onClick: app.actions.retryPlaceDetail }}
+            // 다시 불러오기가 주 버튼이라 돌아가기는 글자 버튼으로 둡니다(코랄 버튼이 둘이면 무엇을 누를지 흐려짐).
+            secondaryAction={{ label: home.label, onClick: home.onClick }}
           />
         ) : (
           <EmptyState
             icon="store"
             title="맛집 정보를 찾을 수 없어요"
-            message="삭제되었거나 볼 수 없는 기록이에요."
+            message="삭제되었거나 볼 수 없는 맛집이에요."
             action={home}
           />
         )}
@@ -73,8 +75,8 @@ function PlaceDetail({ place }: { place: Place }) {
     records.findIndex((record) => record.tasterId === selectedId),
   );
   const selected = records[selectedIndex];
-  // 사진 보기는 대표 사진 다음에 메뉴 사진이 이어지는 순서입니다. 큰 사진에는 대표 사진만 보여 주고,
-  // 대표 사진이 없을 때만 메뉴 사진을 대신 씁니다.
+  // 큰 사진(과 거기서 연 사진 보기)에는 대표 사진만 보여 주고, 대표 사진이 없을 때만 메뉴 사진을 대신 씁니다.
+  // 대표 메뉴에서 연 사진 보기는 대표 사진 다음에 메뉴 사진이 이어지는 순서(photos)입니다.
   const photos = selected ? collectPhotos(selected) : [];
   const mainPhotos = photos.filter((photo) => !photo.isMenu);
   const heroPhotos = mainPhotos.length ? mainPhotos : photos;
@@ -90,7 +92,7 @@ function PlaceDetail({ place }: { place: Place }) {
   const hasOwnRecord = records.some(isMyTaster);
   // 내 지도 검색에서 고른, 맛다공에 아직 없는 카카오 가게입니다. 하트를 누르면 그때 맛다공 장소로 저장합니다.
   const isKakaoOnly = isKakaoOnlyPlaceId(place.id);
-  const { isBusy, startNewRecord, toggleLike, confirmDislike } = usePlaceDetailActions(place, isVisited);
+  const { isBusy, startNewRecord, toggleLike, confirmDislike } = usePlaceDetailActions(place);
 
   // 사진 보기: 고른 맛객의 사진(큰 사진·대표 메뉴) 또는 모든 맛객의 "맛집 사진" 중 어느 쪽을 몇 번째부터 보는지입니다.
   const [viewer, setViewer] = useState<{ photos: PlacePhoto[]; index: number } | null>(null);
@@ -177,7 +179,7 @@ function PlaceDetail({ place }: { place: Place }) {
                 placeId={place.id}
                 onEditOwn={() => go("register", place.id)}
                 onChangeOwnVisibility={(visibility) => void actions.changeOwnRecordVisibility(place, visibility)}
-                onDeleteOwn={() => actions.deleteOwnRecord(place)}
+                onDeleteOwn={() => void actions.deleteOwnRecord(place)}
               />
             )}
           </div>
@@ -187,7 +189,8 @@ function PlaceDetail({ place }: { place: Place }) {
               <PlaceTasterRecord key={selected.tasterId} record={selected} panelId={panelId} />
             </>
           ) : (
-            // 기록 없이 하트만 남은 곳(가볼 곳으로 저장했거나, 기록했던 맛객이 기록을 내린 곳)도 무엇인지 알 수 있게 안내합니다.
+            // 볼 수 있는 기록이 없는 곳(별로였던 곳 · 기록 없이 다녀온 곳 · 가볼 곳 · 맛다공에 없는 카카오 가게 · 기록했던 맛객이 기록을 내린 곳)도
+            // 무엇인지 알 수 있게 안내합니다.
             <EmptyState
               title={
                 isDisliked
@@ -214,8 +217,9 @@ function PlaceDetail({ place }: { place: Place }) {
               가볼 곳으로 저장했어요. 다녀오면 내 지도의 ‘기록하기’로 빠른 저장이나 기록을 남길 수 있어요.
             </p>
           )}
-          {isDisliked && !isLiked && !hasOwnRecord && (
-            <p className="r-place-note r-place-note--disliked">
+          {/* 별로였던 곳으로 남기면 서버가 하트를 지우므로(PlaceLikeService.setDisliked) 하트 여부는 따로 보지 않습니다. */}
+          {isDisliked && !hasOwnRecord && (
+            <p className="r-place-note">
               다녀왔는데 별로였던 곳이라 발견·내 지도의 지도에서 뺐어요. 이 맛집을 추천한 맛객과의 신뢰에도 반영돼요.
             </p>
           )}
@@ -231,15 +235,13 @@ function PlaceDetail({ place }: { place: Place }) {
             </button>
           )}
           {/* 내 기록 남기기는 기록 없이 다녀온 곳에서만 둡니다(별로였던 곳은 되돌린 뒤). */}
-          {hasVisited && !hasOwnRecord && !isDisliked && (
+          {isVisited && !hasOwnRecord && !isDisliked && (
             <button
               type="button"
               className="r-button r-button--soft r-button--block r-place-records__write"
-              onClick={() => void startNewRecord()}
-              disabled={isBusy}
+              onClick={startNewRecord}
             >
-              <Icon name="pencil" />
-              {isBusy ? "확인하는 중…" : "내 기록 남기기"}
+              <Icon name="pencil" />내 기록 남기기
             </button>
           )}
           {/* 하트 없이 다녀온 곳도 별로였다고 남길 수 있게 합니다(하트를 해 둔 곳은 찬 하트 시트에서도 고름). 내 기록이 있으면 두지 않습니다. */}

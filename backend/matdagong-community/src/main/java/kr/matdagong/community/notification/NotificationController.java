@@ -25,7 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class NotificationController {
-    private static final String RECORD_NOT_FOUND = "등록한 맛집 기록을 찾을 수 없습니다.";
+    private static final String RECORD_NOT_FOUND = "등록한 맛집 기록을 찾을 수 없어요.";
 
     private final NotificationService service;
     private final PlaceDirectory places;

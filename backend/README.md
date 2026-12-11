@@ -39,14 +39,14 @@
 ## 모듈이 제공하는 것
 
 - **장소 모듈**: 인증된 검색·상세, 내 기록(작성·수정·공개 범위·지우기), 하트(가볼 곳)·다녀온 곳·별로였던 곳, 최근 본 장소, 빠른 저장, 가볼 곳 저장(카카오 가게), 가게 정보 제보, 탈퇴 때 장소 데이터 삭제, 커뮤니티 모듈에 주는 본인 기록·경험 신뢰 재료(`PlaceDirectoryAdapter`).
-  - 기록 사진은 data URL로 받아 DB에 저장하고, 응답에는 사진 주소만 담습니다. 비공개 기록 사진 주소에는 `PLACE_MEDIA_SIGNING_KEY`로 만든 만료 서명이 붙습니다.
+  - 기록 사진은 data URL로 받아 DB에 저장하고, 응답에는 사진 주소만 담습니다. 사진 주소는 공개·나만 보기 기록 모두 무작위 ID의 고정 주소(`PlaceMediaUrls`)입니다.
 - **커뮤니티 모듈**: 프로필·이미지·취향·맛객 목록·구독·알림·태그 제안·맛객 신고, 탈퇴 때 커뮤니티 데이터 삭제, 장소 모듈에 주는 작성자 프로필·가려진 맛객(`TasterDirectoryAdapter`).
 
 **구독**: 무료 1명 + 유료(정식 결제 전 0원, 자동 연장·해지 예약)입니다. 규칙·API·구현 상태는 [유료 구독·결제 기준](../docs/subscription-payment.md)에 한 곳으로 모아 둡니다.
 
 **태그 추가 요청**: `taste_tag_requests`에 저장합니다.
 
-- `POST /api/v1/taste-tags/requests`는 태그명·분류·사유를 받고, `GET /api/v1/taste-tags/requests/mine`은 본인의 최근 20건을 돌려줍니다.
+- `POST /api/v1/taste-tags/requests`는 태그명·분류·사유를 받고, `GET /api/v1/taste-tags/requests/mine?type=TAG|PLACE_INFO`는 본인의 그 종류 제안 최근 20건을 돌려줍니다.
 - 같은 사용자의 같은 태그 검토 대기 요청과 이미 목록에 있는 태그는 다시 받지 않습니다.
 - 요청은 `PENDING`으로 시작하고 검토 결과·검토자·처리일을 보관합니다. 관리자 검토 화면과 승인 처리는 추후 관리자 서비스에서 만듭니다.
 
@@ -91,7 +91,7 @@ kr.matdagong.place/                # (matdagong-place)
 ├─ recent/          # 최근 본 장소(15일·30곳)
 ├─ report/          # 가게 정보 제보
 ├─ account/         # 탈퇴 때 내 장소 데이터 지우기(AccountDataService)
-├─ media/           # 기록·메뉴 사진 응답, 사진 해석, 비공개 사진 주소 서명
+├─ media/           # 기록·메뉴 사진 응답·주소(PlaceMediaUrls), 사진 해석
 ├─ kakao/           # 카카오 Local API 가게 정보 확인, 가게를 담아 오는 요청의 공통 칸(SubmittedPlaceRequest)
 ├─ profile/         # 작성자 프로필 확인(AuthorProfiles), 가린 맛객 ID(HiddenTasters) — 둘 다 TasterDirectory로 읽음
 └─ security/        # 장소 API 요청 본문 크기 제한(RequestSizeLimitFilter)

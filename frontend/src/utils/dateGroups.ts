@@ -45,6 +45,14 @@ export function groupByDay<T>(
   );
 }
 
+/**
+ * 띠(key)마다 항목 수입니다. 목록은 20개씩(useListPage) 보여 줘도 띠의 "N곳"은 전체 수로 세도록, 보여 준 만큼이 아니라 전체 목록을
+ * 같은 함수(groupByPeriod·groupByDay)로 나눈 띠를 넘깁니다. 기록할 곳 · 내 맛집 모음 · 별로였던 곳 · 최근 본 곳이 씁니다.
+ */
+export function countByGroup<T>(groups: DateGroup<T>[]): Record<string, number> {
+  return Object.fromEntries(groups.map((group) => [group.key, group.items.length]));
+}
+
 /** 내 장소 목록(가볼 곳 · 내 기록 · 기록할 곳 · 별로였던 곳)의 기간입니다(보드 13-03 "오늘 | 최근 7일 | 그 전"). */
 export const PERIODS = ["오늘", "최근 7일", "그 전"] as const;
 export type Period = (typeof PERIODS)[number];

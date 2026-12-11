@@ -3,7 +3,12 @@ import { go } from "../../app/navigation";
 import GroupIcon, { type GroupLook, type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import NicknameCheckNote from "../../components/NicknameCheckNote";
-import { MAX_ACTIVITY_REGIONS, MAX_NICKNAME_LENGTH, type ActivityScope } from "../../models/community";
+import {
+  HIDDEN_BY_REPORTS_NOTICE,
+  MAX_ACTIVITY_REGIONS,
+  MAX_NICKNAME_LENGTH,
+  type ActivityScope,
+} from "../../models/community";
 import { regionLabel } from "../../models/region";
 import { MAX_COVER_COUNT } from "../../utils/profileImages";
 import AvatarEditor from "./AvatarEditor";
@@ -22,7 +27,7 @@ const ACTIVITY_SCOPE_OPTIONS: { value: ActivityScope; label: string; look: Group
 /**
  * 공개 프로필 편집(보드 15-01): 공개 안내 → 큰 프로필 사진 → 닉네임 · 소개 → 활동 지역("활동 지역 (i) · 최대 3개 선택" 제목,
  * 고른 지역 칩 한 줄과 끝의 +(지역 추가 시트), 그 아래 작게 활동 범위 칩) → 배경 사진 · 취향 태그 · 피하고 싶은 조건(나만 보기) 화면으로 가는 줄입니다.
- * 보드처럼 지역 칩에 ×를 두지 않고 칩을 누르면 빠집니다. (i)를 누르면 그 방법을 알려 줍니다.
+ * 고른 지역 칩 안의 작은 ×를 누르면 빠집니다(칩 전체를 누르면 빠지게 하지 않음, 아래 칩 줄 주석). (i)를 누르면 그 방법을 알려 줍니다.
  */
 export default function PublicProfileTab({ form }: { form: ProfileForm }) {
   const [isRegionAddOpen, setIsRegionAddOpen] = useState(false);
@@ -54,7 +59,15 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
         icon="globe"
         title="공개 프로필입니다"
         message="닉네임, 사진, 소개, 활동 지역이 다른 맛다공 사용자에게 보여요."
-      />
+      >
+        {/* 신고로 가려진 동안에는 공개라는 안내만으로는 틀리므로 나 탭 맨 위와 같은 가려짐 안내를 덧붙입니다. */}
+        {form.profile.hiddenByReports && (
+          <span role="status">
+            <b>{HIDDEN_BY_REPORTS_NOTICE.title}</b>
+            <small>{HIDDEN_BY_REPORTS_NOTICE.message}</small>
+          </span>
+        )}
+      </EditNotice>
       <AvatarEditor form={form} />
 
       <label className="profile-edit-field">
@@ -168,7 +181,10 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
         />
       )}
 
-      {/* 배경 사진·취향 태그·피하고 싶은 조건은 각자 화면에서 고칩니다. 고친 내용은 저장 전까지 이 화면에도 남습니다. */}
+      {/*
+       * 배경 사진·취향 태그·피하고 싶은 조건은 각자 화면에서 고칩니다. 그 화면에서 저장하면 폼 전체를 저장하고 이 화면으로 돌아오고,
+       * 저장하지 않고 나오면 그 화면에서 고친 것은 되돌립니다(useProfileForm.discardView).
+       */}
       <ul className="r-card profile-edit-links">
         {rows.map((row) => (
           <li key={row.view}>

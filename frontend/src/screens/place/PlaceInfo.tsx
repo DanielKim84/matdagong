@@ -4,12 +4,14 @@ import HashTag from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import type { Place } from "../../models/place";
 import PlaceMiniMap from "./PlaceMiniMap";
+import { isKakaoOnlyPlaceId } from "./kakaoPlaceDetail";
 import PlaceReportScreen from "./PlaceReportScreen";
 
 /**
  * 모든 맛객이 함께 보는 가게 "위치"(보드 09-04): 주소와 복사, 전화와 코랄 동그라미 걸기 버튼, 작은 위치 지도,
  * 고른 맛객이 남긴 이용 정보 칩, 맨 아래 전체 폭 "정보 제보"입니다. 보드의 "카카오맵에서 보기 | 길찾기"는 아래 고정 버튼 줄
  * (바로가기 · 길찾기, PlaceDetailScreen)과 같은 기능이라 두지 않습니다(2026-11-30).
+ * 맛다공에 아직 없는 카카오 가게(kakao:…)는 서버가 제보를 받을 장소가 없어(PlaceReportService 404) 공유 버튼처럼 제보도 숨깁니다.
  */
 export default function PlaceInfo({ place, conditions }: { place: Place; conditions: string[] }) {
   const { actions } = useAppData();
@@ -77,16 +79,18 @@ export default function PlaceInfo({ place, conditions }: { place: Place; conditi
         </section>
       )}
 
-      <div className="r-place-section r-place-report">
-        <button
-          type="button"
-          className="r-button r-button--secondary r-button--block"
-          onClick={() => setIsReportOpen(true)}
-        >
-          <Icon name="alert" />
-          정보 제보
-        </button>
-      </div>
+      {!isKakaoOnlyPlaceId(place.id) && (
+        <div className="r-place-section r-place-report">
+          <button
+            type="button"
+            className="r-button r-button--secondary r-button--block"
+            onClick={() => setIsReportOpen(true)}
+          >
+            <Icon name="alert" />
+            정보 제보
+          </button>
+        </div>
+      )}
       {isReportOpen && <PlaceReportScreen place={place} onClose={() => setIsReportOpen(false)} />}
     </>
   );

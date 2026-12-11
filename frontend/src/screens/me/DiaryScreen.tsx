@@ -20,7 +20,7 @@ import { useDiaryEntries } from "./useDiaryEntries";
  * 기록 달력(#diary/<연-월>, 보드 14-01): 뒤로 버튼 옆 큰 "기록 달력"과 한 줄 설명, 카드 안 "< 2025년 3월 >"와 날짜(기록한 날은 연한
  * 코랄 원, 고른 날은 코랄 원), 아래 "3월 21일 (금)의 기록 N곳" 띠(기록 하나가 맛집 한 곳이라 다른 목록처럼 "곳")와 기록 줄입니다. 처음에는 그 달 가장 최근 기록한 날을 고르고,
  * 고른 날을 다시 누르면 그 달 기록 전부를 보여 줍니다.
- * 보던 달은 주소에 담아(이동 기록은 늘리지 않고 바꿈) 상세에 다녀와도 그 달로 돌아옵니다. 날짜가 없는 기록은 맨 아래에 따로 둡니다.
+ * 보던 달은 주소에 담아(이동 기록은 늘리지 않고 바꿈) 상세에 다녀와도 그 달로 돌아옵니다.
  */
 export default function DiaryScreen({ routeId }: { routeId: string }) {
   const { year, month } = parseDiaryRoute(routeId);
@@ -28,7 +28,6 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const entries = useDiaryEntries();
   const byDay = useMemo(() => entriesByDay(entries), [entries]);
-  const undated = entries.filter((entry) => !entry.date);
 
   function moveMonth(step: number) {
     setSelected(undefined);
@@ -52,14 +51,6 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
           onMonth={moveMonth}
           onSelect={setSelected}
         />
-        {undated.length > 0 && (
-          <section className="r-me-section">
-            <p className="r-date-band">날짜 없는 기록 {undated.length}곳</p>
-            {undated.map((entry) => (
-              <DiaryEntryCard key={entry.place.id} entry={entry} />
-            ))}
-          </section>
-        )}
       </div>
     </main>
   );

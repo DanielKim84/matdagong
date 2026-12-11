@@ -20,8 +20,11 @@ public class ProfileCoverService {
     /** 배경 사진 최대 장수입니다. 화면 utils/profileImages.ts의 MAX_COVER_COUNT와 맞춥니다. */
     private static final int MAX_COVER_PHOTOS = 10;
 
-    private static final long MAX_TOTAL_BYTES = 30L * 1024 * 1024;
-    private static final String TOO_MANY_COVERS = "배경 사진은 최대 10장까지 등록할 수 있어요.";
+    private static final int MAX_TOTAL_MEGABYTES = 30;
+    private static final long MAX_TOTAL_BYTES = MAX_TOTAL_MEGABYTES * 1024L * 1024;
+    // 안내 문구의 숫자는 위 상수에서 만들어, 한도를 바꾸면 문구도 함께 바뀌게 합니다.
+    private static final String TOO_MANY_COVERS = "배경 사진은 최대 " + MAX_COVER_PHOTOS + "장까지 등록할 수 있어요.";
+    private static final String TOO_LARGE_COVERS = "배경 사진의 전체 용량은 " + MAX_TOTAL_MEGABYTES + "MB 이하로 선택해 주세요.";
 
     private final JdbcTemplate jdbc;
     private final ProfileImageService images;
@@ -39,7 +42,7 @@ public class ProfileCoverService {
         }
         long totalBytes = files.stream().mapToLong(MultipartFile::getSize).sum();
         if (totalBytes > MAX_TOTAL_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "배경 사진의 전체 용량은 30MB 이하로 선택해 주세요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, TOO_LARGE_COVERS);
         }
         // 같은 계정의 동시 업로드가 같은 순번을 계산하지 않도록 프로필 행을 잠근 뒤 기존 장수와 다음 순번을 읽습니다.
         if (!ProfileQueries.lock(jdbc, accountId)) throw ApiErrors.profileRequired();

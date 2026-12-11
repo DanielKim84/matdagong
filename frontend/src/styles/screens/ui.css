@@ -366,9 +366,13 @@
 }
 .r-option small {
   min-width: 0;
+  overflow: hidden;
   color: var(--color-text-sub);
   font-size: var(--option-text-font);
   line-height: 1.45;
+  /* 한 줄 고르기 줄(제보 이유 등)은 높이가 정해져 있어 좁은 화면에서도 줄을 바꾸지 않고 …로 줄입니다. 두 줄 설명은 .r-option--stacked. */
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-option__radio {
   width: 24px;
@@ -634,8 +638,8 @@
 /*
  * 색 역할(docs/ui/current-design.md "색 역할"):
  * - 선택(지금 고르는 칩): 연한 코랄 바탕과 코랄 글씨 — .r-chip.is-on, .r-segmented
- * - 나와의 관계(내 기록·내 맛집·구독 중·나와 같아요): 코랄 채움 — .r-tag--mine
- * - 상태 글자(나만 보기·수정 중·분류 등): 강조색 연한 바탕 — .r-tag (관계 배지보다 한 단계 옅음)
+ * - 내 장소 이름표(가볼 곳·다녀온 곳·내 기록): 지도 마커와 같은 색 — .r-tag.r-mymap-tag.is-* (mymap.css)
+ * - 상태 글자(나만 보기·수정 중·분류 등): 강조색 연한 바탕 — .r-tag
  * - 점수(신뢰 % 초록·취향 % 노랑, 나란히): .r-scores > .r-match (components/TasteScore)
  * - 취향 태그 하나: 흰 바탕 회색 테두리 칩 + 코랄 # — .r-hashtag (components/HashTag), 묶음 제목 앞 분류 색 원 아이콘: .r-group-icon (components/GroupIcon)
  */
@@ -656,11 +660,6 @@
 .r-tag .icon {
   width: 13px;
   height: 13px;
-}
-.r-tag--mine {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--on-strong);
 }
 
 /*
@@ -2120,6 +2119,7 @@
 }
 .r-record-menu__copy {
   display: flex;
+  min-width: 0;
   flex: 1;
   flex-direction: column;
   gap: 2px;
@@ -2128,8 +2128,12 @@
   font-size: 16px;
 }
 .r-record-menu__copy small {
+  overflow: hidden;
   color: var(--color-muted);
   font-size: 13px;
+  /* "(긴 닉네임)님의 다른 기록을 봐요."처럼 길어져도 한 줄로 둡니다. */
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-record-menu__item > .icon {
   width: 18px;

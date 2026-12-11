@@ -62,7 +62,7 @@ public final class PlaceRecordModels {
      * @param tagGroups 태그 이름 → 분류(TasteTagGroup 이름, VISIT 제외). 태그마다 있어야 하고, 없으면 400입니다.
      * @param visitConditions 매장 이용 조건입니다. VISIT_CONDITIONS에 있는 이름만 받고, 다른 이름이 있으면 400입니다.
      *     5개 한도는 화면 recordModel.ts의 MAX_VISIT_CONDITIONS와 같습니다(프로필의 피하고 싶은 조건 한도 TasteTagGroup.VISIT 10개와는 따로).
-     * @param photos 새 사진은 base64 data URL로, 수정할 때 유지할 사진은 조회 응답의 /media 주소(서명 포함)를 그대로
+     * @param photos 새 사진은 base64 data URL로, 수정할 때 유지할 사진은 조회 응답의 /media 고정 주소(PlaceMediaUrls)를 그대로
      *     보냅니다. 메뉴 사진도 같습니다.
      * @param deviceLocation 새 맛집 기록은 다녀온 근거가 되므로 기기 위치가 가게 1km 안이어야 합니다. 다녀온 곳 기록, 내 기록
      *     수정, 빠른 저장에서 이어 쓰기처럼 이미 근거가 있으면 보내지 않아도 됩니다.
@@ -101,6 +101,7 @@ public final class PlaceRecordModels {
     /**
      * 대표 메뉴 한 줄입니다. 이름·가격·사진(메뉴마다 한 장)이 모두 있어야 합니다(화면 recordValidation menuStepError와 같은 규칙).
      * DB 칼럼(price_amt·photo_data)은 규칙을 정하기 전 기록 때문에 아직 비어 있을 수 있습니다.
+     * 가격 상한(10,000,000원)은 화면 recordModel.ts의 MENU_PRICE_MAX와 같은 값이라 함께 바꿉니다(화면 입력이 이 값으로 막음).
      */
     public record MenuInput(
             @NotBlank(message = "메뉴 이름을 입력해 주세요.") @Size(max = 30, message = "메뉴 이름은 30자 이하로 입력해 주세요.") String name,

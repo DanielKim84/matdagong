@@ -34,7 +34,6 @@ export function useRecordPlace({
   const [coordinates, setCoordinates] = useState<Coordinates | null>(() =>
     draft ? draft.coordinates : editPlace ? { latitude: editPlace.latitude, longitude: editPlace.longitude } : null,
   );
-  const [activeDraftId, setActiveDraftId] = useState<string | null>(() => draft?.activeDraftId ?? null);
   const [isVisitConfirmed, setIsVisitConfirmed] = useState(() => draft?.visitedConfirmed ?? false);
   const [isVisitPromptOpen, setIsVisitPromptOpen] = useState(false);
   // 다른 화면이 가게를 정해 넘겼으면 장소 단계를 건너뛰고 사진·메뉴부터 시작합니다.
@@ -46,8 +45,8 @@ export function useRecordPlace({
     `직접 방문한 곳만 기록할 수 있도록 현재 위치 ${VISIT_RADIUS_LABEL} 안에서 찾아요.`,
     hasPlaceStep,
   );
-  const search = usePlaceSearch({ location, selectedPlace, setError });
-  const { drafts, removeDraft } = useQuickDrafts({ accessToken, isEnabled: !isEditing });
+  const search = usePlaceSearch({ location, setError });
+  const { drafts } = useQuickDrafts({ accessToken, isEnabled: !isEditing });
 
   const selectedLikedPlace = selectedPlace
     ? places.find((place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, selectedPlace.id))
@@ -69,18 +68,18 @@ export function useRecordPlace({
       setShouldSkipPlaceStep(true);
       return;
     }
-    // 빠른 기록에서 넘어온 장소는 그 가게에서 저장한 것이라 바로 사진·메뉴부터 시작합니다.
+    // 빠른 저장에서 넘어온 장소는 그 가게에서 저장한 것(서버가 다녀온 곳으로 남김)이라 방문 확인된 것으로 보고
+    // 바로 사진·메뉴부터 시작합니다. 가볼 곳으로도 하트한 가게라도 "다녀오셨나요?"를 다시 묻지 않습니다.
     const quickPlace = takeQuickPlaceHandoff();
     if (quickPlace) {
-      choosePlace(quickPlace, true);
-      setActiveDraftId(quickPlace.id);
+      choosePlace(quickPlace, true, true);
       setShouldSkipPlaceStep(true);
     }
   }, []);
 
   /**
-   * 장소를 고릅니다. 임시 저장·다른 화면에서 넘어온 장소는 이미 다녀온 근거가 있어
-   * 거리 확인을 건너뜁니다(shouldSkipDistanceCheck).
+   * 장소를 고릅니다. 빠른 저장·다른 화면에서 넘어온 장소는 이미 다녀온 근거가 있어
+   * 거리 확인을 건너뛰고(shouldSkipDistanceCheck) 방문 확인된 것으로 둡니다(isVisitAlreadyConfirmed).
    */
   function choosePlace(
     result: KakaoPlaceResult,
@@ -100,7 +99,6 @@ export function useRecordPlace({
     setSelectedPlace(result);
     setIsVisitConfirmed(isVisitAlreadyConfirmed);
     setIsVisitPromptOpen(!!likedPlace && !isVisitAlreadyConfirmed);
-    setActiveDraftId(null);
     setName(result.place_name);
     setAddress(kakaoPlaceAddress(result));
     setCoordinates(kakaoPlaceCoordinates(result));
@@ -108,16 +106,15 @@ export function useRecordPlace({
     return true;
   }
 
+  /** 1단계의 빠른 저장한 곳: 그 가게에서 저장한 곳이라 넘어온 빠른 저장과 같이 거리 확인 없이 방문 확인된 것으로 고릅니다. */
   function chooseQuickDraft(item: QuickPlaceDraft) {
-    choosePlace(kakaoPlaceFromQuickDraft(item), true);
-    setActiveDraftId(item.providerPlaceId);
+    choosePlace(kakaoPlaceFromQuickDraft(item), true, true);
   }
 
   function clearPlace() {
     setSelectedPlace(null);
     setIsVisitConfirmed(false);
     setIsVisitPromptOpen(false);
-    setActiveDraftId(null);
     setName("");
     setAddress("");
     setCoordinates(null);
@@ -133,14 +130,8 @@ export function useRecordPlace({
     setError("직접 방문하기 전에는 이 장소의 맛집 기록을 작성할 수 없어요.");
   }
 
-  /** 저장에 성공하면 이어서 쓴 임시 저장 장소를 목록에서 뺍니다. */
-  function resetAfterSave() {
-    if (activeDraftId) removeDraft(activeDraftId);
-  }
-
   return {
     hasPlaceStep,
-    resetAfterSave,
     location,
     locationMessage,
     refreshLocation,
@@ -158,7 +149,6 @@ export function useRecordPlace({
     address,
     coordinates,
     drafts,
-    activeDraftId,
     selectedLikedPlace,
     isVisitConfirmed,
     isVisitPromptOpen,

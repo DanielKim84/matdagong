@@ -38,7 +38,7 @@ class ApiExceptionHandlerMessagesTest {
     void 문구가_없는_오류는_상태별_한국어_안내를_쓴다() throws Exception {
         mvc.perform(get("/missing"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("요청한 정보를 찾을 수 없습니다."));
+                .andExpect(jsonPath("$.detail").value("요청한 정보를 찾을 수 없어요."));
         mvc.perform(post("/items").contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("요청 내용을 확인해 주세요."));

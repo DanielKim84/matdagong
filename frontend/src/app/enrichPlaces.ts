@@ -103,15 +103,27 @@ export function enrichPlaces({
     .filter((place) => place.tasters.some((taster) => taster.visibility === "PRIVATE"))
     // 서버 장소 검색과 같은 규칙: 띄어 쓴 단어마다 이름 · 분류 · 주소 중 어딘가에 맞아야 합니다(utils/search).
     .filter((place) => matchesAllWords([place.name, place.category, place.address], query));
-  const activePlace =
-    detail?.id === routeId
-      ? enrichPlace(detail)
-      : [...allPlaces, ...privateRecords].find((place) => place.id === routeId);
+  const activePlace = detail?.id === routeId ? enrichPlace(detail) : listedWithMyRecord(routeId);
+  /**
+   * 상세 응답이 오기 전(또는 실패했을 때) 보여 줄 장소입니다. 지도 목록 버전에는 공개 기록만 있어(서버 findAll) 내 나만 보기
+   * 기록이 빠지고, 내 기록 목록(records/mine) 버전에는 내 기록만 있으므로 둘을 합칩니다. 목록 버전만 쓰면 나만 보기 기록이
+   * 있는 곳이 잠깐 "다녀온 곳 · 아직 기록 없음"으로 보였습니다.
+   */
+  function listedWithMyRecord(id: string | undefined): Place | undefined {
+    const listed = allPlaces.find((place) => place.id === id);
+    const mine = registered.find((place) => place.id === id);
+    if (!listed || !mine) return listed ?? mine;
+    const myRecords = mine.tasters.filter((taster) => isMyTasterId(taster.tasterId));
+    return { ...listed, tasters: [...myRecords, ...listed.tasters.filter((taster) => !isMyTasterId(taster.tasterId))] };
+  }
   const tasterById = new Map(allPlaces.flatMap((place) => place.tasters).map((taster) => [taster.tasterId, taster]));
   // 공개 작성자와 현재 구독 관계가 있는 계정은 지도에 장소가 없어도 프로필을 열 수 있습니다.
   communityTasters
     .filter((taster) => publicTasterIds.has(taster.tasterId) || profileAccountIds.has(taster.tasterId))
     .forEach((taster) => tasterById.set(taster.tasterId, taster));
+  // 맛객 탭 둘러보기·검색(보드 08-01·08-02)은 공개 기록을 남긴 맛객만 보여 줍니다. 위 tasterById는 구독 관계만 있는 계정도
+  // 프로필을 열 수 있게 담으므로, 목록에 쓰면 "기록 0곳" 구독자가 섞입니다(피드 추천 recommendedTasters와 같은 기준).
+  const browseTasters = [...tasterById.values()].filter((taster) => publicTasterIds.has(taster.tasterId));
   const subscriptionIds = subscriptions.map((subscription) => subscription.targetAccountId);
   const recommendedTasters = communityTasters
     .filter((taster) => publicTasterIds.has(taster.tasterId))
@@ -128,6 +140,7 @@ export function enrichPlaces({
     recentPlaces: recentPlaces.map(enrichPlace),
     activePlace,
     tasters: [...tasterById.values()],
+    browseTasters,
     tasterById,
     subscriptionIds,
     recommendedTasters,

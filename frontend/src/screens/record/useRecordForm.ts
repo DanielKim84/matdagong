@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNotificationDialog } from "../../components/NotificationDialog";
 import { useAppData } from "../../app/AppData";
-import { isSessionExpiredError } from "../../services/http";
+import { ApiError, isSessionExpiredError } from "../../services/http";
 import { clearRegisterDraft, type RegisterDraftForm } from "../../services/registerDraft";
 import { isMyTaster, type Place } from "../../models/place";
 import { accountIdFromAccessToken } from "../../utils/accessToken";
@@ -40,7 +40,10 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
 
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const { hasPlaceStep, resetAfterSave, ...placeForm } = useRecordPlace({ draft, editPlace, isEditing, setError });
+  // 마지막 저장 실패를 같은 입력으로 다시 보내 풀릴 수 있는지입니다. 403(신고로 가려진 맛객 등)·409(이미 기록한 곳 등)는
+  // 재시도해도 같으므로 RecordFlow가 재시도 버튼 없이 서버 문구만 보여 줍니다.
+  const [canRetrySave, setCanRetrySave] = useState(true);
+  const { hasPlaceStep, ...placeForm } = useRecordPlace({ draft, editPlace, isEditing, setError });
   const { resetPhotos, ...photoForm } = useRecordPhotos({ draft, editRecord, setError });
   const { resetMenus, ...menuForm } = useRecordMenus({ draft, editRecord, setError });
   const { resetTaste, ...tasteForm } = useRecordTaste({
@@ -62,11 +65,9 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     menus: menuForm.menus,
     tags: tasteForm.tags,
     visitConditions: tasteForm.visitConditions,
-    foodKind: tasteForm.foodKind,
     visibility: storyForm.visibility,
     photos: photoForm.photos,
     visitedConfirmed: placeForm.isVisitConfirmed,
-    activeDraftId: placeForm.activeDraftId,
   };
   const { isDirty, persistDraft } = useDraftBackup(draftForm, {
     accountId,
@@ -119,13 +120,14 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
   function validateStep(step: RecordStep): string {
     return recordStepError(step, {
       isEditing,
-      places: app.places,
+      myRecords: app.myRecords,
       selectedPlace: placeForm.selectedPlace,
       address: placeForm.address,
       coordinates: placeForm.coordinates,
       hasSelectedLikedPlace: !!placeForm.selectedLikedPlace,
       isVisitConfirmed: placeForm.isVisitConfirmed,
-      isBusy: photoForm.isBusy,
+      // 기록 사진이나 메뉴 사진을 아직 읽는 중이면 "사진을 준비하고 있어요"로 기다리게 합니다.
+      isBusy: photoForm.isBusy || menuForm.isMenuPhotoBusy,
       photoCount: photoForm.photos.length,
       menus: menuForm.menus,
       reason: storyForm.reason,
@@ -157,10 +159,10 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     newPlace.deviceLocation = placeForm.location;
     setIsSaving(true);
     setError("");
+    setCanRetrySave(true);
     try {
       const saved = await app.actions.register(newPlace);
       clearRegisterDraft();
-      resetAfterSave();
       return { isSaved: true, placeId: saved.id };
     } catch (cause) {
       if (isSessionExpiredError(cause)) {
@@ -169,6 +171,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
         setError("로그인 시간이 지나 다시 로그인하고 있어요. 입력한 내용은 로그인 뒤 이 화면에서 복원돼요.");
         return { isSaved: false };
       }
+      setCanRetrySave(!(cause instanceof ApiError && (cause.status === 403 || cause.status === 409)));
       setError(errorMessage(cause, "맛집 기록을 저장하지 못했어요."));
       return { isSaved: false };
     } finally {
@@ -185,6 +188,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     error,
     setError,
     isSaving,
+    canRetrySave,
     ...placeForm,
     ...photoForm,
     ...menuForm,

@@ -10,7 +10,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import kr.matdagong.common.media.ImageFiles;
 import kr.matdagong.place.PlaceDatabase;
-import kr.matdagong.place.profile.HiddenTasters;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -25,36 +24,22 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PlacePhotoService {
     private static final Pattern DATA_URL = Pattern.compile("^data:(image/(?:jpeg|png|webp));base64,(.+)$");
-    // 비공개 기록 사진은 만료 서명이 붙은 주소로 내려가므로, 수정 요청에서는 쿼리 문자열이 있어도 기존 사진으로 인식합니다.
-    private static final Pattern RECORD_PHOTO_REFERENCE = photoReference(MediaUrlSigner.RECORD_PHOTO);
-    private static final Pattern MENU_PHOTO_REFERENCE = photoReference(MediaUrlSigner.MENU_PHOTO);
+    private static final Pattern RECORD_PHOTO_REFERENCE = photoReference(PlaceMediaUrls.RECORD_PHOTO);
+    private static final Pattern MENU_PHOTO_REFERENCE = photoReference(PlaceMediaUrls.MENU_PHOTO);
     private static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
     private static final String INVALID_PHOTO_FORMAT = "등록할 사진 형식을 확인해 주세요.";
     private static final RowMapper<Photo> PHOTO_MAPPER = (rs, row) -> new Photo(rs.getBytes(1), rs.getString(2));
 
     private final JdbcTemplate jdbc;
-    private final HiddenTasters hiddenTasters;
 
-    public PlacePhotoService(@PlaceDatabase JdbcTemplate jdbc, HiddenTasters hiddenTasters) {
+    public PlacePhotoService(@PlaceDatabase JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.hiddenTasters = hiddenTasters;
     }
 
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public Optional<Photo> findPublicPhoto(UUID photoId) {
-        return first(jdbc.query(
-                """
-                SELECT ph.photo_data, ph.mime_type
-                FROM restaurant_record_photos ph
-                JOIN restaurant_records r ON r.record_id = ph.record_id
-                WHERE ph.photo_id = ? AND r.visibility = 'PUBLIC' AND NOT (r.account_id = ANY(?::uuid[]))
-                """,
-                PHOTO_MAPPER,
-                photoId,
-                hiddenTasters.ids()));
-    }
-
-    /** 서명 주소로 검증된 요청에서만 사용합니다. 공개 여부와 관계없이 사진을 반환합니다. */
+    /**
+     * 사진 주소(PlaceMediaUrls)의 기록 사진입니다. 공개 여부·가려진 맛객과 관계없이 돌려줍니다(누가 볼지는 주소를 준 장소 응답이 정함).
+     * 운영팀이 불법 사진을 막는 기능은 관리자 기능과 함께 여기에 더합니다(docs/roadmap.md).
+     */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public Optional<Photo> findPhoto(UUID photoId) {
         return first(jdbc.query(
@@ -63,22 +48,7 @@ public class PlacePhotoService {
                 photoId));
     }
 
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public Optional<Photo> findPublicMenuPhoto(UUID menuId) {
-        return first(jdbc.query(
-                """
-                SELECT m.photo_data, m.photo_mime_type
-                FROM restaurant_record_menus m
-                JOIN restaurant_records r ON r.record_id = m.record_id
-                WHERE m.menu_id = ? AND m.photo_data IS NOT NULL AND r.visibility = 'PUBLIC'
-                  AND NOT (r.account_id = ANY(?::uuid[]))
-                """,
-                PHOTO_MAPPER,
-                menuId,
-                hiddenTasters.ids()));
-    }
-
-    /** 서명 주소로 검증된 요청에서만 사용합니다. 공개 여부와 관계없이 메뉴 사진을 반환합니다. */
+    /** 사진 주소의 메뉴 사진입니다. 기록 사진(findPhoto)과 같이 공개 여부와 관계없이 돌려줍니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public Optional<Photo> findMenuPhoto(UUID menuId) {
         return first(jdbc.query(
@@ -98,7 +68,7 @@ public class PlacePhotoService {
         try {
             bytes = Base64.getDecoder().decode(matcher.group(2));
         } catch (IllegalArgumentException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "등록할 사진 데이터를 읽을 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "등록할 사진 데이터를 읽을 수 없어요.");
         }
         if (bytes.length == 0 || bytes.length > MAX_PHOTO_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진 한 장은 5MB 이하로 등록해 주세요.");
@@ -130,9 +100,9 @@ public class PlacePhotoService {
         }
     }
 
-    /** MediaUrlSigner가 만든 /media/{kind}/{id} 주소에서 ID를 꺼냅니다. 서명 쿼리 문자열은 있어도 됩니다. */
+    /** PlaceMediaUrls가 만든 /media/{kind}/{id} 주소에서 ID를 꺼냅니다. */
     private static Pattern photoReference(String kind) {
-        return Pattern.compile("^/media/" + Pattern.quote(kind) + "/([0-9a-fA-F-]{36})(?:\\?[^#]*)?$");
+        return Pattern.compile("^/media/" + Pattern.quote(kind) + "/([0-9a-fA-F-]{36})$");
     }
 
     private static Optional<Photo> first(List<Photo> photos) {

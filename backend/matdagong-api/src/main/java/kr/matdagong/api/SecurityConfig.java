@@ -1,7 +1,7 @@
 package kr.matdagong.api;
 
 import java.util.stream.Stream;
-import kr.matdagong.place.media.MediaUrlSigner;
+import kr.matdagong.place.media.PlaceMediaUrls;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,12 +15,12 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
     /**
-     * img 태그가 토큰 없이 여는 사진 주소입니다. 기록·메뉴 사진 중 비공개 기록 것은 주소의 만료 서명으로 따로 확인합니다
-     * (MediaUrlSigner). 프로필·배경 사진은 공개 프로필에 쓰는 사진이라 그대로 엽니다.
+     * img 태그가 토큰 없이 여는 사진 주소입니다. 기록·메뉴 사진(PlaceMediaUrls)과 프로필·배경 사진(ProfileMediaUrls) 모두
+     * 무작위 ID의 고정 주소라 주소를 받은 사람만 열 수 있고, 누가 어떤 사진 주소를 받는지는 각 응답이 정합니다.
      */
     static final String[] PUBLIC_PATHS = {
-        "/media/" + MediaUrlSigner.RECORD_PHOTO + "/**",
-        "/media/" + MediaUrlSigner.MENU_PHOTO + "/**",
+        "/media/" + PlaceMediaUrls.RECORD_PHOTO + "/**",
+        "/media/" + PlaceMediaUrls.MENU_PHOTO + "/**",
         "/media/profiles/**"
     };
 

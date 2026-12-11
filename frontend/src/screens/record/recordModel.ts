@@ -11,6 +11,8 @@ export const MAX_MENUS = 5;
 /** 매장 이용 정보는 한 기록에 이만큼까지 고릅니다(보드 11-03 "1 / 5", 서버 PlaceRecordModels도 5). 프로필의 피하고 싶은 조건 한도(10)와는 따로입니다. */
 export const MAX_VISIT_CONDITIONS = 5;
 export const MENU_NAME_MAX = 30;
+/** 메뉴 가격 상한(원)입니다. 장소 모듈 PlaceRecordModels.MenuInput의 price @Max(10_000_000)와 같은 값이라 함께 바꿉니다. */
+const MENU_PRICE_MAX = 10_000_000;
 /**
  * 추천 이유 첫 줄(한 줄 추천) 길이입니다. 화면에서만 나눠 쓰고 서버는 추천 이유 전체(REASON_MAX)만 봅니다.
  * 맛집 상세·피드에서 굵게 두 줄 안에 들어가도록 30자입니다(2026-11-30, 전에는 60자).
@@ -24,7 +26,10 @@ export const DETAIL_MAX = 300;
  */
 const HEADLINE_READ_MAX = 60;
 export const REASON_MIN = 5;
-/** 저장하는 추천 이유 전체(한 줄 추천 + 줄바꿈 + 자세한 이야기) 길이입니다. 서버 reason @Size·DB VARCHAR(561)과 같게 맞춥니다. */
+/**
+ * 저장하는 추천 이유 전체(한 줄 추천 + 줄바꿈 + 자세한 이야기) 길이(331자)입니다. 서버 CreatePlaceRecordRequest.reason
+ * @Size(max = 331)와 같게 맞춥니다. DB 칸(restaurant_records.reason VARCHAR(561))은 한도를 줄이기 전 기록 때문에 더 넓습니다(V28).
+ */
 export const REASON_MAX = HEADLINE_MAX + 1 + DETAIL_MAX;
 
 export type RecordStep = "place" | "media" | "taste" | "story" | "review";
@@ -69,9 +74,14 @@ export function joinReason(headline: string, detail: string): string {
   return [headline.trim(), detail.trim()].filter(Boolean).join("\n");
 }
 
-/** 가격 입력 칸에 천 단위 구분을 보여 줍니다. 저장할 때 콤마를 지워 숫자로 바꿉니다. */
+/**
+ * 가격 입력 칸에 천 단위 구분을 보여 줍니다. 저장할 때 콤마를 지워 숫자로 바꿉니다.
+ * MENU_PRICE_MAX보다 큰 값은 상한으로 바꿔, 저장할 때 서버 검증(MenuInput.price @Max)에 걸리지 않게 합니다.
+ */
 export function formatPriceInput(value: string): string {
-  return value.replace(/\D/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const digits = value.replace(/\D/g, "");
+  const capped = digits && Number(digits) > MENU_PRICE_MAX ? String(MENU_PRICE_MAX) : digits;
+  return capped.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
 /** 수정할 기록의 추천 메뉴를 입력 줄로 바꿉니다. 메뉴가 없으면 빈 줄 하나입니다. */

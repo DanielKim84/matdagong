@@ -9,7 +9,7 @@ const VISIBILITY_OPTIONS: { value: NewPlace["visibility"]; title: string; text: 
 ];
 
 /**
- * 4단계 · 추천 이유와 공개(보드 11-04): "한 줄 추천 문장 N / 60" 입력, "자세한 이야기"(칸 안 오른쪽 아래 글자 수),
+ * 4단계 · 추천 이유와 공개(보드 11-04): "한 줄 추천 문장 N / 30"(HEADLINE_MAX) 입력, "자세한 이야기"(칸 안 오른쪽 아래 글자 수),
  * "공개 범위" 고르기 줄(공개 / 나만 보기, 왼쪽 동그라미, 고르면 연한 코랄)입니다.
  */
 export default function StoryStep({ form }: { form: RecordForm }) {

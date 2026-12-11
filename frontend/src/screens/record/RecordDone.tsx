@@ -3,7 +3,7 @@ import { BrandMark } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
 
 export type RecordDoneInfo = {
-  /** 새 기록의 장소 ID. 알 수 없으면 빈 문자열입니다. */
+  /** 새 기록의 장소 ID(저장 응답의 장소, useRecordForm.submit). */
   placeId: string;
   name: string;
   /** "분류 · 동네" 한 줄 */
@@ -21,7 +21,7 @@ export type RecordDoneInfo = {
 export default function RecordDone({ info, onMore }: { info: RecordDoneInfo; onMore: () => void }) {
   const isPublic = info.visibility === "public";
   const visibilityLabel = isPublic ? "공개" : "나만 보기";
-  const openPlace = () => (info.placeId ? go("place", info.placeId, true) : go("my", "", true));
+  const openPlace = () => go("place", info.placeId, true);
   return (
     <main className="r-screen r-record-done">
       <div className="r-record-done__bar">
@@ -60,7 +60,7 @@ export default function RecordDone({ info, onMore }: { info: RecordDoneInfo; onM
       <div className="r-record-done__links">
         <button type="button" onClick={openPlace}>
           <Icon name="fork" />
-          {info.placeId ? "맛집 보기" : "내 기록 보기"}
+          맛집 보기
           <Icon name="chevron" />
         </button>
         <button type="button" onClick={onMore}>

@@ -63,7 +63,7 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertStatus(
                 () -> service.subscribe(ME, free(SECOND_TASTER, false)),
                 HttpStatus.CONFLICT,
-                "현재 골목맛객 맛객을 무료 구독 중입니다. 기존 무료 구독 변경을 확인해 주세요.");
+                "지금 골목맛객 맛객을 무료로 구독 중이에요. 기존 무료 구독 변경을 확인해 주세요.");
         SubscribeResult replaced = service.subscribe(ME, free(SECOND_TASTER, true));
 
         assertThat(replaced.replacedFreeNickname()).isEqualTo("골목맛객");
@@ -76,15 +76,19 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertStatus(
                 () -> service.subscribe(ME, new SubscribeRequest(FIRST_TASTER, SubscriptionType.PAID, 2, false)),
                 HttpStatus.BAD_REQUEST,
-                "유료 구독 기간은 1, 3, 6, 12개월 중 선택해 주세요.");
+                "정식 결제 전에는 유료 구독을 1개월씩만 받아요.");
+        assertStatus(
+                () -> service.subscribe(ME, new SubscribeRequest(FIRST_TASTER, SubscriptionType.PAID, 3, false)),
+                HttpStatus.BAD_REQUEST,
+                "정식 결제 전에는 유료 구독을 1개월씩만 받아요.");
         assertStatus(
                 () -> service.subscribe(ME, new SubscribeRequest(FIRST_TASTER, SubscriptionType.FREE, 1, false)),
                 HttpStatus.BAD_REQUEST,
-                "무료 구독에는 기간을 선택할 수 없습니다.");
-        assertStatus(() -> service.subscribe(ME, free(ME, false)), HttpStatus.BAD_REQUEST, "자기 프로필은 구독할 수 없습니다.");
+                "무료 구독에는 기간을 고를 수 없어요.");
+        assertStatus(() -> service.subscribe(ME, free(ME, false)), HttpStatus.BAD_REQUEST, "내 프로필은 구독할 수 없어요.");
 
         service.subscribe(ME, paid(FIRST_TASTER));
-        assertStatus(() -> service.subscribe(ME, paid(FIRST_TASTER)), HttpStatus.CONFLICT, "이미 구독 중인 맛객입니다.");
+        assertStatus(() -> service.subscribe(ME, paid(FIRST_TASTER)), HttpStatus.CONFLICT, "이미 구독 중인 맛객이에요.");
     }
 
     @Test
@@ -99,8 +103,18 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         },
                         () -> service.subscribe(ME, paid(FIRST_TASTER))),
                 HttpStatus.CONFLICT,
-                "이미 구독 중인 맛객입니다.");
+                "이미 구독 중인 맛객이에요.");
         assertThat(activeHistoryCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 신고로_가려진_맛객은_새로_구독할_수_없다() {
+        jdbc.update(
+                "INSERT INTO taster_moderations (account_id, review_requested_at, hidden_at) VALUES (?, now(), now())",
+                FIRST_TASTER);
+
+        assertStatus(() -> service.subscribe(ME, free(FIRST_TASTER, false)), HttpStatus.NOT_FOUND, "구독할 맛객을 찾을 수 없어요.");
+        assertThat(activeHistoryCount()).isZero();
     }
 
     @Test
@@ -177,7 +191,7 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(service.subscribe(ME, free(SECOND_TASTER, false)).replacedFreeNickname())
                 .isNull();
         assertThat(notifications.list(FIRST_TASTER).items()).hasSize(1);
-        assertStatus(() -> service.subscribe(ME, paid(FIRST_TASTER)), HttpStatus.CONFLICT, "이미 구독 중인 맛객입니다.");
+        assertStatus(() -> service.subscribe(ME, paid(FIRST_TASTER)), HttpStatus.CONFLICT, "이미 구독 중인 맛객이에요.");
     }
 
     @Test
@@ -188,7 +202,7 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         service.cancelSubscription(ME, subscriptionId);
 
         assertThat(service.subscriptions(ME)).isEmpty();
-        assertStatus(() -> service.cancelSubscription(ME, subscriptionId), HttpStatus.NOT_FOUND, "구독을 찾을 수 없습니다.");
+        assertStatus(() -> service.cancelSubscription(ME, subscriptionId), HttpStatus.NOT_FOUND, "구독을 찾을 수 없어요.");
     }
 
     @Test

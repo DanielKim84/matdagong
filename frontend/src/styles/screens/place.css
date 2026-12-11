@@ -194,12 +194,6 @@
   line-height: 1.6;
   word-break: keep-all;
 }
-.r-place-note--disliked {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 
 /* ── 섹션 제목(맛객의 추천 이유, 위치) ──
    제목은 꺾지 않고 좁은 폰에서는 글자만 줄입니다(clamp). 옆 "내 기록 관리"가 모자라면 다음 줄로 내려갑니다(.r-place-records__head). */

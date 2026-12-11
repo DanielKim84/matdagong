@@ -28,10 +28,11 @@ export function useRecordTaste({
 }) {
   const app = useAppData();
   const { tasteTags } = app;
-  const foodKind: FoodKind =
-    placeCategory || editPlace
-      ? initialFoodKind(placeCategory ?? editPlace?.category, app.myProfile?.tasterFocus ?? "BOTH")
-      : (draft?.foodKind ?? initialFoodKind(undefined, app.myProfile?.tasterFocus ?? "BOTH"));
+  // 분야는 고른 가게(보관한 입력이면 복원한 가게)의 분류와 내 분야로 늘 다시 정하므로 입력 보관에 따로 남기지 않습니다.
+  const foodKind: FoodKind = initialFoodKind(
+    placeCategory ?? editPlace?.category,
+    app.myProfile?.tasterFocus ?? "BOTH",
+  );
   // 보관해 둔 입력·수정할 기록에 지금 분야·사전에 없는 태그 이름이 있으면 고른 태그에서 뺍니다.
   // 새로고침 직후처럼 태그 사전을 아직 못 받았으면 거를 기준이 없으므로 그대로 둡니다(거르면 수정하는 기록의 태그가 모두 사라짐).
   const [tags, setTags] = useState<string[]>(() => {

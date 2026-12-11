@@ -10,6 +10,8 @@ export function useNotificationSettings() {
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [error, setError] = useState("");
   const [savingKey, setSavingKey] = useState<keyof NotificationSettings | null>(null);
+  // "다시 불러오기"를 누를 때마다 올려 아래 effect가 다시 받게 합니다.
+  const [loadCount, setLoadCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -20,12 +22,19 @@ export function useNotificationSettings() {
         setError("");
       })
       .catch((cause: unknown) => {
-        if (active) setError(errorMessage(cause, "알림 설정을 불러오지 못했어요."));
+        // 제목("알림 설정을 불러오지 못했어요")은 화면이 붙이므로 여기에는 이유만 둡니다.
+        if (active) setError(errorMessage(cause, RETRY_LATER_MESSAGE));
       });
     return () => {
       active = false;
     };
-  }, [app.accessToken]);
+  }, [app.accessToken, loadCount]);
+
+  /** 불러오기에 실패했을 때 다시 받습니다(오류를 지워 그동안 불러오는 중으로 보임). */
+  function reload() {
+    setError("");
+    setLoadCount((count) => count + 1);
+  }
 
   async function toggle(key: keyof NotificationSettings) {
     if (!settings || savingKey) return;
@@ -47,5 +56,5 @@ export function useNotificationSettings() {
     }
   }
 
-  return { settings, error, savingKey, toggle };
+  return { settings, error, savingKey, toggle, reload };
 }

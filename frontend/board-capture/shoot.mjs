@@ -51,8 +51,21 @@ window.__type = async (selector, text) => {
  * 기록 완료(12-02)는 저장까지 가야 나오는 화면이라 같은 부품(RecordDone)을 예시 기록으로 바로 그립니다.
  */
 const SHOTS = {
+  "05-01": { hash: "home", steps: [`await __type(".r-search-field input", "연남")`] },
+  "05-02": { hash: "home", steps: [`await __click(".r-region-button")`] },
+  "05-03": { hash: "home", steps: [`await __click(".r-discover-chips__filter")`] },
+  "05-04": {
+    hash: "home",
+    steps: [`await __click(".r-discover__more")`, `await __click("[aria-label='정렬과 마커 안내']")`],
+  },
+  "06-01": { hash: "home" },
+  "06-02": { hash: "home", steps: [`await __click(".r-discover__more")`] },
+  "06-03": { hash: "mymap" },
+  "06-04": { hash: "mymap", steps: [`await __click(".r-mymap__all")`] },
+  "07-01": { hash: "feed" },
+  "07-02": { hash: "feed", steps: [`await __click(".r-feed-stories button")`] },
   "07-03": { hash: "notifications" },
-  "07-04": { hash: "feed", query: "empty=1" },
+  "07-04": { hash: "feed", query: "empty=subscriptions" },
   "08-01": { hash: "tasters" },
   "08-02": { hash: "tasters", steps: [`await __type(".r-tasters input, input[type=search]", "연남")`] },
   "08-03": { hash: "profile/t-minji" },
@@ -69,7 +82,7 @@ const SHOTS = {
   "09-03": { hash: "place/p2", steps: [`await __scrollToTitle("대표 메뉴")`] },
   "09-04": { hash: "place/p2", steps: [`await __scrollToTitle("위치")`] },
   // 상세의 주요 동작: 큰 사진 크게 보기(p2) · 가볼 곳에 담은 곳의 하트 풀기(p3) · 내 기록 공개 범위(p1) · 정보 제보(p2)
-  "10-01": { hash: "place/p2", steps: [`await __click(".r-place-hero button[aria-label*='크게 보기']")`] },
+  "10-01": { hash: "place/p2", steps: [`await __click(".r-place-hero__slide:nth-child(2)")`] },
   // 10-02·10-04는 시안처럼 조건 줄이 보이는 "별로였어요"·설명이 필수인 "기타"를 고른 모습으로 찍습니다.
   "10-02": {
     hash: "place/p3",

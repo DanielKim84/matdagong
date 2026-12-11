@@ -23,9 +23,4 @@ public class HiddenTasters {
                 .map(UUID::toString)
                 .toArray(String[]::new);
     }
-
-    /** 누가 여는지 알 수 없는 공개 사진 주소에 씁니다. */
-    public String[] ids() {
-        return idsExcept(null);
-    }
 }

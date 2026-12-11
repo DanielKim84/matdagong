@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useAppData } from "../../app/AppData";
+import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import type { IconName } from "../../components/Icon";
-import { PageIntro, Skeleton, TopBar } from "../../components/ui";
+import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import IncomingList from "./IncomingList";
 import SubscribedList from "./SubscribedList";
 
@@ -39,8 +39,19 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
       <div className="r-tasters-body">
         <PageIntro title={INTRO[tab].title} message={INTRO[tab].message} icon={INTRO[tab].icon} />
 
-        {app.isLoading && !app.subscriptions.length && !app.incomingSubscriptions.length ? (
+        {/* 구독 목록은 커뮤니티 정보와 함께 받으므로 그 처음 불러오기 상태를 봅니다(지도 검색의 isLoading과 따로). */}
+        {app.communityStatus === "loading" ? (
           <Skeleton shape="row" count={3} label="구독 정보를 불러오고 있어요…" />
+        ) : app.communityStatus === "failed" ? (
+          <EmptyState
+            tone="error"
+            title="구독 정보를 불러오지 못했어요"
+            message={RETRY_LATER_MESSAGE}
+            action={{
+              label: "다시 불러오기",
+              onClick: () => void app.actions.refreshCommunity().catch(() => undefined),
+            }}
+          />
         ) : tab === "subscribed" ? (
           <>
             {/* 구독한 맛객이 없어도 칩과 수(전체 (0))는 늘 둡니다. 빈 안내는 아래 목록(SubscribedList)이 보여 줍니다. */}

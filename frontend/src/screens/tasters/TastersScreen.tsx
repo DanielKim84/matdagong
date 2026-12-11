@@ -25,7 +25,7 @@ import { useOnDemandLocation } from "./useOnDemandLocation";
 
 type SubscriptionFilter = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
 
-/** "추천 ▾": 추천순은 믿고 가는 맛객 → 신뢰 % → 취향 %(models/trust compareByTrust), 그다음 구독자 · 기록 많은 순입니다. */
+/** "추천 ▾": 추천순은 믿고 가는 맛객 → 신뢰 % → 취향 % → 입맛 다름(models/trust compareByTrust), 그다음 구독자 · 기록 많은 순입니다. */
 const SORT_OPTIONS: { value: BrowseSort; label: string }[] = [
   { value: "TASTE", label: "추천" },
   { value: "SUBSCRIBERS", label: "구독자순" },
@@ -67,13 +67,13 @@ export default function TastersScreen() {
   const scopeContext: ScopeContext = { places: app.places, position: location.position, myArea, myAreas };
 
   const stats = useMemo(() => statsByTaster(app.places), [app.places]);
-  const others = app.tasters.filter((taster) => !app.isMyTasterId(taster.tasterId));
+  const others = app.browseTasters.filter((taster) => !app.isMyTasterId(taster.tasterId));
   const keyword = query.trim().toLowerCase();
   const searchResults = searchTasters(others, keyword);
   // 줄의 "기록 N곳" 알약: 검색 결과는 전체 기록 수, 둘러보기는 고른 지역 안 기록 수(기록순 정렬과 같은 수)입니다.
   const totalRecordCount = recordCounter("ALL", stats, scopeContext);
   const scopeRecordCount = recordCounter(scope, stats, scopeContext);
-  const isFirstLoad = app.isLoading && !app.tasters.length;
+  const isFirstLoad = app.isLoading && !app.browseTasters.length;
   const list = filterBrowseTasters(others, scope, focus, sort, stats, scopeContext).filter((taster) => {
     if (subscription === "ALL") return true;
     return app.subscriptionIds.includes(taster.tasterId) === (subscription === "SUBSCRIBED");
@@ -132,7 +132,7 @@ export default function TastersScreen() {
           </section>
         ) : isFirstLoad ? (
           <Skeleton shape="row" count={4} label="맛객을 불러오고 있어요…" />
-        ) : app.error && !app.tasters.length ? (
+        ) : app.error && !app.browseTasters.length ? (
           <EmptyState
             tone="error"
             title="맛객을 불러오지 못했어요"

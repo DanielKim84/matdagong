@@ -7,6 +7,7 @@ import { EmptyState, SectionHead, TopBar } from "../../components/ui";
 import TasterAvatar from "../../components/TasterAvatar";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
 import type { Taster } from "../../models/place";
+import { hasSettledTrust } from "../../models/trust";
 import { formatNumber } from "../../utils/format";
 import { sharePageWithNotice } from "../../utils/placeLinks";
 import ProfileActionBar from "./ProfileActionBar";
@@ -47,7 +48,7 @@ export default function TasterProfileScreen() {
           <EmptyState
             icon="user"
             title="맛객 정보를 찾을 수 없어요"
-            message="프로필을 비공개로 바꿨거나 탈퇴한 맛객일 수 있어요."
+            message="공개한 기록이 없거나 탈퇴한 맛객일 수 있어요."
             action={{ label: "맛객 찾기로 가기", onClick: () => go("tasters") }}
           />
         )}
@@ -104,10 +105,12 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
 
         {/*
           보드의 "신뢰 92% | 취향 78% | 함께 …" 줄을 숫자 칸으로: 나와의 취향 · 신뢰(다른 맛객이고 값이 있을 때)와 구독자 수.
-          아래 활동 지역 상자와 같은 흰 테두리 상자에 두고, 취향은 코랄 · 신뢰는 초록 숫자로 맛객 카드의 칩(TasteScore)과 뜻을 맞춥니다.
+          아래 활동 지역 상자와 같은 흰 테두리 상자에 두고, 취향은 노랑 · 신뢰는 초록 숫자로 맛객 목록 칩(TasteScore)과 색 뜻을 맞춥니다(2026-12-10).
+          목록(primaryScore)과 같은 기준으로, 취향 0%는 비교할 취향이 없다는 뜻이라 숨기고, 함께 다녀온 곳이 5곳이 안 돼 아직 흔들리는
+          신뢰 %(hasSettledTrust가 아님)도 숨깁니다 — 목록은 "취향 9%"인데 프로필만 "신뢰 55%"로 달라 보이지 않게(2026-12-10).
         */}
         <dl className="r-tasters-stats">
-          {!isOwn && taster.matchScore != null && (
+          {!isOwn && !!taster.matchScore && (
             <div className="is-taste">
               <dd>{taster.matchScore}%</dd>
               <dt>나와 취향</dt>
@@ -115,7 +118,7 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           )}
           {/* 입맛이 다른 편은 목록 칩(TasteScore)과 같이 % 대신 회색 "다름"으로 알립니다. */}
           {!isOwn &&
-            taster.trustScore != null &&
+            hasSettledTrust(taster) &&
             (taster.trustLevel === "DIFFERENT" ? (
               <div className="is-different">
                 <dd>다름</dd>

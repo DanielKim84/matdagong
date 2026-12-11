@@ -42,11 +42,24 @@ const withoutId = (id: string) => (current: string[]) => current.filter((item) =
  * '다녀왔는데 별로였어요'와 '가볼 곳에서 빼기' 두 가지를 고르는 시트를 엽니다.
  * 별로였어요는 직접 다녀온 곳만 고를 수 있어, 방문 근거가 없으면 지금 위치가 가게 근처인지 확인합니다(서버도 다시 확인).
  * chooseLike는 시트가 닫히고 저장이 끝나야 끝나므로, 스토리처럼 자동으로 넘어가는 화면은 그동안 멈춰 둘 수 있습니다.
+ * 저장 중인 장소(위치 확인 최대 10초 포함)는 하트를 다시 눌러도 무시해, 같은 요청과 안내가 두 번 가지 않게 합니다.
  */
 export function useLikeChoice(options: Options) {
   const { accessToken, notify, onTrustChanged } = options;
   const [prompt, setPrompt] = useState<LikeChoicePrompt | null>(null);
   const settle = useRef<(() => void) | null>(null);
+  const pendingIds = useRef(new Set<string>());
+
+  /** 같은 장소의 저장이 끝나기 전에는 다시 시작하지 않습니다. */
+  async function once<T>(placeId: string, fallback: T, work: () => Promise<T>): Promise<T> {
+    if (pendingIds.current.has(placeId)) return fallback;
+    pendingIds.current.add(placeId);
+    try {
+      return await work();
+    } finally {
+      pendingIds.current.delete(placeId);
+    }
+  }
 
   function finish() {
     settle.current?.();
@@ -54,23 +67,25 @@ export function useLikeChoice(options: Options) {
   }
 
   async function saveWish(placeId: string) {
-    try {
-      await setPlaceLiked(accessToken, placeId, true);
-      options.setLikedPlaceIds(withId(placeId));
-      options.setDislikedPlaceIds(withoutId(placeId));
-      notify({
-        kind: "success",
-        title: "가볼 곳에 저장했어요",
-        message: "내 지도의 가볼 곳에서 다시 볼 수 있어요.",
-        icon: "heart",
-      });
-    } catch (cause) {
-      notify({
-        kind: "error",
-        title: "가볼 곳에 저장하지 못했어요",
-        message: errorMessage(cause, RETRY_LATER_MESSAGE),
-      });
-    }
+    await once(placeId, undefined, async () => {
+      try {
+        await setPlaceLiked(accessToken, placeId, true);
+        options.setLikedPlaceIds(withId(placeId));
+        options.setDislikedPlaceIds(withoutId(placeId));
+        notify({
+          kind: "success",
+          title: "가볼 곳에 저장했어요",
+          message: "내 지도의 가볼 곳에서 다시 볼 수 있어요.",
+          icon: "heart",
+        });
+      } catch (cause) {
+        notify({
+          kind: "error",
+          title: "가볼 곳에 저장하지 못했어요",
+          message: errorMessage(cause, RETRY_LATER_MESSAGE),
+        });
+      }
+    });
   }
 
   function chooseLike(placeId: string): Promise<void> {
@@ -82,6 +97,7 @@ export function useLikeChoice(options: Options) {
       });
       return Promise.resolve();
     }
+    if (pendingIds.current.has(placeId)) return Promise.resolve();
     if (!options.likedPlaceIds.includes(placeId)) return saveWish(placeId);
     finish();
     setPrompt({ placeId });
@@ -104,9 +120,11 @@ export function useLikeChoice(options: Options) {
         await markDisliked(placeId);
         return;
       }
-      await setPlaceLiked(accessToken, placeId, false);
-      options.setLikedPlaceIds(withoutId(placeId));
-      notify({ kind: "success", ...CHOICE_NOTICES.remove });
+      await once(placeId, undefined, async () => {
+        await setPlaceLiked(accessToken, placeId, false);
+        options.setLikedPlaceIds(withoutId(placeId));
+        notify({ kind: "success", ...CHOICE_NOTICES.remove });
+      });
     } catch (cause) {
       notify({
         kind: "error",
@@ -124,7 +142,11 @@ export function useLikeChoice(options: Options) {
    * 다시 확인). 장소 정보를 찾지 못하면 거리를 잴 수 없어 위치 없이 보내고 서버의 거절 문구를 그대로 알립니다. 가볼 곳 하트는
    * 함께 풀립니다. 남겼으면 true입니다.
    */
-  async function markDisliked(placeId: string): Promise<boolean> {
+  function markDisliked(placeId: string): Promise<boolean> {
+    return once(placeId, false, () => saveDisliked(placeId));
+  }
+
+  async function saveDisliked(placeId: string): Promise<boolean> {
     try {
       const hasVisitProof = options.visitProofPlaceIds.includes(placeId);
       const place = options.placeOf(placeId);

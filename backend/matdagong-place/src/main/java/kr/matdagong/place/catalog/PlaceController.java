@@ -32,6 +32,6 @@ public class PlaceController {
     @GetMapping("/{id}")
     public PlaceView get(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return places.findById(id, AuthenticatedAccount.id(jwt))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "장소를 찾을 수 없어요."));
     }
 }

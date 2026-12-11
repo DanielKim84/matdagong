@@ -77,6 +77,14 @@ public final class ProfileQueries {
         return rs.wasNull() ? null : ProfileMediaUrls.avatar(accountId, version);
     }
 
+    /**
+     * 신고가 쌓여 자동으로 가려진 계정인지 봅니다({@link #hiddenByReports}와 같은 조건). 가려진 맛객은 맛객 목록(TasterService)에서
+     * 빠지므로 새 구독도 받지 않습니다(SubscriptionService.subscribe).
+     */
+    public static boolean isHiddenByReports(JdbcTemplate jdbc, UUID accountId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT " + hiddenByReports("?"), Boolean.class, accountId));
+    }
+
     public static boolean exists(JdbcTemplate jdbc, UUID accountId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM user_profiles WHERE account_id = ?)", Boolean.class, accountId));

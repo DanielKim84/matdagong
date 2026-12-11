@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNotificationDialog } from "../../components/NotificationDialog";
 import { loadPhoto } from "../../services/photos";
-import { refreshMediaUrl, type RegisterDraftForm } from "../../services/registerDraft";
+import type { RegisterDraftForm } from "../../services/registerDraft";
 import type { Taster } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
 import { MAX_MENUS, emptyMenu, menuRowsFromRecord, type MenuRow } from "./recordModel";
@@ -20,14 +20,10 @@ export function useRecordMenus({
   setError: (message: string) => void;
 }) {
   const { confirm } = useNotificationDialog();
-  const [menus, setMenus] = useState<MenuRow[]>(() => {
-    if (!draft) return menuRowsFromRecord(editRecord);
-    // 복원한 메뉴 사진도 새로 받은 기록의 서명 주소로 바꿉니다.
-    const currentMenuPhotos = (editRecord?.menus ?? []).flatMap((menu) => (menu.photo ? [menu.photo] : []));
-    return draft.menus.map((menu) =>
-      menu.photo ? { ...menu, photo: refreshMediaUrl(menu.photo, currentMenuPhotos) } : menu,
-    );
-  });
+  const [menus, setMenus] = useState<MenuRow[]>(() => draft?.menus ?? menuRowsFromRecord(editRecord));
+  // 사진을 읽는 중인 메뉴 줄(번호)입니다. 읽는 동안 그 칸에 "준비 중"을 보이고, "다음"·저장을 막습니다(isMenuPhotoBusy).
+  // 바로 "다음"을 누르면 사진이 아직 없어 "메뉴 사진을 올려 주세요"가 뜨던 것을 막기 위해서입니다.
+  const [loadingPhotoIndexes, setLoadingPhotoIndexes] = useState<number[]>([]);
 
   const canAddMenu = menus.length < MAX_MENUS && menus.every((menu) => menu.name.trim());
 
@@ -48,11 +44,14 @@ export function useRecordMenus({
   }
 
   async function setMenuPhoto(index: number, file: File) {
+    setLoadingPhotoIndexes((current) => [...current, index]);
     try {
       const photo = await loadPhoto(file);
       updateMenu(index, { photo });
     } catch (cause) {
       setError(errorMessage(cause, "메뉴 사진을 불러오지 못했어요."));
+    } finally {
+      setLoadingPhotoIndexes((current) => current.filter((item) => item !== index));
     }
   }
 
@@ -78,5 +77,15 @@ export function useRecordMenus({
     setMenus([emptyMenu()]);
   }
 
-  return { menus, canAddMenu, addMenu, updateMenu, setMenuPhoto, removeMenu, resetMenus };
+  return {
+    menus,
+    canAddMenu,
+    loadingPhotoIndexes,
+    isMenuPhotoBusy: loadingPhotoIndexes.length > 0,
+    addMenu,
+    updateMenu,
+    setMenuPhoto,
+    removeMenu,
+    resetMenus,
+  };
 }

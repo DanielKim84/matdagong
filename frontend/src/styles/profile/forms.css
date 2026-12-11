@@ -873,10 +873,14 @@
   font-style: normal;
   font-weight: 700;
 }
-.r-tag-request__history b {
+/* 내 제안 줄의 태그명. 줄 높이가 정해진 목록이라 긴 이름은 한 줄에서 …로 줄입니다. 빈·오류 안내(EmptyState)의 제목 b에는 걸리지 않게 줄 안으로 한정합니다. */
+.r-tag-request__history li > button > b {
   min-width: 0;
   flex: 1;
+  overflow: hidden;
   font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-tag-request__history li > button > .icon {
   width: 16px;

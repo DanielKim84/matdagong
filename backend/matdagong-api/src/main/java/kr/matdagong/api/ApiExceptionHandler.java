@@ -44,7 +44,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** 예상하지 못한 오류도 내부 메시지(SQL 등)를 숨기고 같은 형식으로 답합니다. 원인은 서버 로그에 남깁니다. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> handleUnexpected(Exception exception, WebRequest request) {
-        log.error("요청을 처리하지 못했습니다.", exception);
+        log.error("요청을 처리하지 못했어요.", exception);
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         return handleExceptionInternal(exception, ProblemDetail.forStatus(status), new HttpHeaders(), status, request);
     }
@@ -97,13 +97,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return switch (status.value()) {
             case 400 -> "요청 내용을 확인해 주세요.";
             case 401 -> "로그인이 필요합니다.";
-            case 403 -> "접근 권한이 없습니다.";
-            case 404 -> "요청한 정보를 찾을 수 없습니다.";
-            case 405 -> "지원하지 않는 요청 방식입니다.";
-            case 409 -> "현재 상태에서는 요청을 처리할 수 없습니다.";
+            case 403 -> "접근 권한이 없어요.";
+            case 404 -> "요청한 정보를 찾을 수 없어요.";
+            case 405 -> "지원하지 않는 요청 방식이에요.";
+            case 409 -> "지금 상태에서는 요청을 처리할 수 없어요.";
                 // Content-Length로 먼저 막는 필터와 같은 문구입니다.
             case 413 -> RequestSizeLimitFilter.TOO_LARGE;
-            case 415 -> "지원하지 않는 요청 형식입니다.";
+            case 415 -> "지원하지 않는 요청 형식이에요.";
             default -> status.is5xxServerError() ? SERVER_ERROR : "요청을 처리하지 못했어요.";
         };
     }

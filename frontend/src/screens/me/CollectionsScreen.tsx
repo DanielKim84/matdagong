@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useAppData } from "../../app/AppData";
+import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
@@ -11,7 +11,7 @@ import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
 import { isMyTaster, placePhoto, type Place } from "../../models/place";
-import { groupByPeriod } from "../../utils/dateGroups";
+import { countByGroup, groupByPeriod } from "../../utils/dateGroups";
 import { formatDotDate, mainCategory } from "../../utils/format";
 import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS } from "../mymap/myMapModel";
 import { useMyPlaceEntries } from "./myPlaceCollection";
@@ -90,6 +90,8 @@ export default function CollectionsScreen() {
   // 내 기록 줄: 지우기가 드러난 줄(한 번에 하나)과 삭제 확인 시트를 연 가게입니다.
   const [swipedId, setSwipedId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Place | null>(null);
+  // 지우는 중인 내 기록(장소 ID)입니다. 그동안 그 줄의 지우기 버튼을 막습니다.
+  const [removingIds, setRemovingIds] = useState<string[]>([]);
 
   const myRecordOf = (place: Place) => place.tasters.find(isMyTaster);
   // 방금 공개 범위를 바꾼 기록은 다시 받기 전까지 바꾼 값으로 먼저 보여 줍니다.
@@ -118,8 +120,20 @@ export default function CollectionsScreen() {
   const sorted = [...shown].sort((left, right) => (timeOf(right) ?? "").localeCompare(timeOf(left) ?? ""));
   const page = useListPage(sorted, `${filter}|${chip}`);
   const bands = groupByPeriod(page.shown, timeOf);
+  // 띠의 "N곳"은 20개씩 보여 준 만큼이 아니라 그 기간 전체 수입니다(기록할 곳과 같은 countByGroup).
+  const bandCounts = countByGroup(groupByPeriod(sorted, timeOf));
   const title = MY_PLACE_CATEGORY_LABELS[filter];
-  const isLoadingFirst = app.isLoading && !base.length;
+  // 내 기록·하트는 내 맛집 상태(myPlacesStatus)로 받고, 가볼 곳의 가게 정보는 공개 장소 목록에서 찾으므로 그 목록도 기다립니다.
+  const isWaitingPlaces = filter === "wish" && app.likedPlaceIds.length > 0 && app.isLoading;
+  const isLoadingFirst = !base.length && (app.myPlacesStatus === "loading" || isWaitingPlaces);
+  const isLoadFailed = !base.length && app.myPlacesStatus === "failed";
+
+  /** 내 기록을 지웁니다. 응답 전에 같은 줄을 또 지우지 않게 지우는 중인 장소는 건너뜁니다. */
+  function removeRecord(place: Place) {
+    if (removingIds.includes(place.id)) return;
+    setRemovingIds((ids) => [...ids, place.id]);
+    void app.actions.deleteOwnRecord(place).finally(() => setRemovingIds((ids) => ids.filter((id) => id !== place.id)));
+  }
 
   return (
     <main className="r-screen r-me-collections">
@@ -153,11 +167,18 @@ export default function CollectionsScreen() {
 
         {isLoadingFirst ? (
           <Skeleton shape="row" count={4} label="내 맛집을 불러오는 중…" />
+        ) : isLoadFailed ? (
+          <EmptyState
+            tone="error"
+            title="내 맛집을 불러오지 못했어요"
+            message={RETRY_LATER_MESSAGE}
+            action={{ label: "다시 불러오기", onClick: app.actions.reloadMyPlaces }}
+          />
         ) : shown.length ? (
           bands.map((band) => (
             <section className="r-me-recent-group" key={band.key} aria-label={band.label}>
               <p className="r-date-band">
-                {band.label} <small>{band.items.length}곳</small>
+                {band.label} <small>{bandCounts[band.key]}곳</small>
               </p>
               {/* 줄마다 흰 카드(보드 13-02 가볼 곳 모양, 내 기록도 같은 카드로 시험 적용 2026-12-02) */}
               <ul className="r-collection-rows r-collection-rows--cards">
@@ -230,6 +251,7 @@ export default function CollectionsScreen() {
                           setSwipedId(null);
                           setDeleting(place);
                         },
+                        isDisabled: removingIds.includes(place.id),
                       }}
                     >
                       {rowBody}
@@ -267,7 +289,7 @@ export default function CollectionsScreen() {
             setDeleting(null);
           }}
           onDelete={() => {
-            void app.actions.deleteOwnRecord(deleting);
+            removeRecord(deleting);
             setDeleting(null);
           }}
           onClose={() => setDeleting(null)}

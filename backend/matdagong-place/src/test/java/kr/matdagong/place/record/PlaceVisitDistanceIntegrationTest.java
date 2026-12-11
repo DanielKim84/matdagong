@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -22,7 +21,6 @@ import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
-import kr.matdagong.place.media.MediaUrlSigner;
 import kr.matdagong.place.media.PlacePhotoService;
 import kr.matdagong.place.profile.TestHiddenTasters;
 import kr.matdagong.place.visit.PlaceVisitService;
@@ -56,8 +54,7 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
-        MediaUrlSigner signer = new MediaUrlSigner("integration-key", Duration.ofHours(6));
-        PlaceViewLoader loader = new PlaceViewLoader(jdbc, signer, TestHiddenTasters.none());
+        PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
         PlaceQueryService places = new PlaceQueryService(jdbc, loader, TestHiddenTasters.none());
         NearbyPlaceGuard nearby = new NearbyPlaceGuard(jdbc);
         visits = new PlaceVisitService(jdbc);
@@ -66,7 +63,7 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
                 jdbc,
                 places,
                 loader,
-                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc, TestHiddenTasters.none())),
+                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc)),
                 drafts,
                 new PlaceLikeService(jdbc, nearby),
                 nearby,

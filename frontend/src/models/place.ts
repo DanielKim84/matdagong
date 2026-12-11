@@ -5,10 +5,10 @@ import type { TrustLevel } from "./trust";
 /** 장소 정보 제공처 코드입니다. 지금은 카카오 장소만 고릅니다. 장소 모듈 PlaceIdentifiers.KAKAO와 같은 값입니다. */
 export const KAKAO_PROVIDER_CODE = "KAKAO";
 
-/** 장소 모듈 PlaceView와 같은 모양입니다(기록 작성자 사진·캐릭터만 app/enrichPlaces가 채움). */
 /** 최근 본 곳 목록과 장소 ID별 마지막으로 본 시각(ISO-8601)입니다(services/places getRecentPlaces). */
 export type RecentPlaces = { places: Place[]; viewedAt: Record<string, string> };
 
+/** 장소 모듈 PlaceView와 같은 모양입니다(기록 작성자 사진·캐릭터만 app/enrichPlaces가 채움). */
 export type Place = {
   id: string;
   /** 장소 정보 제공처입니다(KAKAO_PROVIDER_CODE). */
@@ -143,8 +143,11 @@ export type Taster = {
   /** 같은 맛집 경험으로 쌓인 나와의 신뢰 %. 함께 다녀온 맛집이 없으면 null이고 취향 %를 대신 보여 줍니다. */
   trustScore?: number | null;
   trustLevel?: TrustLevel | null;
-  visibility?: "PRIVATE" | "PUBLIC";
+  visibility?: RecordVisibility;
 };
+
+/** 기록의 공개 범위(서버 RecordVisibility): 공개 추천 · 나만 보기 */
+export type RecordVisibility = "PUBLIC" | "PRIVATE";
 
 /**
  * 화면에 넘기는 장소 목록에서 내 기록의 tasterId입니다. app/enrichPlaces가 서버의 내 계정 ID를 이 값으로 바꿔 둡니다.

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAppData } from "../../app/AppData";
+import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { back, useRoute } from "../../app/navigation";
 import { EmptyState, TopBar } from "../../components/ui";
 import { isMyTaster } from "../../models/place";
@@ -29,14 +29,15 @@ export default function RecordScreen() {
     return (
       <main className="r-screen r-record">
         <TopBar title="기록 수정" fallback="my" />
-        {app.isLoading ? (
+        {/* 수정할 기록은 내 기록(editablePlace)에서 찾으므로 지도 검색이 아니라 내 맛집 상태를 기다립니다. */}
+        {app.myPlacesStatus === "loading" ? (
           <EmptyState tone="loading" title="기록을 불러오고 있어요…" />
-        ) : app.error ? (
+        ) : app.myPlacesStatus === "failed" ? (
           <EmptyState
             tone="error"
-            title="수정할 기록을 찾지 못했어요"
-            message={app.error}
-            action={{ label: "다시 불러오기", onClick: app.actions.retry }}
+            title="수정할 기록을 불러오지 못했어요"
+            message={RETRY_LATER_MESSAGE}
+            action={{ label: "다시 불러오기", onClick: app.actions.reloadMyPlaces }}
           />
         ) : (
           <EmptyState

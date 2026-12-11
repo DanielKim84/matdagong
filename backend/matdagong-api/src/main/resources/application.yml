@@ -39,9 +39,6 @@ dagong:
     # 사진 전체 20MB(PlaceRecordContentWriter)를 base64로 보내도 들어가도록 여유를 둔 장소 API 요청 본문 최대 크기입니다
     # (RequestSizeLimitFilter).
     max-request-size: 30MB
-    # 비공개 기록 사진 서명 주소용 HMAC 키입니다. 비워 두면 시작할 때마다 새로 만들어 재시작 전 주소는 열리지 않습니다.
-    media-signing-key: ${PLACE_MEDIA_SIGNING_KEY:}
-    media-url-ttl: PT6H
   community:
     # 사용자 프로필과 커뮤니티 데이터는 공통 인증 DB·장소 DB와 분리해 보관합니다. .env의 COMMUNITY_DB_*로 지정합니다(기본값 없음).
     datasource:

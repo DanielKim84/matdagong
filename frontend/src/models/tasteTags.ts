@@ -16,6 +16,12 @@ export const TASTE_TAG_GROUP_LABELS: Record<TasteTagGroup, string> = {
 export type TasteTagGroupInfo = { id: TasteTagGroup; label: string; hint: string; limit: number };
 
 /**
+ * 피하고 싶은 조건(매장 이용 VISIT 분류) 한도입니다(불편한 것은 원하는 만큼). 아래 VISIT 분류 한도이자 프로필 편집 AvoidTagsTab의 한도입니다.
+ * 기록 한 건의 매장 이용은 record/recordModel.ts MAX_VISIT_CONDITIONS(5)로 따로 막습니다.
+ */
+export const MAX_AVOID_TAGS = 10;
+
+/**
  * 분류의 표시 순서·이름·안내·한 분류에서 고를 수 있는 수입니다. 한도는 서버 공통 모듈(matdagong-common)의
  * TasteTagGroup.maxSelections와 같게 둡니다(커뮤니티 모듈이 프로필 저장 때 같은 값으로 다시 검사하고, 장소 모듈은 기록
  * 태그의 전체 수만 봄). 음식 종류·맛·카페처럼 뚜렷한 분류는 5개, 한 가게에 여러 개가 함께 맞기 쉬운 분위기 분류
@@ -33,8 +39,7 @@ export const TASTE_TAG_GROUPS: readonly TasteTagGroupInfo[] = [
     id: "VISIT",
     label: TASTE_TAG_GROUP_LABELS.VISIT,
     hint: "이 조건이 있는 맛집은 내 목록과 지도에서 빼요.",
-    // 피하고 싶은 조건 한도(불편한 것은 원하는 만큼). 기록 한 건의 매장 이용은 record/recordModel.ts MAX_VISIT_CONDITIONS(5)로 따로 막습니다.
-    limit: 10,
+    limit: MAX_AVOID_TAGS,
   },
 ];
 

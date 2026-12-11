@@ -8,7 +8,7 @@ type LocationState =
 
 /**
  * 맛객 탭의 내 위치입니다. 화면을 열 때 묻지 않고, "내 주변"을 고르거나 다시 확인을 누를 때만 위치를 묻습니다.
- * TastersScreen이 한 번 만들어 지역 버튼·위치 안내(ScopeNotice)와 두 섹션의 범위 계산(ScopeContext)에 나눠 줍니다.
+ * TastersScreen이 한 번 만들어 지역 버튼·위치 안내(ScopeNotice)와 맛객 목록의 범위 계산(ScopeContext)에 나눠 줍니다.
  */
 export function useOnDemandLocation() {
   const [location, setLocation] = useState<LocationState>({ status: "idle" });

@@ -21,20 +21,23 @@ export function hasSettledTrust(taster: TrustTaster): boolean {
   return taster.trustScore != null && taster.trustLevel != null && taster.trustLevel !== "LEARNING";
 }
 
-/** 믿고 가는 맛객 → 쌓인 신뢰 %(hasSettledTrust) → 취향 % 순으로 비교합니다. 정렬 비교 함수에 그대로 씁니다. */
+/**
+ * 믿고 가는 맛객 → 쌓인 신뢰 %(hasSettledTrust) → 취향 % 순으로 비교하고, 입맛이 다른 편(DIFFERENT)은 맨 뒤로 보냅니다.
+ * 정렬 비교 함수에 그대로 씁니다(맛객 탭 추천순 · 검색, 지도 핀 대표 맛객, 맛집 상세 기록 순서가 함께 따름).
+ * 입맛 다름도 신뢰 %(10% 미만)가 쌓인 값이라, 그대로 두면 아직 신뢰가 없는 "취향 86%" 맛객보다 앞에 섰습니다(2026-12-10 사용자 결정).
+ */
 export function compareByTrust(left: TrustTaster, right: TrustTaster): number {
+  const tierOf = (taster: TrustTaster) => (isTrustedTaster(taster) ? 2 : taster.trustLevel === "DIFFERENT" ? 0 : 1);
   const trustOf = (taster: TrustTaster) => (hasSettledTrust(taster) ? (taster.trustScore ?? -1) : -1);
   return (
-    Number(isTrustedTaster(right)) - Number(isTrustedTaster(left)) ||
-    trustOf(right) - trustOf(left) ||
-    (right.matchScore ?? 0) - (left.matchScore ?? 0)
+    tierOf(right) - tierOf(left) || trustOf(right) - trustOf(left) || (right.matchScore ?? 0) - (left.matchScore ?? 0)
   );
 }
 
 /**
  * 자리가 좁아 점수를 하나만 보여 줄 때(맛객 목록 줄·큰 추천 카드, 보드 08-01·08-02)의 점수입니다. 함께 다녀온 곳이 5곳 이상
  * 쌓인 신뢰(hasSettledTrust)면 신뢰, 아니면 겹치는 취향이 있을 때 취향, 둘 다 없으면 null입니다. 정렬(compareByTrust)도 같은 기준이라
- * 목록 순서와 보이는 점수가 어긋나지 않습니다. 맛객 프로필(08-03)과 맛집 상세는 TasteScore로 둘을 나란히 보여 줍니다.
+ * 목록 순서와 보이는 점수가 어긋나지 않습니다. 맛집 상세는 TasteScore로, 맛객 프로필(08-03)은 숫자 칸(나와 취향 · 신뢰)으로 둘을 나란히 보여 줍니다.
  */
 export function primaryScore(taster: TrustTaster): "trust" | "taste" | null {
   if (hasSettledTrust(taster)) return "trust";

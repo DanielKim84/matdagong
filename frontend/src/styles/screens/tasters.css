@@ -158,9 +158,6 @@
   padding: 0;
   list-style: none;
 }
-.r-tasters-list .r-row {
-  min-height: 72px;
-}
 .r-tasters-row {
   display: flex;
   width: 100%;
@@ -330,7 +327,6 @@
   width: 13px;
   height: 13px;
 }
-/* 맛객 프로필의 "구독 중 · 무료 · 기간 제한 없음" 글자 */
 
 /* 구독 관리 시트 */
 .r-tasters-manage-sheet {
@@ -522,7 +518,8 @@
   font-weight: 600;
 }
 .r-tasters-stats .is-taste dd {
-  color: var(--color-primary);
+  /* 맛객 목록 취향 칩(.r-match--taste)과 같은 노랑 글자 */
+  color: var(--amber-700);
 }
 .r-tasters-stats .is-trust dd {
   color: var(--green-700);

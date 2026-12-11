@@ -3,6 +3,7 @@ import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
+import { HIDDEN_BY_REPORTS_NOTICE } from "../../models/community";
 import { formatNumber } from "../../utils/format";
 import {
   MY_PLACE_CATEGORY_ICONS,
@@ -115,8 +116,8 @@ export default function MeScreen() {
 
       {app.myProfile?.hiddenByReports && (
         <p className="r-me-hidden-notice" role="status">
-          <b>신고가 쌓여 내 프로필이 임시로 가려졌어요.</b>
-          다른 맛객에게 내 프로필과 기록이 보이지 않고, 새 기록을 남길 수 없어요. 운영팀이 확인한 뒤 다시 알려 드릴게요.
+          <b>{HIDDEN_BY_REPORTS_NOTICE.title}</b>
+          {HIDDEN_BY_REPORTS_NOTICE.message}
         </p>
       )}
 

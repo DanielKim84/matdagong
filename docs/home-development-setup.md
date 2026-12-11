@@ -85,7 +85,6 @@ git -C C:\workspace\dagong-matdagong pull
 | 카카오 JavaScript 키 | `dagong-matdagong\frontend\.env.local` | Kakao Developers → 맛다공 앱 → **앱 키 → JavaScript 키** |
 | 네이버 Client ID·Client Secret | `dagong-auth\.env` | 네이버 Developers → 내 애플리케이션 → 맛다공 앱 → **개요 → 애플리케이션 정보** |
 | 서명 키 비밀번호 | `dagong-auth\.env` | 이 PC에서 새로 정하는 임의의 긴 문자열 |
-| 사진 주소 서명 키 | `dagong-matdagong\.env` | 이 PC에서 새로 정하는 임의의 32자 이상 문자열 |
 
 - **DB 사용자는 새로 만들지 않고 위 표의 사용자를 그대로 씁니다.** PC마다 다른 사용자를 쓰면 한쪽이 만든 테이블을 다른 쪽이 고치지 못해(Postgres는 테이블 주인만 구조 변경 가능) Flyway 마이그레이션이 실패합니다.
 - Neon 콘솔에서 비밀번호가 보이지 않으면 회사 PC의 `.env`를 보고 직접 옮겨 적습니다(채팅·메신저·Git으로 보내지 않기). Neon에서 비밀번호를 **재설정하면 회사 PC `.env`도 같이 바꿔야** 합니다.
@@ -154,7 +153,6 @@ PLACE_DB_USERNAME=matdagong_community_app
 PLACE_DB_PASSWORD=<matdagong_community_app 비밀번호>
 
 KAKAO_REST_API_KEY=<카카오 REST API 키>
-PLACE_MEDIA_SIGNING_KEY=<이 PC에서 정한 32자 이상 임의 문자열>
 ```
 
 ### 5-4. `C:\workspace\dagong-matdagong\frontend\.env.local`

@@ -27,8 +27,8 @@ export type ActiveSubscription = {
   priceAmount: number;
 };
 /**
- * 정식 결제 전 유료 구독의 기간(개월). 0원이라 기간을 고르게 하지 않고 1개월씩 자동 연장합니다. 서버는 1·3·6·12개월을
- * 받습니다(커뮤니티 모듈 SubscriptionPlans.PAID_TERMS). 결제를 붙일 때 구독 선택 화면에서 고르게 합니다.
+ * 정식 결제 전 유료 구독의 기간(개월). 0원이라 기간을 고르게 하지 않고 1개월씩 자동 연장합니다. 서버도 지금은 1개월만
+ * 받습니다(커뮤니티 모듈 SubscriptionPlans.PAID_TERMS). 결제를 붙일 때 1·3·6·12개월로 넓히고 구독 선택 화면에서 고르게 합니다.
  */
 export const PRELAUNCH_PAID_TERM_MONTHS = 1;
 /** 구독 신청 결과입니다. 새 구독 내용은 신청 뒤 구독 목록을 다시 받아 씁니다. */
@@ -42,7 +42,7 @@ export type IncomingSubscription = {
   avatar: string | null;
   avatarVariant: number;
   subscriptionType: "FREE" | "PAID";
-  /** 처음 구독한 시각(ISO-8601). 화면은 "N부터 구독 · N개월째" 한 줄 */
+  /** 처음 구독한 시각(ISO-8601). 화면은 "N부터 구독" 한 줄(IncomingList, "N개월째"는 2026-12-03에 뺌) */
   subscribedAt: string;
   /** 유료가 종료일에 이어지는지. false면 해지 예약(종료일까지 이용). 무료는 늘 true */
   autoRenew: boolean;
@@ -90,6 +90,12 @@ export type MyProfile = {
   excludedTags: string[];
   /** 신고가 쌓여 자동으로 가려졌으면 true. 다른 맛객에게 프로필·기록이 보이지 않고 새 기록을 남길 수 없습니다. */
   hiddenByReports: boolean;
+};
+/** 신고로 가려진 동안의 안내(hiddenByReports). 나 탭 맨 위와 공개 프로필 편집 안내가 같은 문구를 씁니다. */
+export const HIDDEN_BY_REPORTS_NOTICE = {
+  title: "신고가 쌓여 내 프로필이 임시로 가려졌어요.",
+  message:
+    "다른 맛객에게 내 프로필과 기록이 보이지 않고, 새 기록을 남길 수 없어요. 운영팀이 확인한 뒤 다시 알려 드릴게요.",
 };
 
 /** 맛객 신고 이유입니다. 커뮤니티 모듈 ReportReason과 같습니다. */

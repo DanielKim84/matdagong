@@ -25,7 +25,11 @@ public class ProfileImageService {
      * 사진 한 장 최대 크기입니다. 소셜 사진 가져오기(SocialAvatarDownloader)도 같은 한도를 씁니다. 화면 utils/profileImages.ts의 MAX_IMAGE_MB, application.yml의
      * spring.servlet.multipart.max-file-size와 맞춥니다.
      */
-    static final long MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_IMAGE_MEGABYTES = 5;
+
+    static final long MAX_IMAGE_BYTES = MAX_IMAGE_MEGABYTES * 1024L * 1024;
+    // 안내 문구의 숫자는 위 상수에서 만들어, 한도를 바꾸면 문구도 함께 바뀌게 합니다.
+    private static final String TOO_LARGE_IMAGE = "이미지는 " + MAX_IMAGE_MEGABYTES + "MB 이하로 선택해 주세요.";
 
     private final JdbcTemplate jdbc;
 
@@ -33,7 +37,10 @@ public class ProfileImageService {
         this.jdbc = jdbc;
     }
 
-    /** 신고로 가려진 맛객의 사진은 찾지 못한 것으로 답합니다(배경 사진도 같음). */
+    /**
+     * 사진 주소(ProfileMediaUrls)의 프로필 사진입니다. 신고로 가려진 맛객이어도 돌려줍니다(가려진 맛객은 목록·프로필 응답에서 빠지므로
+     * 다른 사람은 새로 주소를 받지 못하고, 본인은 자기 사진을 봄). 장소 모듈 기록 사진(PlacePhotoService)과 같은 규칙입니다.
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public Optional<ProfileImage> findAvatar(UUID accountId) {
         return jdbc
@@ -41,25 +48,23 @@ public class ProfileImageService {
                         """
                         SELECT p.profile_img_data, p.profile_img_mime_type
                         FROM user_profiles p
-                        WHERE p.account_id = ? AND p.profile_img_data IS NOT NULL AND NOT %s
-                        """
-                                .formatted(ProfileQueries.hiddenByReports("p.account_id")),
+                        WHERE p.account_id = ? AND p.profile_img_data IS NOT NULL
+                        """,
                         (rs, row) -> new ProfileImage(rs.getBytes(1), rs.getString(2)),
                         accountId)
                 .stream()
                 .findFirst();
     }
 
-    /** 주소의 계정과 사진 소유 계정이 같을 때만 반환해 다른 맛객 경로로 같은 사진을 열 수 없게 합니다. */
+    /** 주소의 계정과 사진 소유 계정이 같을 때만 반환해 다른 맛객 경로로 같은 사진을 열 수 없게 합니다. 가려진 맛객도 프로필 사진과 같이 돌려줍니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public Optional<ProfileImage> findCoverPhoto(UUID accountId, UUID photoId) {
         return jdbc
                 .query(
                         """
                         SELECT c.photo_data, c.mime_type FROM user_profile_cover_photos c
-                        WHERE c.account_id = ? AND c.photo_id = ? AND NOT %s
-                        """
-                                .formatted(ProfileQueries.hiddenByReports("c.account_id")),
+                        WHERE c.account_id = ? AND c.photo_id = ?
+                        """,
                         (rs, row) -> new ProfileImage(rs.getBytes(1), rs.getString(2)),
                         accountId,
                         photoId)
@@ -98,7 +103,7 @@ public class ProfileImageService {
 
     ProfileImage validate(MultipartFile file) throws IOException {
         if (file.isEmpty() || file.getSize() > MAX_IMAGE_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미지는 5MB 이하로 선택해 주세요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, TOO_LARGE_IMAGE);
         }
         String mimeType = file.getContentType();
         byte[] data = file.getBytes();

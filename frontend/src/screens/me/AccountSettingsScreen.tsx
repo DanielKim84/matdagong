@@ -6,7 +6,7 @@ import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import { useNotificationDialog } from "../../components/NotificationDialog";
 import SubScreen from "../../components/SubScreen";
-import { Skeleton, TopBar } from "../../components/ui";
+import { EmptyState, Skeleton, TopBar } from "../../components/ui";
 import { cancelMembership } from "../../services/auth";
 import { deleteMyMatdagongData } from "../../services/community";
 import type { NotificationSettings } from "../../models/community";
@@ -15,9 +15,6 @@ import { accountIdFromAccessToken } from "../../utils/accessToken";
 import { errorMessage } from "../../utils/errorMessage";
 import { onboardingCompletedKey, removeStorage } from "../../utils/storage";
 import { useNotificationSettings } from "./useNotificationSettings";
-
-// code는 인증 서버가 알려 주는 소셜 제공자 코드입니다. 공통 로그인 화면(dagong-auth LoginPage)과 같은 제공자만 둡니다.
-// Apple은 아이폰 앱을 출시할 때 iOS에서만 붙일 예정이라 지금은 두지 않습니다.
 
 // 알림 줄의 왼쪽 코랄 아이콘(보드 17-02: 새 기록 연필 · 새 구독자 사람들 · 서비스 소식 확성기)
 // 줄 앞 아이콘은 연한 색 원(GroupIcon)이고, 알림함(NotificationsScreen)의 같은 종류 알림과 같은 색입니다.
@@ -53,7 +50,7 @@ const NOTIFICATION_OPTIONS: {
 
 /**
  * 설정(#settings, 보드 17-01): 뒤로 옆 "설정", 내 프로필 줄("나의 맛다공"), 연결 계정(카카오·네이버 아이콘과 연결됨 알약),
- * 바로 가기 줄(프로필 정보 · 알림 설정 · 이용약관·개인정보 · 맛다공 앱 소개), 코랄 로그아웃, 맨 아래 작은 "맛다공 탈퇴".
+ * 바로 가기 줄(프로필 정보 · 알림 설정 · 이용약관·개인정보 · 서비스 소개(준비 중) · 맛다공 앱 소개), 코랄 로그아웃, 맨 아래 작은 "맛다공 탈퇴".
  * 알림 설정은 알림 수신 설정 화면(17-02), 탈퇴는 탈퇴 확인 화면(18-04)을 전체 화면으로 엽니다.
  * 바로 가기 줄은 나 탭(MeScreen)의 줄(.r-me-links)과 같은 모양입니다.
  */
@@ -71,7 +68,10 @@ export default function AccountSettingsScreen() {
   async function logout() {
     const isConfirmed = await confirm({
       title: "로그아웃할까요?",
-      message: `다시 이용하려면 ${connectedLabel}로 로그인해 주세요.`,
+      // 연결된 제공자를 모르면(인증 서버가 알려 주지 않음) 제공자 이름 없이 묻습니다.
+      message: connectedLabel
+        ? `다시 이용하려면 ${connectedLabel}로 로그인해 주세요.`
+        : "다시 이용하려면 로그인해 주세요.",
       confirmLabel: "로그아웃",
       tone: "warning",
       icon: "logout",
@@ -204,51 +204,65 @@ export default function AccountSettingsScreen() {
               <b>원하는 알림을 선택해 받아보세요.</b>끈 알림은 보내지 않아요. 언제든 다시 켤 수 있어요.
             </span>
           </p>
-          <div className="r-me-list">
-            {notificationSettings.settings ? (
-              NOTIFICATION_OPTIONS.map((option) => {
-                const isOn = notificationSettings.settings?.[option.key] ?? false;
-                return (
-                  <div className="r-row r-me-setting r-me-setting--alert" key={option.key}>
-                    <GroupIcon look={option} />
-                    <span className="r-row__copy">
-                      <b>{option.label}</b>
-                      <small>{option.description}</small>
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isOn}
-                      aria-label={option.label}
-                      aria-busy={notificationSettings.savingKey === option.key}
-                      disabled={!!notificationSettings.savingKey}
-                      className={`r-me-switch ${isOn ? "is-on" : ""}`}
-                      onClick={() => void notificationSettings.toggle(option.key)}
-                    >
-                      <span />
-                    </button>
-                  </div>
-                );
-              })
-            ) : notificationSettings.error ? (
-              <p className="r-row r-me-setting r-muted" role="alert">
-                {notificationSettings.error}
-              </p>
-            ) : (
-              <Skeleton shape="row" count={3} label="알림 설정을 불러오고 있어요…" />
-            )}
-          </div>
+          {/* 불러오지 못하면 앱 공용 오류 안내(EmptyState)와 "다시 불러오기"를 둡니다. */}
+          {notificationSettings.error ? (
+            <EmptyState
+              tone="error"
+              title="알림 설정을 불러오지 못했어요"
+              message={notificationSettings.error}
+              action={{ label: "다시 불러오기", onClick: notificationSettings.reload }}
+            />
+          ) : (
+            <div className="r-me-list">
+              {notificationSettings.settings ? (
+                NOTIFICATION_OPTIONS.map((option) => {
+                  const isOn = notificationSettings.settings?.[option.key] ?? false;
+                  return (
+                    <div className="r-row r-me-setting r-me-setting--alert" key={option.key}>
+                      <GroupIcon look={option} />
+                      <span className="r-row__copy">
+                        <b>{option.label}</b>
+                        <small>{option.description}</small>
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isOn}
+                        aria-label={option.label}
+                        aria-busy={notificationSettings.savingKey === option.key}
+                        disabled={!!notificationSettings.savingKey}
+                        className={`r-me-switch ${isOn ? "is-on" : ""}`}
+                        onClick={() => void notificationSettings.toggle(option.key)}
+                      >
+                        <span />
+                      </button>
+                    </div>
+                  );
+                })
+              ) : (
+                <Skeleton shape="row" count={3} label="알림 설정을 불러오고 있어요…" />
+              )}
+            </div>
+          )}
         </SubScreen>
       )}
       {open === "withdraw" && (
         <SubScreen
           title="맛다공 탈퇴"
           isTitleHidden
-          onClose={() => setOpen(null)}
+          // 탈퇴하는 동안에는 뒤로·Esc·취소로 닫지 않습니다(닫혀도 탈퇴는 계속되어, 끝나면 갑자기 로그아웃돼 헷갈림).
+          onClose={() => {
+            if (!isWithdrawing) setOpen(null);
+          }}
           className="r-me-withdraw-screen"
           footer={
             <>
-              <button type="button" className="r-button r-button--secondary" onClick={() => setOpen(null)}>
+              <button
+                type="button"
+                className="r-button r-button--secondary"
+                disabled={isWithdrawing}
+                onClick={() => setOpen(null)}
+              >
                 취소
               </button>
               <button

@@ -5,7 +5,6 @@ import static kr.matdagong.place.record.PlaceRecordModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,7 +18,6 @@ import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
-import kr.matdagong.place.media.MediaUrlSigner;
 import kr.matdagong.place.media.PlacePhotoService;
 import kr.matdagong.place.profile.TestHiddenTasters;
 import kr.matdagong.place.visit.PlaceVisitService;
@@ -47,8 +45,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
-        PlaceViewLoader loader = new PlaceViewLoader(
-                jdbc, new MediaUrlSigner("integration-key", Duration.ofHours(6)), TestHiddenTasters.none());
+        PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
         places = new PlaceQueryService(jdbc, loader, TestHiddenTasters.none());
         NearbyPlaceGuard nearby = new NearbyPlaceGuard(jdbc);
         likes = new PlaceLikeService(jdbc, nearby);
@@ -58,7 +55,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 jdbc,
                 places,
                 loader,
-                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc, TestHiddenTasters.none())),
+                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc)),
                 drafts,
                 likes,
                 nearby,
@@ -66,7 +63,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 비공개_기록_사진은_base64가_아닌_서명_주소로_내려가고_다른_사람에게는_보이지_않는다() {
+    void 비공개_기록_사진은_base64가_아닌_고정_주소로_내려가고_다른_사람에게는_보이지_않는다() {
         PlaceView created = service.createRecord(
                 FIRST,
                 FIRST_AUTHOR,
@@ -76,15 +73,8 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         TasterRecordView mine = service.findMine(FIRST).get(0).tasters().get(0);
         assertThat(mine.tasterName()).isEqualTo("첫맛객");
         assertThat(mine.visibility()).isEqualTo(RecordVisibility.PRIVATE);
-        assertThat(mine.photos())
-                .singleElement()
-                .asString()
-                .startsWith("/media/place-record-photos/")
-                .contains("?exp=")
-                .contains("&sig=");
-        assertThat(mine.menus().get(0).photo())
-                .startsWith("/media/place-menu-photos/")
-                .contains("?exp=");
+        assertThat(mine.photos()).singleElement().asString().matches("^/media/place-record-photos/[0-9a-f-]{36}$");
+        assertThat(mine.menus().get(0).photo()).matches("^/media/place-menu-photos/[0-9a-f-]{36}$");
 
         assertThat(places.findAll(null, SECOND)).noneMatch(place -> place.id().equals(created.id()));
         assertThat(places.findById(created.id(), SECOND).orElseThrow().tasters())
@@ -100,7 +90,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 request("국밥집", RecordVisibility.PRIVATE, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)));
         TasterRecordView before = service.findMine(FIRST).get(0).tasters().get(0);
 
-        // 화면은 기존 사진을 서명 주소 그대로 다시 보냅니다.
+        // 화면은 기존 사진을 받은 주소 그대로 다시 보냅니다.
         service.createRecord(
                 FIRST,
                 FIRST_AUTHOR,
@@ -211,7 +201,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThatThrownBy(() -> likes.setLiked(FIRST, place.id(), true))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-                    assertThat(exception.getReason()).isEqualTo("내가 등록한 맛집은 내 맛집으로 중복 저장할 수 없습니다.");
+                    assertThat(exception.getReason()).isEqualTo("내가 기록한 맛집은 하트 없이도 내 맛집에 있어요.");
                 });
     }
 
@@ -356,7 +346,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         unverified("국밥집"),
                         request("국밥집", RecordVisibility.PUBLIC, List.of(), others.photos())))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> assertThat(exception.getReason())
-                        .isEqualTo("다른 맛집의 사진은 수정 기록에 포함할 수 없습니다."));
+                        .isEqualTo("다른 맛집의 사진은 수정 기록에 넣을 수 없어요."));
         assertThatThrownBy(() -> service.createRecord(
                         FIRST,
                         FIRST_AUTHOR,
@@ -368,7 +358,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                                         "국밥", 9000, others.menus().get(0).photo())),
                                 List.of(PNG))))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> assertThat(exception.getReason())
-                        .isEqualTo("다른 맛집의 메뉴 사진은 수정 기록에 포함할 수 없습니다."));
+                        .isEqualTo("다른 맛집의 메뉴 사진은 수정 기록에 넣을 수 없어요."));
         assertThat(service.findMine(SECOND).get(0).tasters().get(0).photos()).hasSize(1);
     }
 

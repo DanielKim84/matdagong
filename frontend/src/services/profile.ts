@@ -1,5 +1,6 @@
 /** 프로필·사진 저장 API입니다. 가입과 프로필 편집이 같은 저장 흐름을 사용합니다. */
 import type { ActivityScope, FoodFocus, MyProfile, ProfileChanges } from "../models/community";
+import { errorMessage } from "../utils/errorMessage";
 import { communityRequest as request } from "./communityRequest";
 import { shrinkImageFile } from "./photos";
 
@@ -99,9 +100,16 @@ async function removeProfileCoverPhoto(accessToken: string, photoId: string): Pr
 }
 
 /**
+ * 프로필 글·태그는 저장했지만 뒤의 사진 단계(프로필 사진·배경 사진)에서 실패했을 때 던집니다. message는 실패한 단계의 문구입니다.
+ * 화면은 이 오류면 "일부만 저장했어요"로 안내합니다(useProfileForm). 사진 단계는 다시 저장해도 안전합니다(이미 지운 배경 사진 삭제도 성공, ProfileCoverService.removeCover).
+ */
+export class ProfilePartlySavedError extends Error {}
+
+/**
  * 프로필 설정 화면의 변경 내용을 순서대로 저장하고, 화면 상태에 바로 쓸 프로필을 돌려줍니다.
  * 사진 업로드 응답에는 프로필 전체가 없으므로 바뀐 사진 주소만 직접 맞춥니다. 주소 형식(/media/profiles/<계정>/avatar?v=<바꾼 시각>,
  * …/covers/<사진 ID>)은 커뮤니티 모듈 ProfileMediaUrls와 같게 둡니다.
+ * 첫 단계(글·태그) 뒤에서 실패하면 ProfilePartlySavedError를 던집니다. 어느 단계에서 실패하든 서버 값은 부른 쪽이 다시 받아 맞춥니다(useCommunity.saveProfile).
  */
 export async function saveMyProfile(accessToken: string, changes: ProfileChanges): Promise<MyProfile> {
   const savedProfile = await updateMyProfile(accessToken, {
@@ -113,13 +121,18 @@ export async function saveMyProfile(accessToken: string, changes: ProfileChanges
     activityScope: changes.activityScope,
     activityRegions: changes.activityRegions,
   });
-  if (changes.avatarFile) await uploadProfileImage(accessToken, changes.avatarFile);
-  else if (changes.shouldRemoveAvatar) await removeProfileAvatar(accessToken);
-  // 지울 배경 사진은 한 장씩 기다리지 않고 함께 보냅니다(원격 DB라 한 장마다 기다리면 느림).
-  await Promise.all(changes.removedCoverPhotoIds.map((photoId) => removeProfileCoverPhoto(accessToken, photoId)));
-  const savedCoverUrls = changes.coverFiles?.length
-    ? await uploadProfileCovers(accessToken, changes.coverFiles)
-    : undefined;
+  let savedCoverUrls: string[] | undefined;
+  try {
+    if (changes.avatarFile) await uploadProfileImage(accessToken, changes.avatarFile);
+    else if (changes.shouldRemoveAvatar) await removeProfileAvatar(accessToken);
+    // 지울 배경 사진은 한 장씩 기다리지 않고 함께 보냅니다(원격 DB라 한 장마다 기다리면 느림).
+    await Promise.all(changes.removedCoverPhotoIds.map((photoId) => removeProfileCoverPhoto(accessToken, photoId)));
+    savedCoverUrls = changes.coverFiles?.length
+      ? await uploadProfileCovers(accessToken, changes.coverFiles)
+      : undefined;
+  } catch (cause) {
+    throw new ProfilePartlySavedError(errorMessage(cause, "사진을 저장하지 못했어요."), { cause });
+  }
   const remainingCoverUrls = savedProfile.profileCoverUrls.filter(
     (url) => !changes.removedCoverPhotoIds.some((photoId) => url.includes(`/covers/${photoId}`)),
   );

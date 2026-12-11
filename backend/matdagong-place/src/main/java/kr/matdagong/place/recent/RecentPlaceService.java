@@ -62,7 +62,7 @@ public class RecentPlaceService {
     public void remember(UUID accountId, String placeIdValue) {
         UUID placeId = PlaceIdentifiers.existingOrNull(jdbc, placeIdValue);
         if (placeId == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "최근 본 맛집을 찾을 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "최근 본 맛집을 찾을 수 없어요.");
         }
         jdbc.update(
                 """

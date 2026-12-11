@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 import { useNotificationDialog } from "../../components/NotificationDialog";
 import { loadPhoto } from "../../services/photos";
-import { refreshMediaUrl, type RegisterDraftForm } from "../../services/registerDraft";
+import type { RegisterDraftForm } from "../../services/registerDraft";
 import type { Taster } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
 import { MAX_PHOTOS } from "./recordModel";
@@ -17,10 +17,8 @@ export function useRecordPhotos({
   setError: (message: string) => void;
 }) {
   const { confirm } = useNotificationDialog();
-  // 비공개 기록 사진은 짧게 유효한 서명 주소이므로, 복원할 때 새로 받은 기록의 주소가 있으면 그것을 씁니다.
-  const [photos, setPhotos] = useState<string[]>(() =>
-    draft ? draft.photos.map((photo) => refreshMediaUrl(photo, editRecord?.photos ?? [])) : (editRecord?.photos ?? []),
-  );
+  // 사진 주소는 바뀌지 않는 고정 주소라 복원한 기존 사진도 받은 주소 그대로 씁니다.
+  const [photos, setPhotos] = useState<string[]>(() => draft?.photos ?? editRecord?.photos ?? []);
   const [isBusy, setIsBusy] = useState(false);
 
   async function addPhotos(event: ChangeEvent<HTMLInputElement>) {

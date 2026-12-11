@@ -4,6 +4,7 @@ import { NICKNAME_TAKEN_MESSAGE } from "../../components/NicknameCheckNote";
 import { useAvatarDraft } from "../../hooks/useAvatarDraft";
 import { useNicknameCheck } from "../../hooks/useNicknameCheck";
 import { useRegionCatalog } from "../../hooks/useRegionCatalog";
+import { ProfilePartlySavedError } from "../../services/profile";
 import {
   MAX_ACTIVITY_REGIONS,
   MAX_NICKNAME_LENGTH,
@@ -39,7 +40,8 @@ export function useProfileForm({
   profile: MyProfile;
   options: TasteTag[];
   onSave: (changes: ProfileChanges) => Promise<void>;
-  onError: (message: string) => void;
+  /** 실패 안내. title을 주지 않으면 부른 화면의 기본 제목("프로필을 저장하지 못했어요")을 씁니다. */
+  onError: (message: string, title?: string) => void;
 }) {
   const { regions, hasCatalogError } = useRegionCatalog();
   const avatar = useAvatarDraft(onError);
@@ -144,7 +146,16 @@ export function useProfileForm({
       cover.reset();
       return true;
     } catch (cause) {
-      onError(errorMessage(cause, RETRY_LATER_MESSAGE));
+      // 글·태그는 저장됐고 사진 단계만 실패했으면 그렇게 나눠 알립니다. 고른 사진은 그대로 두어 다시 저장할 수 있습니다
+      // (화면의 프로필은 useCommunity.saveProfile이 서버 값으로 다시 맞춤).
+      if (cause instanceof ProfilePartlySavedError) {
+        onError(
+          `${cause.message} 사진 말고 다른 내용은 저장했어요. 사진은 저장을 다시 눌러 주세요.`,
+          "일부만 저장했어요",
+        );
+      } else {
+        onError(errorMessage(cause, RETRY_LATER_MESSAGE));
+      }
       return false;
     } finally {
       setIsSaving(false);

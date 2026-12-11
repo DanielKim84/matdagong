@@ -1,10 +1,9 @@
 import { useState } from "react";
 import Icon from "../../components/Icon";
 import Sheet from "../../components/Sheet";
+import type { RecordVisibility } from "../../models/place";
 
-type Visibility = "PUBLIC" | "PRIVATE";
-
-const OPTIONS: { value: Visibility; icon: "people" | "lock"; title: string; lines: string[] }[] = [
+const OPTIONS: { value: RecordVisibility; icon: "people" | "lock"; title: string; lines: string[] }[] = [
   { value: "PUBLIC", icon: "people", title: "공개 추천", lines: ["다른 맛객에게도 이 기록을", "추천으로 공유해요."] },
   {
     value: "PRIVATE",
@@ -23,11 +22,11 @@ export default function RecordVisibilitySheet({
   onConfirm,
   onClose,
 }: {
-  current: Visibility;
-  onConfirm: (visibility: Visibility) => void;
+  current: RecordVisibility;
+  onConfirm: (visibility: RecordVisibility) => void;
   onClose: () => void;
 }) {
-  const [value, setValue] = useState<Visibility>(current);
+  const [value, setValue] = useState<RecordVisibility>(current);
   return (
     <Sheet title="내 기록 공개 범위" onClose={onClose} className="r-choice-sheet">
       <p className="r-choice-sheet__lead">

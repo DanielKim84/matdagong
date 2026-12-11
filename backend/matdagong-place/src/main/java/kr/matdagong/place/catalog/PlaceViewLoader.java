@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.place.PlaceDatabase;
-import kr.matdagong.place.media.MediaUrlSigner;
+import kr.matdagong.place.media.PlaceMediaUrls;
 import kr.matdagong.place.profile.HiddenTasters;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
 /**
  * DB에 저장된 장소와 맛객별 기록을 화면 응답으로 조립합니다.
  * DB가 멀리 있어 쿼리를 오가는 횟수가 응답 시간을 좌우하므로, 장소(기록 수 포함) 한 번, 기록(메뉴·태그·방문 조건·사진
- * 포함) 한 번, 모두 두 번만 조회합니다. 사진 바이트는 읽지 않고 주소만 응답에 담습니다.
+ * 포함) 한 번, 모두 두 번만 조회합니다. 사진 바이트는 읽지 않고 고정 주소(PlaceMediaUrls)만 응답에 담습니다.
+ * 사진 주소는 열면 누구에게나 사진을 돌려주므로, 누가 어떤 사진을 볼 수 있는지는 여기서 어떤 기록을 담느냐로 정합니다.
  * 신고가 쌓여 가려진 맛객의 기록은 본인에게만 보입니다.
  */
 @Component
@@ -34,12 +35,10 @@ public class PlaceViewLoader {
     }
 
     private final JdbcTemplate jdbc;
-    private final MediaUrlSigner signer;
     private final HiddenTasters hiddenTasters;
 
-    public PlaceViewLoader(@PlaceDatabase JdbcTemplate jdbc, MediaUrlSigner signer, HiddenTasters hiddenTasters) {
+    public PlaceViewLoader(@PlaceDatabase JdbcTemplate jdbc, HiddenTasters hiddenTasters) {
         this.jdbc = jdbc;
-        this.signer = signer;
         this.hiddenTasters = hiddenTasters;
     }
 
@@ -48,7 +47,7 @@ public class PlaceViewLoader {
         return placeIds.isEmpty() ? List.of() : load(placeIds, viewerId, scope, hiddenTasters.idsExcept(viewerId));
     }
 
-    /** 가려진 맛객 목록(HiddenTasters.idsExcept)을 이미 읽은 호출자가 커뮤니티 모듈을 한 번 더 부르지 않도록 넘겨받습니다. */
+    /** 가려진 맛객 ID(HiddenTasters.idsExcept)를 이미 읽은 호출자가 커뮤니티 모듈을 한 번 더 부르지 않도록 넘겨받습니다. */
     public List<PlaceView> load(List<UUID> placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds) {
         if (placeIds.isEmpty()) return List.of();
         String[] placeIdArray = JdbcArrays.uuidParam(placeIds);
@@ -164,7 +163,6 @@ public class PlaceViewLoader {
     }
 
     private TasterRecordView recordView(ResultSet rs) throws SQLException {
-        RecordVisibility visibility = RecordVisibility.valueOf(rs.getString("visibility"));
 
         List<UUID> menuIds = JdbcArrays.uuids(rs, "menu_ids");
         List<String> menuNames = JdbcArrays.strings(rs, "menu_names");
@@ -174,8 +172,7 @@ public class PlaceViewLoader {
         List<String> checkedAts = JdbcArrays.strings(rs, "checked_ats");
         List<MenuView> menus = new ArrayList<>();
         for (int index = 0; index < menuIds.size(); index++) {
-            String photo =
-                    hasPhotos.get(index) ? mediaUrl(MediaUrlSigner.MENU_PHOTO, menuIds.get(index), visibility) : null;
+            String photo = hasPhotos.get(index) ? PlaceMediaUrls.menuPhoto(menuIds.get(index)) : null;
             menus.add(new MenuView(menuNames.get(index), prices.get(index), photo, checkedAts.get(index)));
         }
 
@@ -188,7 +185,7 @@ public class PlaceViewLoader {
 
         List<String> photos = new ArrayList<>();
         for (UUID photoId : JdbcArrays.uuids(rs, "photo_ids")) {
-            photos.add(mediaUrl(MediaUrlSigner.RECORD_PHOTO, photoId, visibility));
+            photos.add(PlaceMediaUrls.recordPhoto(photoId));
         }
 
         return new TasterRecordView(
@@ -200,13 +197,8 @@ public class PlaceViewLoader {
                 tagGroups,
                 JdbcArrays.strings(rs, "condition_names"),
                 photos,
-                visibility,
+                RecordVisibility.valueOf(rs.getString("visibility")),
                 rs.getObject("reg_dt", OffsetDateTime.class).toString());
-    }
-
-    /** 공개 기록 사진은 누구나 열 수 있는 주소를, 본인의 비공개 기록 사진은 만료되는 서명 주소를 씁니다. */
-    private String mediaUrl(String kind, UUID id, RecordVisibility visibility) {
-        return visibility == RecordVisibility.PUBLIC ? MediaUrlSigner.publicUrl(kind, id) : signer.signedUrl(kind, id);
     }
 
     private static String recordFilter(RecordScope scope) {

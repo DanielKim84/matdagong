@@ -61,8 +61,9 @@ export function getTasteTags(accessToken: string): Promise<TasteTag[]> {
   return request("/taste-tags", accessToken);
 }
 
-export function getMyTagRequests(accessToken: string): Promise<TagRequest[]> {
-  return request("/taste-tags/requests/mine", accessToken);
+/** 그 종류의 내 제안 최근 20건(최신순)입니다. 서버가 종류별로 셉니다(TasteTagRequestService.mine). */
+export function getMyTagRequests(accessToken: string, requestType: TagRequest["requestType"]): Promise<TagRequest[]> {
+  return request(`/taste-tags/requests/mine?type=${requestType}`, accessToken);
 }
 
 export function createTagRequest(accessToken: string, input: TagRequestInput): Promise<TagRequest> {

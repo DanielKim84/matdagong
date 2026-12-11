@@ -18,11 +18,7 @@ export function useQuickDrafts({ accessToken, isEnabled }: { accessToken: string
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, isEnabled]);
 
-  function removeDraft(providerPlaceId: string) {
-    setDrafts((current) => current.filter((item) => item.providerPlaceId !== providerPlaceId));
-  }
-
-  return { drafts, removeDraft };
+  return { drafts };
 }

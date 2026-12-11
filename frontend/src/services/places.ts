@@ -1,5 +1,12 @@
 /** 장소 모듈(맛집 목록·내 기록·빠른 저장·하트·다녀온 곳·별로였던 곳) API 요청입니다. */
-import { KAKAO_PROVIDER_CODE, type NewPlace, type Place, type RecentPlaces, type Taster } from "../models/place";
+import {
+  KAKAO_PROVIDER_CODE,
+  type NewPlace,
+  type Place,
+  type RecentPlaces,
+  type RecordVisibility,
+  type Taster,
+} from "../models/place";
 import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
 import { API_BASE_URL, apiRequest, type ApiRequestOptions } from "./http";
 
@@ -221,7 +228,7 @@ export function createPlaceRecord(accessToken: string, place: NewPlace): Promise
 export function changeRecordVisibility(
   accessToken: string,
   placeIds: string[],
-  visibility: "PUBLIC" | "PRIVATE",
+  visibility: RecordVisibility,
 ): Promise<{ changed: number }> {
   return request("/records/visibility", accessToken, {
     method: "PUT",

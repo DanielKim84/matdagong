@@ -3,7 +3,7 @@
  * 실제 앱(App)을 그대로 그리고, 서버 요청(fetch)·현재 위치만 아래 문서용 예시 데이터로 바꿉니다. 로그인·서버·DB는 쓰지 않습니다.
  * 배포 빌드에는 들어가지 않습니다(vite build 입력은 frontend/index.html 하나).
  *
- * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(기록·프로필 저장 실패), ?empty=1(목록이 모두 빈 계정).
+ * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(사용자가 누르는 모든 저장 실패), ?empty=1(목록이 모두 빈 계정), ?empty=subscriptions(구독한 맛객만 없는 계정).
  * 보드용 캡처는 shoot.mjs가 이 페이지를 헤드리스 크롬으로 열어 자동으로 찍습니다.
  * 예시 데이터의 모양은 services/*.ts 응답 형식과 맞춥니다. 응답 형식이 바뀌면 여기도 함께 고칩니다.
  */
@@ -37,7 +37,8 @@ const TASTERS = [
     tasterName: "맛객 민지",
     avatar: location.origin + photo("taster-minji"),
     avatarVariant: 1,
-    profileCoverUrls: [photo("table"), photo("ramen")],
+    // 첫 배경은 앱 기본 배경 5번(한옥 골목, 밝고 큰 그림) — 08-01 추천 카드 · 08-03 프로필 위가 이 그림입니다(2026-12-10 사진 교체)
+    profileCoverUrls: ["default-cover:5", photo("ramen")],
     tasterFocus: "BOTH",
     activityScope: "LOCAL",
     activityRegions: ["연남동", "망원동"],
@@ -214,7 +215,8 @@ const PLACES = [
           { name: "들기름막국수", price: 9500, photo: photo("cold-noodles") },
           { name: "수육", price: 15000, photo: photo("place-yukmi") },
         ],
-        [photo("cold-noodles"), photo("pick-2")],
+        // 두 번째 사진은 가게 안(세로로 자른 큰 그림) — 09-03 맛집 사진 · 10-01 사진 크게 보기가 이 사진입니다(2026-12-10 사진 교체)
+        [photo("cold-noodles"), shot("restaurant-interior-tall")],
         [
           ["면·국수", "CUISINE"],
           ["담백한", "TASTE"],
@@ -226,7 +228,7 @@ const PLACES = [
         "t-jun",
         "면이 탱탱하고 양이 넉넉해요",
         [{ name: "들기름막국수", price: 9500, photo: photo("cold-noodles") }],
-        [photo("pick-2")],
+        [shot("restaurant-interior-tall")],
         [
           ["면·국수", "CUISINE"],
           ["양이 넉넉한", "TASTE"],
@@ -744,7 +746,11 @@ const TAG_REQUESTS = [
 /** 주소(메서드 포함)에 맞는 예시 응답입니다. undefined면 본문 없는 204로 답합니다. */
 function respond(method: string, path: string, query: URLSearchParams): unknown {
   const shouldFail = params.get("fail") === "save" && method !== "GET";
-  if (shouldFail && /\/places\/records$|\/users\/me\/profile$/.test(path)) {
+  // 사용자가 누르는 저장(기록·프로필·구독·신고·제보·하트·다녀온 곳·별로였어요·공개 범위·기록 지우기)을 모두 실패시킵니다.
+  // 앱이 스스로 부르는 것은 빼습니다: 시작할 때의 프로필 확인(POST /users/me/profile, 실패하면 앱이 처음부터 멈춤)과
+  // 상세를 열 때 남기는 최근 본 곳(POST /places/recent).
+  const isAutomatic = (method === "POST" && path.endsWith("/users/me/profile")) || path.endsWith("/places/recent");
+  if (shouldFail && !isAutomatic) {
     throw new Response(JSON.stringify({ detail: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." }), { status: 503 });
   }
   if (path.endsWith("/matdagong/membership")) {
@@ -770,6 +776,8 @@ function respond(method: string, path: string, query: URLSearchParams): unknown 
     )
       return [];
   }
+  // ?empty=subscriptions: 구독한 맛객만 없는 계정(피드 첫 사용 07-04 — 아래 "이런 맛객은 어때요?" 추천 맛객은 그대로 보임)
+  if (method === "GET" && params.get("empty") === "subscriptions" && api === "/subscriptions") return [];
   if (method === "GET") {
     if (api === "/places") {
       const q = query.get("q") ?? "";
@@ -802,7 +810,10 @@ function respond(method: string, path: string, query: URLSearchParams): unknown 
     if (placeMatch) return PLACES.find((p) => p.id === placeMatch[1]);
     if (api === "/tasters") return TASTERS;
     if (api === "/taste-tags") return TAGS;
-    if (api === "/taste-tags/requests/mine") return TAG_REQUESTS;
+    // 서버처럼 고른 종류(?type=TAG|PLACE_INFO)의 제안만 돌려줍니다(TasteTagRequestService.mine).
+    if (api === "/taste-tags/requests/mine") {
+      return TAG_REQUESTS.filter((request) => request.requestType === query.get("type"));
+    }
     if (api === "/subscriptions") return SUBSCRIPTIONS;
     if (api === "/subscriptions/subscribers") return INCOMING;
     if (api === "/notifications") return NOTIFICATIONS;

@@ -35,7 +35,7 @@ public class PlaceLikeController {
     @PutMapping("/{placeId}/like")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setLike(
-            @AuthenticationPrincipal Jwt jwt, @PathVariable String placeId, @RequestBody LikeRequest request) {
+            @AuthenticationPrincipal Jwt jwt, @PathVariable String placeId, @Valid @RequestBody LikeRequest request) {
         likes.setLiked(AuthenticatedAccount.id(jwt), placeId, request.liked());
     }
 

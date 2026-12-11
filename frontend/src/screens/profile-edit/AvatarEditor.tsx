@@ -19,17 +19,17 @@ export default function AvatarEditor({ form }: { form: ProfileForm }) {
       confirmLabel: "삭제할게요",
       tone: "danger",
     });
-    if (!isConfirmed) return;
-    avatar.remove();
-    if (input.current) input.current.value = "";
+    if (isConfirmed) avatar.remove();
   }
 
   return (
     <section className="profile-edit-avatar-section">
+      {/* 저장하는 동안에는 사진을 바꾸지 않게 막습니다(배경 사진 추가 버튼과 같음). */}
       <button
         className="profile-edit-avatar-button"
         type="button"
         onClick={() => input.current?.click()}
+        disabled={form.isSaving}
         aria-label="프로필 사진 변경"
       >
         <Avatar
@@ -46,14 +46,23 @@ export default function AvatarEditor({ form }: { form: ProfileForm }) {
         className="visually-hidden"
         type="file"
         accept={IMAGE_ACCEPT}
-        onChange={(event) => avatar.choose(event.target.files?.[0])}
+        onChange={(event) => {
+          avatar.choose(event.target.files?.[0]);
+          // 같은 파일을 다시 골라도 onChange가 오도록 비웁니다(CoverEditor와 같음).
+          event.target.value = "";
+        }}
       />
       <small>
         JPG, PNG, WEBP · {MAX_IMAGE_SIZE_LABEL} 이하
         {hasAvatar && (
           <>
             {" · "}
-            <button className="text-action" type="button" onClick={() => void resetToCharacter()}>
+            <button
+              className="text-action"
+              type="button"
+              onClick={() => void resetToCharacter()}
+              disabled={form.isSaving}
+            >
               기본 캐릭터로 바꾸기
             </button>
           </>

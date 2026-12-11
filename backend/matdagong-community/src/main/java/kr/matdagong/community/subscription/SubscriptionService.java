@@ -153,10 +153,12 @@ public class SubscriptionService {
         expireEndedSubscriptions();
         UUID targetId = request.targetAccountId();
         if (subscriberId.equals(targetId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "자기 프로필은 구독할 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내 프로필은 구독할 수 없어요.");
         }
-        if (!ProfileQueries.exists(jdbc, targetId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독할 맛객을 찾을 수 없습니다.");
+        // 신고가 쌓여 가려진 맛객은 맛객 목록에서 빠지므로, 화면에 남은 링크로 들어와도 없는 맛객처럼 구독을 받지 않습니다.
+        // 이미 구독 중인 관계는 그대로 둡니다(가림은 운영팀 확인 전 임시 조치라 구독자의 구독을 끊지 않음).
+        if (!ProfileQueries.exists(jdbc, targetId) || ProfileQueries.isHiddenByReports(jdbc, targetId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독할 맛객을 찾을 수 없어요.");
         }
         // 한 구독자의 신청을 하나씩 처리해 무료 자리가 둘 생기거나, 두 번 누른 유료 신청이 동시에 열리지 않게 합니다(뒤 요청은 409).
         // 신고·태그 제안처럼 구독도 내 프로필이 있어야 하므로 잠글 프로필이 없으면 막습니다.
@@ -171,7 +173,7 @@ public class SubscriptionService {
             return new SubscribeResult(null);
         }
         if (current != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 구독 중인 맛객입니다.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 구독 중인 맛객이에요.");
         }
 
         String replacedNickname = isFree ? replaceFreeSubscription(subscriberId, request) : null;
@@ -257,7 +259,7 @@ public class SubscriptionService {
         if (changingFreeTaster && !request.confirmFreeReplacement()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "현재 " + previousFree.get(0).nickname() + " 맛객을 무료 구독 중입니다. 기존 무료 구독 변경을 확인해 주세요.");
+                    "지금 " + previousFree.get(0).nickname() + " 맛객을 무료로 구독 중이에요. 기존 무료 구독 변경을 확인해 주세요.");
         }
         clearFreeAfterEnd(subscriberId);
         String replacedNickname = null;
@@ -291,8 +293,8 @@ public class SubscriptionService {
     }
 
     /**
-     * 자동 연장: 끝난 회차와 같은 개월 수로 다음 회차를 0원으로 엽니다(정식 결제 전). 끝난 날부터 이어 붙이되, 서버가 오래
-     * 멈춰 있어 그 회차도 이미 지났다면 지금부터 엽니다.
+     * 자동 연장: 끝난 회차와 같은 개월 수로 다음 회차를 0원으로 엽니다(정식 결제 전). 끝난 날부터 이어 붙이되, 만료 정리는
+     * 따로 돌지 않고 목록·구독 요청 때만 불리므로 오랫동안 아무도 목록을 열지 않아 그 회차도 이미 지났다면 지금부터 엽니다.
      */
     private void renew(EndedSubscription subscription) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -399,7 +401,7 @@ public class SubscriptionService {
                 subscriptionId,
                 subscriberId);
         if (types.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독을 찾을 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독을 찾을 수 없어요.");
         }
         return types.get(0);
     }

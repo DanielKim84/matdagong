@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
-import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import { EmptyState } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
 import { formatDotDate } from "../../utils/format";
+import SubscriptionPlan from "./SubscriptionPlan";
 import TasterCard from "./TasterCard";
 import { cardStatsOf, statsByTaster } from "./tasterData";
 
@@ -56,7 +56,6 @@ export default function IncomingList() {
       <ul className="r-tasters-list">
         {page.shown.map((subscription) => {
           const known = app.tasterById.get(subscription.subscriberAccountId);
-          const isPaid = subscription.subscriptionType === "PAID";
           return (
             <li key={subscription.subscriptionId}>
               <TasterCard
@@ -71,17 +70,10 @@ export default function IncomingList() {
                 }
                 stats={cardStatsOf(known, stats)}
                 footer={
-                  <span className="r-tasters-row__plan">
-                    <em className={isPaid ? "is-paid" : "is-free"}>{isPaid ? "유료 구독" : "무료 구독"}</em>
-                    {isPaid && !subscription.autoRenew && (
-                      <em className="is-ending">
-                        <Icon name="clock" />
-                        해지 예약
-                      </em>
-                    )}
+                  <SubscriptionPlan subscription={subscription}>
                     {/* 무료·유료 모두 같은 "N부터 구독"(며칠째인지는 날짜로 알 수 있고, 다음 연장일은 구독한 사람이 볼 정보라 뺌, 2026-12-03) */}
                     <small>{formatDotDate(subscription.subscribedAt)}부터 구독</small>
-                  </span>
+                  </SubscriptionPlan>
                 }
                 // 맛객 프로필이 있는 사람만 눌러서 프로필로 갑니다.
                 onClick={known ? () => go("profile", known.tasterId) : undefined}

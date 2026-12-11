@@ -10,10 +10,9 @@ import { recordTagGroups, type PlaceRecord } from "./placeRecords";
  */
 export default function PlaceTasterRecord({ record, panelId }: { record: PlaceRecord; panelId: string }) {
   const { headline, detail } = splitReason(record.note.trim());
-  // 매장 이용 정보(VISIT)는 보드 09-04처럼 위치 칸 아래 따로 보여 줍니다.
-  const tagGroups = recordTagGroups(record).filter((group) => group.key !== "VISIT");
+  const tagGroups = recordTagGroups(record);
   return (
-    <article id={panelId} className="r-place-record" aria-label={`${record.tasterName}의 기록`}>
+    <article className="r-place-record" aria-label={`${record.tasterName}의 기록`}>
       {headline && <p className="r-place-record__quote">&ldquo;{headline}&rdquo;</p>}
       {detail && <p className="r-place-record__story">{detail}</p>}
 

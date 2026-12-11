@@ -47,7 +47,12 @@ export default function CoverEditor({ form, middle }: { form: ProfileForm; middl
         </div>
         {/* 보드 15-02: 오른쪽 아래 흰 동그라미 +, 첫 장을 볼 때만 왼쪽 위 코랄 "대표" */}
         {gallery.length < MAX_COVER_COUNT && (
-          <button type="button" aria-label="배경 사진 추가" onClick={() => input.current?.click()}>
+          <button
+            type="button"
+            aria-label="배경 사진 추가"
+            onClick={() => input.current?.click()}
+            disabled={form.isSaving}
+          >
             <Icon name="plus" />
           </button>
         )}

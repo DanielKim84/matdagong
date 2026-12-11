@@ -53,5 +53,5 @@ export function useRecordVisibilityChange() {
     }
   }
 
-  return { changed, isSaving, applyChange };
+  return { changed, applyChange };
 }

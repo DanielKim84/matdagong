@@ -5,12 +5,11 @@ import {
   changeRecordVisibility,
   createPlaceRecord,
   deleteMyPlaceRecord,
-  getMyPlaceRecords,
   getPlace,
-  getPlaces,
 } from "../services/places";
+import { ApiError } from "../services/http";
 import type { UserNotification } from "../models/community";
-import type { NewPlace, Place, Screen } from "../models/place";
+import type { NewPlace, Place, RecordVisibility, Screen } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
 import { go } from "./navigation";
@@ -18,8 +17,6 @@ import { go } from "./navigation";
 type Context = {
   accessToken: string;
   route: { screen: Screen; id: string };
-  /** 지금 지도 검색어. 공개 범위를 바꾼 뒤 같은 검색어로 목록을 다시 받습니다. */
-  query: string;
   notify: (notice: AppNotice) => void;
   addNotification: (notification: UserNotification) => void;
   refreshTasters: () => void;
@@ -73,24 +70,39 @@ export function recordActions(context: Context) {
   }
 
   /**
-   * 공개 범위 바꾸기·지우기 뒤 내 기록·지도 목록·상세를 다시 받습니다.
-   * 변경은 서버에서 이미 끝났으므로 조회가 잠시 실패해도 던지지 않고, 받은 것만 반영합니다(완료 안내는 그대로 띄움).
+   * 공개 범위 바꾸기·지우기 뒤 상세를 다시 받고, 내 기록·하트·다녀온 곳·지도 목록·맛객 신뢰 %는 내 활동 알림
+   * (MY_ACTIVITY_CHANGED_EVENT → useMyPlaces.refreshMySummary, 지금 검색어 그대로)으로 한 번에 다시 받습니다.
+   * 변경은 서버에서 이미 끝났으므로 조회가 잠시 실패해도 던지지 않습니다(완료 안내는 그대로 띄움).
    */
   async function reloadAfterRecordChange(placeId: string) {
-    const [records, placeList, refreshedPlace] = await Promise.allSettled([
-      getMyPlaceRecords(accessToken),
-      getPlaces(accessToken, context.query.trim()),
-      getPlace(accessToken, placeId),
-    ]);
-    if (records.status === "fulfilled") context.setMyPlaceRecords(records.value);
-    if (placeList.status === "fulfilled") context.setPlaces(placeList.value);
-    if (refreshedPlace.status === "fulfilled") context.setDetail(refreshedPlace.value);
+    window.dispatchEvent(new Event(MY_ACTIVITY_CHANGED_EVENT));
+    try {
+      const refreshed = await getPlace(accessToken, placeId);
+      // 그사이 다른 맛집 상세로 옮겼으면 그 맛집의 상세 응답을 덮지 않습니다.
+      context.setDetail((current) => (current && current.id !== placeId ? current : refreshed));
+    } catch {
+      // 다음 새로고침에 맞춰집니다.
+    }
+  }
+
+  /** 다른 기기에서 이미 지운 기록이면 화면을 서버에 맞추고 알립니다. */
+  async function notifyAlreadyDeleted(placeId: string) {
+    await reloadAfterRecordChange(placeId);
+    notify({
+      kind: "info",
+      title: "이미 지워진 기록이에요",
+      message: "다른 곳에서 지운 기록이라 화면을 새로 맞췄어요.",
+    });
   }
 
   /** 내 기록의 공개 범위만 바꿉니다(공개 추천 ↔ 나만 보기). 사진·메뉴·태그·추천 이유는 그대로 남습니다. */
-  async function changeOwnRecordVisibility(place: Place, visibility: "PUBLIC" | "PRIVATE") {
+  async function changeOwnRecordVisibility(place: Place, visibility: RecordVisibility) {
     try {
-      await changeRecordVisibility(accessToken, [place.id], visibility);
+      const { changed } = await changeRecordVisibility(accessToken, [place.id], visibility);
+      if (changed === 0) {
+        await notifyAlreadyDeleted(place.id);
+        return;
+      }
       await reloadAfterRecordChange(place.id);
       notify({
         kind: "success",
@@ -109,19 +121,21 @@ export function recordActions(context: Context) {
     }
   }
 
-  /** 이 장소의 내 기록을 지우고 목록·상세를 다시 받습니다. 지웠으면 true입니다(확인은 부르는 화면이 먼저 받음). */
-  async function deleteOwnRecord(place: Place): Promise<boolean> {
+  /** 이 장소의 내 기록을 지우고 목록·상세를 다시 받습니다(확인은 부르는 화면이 먼저 받음). */
+  async function deleteOwnRecord(place: Place) {
     try {
       await deleteMyPlaceRecord(accessToken, place.id);
     } catch (cause) {
+      // 서버는 지울 내 기록이 없으면 404입니다(PlaceRecordController.delete).
+      if (cause instanceof ApiError && cause.status === 404) {
+        await notifyAlreadyDeleted(place.id);
+        return;
+      }
       notify({ kind: "error", title: "기록을 지우지 못했어요", message: errorMessage(cause, RETRY_LATER_MESSAGE) });
-      return false;
+      return;
     }
     await reloadAfterRecordChange(place.id);
-    window.dispatchEvent(new Event(MY_ACTIVITY_CHANGED_EVENT));
-    context.refreshTasters();
     notify({ kind: "success", title: "기록을 지웠어요", message: "남긴 사진·메뉴·태그도 함께 지웠어요." });
-    return true;
   }
 
   return { register, changeOwnRecordVisibility, deleteOwnRecord };
