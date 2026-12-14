@@ -19,9 +19,11 @@ import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.NearbyPlaceGuard;
 import kr.matdagong.place.visit.PlaceVisitService;
 import kr.matdagong.place.visit.PlaceVisitService.VisitSource;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 장소 고유 정보(restaurant_places)와 맛객별 추천 기록(restaurant_records 및 하위 메뉴·태그·방문 조건·사진)을
@@ -33,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlaceRecordService {
     private static final String NEW_RECORD_TOO_FAR =
             "현재 위치에서 " + NearbyPlaceGuard.MAX_VISIT_DISTANCE_LABEL + " 안에 있는 장소만 등록할 수 있어요.";
+    static final String ALREADY_RECORDED = "이미 기록한 가게예요. 내 기록에서 고쳐 주세요.";
+    static final String RECORD_NOT_FOUND = "고칠 기록을 찾을 수 없어요. 이미 지워진 기록일 수 있어요.";
 
     private final JdbcTemplate jdbc;
     private final PlaceQueryService places;
@@ -76,10 +80,28 @@ public class PlaceRecordService {
      * 기록을 저장하고 저장된 장소를 반환합니다. 작성자 프로필(커뮤니티 DB)과 가게 정보(카카오 API)는 장소 DB 밖이라 호출하는
      * 쪽이 트랜잭션 밖에서 먼저 확인해 넘깁니다. 내 기록이 있는 장소는 하트·별로였던 곳으로 두지 않으므로 같은 장소의 빠른 기록·하트·별로였던 곳
      * 표시를 함께 지웁니다(하트한 곳을 기록할 때는 화면이 직접 다녀왔는지 먼저 묻습니다).
+     * 새 기록은 같은 가게에 내 기록이 이미 있으면 덮어쓰지 않고 409입니다(두 기기에서 동시에 새로 쓴 경우 등, 2026-12-11 사용자
+     * 결정). 고치기는 {@link #updateRecord}로만 합니다.
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public PlaceView createRecord(
             UUID accountId, AuthorProfile author, PlaceInfo placeInfo, CreatePlaceRecordRequest request) {
+        return saveRecord(accountId, author, placeInfo, request, false);
+    }
+
+    /** 내 기록을 요청 내용으로 고칩니다. 내 기록이 없으면(다른 곳에서 지움) 404입니다. 나머지는 {@link #createRecord}와 같습니다. */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
+    public PlaceView updateRecord(
+            UUID accountId, AuthorProfile author, PlaceInfo placeInfo, CreatePlaceRecordRequest request) {
+        return saveRecord(accountId, author, placeInfo, request, true);
+    }
+
+    private PlaceView saveRecord(
+            UUID accountId,
+            AuthorProfile author,
+            PlaceInfo placeInfo,
+            CreatePlaceRecordRequest request,
+            boolean editing) {
         contents.validate(request);
         if (!hasVisited(accountId, request)) {
             nearby.requireNearby(
@@ -91,7 +113,9 @@ public class PlaceRecordService {
         }
         UUID placeId = PlaceUpserts.upsert(
                 jdbc, request.providerCode(), request.providerPlaceId(), request.category(), placeInfo);
-        UUID recordId = upsertRecord(placeId, accountId, author, request);
+        UUID recordId = editing
+                ? updateRecordRow(placeId, accountId, author, request)
+                : insertRecordRow(placeId, accountId, author, request);
         contents.replaceContents(recordId, request);
         drafts.deleteDraft(accountId, request.providerCode(), request.providerPlaceId());
         likes.removeLike(accountId, placeId);
@@ -151,15 +175,16 @@ public class PlaceRecordService {
         return jdbc.update("DELETE FROM restaurant_records WHERE place_id = ? AND account_id = ?", id, accountId) > 0;
     }
 
-    /** 작성자 이름은 기록 시점의 커뮤니티 프로필 값으로 함께 저장합니다. 캐릭터·사진은 화면이 커뮤니티 프로필에서 채웁니다. */
-    private UUID upsertRecord(UUID placeId, UUID accountId, AuthorProfile author, CreatePlaceRecordRequest request) {
-        return jdbc.queryForObject(
+    /**
+     * 새 기록 행을 만듭니다. 같은 가게에 내 기록이 이미 있으면 409입니다(화면은 장소 고르기에서 미리 막음, recordValidation).
+     * 작성자 이름은 기록 시점의 커뮤니티 프로필 값으로 함께 저장합니다. 캐릭터·사진은 화면이 커뮤니티 프로필에서 채웁니다.
+     */
+    private UUID insertRecordRow(UUID placeId, UUID accountId, AuthorProfile author, CreatePlaceRecordRequest request) {
+        List<UUID> inserted = jdbc.queryForList(
                 """
                 INSERT INTO restaurant_records (record_id, place_id, account_id, author_name, reason, visibility)
                 VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT (account_id, place_id) DO UPDATE SET
-                    author_name = EXCLUDED.author_name,
-                    reason = EXCLUDED.reason, visibility = EXCLUDED.visibility, upd_dt = now()
+                ON CONFLICT (account_id, place_id) DO NOTHING
                 RETURNING record_id
                 """,
                 UUID.class,
@@ -169,5 +194,30 @@ public class PlaceRecordService {
                 author.nickname().trim(),
                 request.reason().trim(),
                 request.visibility().name());
+        if (inserted.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ALREADY_RECORDED);
+        }
+        return inserted.getFirst();
+    }
+
+    /** 내 기록 행을 고칩니다. 내 기록이 없으면 404입니다. */
+    private UUID updateRecordRow(UUID placeId, UUID accountId, AuthorProfile author, CreatePlaceRecordRequest request) {
+        List<UUID> updated = jdbc.queryForList(
+                """
+                UPDATE restaurant_records
+                SET author_name = ?, reason = ?, visibility = ?, upd_dt = now()
+                WHERE place_id = ? AND account_id = ?
+                RETURNING record_id
+                """,
+                UUID.class,
+                author.nickname().trim(),
+                request.reason().trim(),
+                request.visibility().name(),
+                placeId,
+                accountId);
+        if (updated.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, RECORD_NOT_FOUND);
+        }
+        return updated.getFirst();
     }
 }

@@ -2,7 +2,6 @@
 import type {
   ActiveSubscription,
   ActivityScope,
-  FoodFocus,
   IncomingSubscription,
   NotificationFeed,
   NotificationSettings,
@@ -23,13 +22,13 @@ type TasterResponse = {
   avatar: string | null;
   avatarVariant: number;
   profileCoverUrls: string[];
-  tasterFocus: FoodFocus;
   activityScope: ActivityScope;
   activityRegions: string[];
   intro: string | null;
   subscriberCount: number;
   profileTags: string[];
-  matchScore: number;
+  /** 나와의 취향 일치율(0~100). 내가 고른 취향 태그가 없어 비교할 수 없으면 null(서버 TasterView.matchScore) */
+  matchScore: number | null;
   trustScore: number | null;
   trustLevel: TrustLevel | null;
 };
@@ -42,7 +41,6 @@ export async function getTasters(accessToken: string): Promise<Taster[]> {
     avatar: taster.avatar ?? "",
     avatarVariant: taster.avatarVariant,
     profileCoverUrls: taster.profileCoverUrls,
-    tasterFocus: taster.tasterFocus,
     activityScope: taster.activityScope,
     activityRegions: taster.activityRegions,
     // note는 장소 기록의 한마디 자리라 커뮤니티 프로필에서는 비워 둡니다.

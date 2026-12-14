@@ -8,13 +8,7 @@ import TabBar, { tabForScreen } from "../components/TabBar";
 import SubscriptionOfferSheet from "../screens/SubscriptionOfferSheet";
 import { isKakaoOnlyPlaceId, kakaoPlaceForRoute } from "../screens/place/kakaoPlaceDetail";
 import { ApiError, isSessionExpiring } from "../services/http";
-import {
-  getPlace,
-  getRecentPlaces,
-  getVisitedPlaces,
-  rememberRecentPlace,
-  saveWishPlace as requestWishPlace,
-} from "../services/places";
+import { getPlace, getVisitedPlaces, rememberRecentPlace, saveWishPlace as requestWishPlace } from "../services/places";
 import { MY_TASTER_ID, type Place, type Taster } from "../models/place";
 import { accountIdFromAccessToken } from "../utils/accessToken";
 import {
@@ -75,7 +69,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const search = usePlaceSearch(accessToken, route.screen);
   const { setPlaces, query } = search;
   const myPlaces = useMyPlaces({ accessToken, screen: route.screen, notify, setPlaces, query, refreshCommunity });
-  const { setMyPlaceRecords, setRecentPlaces, setLikedPlaceIds, setDislikedPlaceIds, applyMarks } = myPlaces;
+  const { setMyPlaceRecords, setLikedPlaceIds, setDislikedPlaceIds, applyMarks } = myPlaces;
   /** 장소 응답의 작성자가 나인지 확인합니다. 프로필 응답 전에도 JWT subject로 알아봅니다. */
   const isMyTasterId = (tasterId: string) =>
     tasterId === MY_TASTER_ID || tasterId === authenticatedAccountId || tasterId === myProfile?.accountId;
@@ -141,19 +135,12 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const hasActivePlace = !!views.activePlace;
   useEffect(() => {
     if (route.screen !== "place" || !hasActivePlace || isKakaoOnlyPlaceId(route.id)) return;
-    let active = true;
-    rememberRecentPlace(accessToken, route.id)
-      .then(() => getRecentPlaces(accessToken))
-      .then((items) => {
-        if (active) setRecentPlaces(items);
-      })
-      .catch(() => {
-        // 장소 상세 화면은 열람 기록 저장 실패와 관계없이 계속 사용할 수 있습니다.
-      });
-    return () => {
-      active = false;
-    };
-  }, [route.screen, route.id, hasActivePlace, accessToken, setRecentPlaces]);
+    // 본 곳만 서버에 남기고 목록은 다시 받지 않습니다. 최근 본 곳 목록은 그 화면(#recent)이나 나 탭에 들어갈 때
+    // useMyPlaces가 내 요약과 함께 다시 읽습니다(MY_SUMMARY_SCREENS). 상세를 열 때마다 최대 30곳을 다시 받지 않기 위해서입니다.
+    rememberRecentPlace(accessToken, route.id).catch(() => {
+      // 장소 상세 화면은 열람 기록 저장 실패와 관계없이 계속 사용할 수 있습니다.
+    });
+  }, [route.screen, route.id, hasActivePlace, accessToken]);
 
   const likeChoice = useLikeChoice({
     accessToken,
@@ -175,6 +162,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const records = recordActions({
     accessToken,
     route,
+    isHiddenByReports: !!myProfile?.hiddenByReports,
     notify,
     addNotification: notifications.add,
     refreshTasters,
@@ -300,7 +288,13 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
         </div>
         {activeTab && <TabBar active={activeTab} />}
         {subscriptionTarget && <SubscriptionOfferSheet />}
-        {likeChoice.prompt && <LikeChoiceSheet onChoose={likeChoice.choose} onClose={likeChoice.close} />}
+        {likeChoice.prompt && (
+          <LikeChoiceSheet
+            hasVisitProof={myPlaces.visitProofPlaceIds.includes(likeChoice.prompt.placeId)}
+            onChoose={likeChoice.choose}
+            onClose={likeChoice.close}
+          />
+        )}
       </div>
     </AppDataContext.Provider>
   );

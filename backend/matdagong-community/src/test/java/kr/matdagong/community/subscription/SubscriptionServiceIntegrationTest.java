@@ -4,6 +4,9 @@ import static kr.matdagong.community.subscription.SubscriptionModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
@@ -47,7 +50,7 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(service.subscribers(FIRST_TASTER)).singleElement().satisfies(view -> {
             assertThat(view.subscriberNickname()).isEqualTo("나");
             assertThat(view.subscriptionId()).isEqualTo(subscription.subscriptionId());
-            // 화면이 "N부터 구독"을 보여 주도록 구독 시작 시각을 함께 줍니다.
+            // 화면이 "N부터 구독"을 보여 주도록 이번 구독 시작 시각을 함께 줍니다.
             assertThat(view.subscribedAt()).isNotNull();
         });
         assertThat(notifications.list(FIRST_TASTER).items()).singleElement().satisfies(item -> {
@@ -203,6 +206,22 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         assertThat(service.subscriptions(ME)).isEmpty();
         assertStatus(() -> service.cancelSubscription(ME, subscriptionId), HttpStatus.NOT_FOUND, "구독을 찾을 수 없어요.");
+    }
+
+    @Test
+    void 해지했다가_다시_구독하면_N부터_구독은_다시_구독한_날이다() {
+        service.subscribe(ME, free(FIRST_TASTER, false));
+        service.cancelSubscription(ME, only(service.subscriptions(ME)).subscriptionId());
+        // 처음 구독한 날을 하루 전으로 옮겨, 다시 구독한 시각과 구분합니다.
+        jdbc.update(
+                "UPDATE user_subscriptions SET reg_dt = now() - INTERVAL '1 day', started_dt = now() - INTERVAL '1 day'");
+
+        service.subscribe(ME, free(FIRST_TASTER, false));
+
+        Instant firstCreated = jdbc.queryForObject("SELECT reg_dt FROM user_subscriptions", Timestamp.class)
+                .toInstant();
+        assertThat(service.subscribers(FIRST_TASTER)).singleElement().satisfies(view -> assertThat(view.subscribedAt())
+                .isAfter(firstCreated.plus(1, ChronoUnit.HOURS)));
     }
 
     @Test

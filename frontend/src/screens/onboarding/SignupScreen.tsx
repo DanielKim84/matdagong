@@ -7,8 +7,7 @@ import { registerMembership } from "../../services/auth";
 import { getTasteTags } from "../../services/community";
 import { ApiError } from "../../services/http";
 import { ensureMyProfile, importSocialAvatar, updateMyProfile, uploadProfileImage } from "../../services/profile";
-import { MAX_NICKNAME_LENGTH, type FoodFocus, type TasteTag } from "../../models/community";
-import { filterTagsForFocus } from "../../models/tasteTags";
+import { MAX_NICKNAME_LENGTH, type TasteTag } from "../../models/community";
 import { errorMessage } from "../../utils/errorMessage";
 import type { LoadState } from "./loadRecommendations";
 import SignupMatchStep from "./SignupMatchStep";
@@ -60,9 +59,7 @@ export default function SignupScreen({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [tasteTags, setTasteTags] = useState<TasteTag[]>([]);
   const [tagsState, setTagsState] = useState<LoadState>("loading");
-  // 찾는 분야는 처음에 모든 분야로 두고, 고르면 그 분야의 태그 분류만 보여 줍니다. 분야를 바꿔도 고른 태그는 지우지 않고
-  // 저장할 때 그 분야 것만 보냅니다(프로필 편집의 취향 태그와 같은 규칙). 나중에 프로필 편집의 취향 태그에서 바꿀 수 있습니다.
-  const [tasteFocus, setTasteFocus] = useState<FoodFocus>("BOTH");
+  // 고른 취향 태그입니다. 나중에 프로필 편집의 취향 태그에서 바꿀 수 있습니다.
   const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [isMembershipComplete, setIsMembershipComplete] = useState(false);
 
@@ -102,8 +99,7 @@ export default function SignupScreen({
         nickname: displayName.trim(),
         intro: profile.intro ?? "",
         // 고른 취향 태그가 맛객 프로필에 보이는 태그이자 맛객 취향 %에 쓰는 태그입니다(하나로 합침).
-        profileTags: filterTagsForFocus(tags, tasteFocus, tasteTags),
-        tasterFocus: tasteFocus,
+        profileTags: tags,
         activityScope: profile.activityScope,
         activityRegions: profile.activityRegions,
         excludedTags: profile.excludedTags,
@@ -182,8 +178,6 @@ export default function SignupScreen({
       <SignupTasteStep
         tasteTags={tasteTags}
         tagsState={tagsState}
-        focus={tasteFocus}
-        onFocusChange={setTasteFocus}
         value={pickedTags}
         onChange={setPickedTags}
         error={error}

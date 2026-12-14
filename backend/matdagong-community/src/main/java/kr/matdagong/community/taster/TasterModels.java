@@ -2,16 +2,17 @@ package kr.matdagong.community.taster;
 
 import java.util.List;
 import kr.matdagong.community.profile.ProfileModels.ActivityScope;
-import kr.matdagong.community.profile.ProfileModels.FoodFocus;
 
 /** 맛객 목록 API의 응답 자료형입니다. */
 public final class TasterModels {
     private TasterModels() {}
 
     /**
-     * 다른 맛객 한 명의 공개 프로필과 나와의 취향·신뢰 비교 결과입니다.
+     * 다른 맛객 한 명의 공개 프로필과 나와의 취향·신뢰 비교 결과입니다. 맛객의 분야(식당·카페)는 담지 않고 화면이 공개 기록의
+     * 가게 분류로 정합니다(frontend tasters/tasterData tasterKindOf).
      *
-     * @param matchScore 나와의 취향 일치율(0~100). 계산 방법은 TasteMatch에 있고, 비교할 취향이 없으면 0입니다.
+     * @param matchScore 나와의 취향 일치율(0~100). 계산 방법은 TasteMatch에 있고, 내가 고른 취향 태그가 없어 비교할 수 없으면 null입니다
+     *     (겹치는 태그가 없는 0%와 구분). 화면은 0과 null 모두 취향 %를 숨깁니다(TasteScore).
      * @param trustScore 같은 맛집 경험으로 쌓인 신뢰 %(0~100). 함께 다녀온 맛집이 없으면 null이고 화면은 취향 %를 보여 줍니다.
      * @param trustLevel 신뢰 등급. trustScore가 null이면 null입니다.
      */
@@ -21,13 +22,12 @@ public final class TasterModels {
             String avatar,
             int avatarVariant,
             List<String> profileCoverUrls,
-            FoodFocus tasterFocus,
             ActivityScope activityScope,
             List<String> activityRegions,
             String intro,
             int subscriberCount,
             List<String> profileTags,
-            int matchScore,
+            Integer matchScore,
             Integer trustScore,
             TrustLevel trustLevel) {}
 

@@ -2,7 +2,7 @@ import HashTag from "../../components/HashTag";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatWon } from "../../utils/format";
 import TasteGroups from "../tasters/TasteGroups";
-import { DETAIL_MAX, HEADLINE_MAX, recordPlaceMeta, summaryHeadline, type RecordStep } from "./recordModel";
+import { DETAIL_MAX, HEADLINE_MAX, recordPlaceMeta, type RecordStep } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
@@ -42,7 +42,7 @@ function CardHead({
  * - 수정: 회색 안내 "내가 작성한 기록만 수정할 수 있어요." → 장소 카드 → 사진(N장) "사진 변경" → 메뉴 줄 → 기록 이유(글자 수) → 태그 > → 수정 저장.
  */
 export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit: (step: RecordStep) => void }) {
-  const headline = summaryHeadline(form.headline, form.reason);
+  const headline = form.headline.trim();
   const meta = recordPlaceMeta(form.selectedPlace?.category_name, form.address, form.selectedPlace?.address_name);
   const menus = form.menus.filter((item) => item.name.trim());
   const hasTags = form.tags.length + form.visitConditions.length > 0;
@@ -129,7 +129,7 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
         <div className="r-record-edit-part">
           <b className="r-record-edit-part__title">기록 이유</b>
           <button type="button" className="r-record-edit-reason" onClick={() => onEdit("story")}>
-            <span>{form.reason || "추천 이유를 남겨 주세요."}</span>
+            <span>{form.reason || "한 줄 추천을 남겨 주세요."}</span>
             {/* 4단계와 같이 한 줄 추천과 자세한 이야기를 따로 셉니다. */}
             <small>
               한 줄 {form.headline.length} / {HEADLINE_MAX} · 이야기 {form.detail.length} / {DETAIL_MAX}
@@ -179,7 +179,9 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
 
       <div className="r-record-check">
         <CardHead icon="pencil" title="기록 이유" onEdit={() => onEdit("story")} />
-        <p className="r-record-check__quote">{headline ? <>&ldquo;{headline}&rdquo;</> : "추천 이유를 남겨 주세요."}</p>
+        <p className="r-record-check__quote">
+          {headline ? <>&ldquo;{headline}&rdquo;</> : "한 줄 추천을 남겨 주세요."}
+        </p>
       </div>
 
       <div className="r-record-check">

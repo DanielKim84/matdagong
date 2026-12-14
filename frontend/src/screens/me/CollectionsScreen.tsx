@@ -224,7 +224,7 @@ export default function CollectionsScreen() {
                           value={isPublic(entry) ? "public" : "private"}
                           icon={isPublic(entry) ? "globe" : "lock"}
                           options={VISIBILITY_OPTIONS}
-                          onChange={(next) => void applyChange([place.id], next === "public")}
+                          onChange={(next) => void applyChange(place.id, next === "public")}
                           action={{ label: "기록 수정", icon: "pencil", onPick: () => go("register", place.id) }}
                         />
                       )}
@@ -285,7 +285,7 @@ export default function CollectionsScreen() {
         <DeleteRecordSheet
           isPrivate={!isPlacePublic(deleting)}
           onMakePrivate={() => {
-            void applyChange([deleting.id], false);
+            void applyChange(deleting.id, false, { askFirst: false });
             setDeleting(null);
           }}
           onDelete={() => {

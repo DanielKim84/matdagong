@@ -6,6 +6,7 @@ import Icon from "../../components/Icon";
 import MapCanvas from "../../components/MapCanvas";
 import RecordMenuButton from "../../components/RecordMenuButton";
 import { EmptyState } from "../../components/ui";
+import { findKakaoPlace } from "../../services/places";
 import type { FitRequest, MapMe } from "../../models/map";
 import type { Place } from "../../models/place";
 import type { Coordinates } from "../../utils/geo";
@@ -103,6 +104,15 @@ export default function MyMapScreen() {
   function openPlace(place: Place) {
     prepareMapReturn("mymap", place.id);
     go("place", place.id);
+  }
+  /**
+   * 받아 둔 목록에 없는 카카오 가게는 맛다공에 이미 있는지 서버에 먼저 묻고, 있으면 그 장소의 상세(다른 맛객 기록 · 하트 상태가
+   * 맞는 상세)로, 없거나 확인하지 못하면 카카오 가게 상세(kakao:…)로 엽니다.
+   */
+  async function openKakaoResult(result: KakaoPlaceResult) {
+    const found = await findKakaoPlace(app.accessToken, result.id).catch(() => null);
+    if (found) openPlace(found);
+    else openKakaoPlace(result);
   }
   function changeBounds(next: MapBounds, isFocusMove: boolean, isUserMove: boolean) {
     // 고른 마커로 지도가 따라간 경우는 선택을 유지합니다. 지도 범위 안 수는 마커가 2/3 이상 보이는 곳만 셉니다.
@@ -236,7 +246,7 @@ export default function MyMapScreen() {
           ctx={ctx}
           device={device}
           onOpenPlace={openPlace}
-          onOpenKakao={openKakaoPlace}
+          onOpenKakao={(result) => void openKakaoResult(result)}
           onMarkerGuide={() => setIsGuideOpen(true)}
           onClose={() => setIsPlacesOpen(false)}
         />

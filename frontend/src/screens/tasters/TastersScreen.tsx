@@ -13,8 +13,10 @@ import {
   filterBrowseTasters,
   myAreaLabel,
   hasTravelers,
+  kindsByTaster,
   recordCounter,
   searchTasters,
+  tasterLoadState,
   statsByTaster,
   type BrowseSort,
   type ScopeContext,
@@ -67,20 +69,26 @@ export default function TastersScreen() {
   const scopeContext: ScopeContext = { places: app.places, position: location.position, myArea, myAreas };
 
   const stats = useMemo(() => statsByTaster(app.places), [app.places]);
+  // 분야 거르기는 맛객이 고른 값 대신 공개 기록의 가게 분류로 정합니다(tasterData.kindsByTaster).
+  const kinds = useMemo(() => kindsByTaster(app.places), [app.places]);
   const others = app.browseTasters.filter((taster) => !app.isMyTasterId(taster.tasterId));
   const keyword = query.trim().toLowerCase();
   const searchResults = searchTasters(others, keyword);
   // 줄의 "기록 N곳" 알약: 검색 결과는 전체 기록 수, 둘러보기는 고른 지역 안 기록 수(기록순 정렬과 같은 수)입니다.
   const totalRecordCount = recordCounter("ALL", stats, scopeContext);
   const scopeRecordCount = recordCounter(scope, stats, scopeContext);
-  const isFirstLoad = app.isLoading && !app.browseTasters.length;
-  const list = filterBrowseTasters(others, scope, focus, sort, stats, scopeContext).filter((taster) => {
+  // 둘러보기 목록은 맛객 정보(/tasters, communityStatus)와 공개 기록을 남긴 맛객(지도 장소 목록, isLoading · error)을 함께 써서
+  // 둘 중 하나라도 처음 불러오는 중이면 불러오는 중, 처음 불러오기가 실패하면 그쪽 다시 불러오기를 보여 줍니다(tasterLoadState).
+  const loadState = tasterLoadState(app, app.browseTasters.length > 0);
+  const list = filterBrowseTasters(others, scope, focus, sort, stats, kinds, scopeContext).filter((taster) => {
     if (subscription === "ALL") return true;
     return app.subscriptionIds.includes(taster.tasterId) === (subscription === "SUBSCRIBED");
   });
 
   // 맨 앞 한 명은 큰 추천 카드, 나머지 줄은 20명씩 그리고 끝에 닿으면 더 붙입니다. 조건을 바꾸면 처음부터 보여 줍니다.
   const page = useListPage(list.slice(1), `${scope}|${focus}|${sort}|${subscription}`);
+  // 검색 결과도 둘러보기처럼 20명씩 그립니다(검색어가 바뀌면 처음부터).
+  const searchPage = useListPage(searchResults, keyword);
 
   return (
     <main className="r-screen r-tasters">
@@ -119,7 +127,14 @@ export default function TastersScreen() {
           <section className="r-tasters-section" aria-label="검색 결과">
             <SectionHead title={`검색 결과 ${searchResults.length}명`} />
             {searchResults.length ? (
-              <TasterRows tasters={searchResults} recordCountOf={totalRecordCount} />
+              <>
+                <TasterRows tasters={searchPage.shown} recordCountOf={totalRecordCount} />
+                <ListMore
+                  hasMore={searchPage.hasMore}
+                  onMore={searchPage.showMore}
+                  itemCount={searchPage.shown.length}
+                />
+              </>
             ) : (
               <EmptyState
                 icon="search"
@@ -130,14 +145,14 @@ export default function TastersScreen() {
               />
             )}
           </section>
-        ) : isFirstLoad ? (
+        ) : loadState.kind === "loading" ? (
           <Skeleton shape="row" count={4} label="맛객을 불러오고 있어요…" />
-        ) : app.error && !app.browseTasters.length ? (
+        ) : loadState.kind === "failed" ? (
           <EmptyState
             tone="error"
             title="맛객을 불러오지 못했어요"
-            message={app.error}
-            action={{ label: "다시 불러오기", onClick: app.actions.retry }}
+            message={loadState.message}
+            action={{ label: "다시 불러오기", onClick: loadState.retry }}
           />
         ) : (
           <>
@@ -162,6 +177,7 @@ export default function TastersScreen() {
                 onScopeChange={setScope}
                 location={location}
                 myArea={myArea}
+                myAreas={myAreas}
                 hasTravel={hasTravelers(others)}
                 action={resetAction}
               />

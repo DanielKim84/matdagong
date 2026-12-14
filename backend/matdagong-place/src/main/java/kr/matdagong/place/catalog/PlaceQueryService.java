@@ -68,7 +68,24 @@ public class PlaceQueryService {
         return placeId == null ? Optional.empty() : findById(placeId, viewerId);
     }
 
-    /** 장소 하나를 공개 기록과 내 기록을 담아 반환합니다. */
+    /**
+     * 지도 제공자의 가게 ID(카카오 장소 ID)로 맛다공 장소를 찾습니다. 내 지도 검색이 고른 가게가 이미 맛다공에 있으면 다른 맛객
+     * 기록이 보이는 진짜 상세로 열기 위해서입니다(없으면 화면이 카카오 가게 상세 kakao:…로 엶). 담는 기록은 findById와 같습니다.
+     */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<PlaceView> findByProvider(String providerCode, String providerPlaceId, UUID viewerId) {
+        List<UUID> ids = jdbc.queryForList(
+                "SELECT place_id FROM restaurant_places WHERE provider_code = ? AND provider_place_id = ?",
+                UUID.class,
+                PlaceIdentifiers.providerCode(providerCode),
+                providerPlaceId);
+        return ids.isEmpty() ? Optional.empty() : findById(ids.get(0), viewerId);
+    }
+
+    /**
+     * 장소 하나를 공개 기록과 내 기록을 담아 반환합니다. 공개 기록이 없는 곳(남이 하트만 한 곳 등)도 ID를 알면 기본 정보로 열립니다.
+     * 공유한 주소로 지인이 열 수 있게 막지 않고, 다른 사람의 나만 보기 기록은 담지 않습니다(2026-12-14 사용자 결정).
+     */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public Optional<PlaceView> findById(UUID placeId, UUID viewerId) {
         return loader.load(List.of(placeId), viewerId, PlaceViewLoader.RecordScope.PUBLIC_AND_OWN).stream()

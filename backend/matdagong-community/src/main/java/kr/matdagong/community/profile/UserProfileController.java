@@ -64,11 +64,11 @@ public class UserProfileController {
         return profiles.updateProfile(AuthenticatedAccount.id(jwt), request);
     }
 
+    /** 프로필 사진을 바꾸고 새 사진 주소를 돌려줍니다(사진마다 번호가 있어 바꾸면 주소도 바뀜). */
     @PutMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void uploadAvatar(@AuthenticationPrincipal Jwt jwt, @RequestParam("file") MultipartFile file)
+    public AvatarView uploadAvatar(@AuthenticationPrincipal Jwt jwt, @RequestParam("file") MultipartFile file)
             throws IOException {
-        images.saveAvatar(AuthenticatedAccount.id(jwt), file);
+        return new AvatarView(images.saveAvatar(AuthenticatedAccount.id(jwt), file));
     }
 
     /**

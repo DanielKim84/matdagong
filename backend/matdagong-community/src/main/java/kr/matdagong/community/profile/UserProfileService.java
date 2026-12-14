@@ -51,14 +51,14 @@ public class UserProfileService {
         for (String nickname : NicknameCandidates.of(accountId, requestedNickname.trim())) {
             int inserted = jdbc.update(
                     """
-                    INSERT INTO user_profiles (account_id, nickname, avatar_variant, intro)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO user_profiles (account_id, nickname, avatar_variant)
+                    VALUES (?, ?, ?)
                     ON CONFLICT DO NOTHING
                     """,
                     accountId,
                     nickname,
-                    avatarVariant,
-                    DEFAULT_INTRO);
+                    avatarVariant);
+            // 소개는 비워 둡니다. 소개가 없으면 화면이 기본 문구를 보여 줍니다(tasterData DEFAULT_INTRO, V56).
             // 같은 계정의 요청이 동시에 와 다른 요청이 먼저 만들었어도 그 프로필을 돌려줍니다.
             existing = findProfile(accountId);
             if (inserted > 0 || existing.isPresent()) return existing.orElseThrow();
@@ -73,14 +73,14 @@ public class UserProfileService {
                 .query(
                         """
                         SELECT p.nickname, %s,
-                               p.avatar_variant, p.taster_focus, p.activity_scope,
+                               p.avatar_variant, p.activity_scope,
                                p.activity_regions, p.intro, %s, %s, %s,
                                %s AS hidden_by_reports
                         FROM user_profiles p
                         WHERE p.account_id = ?
                         """
                                 .formatted(
-                                        ProfileQueries.AVATAR_VERSION,
+                                        ProfileQueries.AVATAR_ID,
                                         ProfileQueries.COVER_PHOTO_IDS,
                                         ProfileQueries.PROFILE_TAG_NAMES,
                                         ProfileQueries.EXCLUDED_TAG_NAMES,
@@ -93,7 +93,6 @@ public class UserProfileService {
                                     ProfileQueries.avatarUrl(rs, accountId),
                                     rs.getInt("avatar_variant"),
                                     coverUrls,
-                                    FoodFocus.valueOf(rs.getString("taster_focus")),
                                     ActivityScope.valueOf(rs.getString("activity_scope")),
                                     JdbcArrays.strings(rs, "activity_regions"),
                                     rs.getString("intro"),
@@ -115,13 +114,12 @@ public class UserProfileService {
             updated = jdbc.update(
                     """
                     UPDATE user_profiles
-                    SET nickname = ?, intro = ?, taster_focus = ?,
+                    SET nickname = ?, intro = ?,
                         activity_scope = ?, activity_regions = ?::varchar[], upd_dt = now()
                     WHERE account_id = ?
                     """,
                     request.nickname(),
                     request.intro(),
-                    request.tasterFocus().name(),
                     request.activityScope().name(),
                     // 여행 위주 맛객은 한 지역에 묶이지 않으므로 활동 지역을 저장하지 않습니다(DB 제약 ck_user_profiles_activity_regions).
                     (request.activityScope() == ActivityScope.TRAVEL ? List.<String>of() : request.activityRegions())
@@ -132,14 +130,15 @@ public class UserProfileService {
             throw nicknameTaken();
         }
         if (updated == 0) throw ApiErrors.profileRequired();
-        replaceProfileTags(accountId, request.profileTags(), request.tasterFocus());
+        replaceProfileTags(accountId, request.profileTags());
         replaceExcludedTags(accountId, request.excludedTags());
         return findProfile(accountId).orElseThrow();
     }
 
-    private void replaceProfileTags(UUID accountId, List<String> requestedTags, FoodFocus focus) {
+    /** 취향 태그는 매장 이용(VISIT)을 뺀 모든 분류에서 고릅니다(PROFILE_TAG_GROUPS, 화면 models/tasteTags.ts PROFILE_TASTE_GROUPS). */
+    private void replaceProfileTags(UUID accountId, List<String> requestedTags) {
         List<String> tagNames = cleanTagNames(requestedTags);
-        validateTagNames(tagNames, focus.allowedGroups());
+        validateTagNames(tagNames, PROFILE_TAG_GROUPS);
 
         jdbc.update("DELETE FROM user_profile_tags WHERE account_id = ?", accountId);
         jdbc.update(

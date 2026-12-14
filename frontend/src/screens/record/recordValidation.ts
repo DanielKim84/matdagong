@@ -1,15 +1,6 @@
 import { isSameKakaoPlace, type Place } from "../../models/place";
 import type { Coordinates } from "../../utils/geo";
-import {
-  DETAIL_MAX,
-  HEADLINE_MAX,
-  REASON_MAX,
-  REASON_MIN,
-  isMenuStarted,
-  splitReason,
-  type MenuRow,
-  type RecordStep,
-} from "./recordModel";
+import { HEADLINE_MIN, isMenuStarted, type MenuRow, type RecordStep } from "./recordModel";
 
 type RecordCheckInput = {
   isEditing: boolean;
@@ -23,7 +14,7 @@ type RecordCheckInput = {
   isBusy: boolean;
   photoCount: number;
   menus: MenuRow[];
-  reason: string;
+  headline: string;
 };
 
 /** 단계별 필수값을 검사해 문제가 있으면 안내 문구를, 없으면 빈 문자열을 돌려줍니다. */
@@ -35,13 +26,10 @@ export function recordStepError(step: RecordStep, input: RecordCheckInput): stri
     return menuStepError(input.menus);
   }
   if (step === "story") {
-    if (input.reason.trim().length < REASON_MIN) return `추천 이유를 ${REASON_MIN}글자 이상 남겨주세요.`;
-    // 한도를 줄이기 전에 쓴 기록을 고칠 때도 걸리도록 합친 길이뿐 아니라 칸마다 봅니다(recordModel HEADLINE_READ_MAX).
-    const { headline, detail } = splitReason(input.reason);
-    if (headline.length > HEADLINE_MAX) return `한 줄 추천은 ${HEADLINE_MAX}자까지 남길 수 있어요.`;
-    if (detail.length > DETAIL_MAX || input.reason.length > REASON_MAX) {
-      return `자세한 이야기는 ${DETAIL_MAX}자까지 남길 수 있어요.`;
-    }
+    const headline = input.headline.trim();
+    if (!headline) return "한 줄 추천을 남겨 주세요.";
+    if (headline.length < HEADLINE_MIN) return `한 줄 추천을 ${HEADLINE_MIN}글자 이상 남겨 주세요.`;
+    // 30자 · 300자 한도는 입력 칸 maxLength가 막습니다(recordModel HEADLINE_MAX · DETAIL_MAX).
   }
   return "";
 }

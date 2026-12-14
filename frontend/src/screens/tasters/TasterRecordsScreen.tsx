@@ -35,7 +35,7 @@ export default function TasterRecordsScreen({
       <ul className="r-taster-records-screen__list">
         {page.shown.map(({ place, entry }) => {
           const note = entry.note.trim();
-          const headline = splitReason(note).headline || note;
+          const headline = splitReason(note).headline;
           return (
             <li key={place.id}>
               <PlaceCard

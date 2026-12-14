@@ -9,21 +9,11 @@ import java.util.List;
 import kr.matdagong.common.tag.TasteTagGroup;
 import org.junit.jupiter.api.Test;
 
-/** 분야별로 고를 수 있는 분류와 프로필 수정 요청의 값 정리를 확인합니다. */
+/** 취향 태그로 고를 수 있는 분류와 프로필 수정 요청의 값 정리를 확인합니다. */
 class ProfileModelsTest {
     @Test
-    void 분야마다_고를_수_있는_분류가_정해져_있고_매장_이용은_어디에도_없다() {
-        assertThat(FoodFocus.RESTAURANT.allowedGroups())
-                .containsExactlyInAnyOrder(
-                        TasteTagGroup.CUISINE,
-                        TasteTagGroup.TASTE,
-                        TasteTagGroup.TRAVEL,
-                        TasteTagGroup.MOOD,
-                        TasteTagGroup.OCCASION);
-        assertThat(FoodFocus.CAFE_DESSERT.allowedGroups())
-                .containsExactlyInAnyOrder(
-                        TasteTagGroup.CAFE, TasteTagGroup.TRAVEL, TasteTagGroup.MOOD, TasteTagGroup.OCCASION);
-        assertThat(FoodFocus.BOTH.allowedGroups()).isEqualTo(EnumSet.complementOf(EnumSet.of(TasteTagGroup.VISIT)));
+    void 취향_태그는_매장_이용을_뺀_모든_분류에서_고른다() {
+        assertThat(PROFILE_TAG_GROUPS).isEqualTo(EnumSet.complementOf(EnumSet.of(TasteTagGroup.VISIT)));
     }
 
     @Test
@@ -46,7 +36,6 @@ class ProfileModelsTest {
         UpdateProfileRequest request = new UpdateProfileRequest(
                 " 국밥러 ",
                 "  ",
-                FoodFocus.BOTH,
                 ActivityScope.LOCAL,
                 Arrays.asList(" 서울 마포구 ", "  ", null, "서울 마포구", "부산광역시"),
                 List.of(),

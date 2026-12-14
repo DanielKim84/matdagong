@@ -1,4 +1,4 @@
-import type { FoodFocus } from "../../models/community";
+import type { FoodKind } from "../../models/tasteTags";
 import { isCafeCategory, placeNeighborhood, type Taster } from "../../models/place";
 import { formatNumber, shortCategory } from "../../utils/format";
 
@@ -14,26 +14,24 @@ export const MENU_NAME_MAX = 30;
 /** 메뉴 가격 상한(원)입니다. 장소 모듈 PlaceRecordModels.MenuInput의 price @Max(10_000_000)와 같은 값이라 함께 바꿉니다. */
 const MENU_PRICE_MAX = 10_000_000;
 /**
- * 추천 이유 첫 줄(한 줄 추천) 길이입니다. 화면에서만 나눠 쓰고 서버는 추천 이유 전체(REASON_MAX)만 봅니다.
- * 맛집 상세·피드에서 굵게 두 줄 안에 들어가도록 30자입니다(2026-11-30, 전에는 60자).
+ * 추천 이유 첫 줄(한 줄 추천) 길이입니다. 맛집 상세·피드에서 굵게 두 줄 안에 들어가도록 30자입니다(2026-11-30, 전에는 60자).
+ * 서버도 첫 줄 길이를 봅니다(PlaceRecordContentWriter.validate). 입력 칸 maxLength로 막아 따로 검사하지 않습니다.
  */
 export const HEADLINE_MAX = 30;
-/** 자세한 이야기 길이입니다(보드 300자). 한 줄 추천과 따로 세어 한 줄 추천을 써도 줄지 않습니다. */
+/**
+ * 자세한 이야기 길이입니다(보드 300자). 한 줄 추천과 따로 세어 한 줄 추천을 써도 줄지 않습니다. 저장하는 추천 이유 전체는
+ * 30 + 줄바꿈 + 300 = 331자로, 서버 CreatePlaceRecordRequest.reason @Size(max = 331) · DB restaurant_records.reason
+ * VARCHAR(331)(V30)과 같습니다.
+ */
 export const DETAIL_MAX = 300;
 /**
- * 저장된 추천 이유를 나눠 읽을 때 첫 줄을 한 줄 추천으로 보는 길이입니다. 한도를 30자로 줄이기 전 기록은 첫 줄이 60자까지라
- * 읽을 때는 60자까지 한 줄 추천으로 보여 줍니다. 그런 기록을 고치면 recordValidation이 30자로 줄이라고 안내합니다.
+ * 한 줄 추천의 최소 길이입니다. 한 줄 추천은 꼭 남깁니다(목록 카드 · 피드 · 맛집 상세가 한 줄 추천을 따옴표로 보여 주고,
+ * 비워 두면 이야기 첫 줄이 한 줄 추천으로 읽히기 때문, 2026-12-11 사용자 결정). 서버 CreatePlaceRecordRequest.reason
+ * @Size(min = 5)와 같은 값이고, 서버는 첫 줄 길이(HEADLINE_MAX)도 따로 봅니다(PlaceRecordService).
  */
-const HEADLINE_READ_MAX = 60;
-export const REASON_MIN = 5;
-/**
- * 저장하는 추천 이유 전체(한 줄 추천 + 줄바꿈 + 자세한 이야기) 길이(331자)입니다. 서버 CreatePlaceRecordRequest.reason
- * @Size(max = 331)와 같게 맞춥니다. DB 칸(restaurant_records.reason VARCHAR(561))은 한도를 줄이기 전 기록 때문에 더 넓습니다(V28).
- */
-export const REASON_MAX = HEADLINE_MAX + 1 + DETAIL_MAX;
+export const HEADLINE_MIN = 5;
 
 export type RecordStep = "place" | "media" | "taste" | "story" | "review";
-export type FoodKind = "RESTAURANT" | "CAFE_DESSERT";
 export type MenuRow = { name: string; price: string; photo?: string };
 
 export const NEW_RECORD_STEPS: RecordStep[] = ["place", "media", "taste", "story", "review"];
@@ -50,16 +48,13 @@ export function isMenuStarted(menu: MenuRow): boolean {
   return !!(menu.name.trim() || menu.price || menu.photo);
 }
 
-/** 추천 이유는 한 필드로 저장합니다. 첫 줄을 한 줄 추천, 나머지를 자세한 이야기로 나눠 보여 줍니다. */
+/**
+ * 추천 이유는 한 필드로 저장합니다. 첫 줄을 한 줄 추천, 나머지를 자세한 이야기로 나눠 보여 줍니다. 한 줄 추천은 꼭 남기고
+ * 30자까지라 첫 줄이 늘 한 줄 추천입니다(옛 60자 기록은 V30에서 맞춤).
+ */
 export function splitReason(reason: string): { headline: string; detail: string } {
   const [first = "", ...rest] = reason.split("\n");
-  if (first.length > HEADLINE_READ_MAX) return { headline: "", detail: reason };
   return { headline: first, detail: rest.join("\n").replace(/^\n+/, "") };
-}
-
-/** 확인·완료 화면에 크게 보여 줄 한 줄 추천입니다. 한 줄 추천이 비었으면 추천 이유의 첫 줄을 씁니다. */
-export function summaryHeadline(headline: string, reason: string): string {
-  return headline.trim() || reason.split("\n")[0] || "";
 }
 
 /** 확인·완료 화면 장소 카드의 "분류 · 동네" 한 줄입니다(보드 12-01·12-02). 동은 지번 주소(lotAddress)에서 찾습니다. */
@@ -88,16 +83,18 @@ export function formatPriceInput(value: string): string {
 export function menuRowsFromRecord(record?: Taster): MenuRow[] {
   const rows = (record?.menus ?? []).map((menu) => ({
     name: menu.name,
-    price: menu.price != null ? formatNumber(menu.price) : "",
-    photo: menu.photo,
+    price: formatNumber(menu.price),
+    // 서버는 사진 없는 메뉴에 null을 보내고, 기록 폼의 메뉴 줄은 사진이 없으면 값을 두지 않습니다.
+    photo: menu.photo ?? undefined,
   }));
   return rows.length ? rows : [emptyMenu()];
 }
 
 /**
- * 기록하기 3단계에서 보여 줄 분야(식당·카페)입니다. 가게 분류가 카페 계열이거나(models/place의 isCafeCategory, 빠른 장소
- * 기록의 그림과 같은 기준) 내 프로필 분야가 카페·디저트면 카페·디저트, 아니면 식당입니다.
+ * 기록하기 3단계에서 보여 줄 태그 묶음의 가게 종류(식당·카페)입니다. 가게 분류만 봅니다: 카페 계열이면(models/place의
+ * isCafeCategory, 빠른 장소 기록의 그림·맛객 분야 표시와 같은 기준) 카페·디저트, 아니면 음식 종류·맛 묶음의 식당입니다.
+ * 내 분야로 정하던 것은 분야 고르기를 없애며 뺐습니다(2026-12-11).
  */
-export function initialFoodKind(category: string | undefined, defaultFocus: FoodFocus): FoodKind {
-  return isCafeCategory(category) || defaultFocus === "CAFE_DESSERT" ? "CAFE_DESSERT" : "RESTAURANT";
+export function initialFoodKind(category: string | undefined): FoodKind {
+  return isCafeCategory(category) ? "CAFE_DESSERT" : "RESTAURANT";
 }

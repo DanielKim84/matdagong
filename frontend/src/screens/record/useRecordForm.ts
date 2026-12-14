@@ -130,7 +130,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
       isBusy: photoForm.isBusy || menuForm.isMenuPhotoBusy,
       photoCount: photoForm.photos.length,
       menus: menuForm.menus,
-      reason: storyForm.reason,
+      headline: storyForm.headline,
     });
   }
 

@@ -6,7 +6,7 @@ import { useRegionName } from "../hooks/useRegionName";
 import { ApiError } from "../services/http";
 import { orderByMyPlaces, useKakaoPlaceGroups } from "../screens/me/myPlaceCollection";
 import { nearbyEateryPager } from "../services/kakao";
-import { MY_ACTIVITY_CHANGED_EVENT, checkQuickPlaceDuplicate, saveQuickPlaceDraft } from "../services/places";
+import { MY_ACTIVITY_CHANGED_EVENT, saveQuickPlaceDraft } from "../services/places";
 import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
 import { formatDistance } from "../utils/format";
@@ -82,18 +82,6 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
     setIsBusy(true);
     setError("");
     try {
-      const duplicate = await checkQuickPlaceDuplicate(accessToken, selected);
-      if (duplicate.alreadyRegistered || duplicate.alreadySaved) {
-        const isRegistered = duplicate.alreadyRegistered;
-        await alert({
-          title: isRegistered ? "이미 기록한 가게예요" : "이미 빠른 저장에 있는 가게예요",
-          message: isRegistered
-            ? `${duplicate.placeName ?? selected.place_name}은(는) 이미 내가 기록한 맛집이에요.`
-            : `${duplicate.placeName ?? selected.place_name}은(는) 빠른 저장 목록에 이미 있어요.`,
-          tone: "info",
-        });
-        return;
-      }
       await saveQuickPlaceDraft(accessToken, selected, location);
       window.dispatchEvent(new Event(MY_ACTIVITY_CHANGED_EVENT));
       onClose();
@@ -104,8 +92,8 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
       });
     } catch (cause) {
       const message = errorMessage(cause, "장소를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
-      // 확인과 저장 사이에 다른 기기에서 같은 장소를 기록·저장했다면 서버가 409로 알려 줍니다(QuickDraftService: 이미 기록한
-      // 곳 · 이미 빠른 저장한 곳). 경우는 서버 문구로 나누지 않고 그 문구를 그대로 보여 줍니다.
+      // 이미 기록했거나 빠른 저장한 곳이면 서버가 409로 알려 줍니다(QuickDraftService.ALREADY_RECORDED · ALREADY_SAVED).
+      // 미리 묻는 확인 요청 없이 저장 한 번으로 보고(2026-12-11), 두 경우는 서버 문구로 나눠 그대로 보여 줍니다.
       if (cause instanceof ApiError && cause.status === 409) {
         await alert({ title: "이미 저장된 가게예요", message, tone: "info" });
       } else {

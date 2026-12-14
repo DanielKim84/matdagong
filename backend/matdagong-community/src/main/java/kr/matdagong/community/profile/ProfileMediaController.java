@@ -13,8 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * 프로필 사진과 배경 사진을 브라우저 img 태그에서 직접 읽을 수 있게 제공합니다.
  * img 태그는 토큰을 보낼 수 없으므로 인증 없이 열리며, 주소 형식은 ProfileMediaUrls가 만듭니다. 응답·캐시 규칙은 기록 사진과 같습니다
- * (ImageResponses). 배경 사진은 바꾸면 새 사진 ID(새 주소)가 되고, 프로필 사진 주소에는 바뀐 시각(?v=)이 붙어(ProfileMediaUrls.avatar)
- * 바꾸면 주소가 달라지므로 오래 캐시해도 옛 사진이 남지 않습니다.
+ * (ImageResponses). 프로필 사진 · 배경 사진 모두 바꾸면 새 사진 번호(새 주소)가 되므로 오래 캐시해도 옛 사진이 남지 않습니다.
  */
 @RestController
 @RequestMapping("/media/profiles")
@@ -25,9 +24,9 @@ public class ProfileMediaController {
         this.images = images;
     }
 
-    @GetMapping("/{accountId}/avatar")
-    public ResponseEntity<byte[]> avatar(@PathVariable UUID accountId) {
-        return images.findAvatar(accountId)
+    @GetMapping("/{accountId}/avatar/{photoId}")
+    public ResponseEntity<byte[]> avatar(@PathVariable UUID accountId, @PathVariable UUID photoId) {
+        return images.findAvatar(accountId, photoId)
                 .map(image -> ImageResponses.image(image.data(), image.mimeType()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "등록된 프로필 이미지가 없어요."));
     }

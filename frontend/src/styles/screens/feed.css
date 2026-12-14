@@ -541,6 +541,15 @@
 }
 
 /* ── 알림(보드 07-03): 최근 1주일은 날마다, 그 전은 "지난 알림" 하나로 연한 코랄 날짜 띠(.r-date-band)를 두고, 그 아래 줄은 카드 없이 옅은 선으로 나눕니다. ── */
+/* 위쪽 바 오른쪽 "모두 읽음" · "모두 지우기" 글자 버튼 두 개(보드 밖 기능) */
+.r-feed-noti__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.r-feed-noti__actions .r-text-button {
+  padding: 0 6px;
+}
 .r-feed-noti__body {
   display: flex;
   flex-direction: column;

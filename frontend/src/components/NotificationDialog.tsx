@@ -31,8 +31,15 @@ type DialogOptions = {
 type DialogMode = "confirm" | "alert";
 type DialogRequest = DialogOptions & { mode: DialogMode };
 type QueuedAlert = { options: DialogOptions; resolve: () => void };
+/** 확인 버튼 true, 왼쪽 버튼(cancelLabel) false, 바깥을 누르거나 Esc로 닫으면 null입니다. */
+type DialogResult = boolean | null;
 type NotificationContextValue = {
   confirm: (options: DialogOptions) => Promise<boolean>;
+  /**
+   * 두 선택지 중 하나를 고르는 확인창입니다. confirm과 달리 닫기(null)와 왼쪽 버튼(false)을 나눠 돌려줘, 닫으면 아무것도
+   * 하지 않게 할 수 있습니다(예: 유료 구독 해지 예약의 "끝나면 무료 구독으로 이어 갈까요?", 2026-12-11 사용자 결정).
+   */
+  choose: (options: DialogOptions) => Promise<DialogResult>;
   alert: (options: DialogOptions) => Promise<void>;
 };
 
@@ -40,44 +47,47 @@ const NotificationContext = createContext<NotificationContextValue | null>(null)
 /** 확인과 안내를 한 가지 다이얼로그 디자인으로 제공해 브라우저 기본 팝업을 피합니다. */
 export function NotificationDialogProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<DialogRequest | null>(null);
-  const resolveRequest = useRef<((isAccepted: boolean) => void) | null>(null);
+  const resolveRequest = useRef<((result: DialogResult) => void) | null>(null);
   const activeMode = useRef<DialogMode | null>(null);
   const queuedAlerts = useRef<QueuedAlert[]>([]);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const acceptButton = useRef<HTMLButtonElement>(null);
   usePageScrollLock(!!request);
 
-  const open = useCallback((options: DialogOptions, mode: DialogMode, resolve: (isAccepted: boolean) => void) => {
+  const open = useCallback((options: DialogOptions, mode: DialogMode, resolve: (result: DialogResult) => void) => {
     resolveRequest.current = resolve;
     activeMode.current = mode;
     setRequest({ ...options, mode });
   }, []);
 
   const finish = useCallback(
-    (isAccepted: boolean) => {
+    (result: DialogResult) => {
       const resolve = resolveRequest.current;
       resolveRequest.current = null;
       activeMode.current = null;
       const next = queuedAlerts.current.shift();
       if (next) open(next.options, "alert", () => next.resolve());
       else setRequest(null);
-      resolve?.(isAccepted);
+      resolve?.(result);
     },
     [open],
   );
 
-  const confirm = useCallback(
+  const choose = useCallback(
     (options: DialogOptions) =>
-      new Promise<boolean>((resolve) => {
-        // 한 번에 하나의 확인창만 열어 사용자 응답이 다른 작업에 섞이지 않게 합니다.
+      new Promise<DialogResult>((resolve) => {
+        // 한 번에 하나의 확인창만 열어 사용자 응답이 다른 작업에 섞이지 않게 합니다(이미 열려 있으면 닫은 것으로 봄).
         if (resolveRequest.current) {
-          resolve(false);
+          resolve(null);
           return;
         }
         open(options, "confirm", resolve);
       }),
     [open],
   );
+
+  /** 확인 버튼만 true이고, 왼쪽 버튼과 닫기는 모두 false입니다. */
+  const confirm = useCallback(async (options: DialogOptions) => (await choose(options)) === true, [choose]);
 
   const alert = useCallback(
     (options: DialogOptions) =>
@@ -99,12 +109,15 @@ export function NotificationDialogProvider({ children }: { children: ReactNode }
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // 확인창은 실수로 진행하지 않도록 취소에, 안내창은 하나뿐인 확인 버튼에 포커스를 둡니다.
     (cancelButton.current ?? acceptButton.current)?.focus({ preventScroll: true });
+    // Esc는 맨 위의 이 창만 닫습니다. 먼저 받는 단계(capture)에서 받아 멈춰, 아래 시트(구독 관리 등)까지 함께 닫히지 않게 합니다.
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") finish(false);
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      finish(null);
     };
-    document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("keydown", closeOnEscape, true);
     return () => {
-      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("keydown", closeOnEscape, true);
       previousFocus?.focus({ preventScroll: true });
     };
   }, [request, finish]);
@@ -112,14 +125,14 @@ export function NotificationDialogProvider({ children }: { children: ReactNode }
   const icon: IconName = request?.icon ?? TONE_ICONS[request?.tone ?? "danger"];
 
   return (
-    <NotificationContext.Provider value={{ confirm, alert }}>
+    <NotificationContext.Provider value={{ confirm, choose, alert }}>
       {children}
       {request &&
         createPortal(
           <div
             className="r-dialog-backdrop"
             onMouseDown={(event) => {
-              if (event.target === event.currentTarget) finish(false);
+              if (event.target === event.currentTarget) finish(null);
             }}
           >
             <section

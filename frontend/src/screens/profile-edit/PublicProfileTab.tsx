@@ -4,6 +4,7 @@ import GroupIcon, { type GroupLook, type GroupTone } from "../../components/Grou
 import Icon, { type IconName } from "../../components/Icon";
 import NicknameCheckNote from "../../components/NicknameCheckNote";
 import {
+  DEFAULT_INTRO,
   HIDDEN_BY_REPORTS_NOTICE,
   MAX_ACTIVITY_REGIONS,
   MAX_NICKNAME_LENGTH,
@@ -96,7 +97,8 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
             onChange={(event) => form.changeIntro(event.target.value)}
             maxLength={MAX_INTRO_LENGTH}
             rows={3}
-            placeholder="내가 좋아하는 한 끼, 자주 찾는 동네…"
+            // 비워 두면 다른 맛객에게 이 기본 소개가 보이므로 예시로 그대로 보여 줍니다(models/community DEFAULT_INTRO).
+            placeholder={DEFAULT_INTRO}
           />
           <small aria-label={`${form.intro.length}자, 최대 ${MAX_INTRO_LENGTH}자`}>
             {form.intro.length}/{MAX_INTRO_LENGTH}

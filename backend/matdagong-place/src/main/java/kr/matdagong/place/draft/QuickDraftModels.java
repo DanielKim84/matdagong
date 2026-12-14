@@ -61,7 +61,4 @@ public final class QuickDraftModels {
             String lotAddress,
             OffsetDateTime savedAt,
             String placeId) {}
-
-    /** 장소를 빠른 기록에 담기 전에 내 기록·빠른 기록과 겹치는지 알려줍니다. alreadyRegistered는 내가 이미 기록한 장소입니다. */
-    public record QuickPlaceDuplicateView(boolean alreadyRegistered, boolean alreadySaved, String placeName) {}
 }

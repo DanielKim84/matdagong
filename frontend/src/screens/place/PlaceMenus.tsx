@@ -32,17 +32,15 @@ export default function PlaceMenus({
       </h2>
       <ul className="r-place-record__menus">
         {menus.map((menu, index) => {
-          const photoIndex = photoIndexOf(photos, menu.photo);
+          const photoIndex = photoIndexOf(photos, menu.photo ?? undefined);
           const age = formatAge(menu.checkedAt);
           const label = (
             <span className="r-place-record__menu-text">
               <span>{menu.name}</span>
-              {(menu.price != null || age) && (
-                <span className="r-place-record__menu-meta">
-                  {menu.price != null && <b>{formatWon(menu.price)}</b>}
-                  {age && <small>{age} 기록</small>}
-                </span>
-              )}
+              <span className="r-place-record__menu-meta">
+                <b>{formatWon(menu.price)}</b>
+                {age && <small>{age} 기록</small>}
+              </span>
             </span>
           );
           return (
@@ -69,7 +67,7 @@ export default function PlaceMenus({
           );
         })}
       </ul>
-      {hasStaleMenu && <p className="r-place-note">{STALE_MENU_MONTHS}개월이 지난 메뉴는 가격이 바뀌었을 수 있어요.</p>}
+      {hasStaleMenu && <p className="r-info-note">{STALE_MENU_MONTHS}개월이 지난 메뉴는 가격이 바뀌었을 수 있어요.</p>}
     </section>
   );
 }

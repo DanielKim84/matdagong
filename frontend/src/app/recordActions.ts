@@ -3,7 +3,7 @@ import { createPlaceRegisteredNotification } from "../services/community";
 import {
   MY_ACTIVITY_CHANGED_EVENT,
   changeRecordVisibility,
-  createPlaceRecord,
+  savePlaceRecord,
   deleteMyPlaceRecord,
   getPlace,
 } from "../services/places";
@@ -17,6 +17,8 @@ import { go } from "./navigation";
 type Context = {
   accessToken: string;
   route: { screen: Screen; id: string };
+  /** 신고로 가려진 맛객인지(내 프로필 hiddenByReports). 공개로 바꿀 때 안내를 맞춥니다. */
+  isHiddenByReports: boolean;
   notify: (notice: AppNotice) => void;
   addNotification: (notification: UserNotification) => void;
   refreshTasters: () => void;
@@ -26,6 +28,34 @@ type Context = {
   setMyPlaceRecords: Dispatch<SetStateAction<Place[]>>;
   setLikedPlaceIds: Dispatch<SetStateAction<string[]>>;
   setDislikedPlaceIds: Dispatch<SetStateAction<string[]>>;
+};
+
+/**
+ * 공개 범위를 바꾼 뒤의 완료 안내입니다. 맛집 상세(changeOwnRecordVisibility)와 내 기록 모음(useRecordVisibilityChange)이 같은
+ * 말(공개 추천 · 나만 보기, 보드 10-03)로 알리도록 한곳에 둡니다(2026-12-11 사용자 결정).
+ * 신고로 가려진 동안에는 공개로 바꿔도 다른 맛객에게 보이지 않으므로(서버 HiddenTasters) 그렇게 알립니다.
+ */
+export function visibilityChangedNotice(visibility: RecordVisibility, isHiddenByReports: boolean): AppNotice {
+  if (visibility === "PRIVATE")
+    return {
+      kind: "success",
+      title: "나만 보기로 바꿨어요",
+      message: "남긴 사진·메뉴·태그는 그대로 두고, 이제 나에게만 보여요.",
+    };
+  return {
+    kind: "success",
+    title: "공개 추천으로 바꿨어요",
+    message: isHiddenByReports
+      ? "지금은 신고 확인 중이라 다른 맛객에게 보이지 않아요. 확인이 끝나면 발견과 피드에 보여요."
+      : "남긴 사진·메뉴·태그 그대로 다른 맛객의 발견과 피드에 보여요.",
+  };
+}
+
+/** 다른 기기에서 이미 지운 기록을 바꾸거나 지우려 했을 때의 안내입니다(상세와 내 기록 모음이 같이 씀). */
+export const ALREADY_DELETED_NOTICE: AppNotice = {
+  kind: "info",
+  title: "이미 지워진 기록이에요",
+  message: "다른 곳에서 지운 기록이라 화면을 새로 맞췄어요.",
 };
 
 /** 내 기록 저장·공개 범위 바꾸기·기록 지우기 동작입니다. App이 그릴 때마다 현재 상태로 만듭니다. */
@@ -40,7 +70,7 @@ export function recordActions(context: Context) {
   async function register(place: NewPlace): Promise<Place> {
     // 등록 화면 주소에 기록 ID가 있으면(#register/<id>) 기존 기록 수정입니다.
     const isEditing = route.screen === "register" && !!route.id;
-    const created = await createPlaceRecord(accessToken, place);
+    const created = await savePlaceRecord(accessToken, place, isEditing);
     // 새 기록 알림은 저장 완료를 늦추지 않도록 기다리지 않고 만들고, 실패했을 때만 따로 알립니다(수정은 알림을 만들지 않음).
     if (!isEditing) {
       createPlaceRegisteredNotification(accessToken, created.id).then(context.addNotification, () =>
@@ -88,11 +118,7 @@ export function recordActions(context: Context) {
   /** 다른 기기에서 이미 지운 기록이면 화면을 서버에 맞추고 알립니다. */
   async function notifyAlreadyDeleted(placeId: string) {
     await reloadAfterRecordChange(placeId);
-    notify({
-      kind: "info",
-      title: "이미 지워진 기록이에요",
-      message: "다른 곳에서 지운 기록이라 화면을 새로 맞췄어요.",
-    });
+    notify(ALREADY_DELETED_NOTICE);
   }
 
   /** 내 기록의 공개 범위만 바꿉니다(공개 추천 ↔ 나만 보기). 사진·메뉴·태그·추천 이유는 그대로 남습니다. */
@@ -104,14 +130,7 @@ export function recordActions(context: Context) {
         return;
       }
       await reloadAfterRecordChange(place.id);
-      notify({
-        kind: "success",
-        title: visibility === "PRIVATE" ? "나만 보기로 바꿨어요" : "공개 추천으로 바꿨어요",
-        message:
-          visibility === "PRIVATE"
-            ? "남긴 사진·메뉴·태그는 그대로 두고, 이제 나에게만 보여요."
-            : "남긴 사진·메뉴·태그 그대로 다른 맛객의 발견과 피드에 보여요.",
-      });
+      notify(visibilityChangedNotice(visibility, context.isHiddenByReports));
     } catch (cause) {
       notify({
         kind: "error",

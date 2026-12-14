@@ -11,7 +11,7 @@ spring:
       - optional:file:./.env[.properties]
       - optional:file:../../.env[.properties]
   servlet:
-    # 프로필 사진 한 장 5MB(ProfileImageService·화면 profileImages.ts와 같은 값). 요청 전체는 배경 사진 10장을 한 번에 올려도
+    # 프로필 사진 한 장 5MB(ProfileImageService와 같은 값, 화면은 원본 15MB까지 받아 줄인 뒤 올림). 요청 전체는 배경 사진 10장을 한 번에 올려도
     # 서버까지 들어오게 넉넉히 두고, 실제 배경 사진 합계 30MB 한도는 ProfileCoverService가 한국어 안내와 함께 막습니다.
     multipart:
       max-file-size: 5MB

@@ -17,7 +17,17 @@ import TasteGroups from "./TasteGroups";
 import TasterRecords from "./TasterRecords";
 import TasterRecordsScreen from "./TasterRecordsScreen";
 import TasterReportButton from "./TasterReportButton";
-import { activityLabel, coversOf, focusLabel, introOf, recordsOf, tagsOf, tasterFromProfile } from "./tasterData";
+import {
+  activityLabel,
+  coversOf,
+  focusLabel,
+  introOf,
+  recordsOf,
+  tagsOf,
+  tasterFromProfile,
+  tasterKindOf,
+  tasterLoadState,
+} from "./tasterData";
 
 /**
  * 맛객 프로필(#profile/<accountId>, 보드 01-03·08-03·08-04): 둥글게 깎인 배경 사진 위 큰 얼굴 · 이름 · 소개,
@@ -39,11 +49,19 @@ export default function TasterProfileScreen() {
       : (found ?? myself);
 
   if (!taster) {
+    const loadState = tasterLoadState(app, false);
     return (
       <main className="r-screen">
         <TopBar title="맛객 프로필" fallback="tasters" />
-        {app.isLoading ? (
+        {loadState.kind === "loading" ? (
           <EmptyState tone="loading" title="맛객 정보를 불러오고 있어요…" />
+        ) : loadState.kind === "failed" ? (
+          <EmptyState
+            tone="error"
+            title="맛객 정보를 불러오지 못했어요"
+            message={loadState.message}
+            action={{ label: "다시 불러오기", onClick: loadState.retry }}
+          />
         ) : (
           <EmptyState
             icon="user"
@@ -71,7 +89,10 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
     : recordsOf(app.places, (id) => id === taster.tasterId);
   const subscription = app.subscriptions.find((item) => item.targetAccountId === taster.tasterId);
   const area = activityLabel(taster);
-  const focus = focusLabel(taster.tasterFocus);
+  // 주요 분야는 맛객이 고른 값이 아니라 공개 기록의 가게 분류로 정합니다(내 프로필도 비공개 기록은 빼고, 맛객 탭 거르기와 같은 기준).
+  const focus = focusLabel(
+    tasterKindOf(records.filter(({ entry }) => entry.visibility !== "PRIVATE").map(({ place }) => place.category)),
+  );
 
   return (
     <main className="r-screen r-tasters-profile" data-scrolled={isScrolled}>
@@ -144,13 +165,16 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
             </dt>
             <dd>{area ?? "정하지 않았어요"}</dd>
           </div>
-          <div>
-            <dt>
-              <Icon name="tag" />
-              주요 분야
-            </dt>
-            <dd>{focus ?? "정하지 않았어요"}</dd>
-          </div>
+          {/* 공개 기록이 없으면 분야를 알 수 없어 줄을 그리지 않습니다. */}
+          {focus && (
+            <div>
+              <dt>
+                <Icon name="tag" />
+                주요 분야
+              </dt>
+              <dd>{focus}</dd>
+            </div>
+          )}
         </dl>
 
         <section className="r-tasters-section" aria-labelledby="taster-records-title">

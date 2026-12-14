@@ -45,11 +45,18 @@ public class PlaceRecordController {
         return records.findMine(AuthenticatedAccount.id(jwt));
     }
 
-    /** 같은 장소에 내 기록이 이미 있으면 새로 만들지 않고 그 기록을 요청 내용으로 수정합니다. */
+    /** 새 기록을 남깁니다. 같은 장소에 내 기록이 이미 있으면 덮어쓰지 않고 409입니다(고치기는 PUT). */
     @PostMapping
     public PlaceView create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreatePlaceRecordRequest request) {
         UUID accountId = AuthenticatedAccount.id(jwt);
         return records.createRecord(accountId, profiles.findMine(accountId), kakaoPlaces.verify(request), request);
+    }
+
+    /** 내 기록을 요청 내용으로 고칩니다. 같은 장소에 내 기록이 없으면 404입니다. */
+    @PutMapping
+    public PlaceView update(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreatePlaceRecordRequest request) {
+        UUID accountId = AuthenticatedAccount.id(jwt);
+        return records.updateRecord(accountId, profiles.findMine(accountId), kakaoPlaces.verify(request), request);
     }
 
     /** 내 기록 여러 곳을 한 번에 공개하거나 나만 보기로 바꿉니다. */

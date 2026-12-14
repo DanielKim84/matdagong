@@ -27,7 +27,10 @@ export default function TasteTagPicker({
   options: TasteTag[];
   value: string[];
   onChange: (tags: string[]) => void;
-  /** 보여 줄 분류. 보통 groupsForFocus(분야)이고, 피하고 싶은 조건은 ["VISIT"]입니다. */
+  /**
+   * 보여 줄 분류. 취향 태그(가입·프로필 편집)는 PROFILE_TASTE_GROUPS, 기록하기는 groupsForFoodKind(가게 종류),
+   * 피하고 싶은 조건은 ["VISIT"]입니다.
+   */
   groups: readonly TasteTagGroup[];
   /** 분류를 줄+시트로 접지 않고 모두 펼칩니다. */
   inline?: boolean;

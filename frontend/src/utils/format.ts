@@ -113,3 +113,14 @@ export function shortCategory(category?: string | null): string {
     .slice(0, 2)
     .join(" · ");
 }
+
+/**
+ * 낱말 뒤에 "로"/"으로"를 붙입니다(예: 민지로, 준으로, 서울로). 마지막 글자가 한글이 아니면 "(으)로"입니다.
+ * 받침이 없거나 ㄹ 받침이면 "로", 그 밖의 받침이면 "으로"입니다. 확인창 버튼("민지로 바꾸기")에 씁니다.
+ */
+export function withDirectionParticle(word: string): string {
+  const code = word.trim().charCodeAt(word.trim().length - 1) - 0xac00;
+  if (Number.isNaN(code) || code < 0 || code > 11171) return `${word}(으)로`;
+  const finalConsonant = code % 28;
+  return `${word}${finalConsonant === 0 || finalConsonant === 8 ? "로" : "으로"}`;
+}

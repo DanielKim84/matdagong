@@ -3,6 +3,7 @@ package kr.matdagong.community.profile;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -13,8 +14,6 @@ import kr.matdagong.common.text.Texts;
 
 /** 내 프로필 API의 요청·응답 자료형과 프로필 설정 값 목록입니다. */
 public final class ProfileModels {
-    /** 소개를 쓰지 않은 맛객에게 보여 주는 기본 소개 문구입니다. 새 프로필의 intro에 씁니다. */
-    public static final String DEFAULT_INTRO = "맛있는 장소를 찾아 기록하고 있어요.";
 
     /**
      * 닉네임 최대 글자 수입니다. 화면 models/community.ts의 MAX_NICKNAME_LENGTH와 맞춥니다. 처음 만들 때 겹쳐서 붙이는
@@ -25,7 +24,6 @@ public final class ProfileModels {
 
     private static final String NICKNAME_REQUIRED = "맛객 닉네임을 입력해 주세요.";
     private static final String NICKNAME_TOO_LONG = "닉네임은 " + MAX_NICKNAME_LENGTH + "자 이하로 입력해 주세요.";
-    private static final String FOCUS_REQUIRED = "관심 분야를 선택해 주세요.";
     /** VISIT을 뺀 분류별 한도의 합(5+5+5+10+10+10)입니다. 애너테이션 값이라 상수로 둡니다. */
     static final int MAX_NON_VISIT_TAGS = 45;
     /** 피하고 싶은 조건 최대 개수입니다. TasteTagGroup.VISIT.maxSelections와 같고, 애너테이션 값이라 상수로 둡니다. */
@@ -33,30 +31,13 @@ public final class ProfileModels {
 
     private ProfileModels() {}
 
-    /** 맛객의 관심 분야(취향 태그 분야)입니다. DB의 taster_focus 값과 같습니다. */
-    public enum FoodFocus {
-        RESTAURANT,
-        CAFE_DESSERT,
-        BOTH;
-
-        /**
-         * 이 분야에서 고를 수 있는 태그 분류입니다. 여행·뷰·"누구와 · 언제"(TRAVEL·MOOD·OCCASION)는 어느 분야에서나 고르고,
-         * 매장 이용(VISIT)은 피하고 싶은 조건에만 씁니다. 화면 기록하기의 FoodKind도 같은 묶음을 씁니다.
-         */
-        public Set<TasteTagGroup> allowedGroups() {
-            return switch (this) {
-                case RESTAURANT -> EnumSet.of(
-                        TasteTagGroup.CUISINE,
-                        TasteTagGroup.TASTE,
-                        TasteTagGroup.TRAVEL,
-                        TasteTagGroup.MOOD,
-                        TasteTagGroup.OCCASION);
-                case CAFE_DESSERT -> EnumSet.of(
-                        TasteTagGroup.CAFE, TasteTagGroup.TRAVEL, TasteTagGroup.MOOD, TasteTagGroup.OCCASION);
-                case BOTH -> EnumSet.complementOf(EnumSet.of(TasteTagGroup.VISIT));
-            };
-        }
-    }
+    /**
+     * 취향 태그(프로필)로 고를 수 있는 분류입니다. 매장 이용(VISIT)만 빼고 모두 고르며, VISIT은 피하고 싶은 조건에만 씁니다.
+     * 맛객이 스스로 고르던 분야(식당·카페)는 없앴으므로(2026-12-11, 커뮤니티 V55) 분야마다 다르게 거르지 않습니다.
+     * 화면 models/tasteTags.ts의 PROFILE_TASTE_GROUPS와 같습니다.
+     */
+    public static final Set<TasteTagGroup> PROFILE_TAG_GROUPS =
+            Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(TasteTagGroup.VISIT)));
 
     /** 주 활동 방식입니다. TRAVEL(여행 위주)이면 활동 지역을 저장하지 않습니다. */
     public enum ActivityScope {
@@ -89,17 +70,16 @@ public final class ProfileModels {
     }
 
     /**
-     * 프로필 수정 요청입니다. 화면은 분야·활동 방식을 늘 보냅니다. 취향 태그(profileTags)는 맛객 프로필에 보이고 맛객 취향 %에도
+     * 프로필 수정 요청입니다. 화면은 활동 방식을 늘 보냅니다. 취향 태그(profileTags)는 맛객 프로필에 보이고 맛객 취향 %에도
      * 쓰이며, 피하고 싶은 조건(excludedTags)만 나만 보는 설정입니다. 닉네임·소개·활동 지역의 앞뒤 공백은 검증 전에
      * 지웁니다(소개·활동 지역이 공백뿐이면 비움). 소개 300자는 화면 useProfileForm의 MAX_INTRO_LENGTH와 맞춥니다. 태그 목록
-     * 길이는 형식만 막고, 분류별 한도(TasteTagGroup.maxSelections)와 사전에 있는 태그인지·피할 수 있는 조건(visit_role
-     * AVOID·BOTH)인지는 UserProfileService가 확인합니다.
+     * 길이는 형식만 막고, 분류별 한도(TasteTagGroup.maxSelections)와 사전에 있는 태그인지·취향 태그가 PROFILE_TAG_GROUPS인지·
+     * 피할 수 있는 조건(visit_role AVOID·BOTH)인지는 UserProfileService가 확인합니다.
      */
     public record UpdateProfileRequest(
             @NotBlank(message = NICKNAME_REQUIRED) @Size(max = MAX_NICKNAME_LENGTH, message = NICKNAME_TOO_LONG)
                     String nickname,
             @Size(max = 300, message = "소개는 300자 이하로 입력해 주세요.") String intro,
-            @NotNull(message = FOCUS_REQUIRED) FoodFocus tasterFocus,
             @NotNull(message = "활동 방식을 선택해 주세요.") ActivityScope activityScope,
             @Size(max = MAX_ACTIVITY_REGIONS, message = "활동 지역은 최대 3곳까지 고를 수 있어요.")
                     List<@Size(max = 50, message = "활동 지역은 50자 이하로 입력해 주세요.") String> activityRegions,
@@ -109,6 +89,8 @@ public final class ProfileModels {
         public UpdateProfileRequest {
             nickname = nickname == null ? null : nickname.trim();
             intro = Texts.blankToNull(intro);
+            // 법정동 목록에 있는 이름인지는 서버가 보지 않습니다. 화면이 목록(public/data/kr-legal-dong.json)으로만 고르게 하고,
+            // 잘못 넣어도 자기 프로필 표시만 바뀌므로 목록을 서버에 하나 더 두지 않습니다(2026-12-11 사용자 결정).
             activityRegions = cleanRegions(activityRegions);
         }
     }
@@ -124,7 +106,6 @@ public final class ProfileModels {
             String profileImgUrl,
             int avatarVariant,
             List<String> profileCoverUrls,
-            FoodFocus tasterFocus,
             ActivityScope activityScope,
             List<String> activityRegions,
             String intro,
@@ -140,4 +121,7 @@ public final class ProfileModels {
 
     /** 검증을 마친 이미지 파일 데이터와 MIME 형식입니다. */
     public record ProfileImage(byte[] data, String mimeType) {}
+
+    /** 프로필 사진을 바꾼 뒤의 새 사진 주소입니다(ProfileMediaUrls.avatar). */
+    public record AvatarView(String profileImgUrl) {}
 }

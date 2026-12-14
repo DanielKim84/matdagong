@@ -148,7 +148,6 @@ export function useMyPlaces({ accessToken, screen, notify, setPlaces, query, ref
     setMyPlaceRecords,
     recentPlaces: recent.places,
     recentViewedAt: recent.viewedAt,
-    setRecentPlaces,
     likedPlaceIds,
     setLikedPlaceIds,
     visitedPlaceIds,

@@ -39,7 +39,6 @@ const TASTERS = [
     avatarVariant: 1,
     // 첫 배경은 앱 기본 배경 5번(한옥 골목, 밝고 큰 그림) — 08-01 추천 카드 · 08-03 프로필 위가 이 그림입니다(2026-12-10 사진 교체)
     profileCoverUrls: ["default-cover:5", photo("ramen")],
-    tasterFocus: "BOTH",
     activityScope: "LOCAL",
     activityRegions: ["연남동", "망원동"],
     intro: "연남·망원 골목에서 혼밥하기 좋은 곳을 기록해요.",
@@ -55,7 +54,6 @@ const TASTERS = [
     avatar: location.origin + shot("taster-man"),
     avatarVariant: 2,
     profileCoverUrls: [shot("restaurant-interior"), shot("doenjang-stew")],
-    tasterFocus: "RESTAURANT",
     activityScope: "BOTH",
     activityRegions: ["연남동", "서교동"],
     // 소개가 두 줄을 넘는 예시(맛객 프로필 이름 아래 … · 더 보기)
@@ -73,7 +71,6 @@ const TASTERS = [
     avatar: location.origin + shot("strawberry-cake"),
     avatarVariant: 3,
     profileCoverUrls: [photo("nearby-cafe"), shot("strawberry-cake")],
-    tasterFocus: "CAFE_DESSERT",
     activityScope: "LOCAL",
     activityRegions: ["연희동"],
     intro: "빵과 케이크가 맛있는 카페만 골라요.",
@@ -89,7 +86,6 @@ const TASTERS = [
     avatar: location.origin + shot("beef-soup"),
     avatarVariant: 4,
     profileCoverUrls: [shot("beef-soup"), photo("stew")],
-    tasterFocus: "RESTAURANT",
     activityScope: "TRAVEL",
     activityRegions: ["마포구"],
     intro: null,
@@ -602,7 +598,6 @@ const PROFILE = {
   profileImgUrl: location.origin + shot("taster-woman"),
   avatarVariant: 5,
   profileCoverUrls: [photo("table"), shot("rolled-omelet"), shot("grilled-beef")],
-  tasterFocus: "BOTH",
   activityScope: "LOCAL",
   activityRegions: ["연남동", "망원동"],
   intro: "퇴근길에 들르기 좋은 동네 밥집을 기록해요.",
@@ -787,7 +782,6 @@ function respond(method: string, path: string, query: URLSearchParams): unknown 
     if (api === "/places/recent")
       return [PLACES[1], PLACES[4], PLACES[2]].map((p, i) => ({ viewedAt: ago(i, 1), place: p }));
     if (api === "/places/drafts") return DRAFTS;
-    if (api === "/places/drafts/check") return { alreadyRegistered: false, alreadySaved: false, placeName: null };
     if (api === "/places/likes")
       return marks([
         ["p8", 0],
@@ -806,6 +800,13 @@ function respond(method: string, path: string, query: URLSearchParams): unknown 
         ["p12", 3],
       ]);
     if (api === "/places/dislikes") return marks([["p7", 5]]);
+    // 카카오 ID로 맛다공 장소 찾기(PlaceController.getByProvider): 없으면 서버처럼 404입니다.
+    const providerMatch = api.match(/^\/places\/providers\/KAKAO\/(.+)$/);
+    if (providerMatch) {
+      const known = PLACES.find((p) => p.providerPlaceId === decodeURIComponent(providerMatch[1]));
+      if (!known) throw new Response(JSON.stringify({ detail: "맛다공에 아직 없는 가게예요." }), { status: 404 });
+      return known;
+    }
     const placeMatch = api.match(/^\/places\/(p\d+)$/);
     if (placeMatch) return PLACES.find((p) => p.id === placeMatch[1]);
     if (api === "/tasters") return TASTERS;
@@ -823,7 +824,7 @@ function respond(method: string, path: string, query: URLSearchParams): unknown 
     if (api === "/users/me/profile") return PROFILE;
   }
   if (api === "/users/me/profile") return PROFILE;
-  if (api === "/places/records" && method === "POST") {
+  if (api === "/places/records" && (method === "POST" || method === "PUT")) {
     // 보드 11~12 흐름(연남 들기름국수를 공개로 기록)을 저장한 결과입니다.
     const saved = rec(
       ME,
@@ -845,6 +846,8 @@ function respond(method: string, path: string, query: URLSearchParams): unknown 
     return { ...NOTIFICATIONS.items[0], notificationType: "PLACE_RECORD_CREATED", notificationId: `n${Date.now()}` };
   }
   if (api === "/places/wishes") return PLACES[1];
+  // 가게 정보 제보(PlaceReportService): 캡처에서는 늘 새 제보로 받습니다.
+  if (/^\/places\/[^/]+\/reports$/.test(api) && method === "POST") return { duplicate: false, memoUpdated: false };
   if (api === "/subscriptions" && method === "POST") return { replacedFreeNickname: null };
   return undefined;
 }

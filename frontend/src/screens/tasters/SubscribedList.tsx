@@ -64,6 +64,8 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
         <SubscriptionManageSheet
           subscription={managing}
           taster={subscribedTaster(app.tasterById, managing)}
+          // 가려진 맛객은 프로필이 열리지 않으므로 프로필 보기를 두지 않습니다(해지는 그대로).
+          hasProfileLink={!managing.hiddenByReports}
           onClose={() => setManaging(null)}
         />
       )}

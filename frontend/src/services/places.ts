@@ -8,7 +8,7 @@ import {
   type Taster,
 } from "../models/place";
 import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
-import { API_BASE_URL, apiRequest, type ApiRequestOptions } from "./http";
+import { API_BASE_URL, ApiError, apiRequest, type ApiRequestOptions } from "./http";
 
 /** 빠른 저장처럼 나 탭 숫자가 바뀌는 저장을 마친 뒤 window에 알리는 이벤트입니다. */
 export const MY_ACTIVITY_CHANGED_EVENT = "matdagong:my-activity-changed";
@@ -29,7 +29,6 @@ export type QuickPlaceDraft = {
   /** 저장할 때 함께 만든 맛다공 장소 ID. 빠른 기록을 별로였어요로 바꿀 때 씁니다(장소 모듈 QuickPlaceDraftView.placeId). */
   placeId: string | null;
 };
-type QuickPlaceDuplicate = { alreadyRegistered: boolean; alreadySaved: boolean; placeName: string | null };
 
 /** 기록 응답(서버 TasterRecordView)입니다. 작성자 사진·캐릭터와 커뮤니티 프로필 값은 담겨 있지 않습니다. */
 type TasterRecordResponse = Pick<
@@ -99,6 +98,19 @@ export function getPlace(accessToken: string, id: string): Promise<Place> {
   return requestPlace(`/${encodeURIComponent(id)}`, accessToken, { errorMessage: "맛집 정보를 불러오지 못했어요." });
 }
 
+/**
+ * 카카오 검색에서 고른 가게가 이미 맛다공에 있으면 그 장소를 돌려줍니다(다른 맛객 기록이 보이는 상세로 열기 위해).
+ * 맛다공에 없는 가게(404)면 null입니다. 서버 PlaceController.getByProvider.
+ */
+export async function findKakaoPlace(accessToken: string, kakaoPlaceId: string): Promise<Place | null> {
+  try {
+    return await requestPlace(`/providers/${KAKAO_PROVIDER_CODE}/${encodeURIComponent(kakaoPlaceId)}`, accessToken);
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 404) return null;
+    throw cause;
+  }
+}
+
 /** 장소 API도 공통 요청 도구를 거쳐 로그인 만료와 오류 메시지를 다른 화면과 같게 처리합니다. */
 function request<T>(path: string, accessToken: string, init: ApiRequestOptions = {}): Promise<T> {
   return apiRequest<T>(`${API_BASE_URL}/v1/places${path}`, accessToken, {
@@ -129,11 +141,6 @@ export function rememberRecentPlace(accessToken: string, placeId: string): Promi
 
 export function getQuickPlaceDrafts(accessToken: string): Promise<QuickPlaceDraft[]> {
   return request("/drafts", accessToken);
-}
-
-export function checkQuickPlaceDuplicate(accessToken: string, place: KakaoPlaceResult): Promise<QuickPlaceDuplicate> {
-  const params = new URLSearchParams({ providerCode: KAKAO_PROVIDER_CODE, providerPlaceId: place.id });
-  return request(`/drafts/check?${params.toString()}`, accessToken);
 }
 
 /** 빠른 저장과 가볼 곳 저장이 함께 보내는 카카오 가게 기본 정보입니다. */
@@ -217,9 +224,13 @@ function placeRecordBody(place: NewPlace) {
   };
 }
 
-export function createPlaceRecord(accessToken: string, place: NewPlace): Promise<Place> {
+/**
+ * 기록을 저장합니다. 새 기록(POST)은 같은 가게에 내 기록이 이미 있으면 409, 고치기(PUT)는 내 기록이 없으면 404입니다
+ * (서버 PlaceRecordService.createRecord · updateRecord).
+ */
+export function savePlaceRecord(accessToken: string, place: NewPlace, isEditing: boolean): Promise<Place> {
   return requestPlace("/records", accessToken, {
-    method: "POST",
+    method: isEditing ? "PUT" : "POST",
     body: JSON.stringify(placeRecordBody(place)),
   });
 }
@@ -247,13 +258,16 @@ export function deleteMyPlaceRecord(accessToken: string, placeId: string): Promi
 /** 맛집 정보 제보 이유입니다. 장소 모듈 PlaceReportReason과 같습니다. */
 export type PlaceReportReason = "CLOSED" | "WRONG_NAME" | "WRONG_ADDRESS" | "WRONG_PHONE" | "WRONG_LOCATION" | "OTHER";
 
-/** 맛집 기본 정보 오류·폐업을 알립니다. duplicate는 확인 전인 같은 제보가 이미 있었다는 뜻입니다. */
+/**
+ * 맛집 기본 정보 오류·폐업을 알립니다. duplicate는 확인 전인 같은 제보가 이미 있었다는 뜻이고, memoUpdated는 그 제보의 설명을
+ * 이번에 적은 것으로 바꿨다는 뜻입니다(PlaceReportService).
+ */
 export function reportPlace(
   accessToken: string,
   placeId: string,
   reason: PlaceReportReason,
   memo: string,
-): Promise<{ duplicate: boolean }> {
+): Promise<{ duplicate: boolean; memoUpdated: boolean }> {
   return request(`/${encodeURIComponent(placeId)}/reports`, accessToken, {
     method: "POST",
     body: JSON.stringify({ reason, memo: memo.trim() || null }),

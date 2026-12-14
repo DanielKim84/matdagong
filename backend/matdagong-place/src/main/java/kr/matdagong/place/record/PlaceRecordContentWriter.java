@@ -2,6 +2,7 @@ package kr.matdagong.place.record;
 
 import static kr.matdagong.place.record.PlaceRecordModels.*;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +30,9 @@ class PlaceRecordContentWriter {
     /** 유지할 메뉴·사진을 새 순서로 다시 매기기 전에 잠시 옮겨 두는 순번입니다. (record_id, sort_no) 고유 제약과 겹치지 않게 합니다. */
     private static final int TEMPORARY_SORT_OFFSET = 1000;
 
+    private static final int HEADLINE_MIN = 5;
+    private static final int HEADLINE_MAX = 30;
+
     private final JdbcTemplate jdbc;
     private final PlacePhotoService photos;
 
@@ -38,10 +42,16 @@ class PlaceRecordContentWriter {
     }
 
     /**
-     * DB에 쓰기 전에 요청을 확인합니다. 태그마다 분류가 있는지, 매장 이용 조건이 정해진 이름인지, 새로 올린 사진(기존 사진 주소
+     * DB에 쓰기 전에 요청을 확인합니다. 추천 이유 첫 줄(한 줄 추천)이 5~30자인지, 태그마다 분류가 있는지, 매장 이용 조건이 정해진 이름인지, 새로 올린 사진(기존 사진 주소
      * 제외)의 전체 용량과 형식을 봅니다.
      */
     void validate(CreatePlaceRecordRequest request) {
+        // 한 줄 추천은 꼭 남깁니다(2026-12-11 사용자 결정). 화면은 한 줄 추천과 이야기를 줄바꿈으로 이어 보내므로 첫 줄을 봅니다.
+        // 길이는 화면 recordModel.ts HEADLINE_MIN · HEADLINE_MAX와 같습니다.
+        int headlineLength = request.reason().strip().split("\n", 2)[0].strip().length();
+        if (headlineLength < HEADLINE_MIN || headlineLength > HEADLINE_MAX) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "한 줄 추천은 5자 이상 30자까지 입력해 주세요.");
+        }
         for (String tag : safe(request.tags())) {
             if (!tag.isBlank()) tagGroupOf(tag, request.tagGroups());
         }
@@ -76,13 +86,24 @@ class PlaceRecordContentWriter {
     /**
      * 사진 주소를 다시 보낸 기존 메뉴는 사진을 유지한 채 이름·가격·순서만 바꾸고, 나머지 메뉴는 새로 저장합니다.
      * 다시 보낸 메뉴 사진은 이 기록의 사진 있는 메뉴여야 합니다(다른 기록의 사진을 끌어오지 못하게).
+     * 사진만 새로 올린 메뉴는 새 행이 되지만, 빠진 기존 메뉴와 이름 · 가격이 같으면 그 기록일을 이어받습니다(사진만 바꿔도 "N개월 전
+     * 기록"이 오늘로 바뀌지 않게, 2026-12-11 사용자 결정).
      */
     private void replaceMenus(UUID recordId, List<MenuInput> menus) {
         Map<UUID, Boolean> existingHasPhoto = new HashMap<>();
+        Map<UUID, String> existingKey = new HashMap<>();
+        Map<UUID, OffsetDateTime> existingCheckedAt = new HashMap<>();
         jdbc.query(
-                "SELECT menu_id, photo_data IS NOT NULL AS has_photo FROM restaurant_record_menus WHERE record_id = ?",
+                """
+                SELECT menu_id, photo_data IS NOT NULL AS has_photo, menu_name, price_amt, checked_dt
+                FROM restaurant_record_menus WHERE record_id = ?
+                """,
                 rs -> {
-                    existingHasPhoto.put(rs.getObject("menu_id", UUID.class), rs.getBoolean("has_photo"));
+                    UUID menuId = rs.getObject("menu_id", UUID.class);
+                    existingHasPhoto.put(menuId, rs.getBoolean("has_photo"));
+                    existingKey.put(
+                            menuId, menuKey(rs.getString("menu_name"), rs.getObject("price_amt", Integer.class)));
+                    existingCheckedAt.put(menuId, rs.getObject("checked_dt", OffsetDateTime.class));
                 },
                 recordId);
         List<UUID> keptMenuIds = menus.stream()
@@ -100,6 +121,11 @@ class PlaceRecordContentWriter {
                 recordId,
                 JdbcArrays.uuidParam(keptMenuIds));
         shiftSortOrder("restaurant_record_menus", recordId);
+        // 빠진 기존 메뉴의 기록일입니다. 이름 · 가격이 같은 새 메뉴(사진만 바꾼 메뉴)가 한 번씩 이어받습니다.
+        Map<String, OffsetDateTime> removedCheckedAt = new HashMap<>();
+        existingKey.forEach((menuId, key) -> {
+            if (!keptMenuIds.contains(menuId)) removedCheckedAt.putIfAbsent(key, existingCheckedAt.get(menuId));
+        });
 
         List<Object[]> updates = new ArrayList<>();
         List<Object[]> inserts = new ArrayList<>();
@@ -113,17 +139,20 @@ class PlaceRecordContentWriter {
             }
             // 메뉴 사진은 MenuInput에서 꼭 받습니다(화면 recordValidation menuStepError와 같은 규칙).
             Photo menuPhoto = photos.decode(menu.photo());
+            String name = menu.name().trim();
             inserts.add(new Object[] {
                 UUID.randomUUID(),
                 recordId,
-                menu.name().trim(),
+                name,
                 menu.price(),
                 index++,
                 menuPhoto.bytes(),
-                menuPhoto.mimeType()
+                menuPhoto.mimeType(),
+                removedCheckedAt.remove(menuKey(name, menu.price()))
             });
         }
-        // 기록일(checked_dt)은 이름·가격이 바뀐 메뉴만 오늘로 바꿉니다(순서·사진만 바뀌면 그대로, V29). 새 메뉴는 칼럼 기본값 now()입니다.
+        // 기록일(checked_dt)은 이름·가격이 바뀐 메뉴만 오늘로 바꿉니다(순서·사진만 바뀌면 그대로, V29). 새 메뉴는 오늘이고, 사진만 바꾼
+        // 메뉴는 빠진 기존 메뉴의 날짜를 이어받습니다(removedCheckedAt).
         // 맛집 상세 대표 메뉴의 "N개월 전 기록"(화면 PlaceMenus)이 이 날짜를 씁니다.
         batch(
                 """
@@ -138,10 +167,16 @@ class PlaceRecordContentWriter {
                 updates);
         batch(
                 """
-                INSERT INTO restaurant_record_menus(menu_id, record_id, menu_name, price_amt, sort_no, photo_data, photo_mime_type)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO restaurant_record_menus(
+                    menu_id, record_id, menu_name, price_amt, sort_no, photo_data, photo_mime_type, checked_dt)
+                VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?::timestamptz, now()))
                 """,
                 inserts);
+    }
+
+    /** 메뉴 기록일을 이어받을 때 같은 메뉴인지 보는 열쇠(이름 · 가격)입니다. */
+    private static String menuKey(String name, Integer price) {
+        return name.trim() + "\u0000" + price;
     }
 
     /**

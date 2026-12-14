@@ -46,7 +46,7 @@ export default function StoryStep({ form }: { form: RecordForm }) {
             placeholder="메뉴 맛, 분위기, 다시 간다면 꼭 할 것처럼 직접 느낀 이야기를 남겨 주세요."
             onChange={(event) => form.setDetail(event.target.value)}
           />
-          {/* 한 줄 추천과 따로 세고 한도도 따로입니다(DETAIL_MAX, 저장할 때 합친 한도는 REASON_MAX). */}
+          {/* 한 줄 추천과 따로 세고 한도도 따로입니다(DETAIL_MAX). */}
           <small>
             {form.detail.length} / {DETAIL_MAX}
           </small>

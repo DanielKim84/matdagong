@@ -1,20 +1,21 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { RETRY_LATER_MESSAGE } from "../../app/AppData";
 import { NICKNAME_TAKEN_MESSAGE } from "../../components/NicknameCheckNote";
 import { useAvatarDraft } from "../../hooks/useAvatarDraft";
 import { useNicknameCheck } from "../../hooks/useNicknameCheck";
 import { useRegionCatalog } from "../../hooks/useRegionCatalog";
+import { isSessionExpiredError } from "../../services/http";
 import { ProfilePartlySavedError } from "../../services/profile";
+import { saveProfileEditDraft, takeProfileEditDraft } from "../../services/profileEditDraft";
 import {
   MAX_ACTIVITY_REGIONS,
   MAX_NICKNAME_LENGTH,
   type ActivityScope,
-  type FoodFocus,
   type MyProfile,
   type ProfileChanges,
   type TasteTag,
 } from "../../models/community";
-import { filterTagsForFocus, isAvoidableVisitTag, replaceVisibleTags } from "../../models/tasteTags";
+import { isAvoidableVisitTag } from "../../models/tasteTags";
 import { errorMessage } from "../../utils/errorMessage";
 import { useCoverDraft } from "./useCoverDraft";
 
@@ -35,6 +36,7 @@ export function useProfileForm({
   options,
   onSave,
   onError,
+  onRestored,
 }: {
   accessToken: string;
   profile: MyProfile;
@@ -42,6 +44,8 @@ export function useProfileForm({
   onSave: (changes: ProfileChanges) => Promise<void>;
   /** 실패 안내. title을 주지 않으면 부른 화면의 기본 제목("프로필을 저장하지 못했어요")을 씁니다. */
   onError: (message: string, title?: string) => void;
+  /** 로그인 만료로 보관해 둔 입력을 되살렸을 때 알립니다. */
+  onRestored: () => void;
 }) {
   const { regions, hasCatalogError } = useRegionCatalog();
   const avatar = useAvatarDraft(onError);
@@ -51,20 +55,27 @@ export function useProfileForm({
   // 새 매장 이용 태그도 사전에 역할을 함께 넣으므로 화면이 이름을 보고 나누지 않습니다(서버도 같은 기준으로 다시 확인).
   const positiveOptions = options.filter((tag) => tag.tagGroup !== "VISIT");
   const avoidOptions = options.filter(isAvoidableVisitTag);
-  const [nickname, setNickname] = useState(profile.nickname);
-  const [intro, setIntro] = useState(profile.intro ?? "");
+  // 로그인 만료로 보관해 둔 입력이 있으면 한 번 되살립니다(services/profileEditDraft). 없으면 저장된 프로필 값입니다.
+  const [restored] = useState(() => takeProfileEditDraft(profile.accountId));
+  const [nickname, setNickname] = useState(restored?.nickname ?? profile.nickname);
+  const [intro, setIntro] = useState(restored?.intro ?? profile.intro ?? "");
   // 지금 내 닉네임은 묻지 않습니다. 겹치면 입력칸 아래에 알리고 저장을 막습니다(저장 요청도 서버에서 다시 확인).
   const nicknameCheck = useNicknameCheck(accessToken, nickname, profile.nickname);
-  // 취향 태그(맛객 프로필에 보이고 맛객 취향 %에도 씀). 분야를 바꿔도 지우지 않고 들고 있다가 저장할 때 그 분야 것만 보냅니다.
-  const [profileTags, setProfileTags] = useState(profile.profileTags);
-  const [excludedTags, setExcludedTags] = useState(profile.excludedTags);
-  const [tasterFocus, setTasterFocus] = useState<FoodFocus>(profile.tasterFocus);
-  const [activityScope, setActivityScope] = useState<ActivityScope>(profile.activityScope);
+  // 취향 태그(맛객 프로필에 보이고 맛객 취향 %에도 씀)
+  const [profileTags, setProfileTags] = useState(restored?.profileTags ?? profile.profileTags);
+  const [excludedTags, setExcludedTags] = useState(restored?.excludedTags ?? profile.excludedTags);
+  const [activityScope, setActivityScope] = useState<ActivityScope>(restored?.activityScope ?? profile.activityScope);
   // 활동 지역(최대 MAX_ACTIVITY_REGIONS곳)은 법정동 공식 이름을 이은 한 줄씩입니다. 더하기는 RegionAddSheet가 합니다.
-  const [activityRegions, setActivityRegions] = useState<string[]>(profile.activityRegions);
+  const [activityRegions, setActivityRegions] = useState<string[]>(
+    restored?.activityRegions ?? profile.activityRegions,
+  );
+  useEffect(() => {
+    if (restored) onRestored();
+    // 처음 그릴 때 한 번만 알립니다.
+  }, []);
   const [isSaving, setIsSaving] = useState(false);
-  // 지금 분야에서 보이는 취향 태그(화면에 보이고 저장되는 것)
-  const visibleTags = filterTagsForFocus(profileTags, tasterFocus, positiveOptions);
+  // 사전에 있는 취향 태그만 보여 주고 저장합니다(사전에서 빠진 이름은 버림, 피하고 싶은 조건과 같은 규칙).
+  const visibleTags = profileTags.filter((tag) => positiveOptions.some((option) => option.name === tag));
 
   function changeNickname(value: string) {
     setNickname(value.slice(0, MAX_NICKNAME_LENGTH));
@@ -72,16 +83,6 @@ export function useProfileForm({
 
   function changeIntro(value: string) {
     setIntro(value.slice(0, MAX_INTRO_LENGTH));
-  }
-
-  /** 분야만 바꾸고 태그는 그대로 둡니다. 숨은 분류의 태그는 그 분야로 돌아오면 다시 보입니다(저장할 때만 거름). */
-  function changeTasterFocus(focus: FoodFocus) {
-    setTasterFocus(focus);
-  }
-
-  /** 태그 고르기는 보이는 분류만 다루므로, 숨은 분류의 태그를 지키며 보이는 것만 바꿉니다. */
-  function changeTasteTags(tags: string[]) {
-    setProfileTags((current) => replaceVisibleTags(current, tags, tasterFocus, positiveOptions));
   }
 
   /**
@@ -108,10 +109,7 @@ export function useProfileForm({
    */
   function discardView(view: ProfileView) {
     if (view === "cover") cover.reset();
-    if (view === "taste") {
-      setTasterFocus(profile.tasterFocus);
-      setProfileTags(profile.profileTags);
-    }
+    if (view === "taste") setProfileTags(profile.profileTags);
     if (view === "avoid") setExcludedTags(profile.excludedTags);
   }
 
@@ -132,7 +130,6 @@ export function useProfileForm({
         nickname: nickname.trim(),
         intro: intro.trim(),
         profileTags: visibleTags,
-        tasterFocus,
         activityScope,
         activityRegions: activityScope === "TRAVEL" ? [] : activityRegions,
         // 사전에서 빠졌거나 이제 고를 수 없는 조건은 저장하지 않습니다(다른 태그와 같은 규칙).
@@ -146,6 +143,23 @@ export function useProfileForm({
       cover.reset();
       return true;
     } catch (cause) {
+      if (isSessionExpiredError(cause)) {
+        // 다시 로그인하는 동안 적은 글 · 고른 값을 보관하고, 돌아오면 이 화면에서 되살립니다(사진은 보관하지 않음).
+        saveProfileEditDraft(profile.accountId, {
+          nickname,
+          intro,
+          profileTags,
+          excludedTags,
+          activityScope,
+          activityRegions,
+        });
+        const hasNewPhoto = !!avatar.file || !!cover.files?.length;
+        onError(
+          `적은 내용은 로그인 뒤 이 화면에서 되살려요.${hasNewPhoto ? " 새로 고른 사진은 다시 골라 주세요." : ""}`,
+          "로그인 시간이 지나 다시 로그인하고 있어요",
+        );
+        return false;
+      }
       // 글·태그는 저장됐고 사진 단계만 실패했으면 그렇게 나눠 알립니다. 고른 사진은 그대로 두어 다시 저장할 수 있습니다
       // (화면의 프로필은 useCommunity.saveProfile이 서버 값으로 다시 맞춤).
       if (cause instanceof ProfilePartlySavedError) {
@@ -176,11 +190,9 @@ export function useProfileForm({
     intro,
     changeIntro,
     tasteTags: visibleTags,
-    changeTasteTags,
+    changeTasteTags: setProfileTags,
     excludedTags,
     changeExcludedTags: setExcludedTags,
-    tasterFocus,
-    changeTasterFocus,
     activityScope,
     changeActivityScope,
     activityRegions,

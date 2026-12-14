@@ -938,15 +938,6 @@
   margin-left: auto;
 }
 
-/* 가입 2단계 "찾는 분야" 제목(FoodFocusPicker, 보드 04-03) */
-.r-onboarding .food-focus-picker legend {
-  margin-bottom: 12px;
-  padding: 0;
-  color: var(--color-ink);
-  font-size: 18px;
-  font-weight: 800;
-}
-
 /* 가입 취향 고르기 묶음 제목(공용 ui.css .r-taste-picker__inline-title, 보드 04-03) */
 .r-onboarding .r-taste-picker__inline-title {
   font-size: 20px;

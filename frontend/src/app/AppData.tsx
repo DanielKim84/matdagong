@@ -136,12 +136,15 @@ export type AppData = {
     ) => Promise<SubscribeResult>;
     /** 구독 목록만 다시 받아 반영하고 돌려줍니다. 실패하면 오류를 던집니다. */
     reloadSubscriptions: () => Promise<ActiveSubscription[]>;
-    /** 무료 구독은 바로 해지하고, 유료 구독은 해지 예약합니다(freeAfterEnd면 끝나고 무료로 이어 감). 묻는 창은 tasterData의 askEndSubscription입니다. */
-    endSubscription: (subscription: ActiveSubscription, freeAfterEnd: boolean) => Promise<void>;
+    /**
+     * 무료 구독은 바로 해지하고, 유료 구독은 해지 예약합니다(freeAfterEnd면 끝나고 무료로 이어 감). 묻는 창은 tasterData의 askEndSubscription입니다.
+     * 아래 구독 바꾸기 셋은 실패를 스스로 알리고 false를 돌려줘, 구독 관리 시트가 저장된 때만 닫습니다.
+     */
+    endSubscription: (subscription: ActiveSubscription, freeAfterEnd: boolean) => Promise<boolean>;
     /** 유료 구독의 해지 예약을 취소합니다(자동 연장 다시 켬). */
-    resumeSubscription: (subscription: ActiveSubscription) => Promise<void>;
+    resumeSubscription: (subscription: ActiveSubscription) => Promise<boolean>;
     /** 무료로 구독 중인 맛객을 유료로 바꿉니다(무료 자리가 빔, 정식 결제 전 0원). 묻는 창은 tasterData의 confirmUpgradeToPaid입니다. */
-    upgradeToPaid: (subscription: ActiveSubscription) => Promise<void>;
+    upgradeToPaid: (subscription: ActiveSubscription) => Promise<boolean>;
     /** 맛객을 신고합니다. 기록에서 신고했으면 placeId를 넘깁니다. 실패하면 오류를 던집니다. */
     reportTaster: (tasterId: string, reason: TasterReportReason, memo: string, placeId?: string) => Promise<void>;
     /** 저장된 장소를 돌려줍니다. 새 기록은 부른 화면이 완료 화면을 그리고, 수정은 저장 뒤 상세로 옮깁니다. */

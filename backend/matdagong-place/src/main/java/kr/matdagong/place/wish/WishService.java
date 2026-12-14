@@ -15,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 맛객 기록이 없는 가게도 지역과 관계없이 가볼 곳(하트)으로 저장합니다. 방문 확인이 필요 없습니다.
- * 기록이 없는 가게는 저장한 사람의 지도에만 보이고(PlaceQueryService), 다른 사람에게는 보이지 않습니다.
+ * 기록이 없는 가게는 저장한 사람의 지도에만 보이고(PlaceQueryService), 다른 사람의 지도 · 검색에는 나오지 않습니다.
+ * 다만 장소 ID(공유한 주소)를 알면 누구나 상세(PlaceQueryService.findById)로 카카오 공개 기본 정보는 열 수 있습니다.
+ * 나만 보기 기록 내용은 담기지 않으므로 그대로 둡니다(지인에게 공유할 수 있게, 2026-12-14 사용자 결정).
  */
 @Service
 public class WishService {

@@ -1,5 +1,5 @@
 /** 프로필·사진 저장 API입니다. 가입과 프로필 편집이 같은 저장 흐름을 사용합니다. */
-import type { ActivityScope, FoodFocus, MyProfile, ProfileChanges } from "../models/community";
+import type { ActivityScope, MyProfile, ProfileChanges } from "../models/community";
 import { errorMessage } from "../utils/errorMessage";
 import { communityRequest as request } from "./communityRequest";
 import { shrinkImageFile } from "./photos";
@@ -32,7 +32,6 @@ export function updateMyProfile(
     intro: string;
     profileTags: string[];
     excludedTags: string[];
-    tasterFocus: FoodFocus;
     activityScope: ActivityScope;
     activityRegions: string[];
   },
@@ -50,15 +49,19 @@ export function updateMyProfile(
 const AVATAR_EDGE_PX = 512;
 const COVER_EDGE_PX = 1440;
 
-/** 프로필 사진 한 장을 교체합니다(프로필 편집 저장, 가입 1단계에서 고른 사진). */
-export async function uploadProfileImage(accessToken: string, file: File): Promise<void> {
+/**
+ * 프로필 사진 한 장을 교체하고 새 사진 주소를 돌려줍니다(프로필 편집 저장, 가입 1단계에서 고른 사진). 사진마다 번호가 있어
+ * 바꾸면 주소도 바뀝니다(커뮤니티 모듈 ProfileImageService.saveAvatar).
+ */
+export async function uploadProfileImage(accessToken: string, file: File): Promise<string> {
   const form = new FormData();
   form.append("file", await shrinkImageFile(file, AVATAR_EDGE_PX));
-  await request<void>("/users/me/profile/avatar", accessToken, {
+  const saved = await request<{ profileImgUrl: string }>("/users/me/profile/avatar", accessToken, {
     method: "PUT",
     body: form,
     errorMessage: "프로필 이미지를 저장하지 못했어요.",
   });
+  return saved.profileImgUrl;
 }
 
 /** 배경 사진 여러 장을 기존 갤러리에 추가하고, 저장된 배경 사진 주소 목록을 돌려줍니다. */
@@ -107,8 +110,8 @@ export class ProfilePartlySavedError extends Error {}
 
 /**
  * 프로필 설정 화면의 변경 내용을 순서대로 저장하고, 화면 상태에 바로 쓸 프로필을 돌려줍니다.
- * 사진 업로드 응답에는 프로필 전체가 없으므로 바뀐 사진 주소만 직접 맞춥니다. 주소 형식(/media/profiles/<계정>/avatar?v=<바꾼 시각>,
- * …/covers/<사진 ID>)은 커뮤니티 모듈 ProfileMediaUrls와 같게 둡니다.
+ * 사진 업로드 응답에는 프로필 전체가 없으므로 서버가 돌려준 새 사진 주소로 바꿔 끼웁니다(프로필 사진 · 배경 사진 모두 사진마다
+ * 번호가 있는 주소, 커뮤니티 모듈 ProfileMediaUrls).
  * 첫 단계(글·태그) 뒤에서 실패하면 ProfilePartlySavedError를 던집니다. 어느 단계에서 실패하든 서버 값은 부른 쪽이 다시 받아 맞춥니다(useCommunity.saveProfile).
  */
 export async function saveMyProfile(accessToken: string, changes: ProfileChanges): Promise<MyProfile> {
@@ -117,13 +120,13 @@ export async function saveMyProfile(accessToken: string, changes: ProfileChanges
     intro: changes.intro,
     profileTags: changes.profileTags,
     excludedTags: changes.excludedTags,
-    tasterFocus: changes.tasterFocus,
     activityScope: changes.activityScope,
     activityRegions: changes.activityRegions,
   });
   let savedCoverUrls: string[] | undefined;
+  let savedAvatarUrl: string | undefined;
   try {
-    if (changes.avatarFile) await uploadProfileImage(accessToken, changes.avatarFile);
+    if (changes.avatarFile) savedAvatarUrl = await uploadProfileImage(accessToken, changes.avatarFile);
     else if (changes.shouldRemoveAvatar) await removeProfileAvatar(accessToken);
     // 지울 배경 사진은 한 장씩 기다리지 않고 함께 보냅니다(원격 DB라 한 장마다 기다리면 느림).
     await Promise.all(changes.removedCoverPhotoIds.map((photoId) => removeProfileCoverPhoto(accessToken, photoId)));
@@ -139,11 +142,7 @@ export async function saveMyProfile(accessToken: string, changes: ProfileChanges
   const updatedCoverUrls = savedCoverUrls ?? remainingCoverUrls;
   return {
     ...savedProfile,
-    profileImgUrl: changes.shouldRemoveAvatar
-      ? null
-      : changes.avatarFile
-        ? `/media/profiles/${savedProfile.accountId}/avatar?v=${Math.floor(Date.now() / 1000)}`
-        : savedProfile.profileImgUrl,
+    profileImgUrl: changes.shouldRemoveAvatar ? null : (savedAvatarUrl ?? savedProfile.profileImgUrl),
     profileCoverUrls: updatedCoverUrls,
   };
 }

@@ -13,7 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 맛집 기본 정보 오류·폐업 제보를 저장합니다. 없는 장소는 받지 않고, 확인 전인 같은 제보(같은 사람·장소·이유)는
- * 새로 만들지 않고 이미 있었다고만 알립니다.
+ * 새로 만들지 않습니다. 그때 새 설명을 적었으면 설명만 새것으로 바꿉니다("기타"처럼 내용이 달라질 수 있어, 2026-12-11 사용자 결정).
  */
 @Service
 public class PlaceReportService {
@@ -34,18 +34,23 @@ public class PlaceReportService {
         if (request.reason() == PlaceReportReason.OTHER && memo.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "어떤 정보가 다른지 적어 주세요.");
         }
-        // 확인 전인 같은 제보가 있으면 부분 유일 색인 때문에 아무것도 넣지 않습니다(0건이면 duplicate).
-        int created = jdbc.update(
+        // 확인 전인 같은 제보가 있으면(부분 유일 색인) 새 행을 넣지 않고, 새 설명이 있을 때만 설명을 바꿉니다.
+        // xmax = 0이면 새로 넣은 행입니다(PostgreSQL에서 UPDATE된 행은 xmax가 0이 아님).
+        Boolean inserted = jdbc.queryForObject(
                 """
                 INSERT INTO place_reports (report_id, place_id, account_id, reason, memo)
                 VALUES (?, ?, ?, ?, NULLIF(?, ''))
-                ON CONFLICT (account_id, place_id, reason) WHERE status = 'RECEIVED' DO NOTHING
+                ON CONFLICT (account_id, place_id, reason) WHERE status = 'RECEIVED'
+                DO UPDATE SET memo = COALESCE(EXCLUDED.memo, place_reports.memo)
+                RETURNING xmax = 0
                 """,
+                Boolean.class,
                 UUID.randomUUID(),
                 placeId,
                 accountId,
                 request.reason().name(),
                 memo);
-        return new PlaceReportResponse(created == 0);
+        boolean duplicate = !Boolean.TRUE.equals(inserted);
+        return new PlaceReportResponse(duplicate, duplicate && !memo.isEmpty());
     }
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { back, useRoute } from "../../app/navigation";
 import { EmptyState, TopBar } from "../../components/ui";
+import { HIDDEN_BY_REPORTS_NOTICE } from "../../models/community";
 import { isMyTaster } from "../../models/place";
 import RecordDone, { type RecordDoneInfo } from "./RecordDone";
 import RecordFlow from "./RecordFlow";
@@ -22,6 +23,22 @@ export default function RecordScreen() {
           setRound((current) => current + 1);
         }}
       />
+    );
+  }
+
+  // 신고로 가려진 동안에는 서버(AuthorProfiles)가 새 기록 · 수정 저장을 403으로 막으므로, 다 쓴 뒤에 막히지 않게 입구에서 알립니다
+  // (2026-12-11 사용자 결정). 빠른 저장은 나만 보는 목록이라 그대로 둡니다.
+  if (app.myProfile?.hiddenByReports) {
+    return (
+      <main className="r-screen r-record">
+        <TopBar title={route.id ? "기록 수정" : "기록하기"} fallback="my" />
+        <EmptyState
+          icon="lock"
+          title="지금은 기록을 남기거나 고칠 수 없어요"
+          message={HIDDEN_BY_REPORTS_NOTICE.message}
+          action={{ label: "돌아가기", onClick: () => back("my") }}
+        />
+      </main>
     );
   }
 

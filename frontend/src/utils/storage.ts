@@ -26,6 +26,8 @@ export const STORAGE_KEYS = {
   /** session: 로그인 만료 때 보관한 기록 입력과 남은 공간 확인용 값 */
   registerDraft: "matdagong.register.form-draft",
   registerDraftProbe: "matdagong.register.form-draft.probe",
+  /** session: 로그인 만료 때 보관한 프로필 편집 입력(사진 제외) */
+  profileEditDraft: "matdagong.profile-edit.form-draft",
   /** session: 발견 화면의 조건·정렬 */
   discoverState: "matdagong.discover.state",
   /** session: 화면 이동 뒤 복원할 지도 중심·배율 */

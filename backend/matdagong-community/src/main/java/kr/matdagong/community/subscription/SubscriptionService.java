@@ -51,14 +51,15 @@ public class SubscriptionService {
                 """
                 SELECT s.subscription_id, s.target_account_id, p.nickname, s.subscription_type,
                        s.auto_renew, s.free_after_end, period.term_months, period.price_amt,
-                       period.start_dt, period.end_dt
+                       period.start_dt, period.end_dt, %s AS hidden_by_reports
                 FROM user_subscriptions s
                 JOIN user_profiles p ON p.account_id = s.target_account_id
                 JOIN user_subscription_history period
                   ON period.subscription_id = s.subscription_id AND period.period_st = 'ACTIVE'
                 WHERE s.subscriber_id = ? AND s.subscription_st = 'ACTIVE'
-                ORDER BY s.reg_dt DESC
-                """,
+                ORDER BY s.started_dt DESC
+                """
+                        .formatted(ProfileQueries.hiddenByReports("s.target_account_id")),
                 (rs, row) -> new SubscriptionView(
                         rs.getObject("subscription_id", UUID.class),
                         rs.getObject("target_account_id", UUID.class),
@@ -69,7 +70,8 @@ public class SubscriptionService {
                         JdbcTimes.instant(rs, "end_dt"),
                         rs.getBoolean("auto_renew"),
                         rs.getBoolean("free_after_end"),
-                        rs.getBigDecimal("price_amt").longValue()),
+                        rs.getBigDecimal("price_amt").longValue(),
+                        rs.getBoolean("hidden_by_reports")),
                 subscriberId);
     }
 
@@ -80,26 +82,29 @@ public class SubscriptionService {
         return jdbc.query(
                 """
                 SELECT s.subscription_id, s.subscriber_id, p.nickname, p.avatar_variant, %s, s.subscription_type,
-                       s.reg_dt, s.auto_renew
+                       s.started_dt, s.auto_renew, %s AS hidden_by_reports
                 FROM user_subscriptions s
                 JOIN user_profiles p ON p.account_id = s.subscriber_id
                 JOIN user_subscription_history period
                   ON period.subscription_id = s.subscription_id AND period.period_st = 'ACTIVE'
                 WHERE s.target_account_id = ? AND s.subscription_st = 'ACTIVE'
-                ORDER BY s.reg_dt DESC
+                ORDER BY s.started_dt DESC
                 """
-                        .formatted(ProfileQueries.AVATAR_VERSION),
+                        .formatted(ProfileQueries.AVATAR_ID, ProfileQueries.hiddenByReports("s.subscriber_id")),
                 (rs, row) -> {
                     UUID subscriberId = rs.getObject("subscriber_id", UUID.class);
+                    // 가려진 구독자는 다른 사람에게 보이지 않아야 하므로 닉네임 · 사진을 보내지 않습니다.
+                    boolean hidden = rs.getBoolean("hidden_by_reports");
                     return new IncomingSubscriptionView(
                             rs.getObject("subscription_id", UUID.class),
                             subscriberId,
-                            rs.getString("nickname"),
-                            ProfileQueries.avatarUrl(rs, subscriberId),
+                            hidden ? null : rs.getString("nickname"),
+                            hidden ? null : ProfileQueries.avatarUrl(rs, subscriberId),
                             rs.getInt("avatar_variant"),
                             SubscriptionType.valueOf(rs.getString("subscription_type")),
-                            JdbcTimes.instant(rs, "reg_dt"),
-                            rs.getBoolean("auto_renew"));
+                            JdbcTimes.instant(rs, "started_dt"),
+                            rs.getBoolean("auto_renew"),
+                            hidden);
                 },
                 targetAccountId);
     }
@@ -272,7 +277,8 @@ public class SubscriptionService {
 
     /**
      * 같은 맛객과의 관계 행은 하나(uk_user_subscriptions_pair)이므로, 예전에 끝난 구독이 있으면 그 행을 다시 켭니다. 다시 켤 때
-     * 지난 구독의 해지 예약 값은 기본값(자동 연장, 이어 가기 없음)으로 되돌립니다.
+     * 지난 구독의 해지 예약 값은 기본값(자동 연장, 이어 가기 없음)으로 되돌리고, 이번 구독 시작 시각(started_dt, 화면 "N부터 구독")도
+     * 새로 적습니다. 처음 만든 시각(reg_dt)은 그대로입니다.
      */
     private UUID activate(UUID subscriberId, UUID targetId, SubscriptionType type) {
         return jdbc.queryForObject(
@@ -282,7 +288,7 @@ public class SubscriptionService {
                 ) VALUES (?, ?, ?, 'ACTIVE', ?)
                 ON CONFLICT (subscriber_id, target_account_id) DO UPDATE SET
                     subscription_st = 'ACTIVE', subscription_type = EXCLUDED.subscription_type,
-                    auto_renew = TRUE, free_after_end = FALSE, upd_dt = now()
+                    auto_renew = TRUE, free_after_end = FALSE, started_dt = now(), upd_dt = now()
                 RETURNING subscription_id
                 """,
                 UUID.class,

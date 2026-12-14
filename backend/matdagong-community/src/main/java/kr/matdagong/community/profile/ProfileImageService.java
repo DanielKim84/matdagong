@@ -38,20 +38,21 @@ public class ProfileImageService {
     }
 
     /**
-     * 사진 주소(ProfileMediaUrls)의 프로필 사진입니다. 신고로 가려진 맛객이어도 돌려줍니다(가려진 맛객은 목록·프로필 응답에서 빠지므로
+     * 사진 주소(ProfileMediaUrls)의 프로필 사진입니다. 주소의 사진 번호가 지금 사진과 같을 때만 돌려줍니다(바꾸기 전 주소는 404). 신고로 가려진 맛객이어도 돌려줍니다(가려진 맛객은 목록·프로필 응답에서 빠지므로
      * 다른 사람은 새로 주소를 받지 못하고, 본인은 자기 사진을 봄). 장소 모듈 기록 사진(PlacePhotoService)과 같은 규칙입니다.
      */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
-    public Optional<ProfileImage> findAvatar(UUID accountId) {
+    public Optional<ProfileImage> findAvatar(UUID accountId, UUID photoId) {
         return jdbc
                 .query(
                         """
                         SELECT p.profile_img_data, p.profile_img_mime_type
                         FROM user_profiles p
-                        WHERE p.account_id = ? AND p.profile_img_data IS NOT NULL
+                        WHERE p.account_id = ? AND p.profile_img_id = ?
                         """,
                         (rs, row) -> new ProfileImage(rs.getBytes(1), rs.getString(2)),
-                        accountId)
+                        accountId,
+                        photoId)
                 .stream()
                 .findFirst();
     }
@@ -72,10 +73,13 @@ public class ProfileImageService {
                 .findFirst();
     }
 
+    /** 프로필 사진을 새 번호로 저장하고 새 사진 주소를 돌려줍니다. 화면은 이 주소를 그대로 씁니다(services/profile.ts saveMyProfile). */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
-    public void saveAvatar(UUID accountId, MultipartFile file) throws IOException {
+    public String saveAvatar(UUID accountId, MultipartFile file) throws IOException {
         ProfileImage image = validate(file);
-        updateAvatar(accountId, image.data(), image.mimeType());
+        UUID photoId = UUID.randomUUID();
+        updateAvatar(accountId, photoId, image.data(), image.mimeType());
+        return ProfileMediaUrls.avatar(accountId, photoId);
     }
 
     /**
@@ -87,9 +91,10 @@ public class ProfileImageService {
         int updated = jdbc.update(
                 """
                 UPDATE user_profiles
-                SET profile_img_data = ?, profile_img_mime_type = ?, upd_dt = now()
+                SET profile_img_id = ?, profile_img_data = ?, profile_img_mime_type = ?, upd_dt = now()
                 WHERE account_id = ? AND profile_img_data IS NULL
                 """,
+                UUID.randomUUID(),
                 image.data(),
                 image.mimeType(),
                 accountId);
@@ -98,7 +103,7 @@ public class ProfileImageService {
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public void deleteAvatar(UUID accountId) {
-        updateAvatar(accountId, null, null);
+        updateAvatar(accountId, null, null, null);
     }
 
     ProfileImage validate(MultipartFile file) throws IOException {
@@ -113,13 +118,14 @@ public class ProfileImageService {
         return new ProfileImage(data, mimeType);
     }
 
-    private void updateAvatar(UUID accountId, byte[] data, String mimeType) {
+    private void updateAvatar(UUID accountId, UUID photoId, byte[] data, String mimeType) {
         int updated = jdbc.update(
                 """
                 UPDATE user_profiles
-                SET profile_img_data = ?, profile_img_mime_type = ?, upd_dt = now()
+                SET profile_img_id = ?, profile_img_data = ?, profile_img_mime_type = ?, upd_dt = now()
                 WHERE account_id = ?
                 """,
+                photoId,
                 data,
                 mimeType,
                 accountId);

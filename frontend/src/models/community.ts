@@ -25,6 +25,8 @@ export type ActiveSubscription = {
   autoRenew: boolean;
   freeAfterEnd: boolean;
   priceAmount: number;
+  /** 구독한 맛객이 신고로 임시로 가려졌는지. 화면은 HIDDEN_TASTER_NAME 줄로 보이고 프로필 보기를 막습니다(SubscriptionView). */
+  hiddenByReports: boolean;
 };
 /**
  * 정식 결제 전 유료 구독의 기간(개월). 0원이라 기간을 고르게 하지 않고 1개월씩 자동 연장합니다. 서버도 지금은 1개월만
@@ -38,14 +40,17 @@ export type SubscribeResult = {
 export type IncomingSubscription = {
   subscriptionId: string;
   subscriberAccountId: string;
-  subscriberNickname: string;
+  /** 가려진 구독자면 서버가 보내지 않습니다(null). */
+  subscriberNickname: string | null;
   avatar: string | null;
   avatarVariant: number;
   subscriptionType: "FREE" | "PAID";
-  /** 처음 구독한 시각(ISO-8601). 화면은 "N부터 구독" 한 줄(IncomingList, "N개월째"는 2026-12-03에 뺌) */
+  /** 이번 구독을 시작한 시각(ISO-8601, 해지 뒤 다시 구독하면 그날). 화면은 "N부터 구독" 한 줄(IncomingList, "N개월째"는 2026-12-03에 뺌) */
   subscribedAt: string;
   /** 유료가 종료일에 이어지는지. false면 해지 예약(종료일까지 이용). 무료는 늘 true */
   autoRenew: boolean;
+  /** 구독한 사람이 신고로 임시로 가려졌는지(IncomingSubscriptionView). 닉네임 · 사진 대신 HIDDEN_TASTER_NAME으로 보입니다. */
+  hiddenByReports: boolean;
 };
 export type UserNotification = {
   /** 알림 종류입니다. 커뮤니티 모듈 NotificationType, DB ck_user_notifications_type과 같은 값입니다. */
@@ -79,12 +84,11 @@ export type MyProfile = {
   profileImgUrl: string | null;
   avatarVariant: number;
   profileCoverUrls: string[];
-  tasterFocus: FoodFocus;
   activityScope: ActivityScope;
   /** 활동 지역(최대 MAX_ACTIVITY_REGIONS곳, 고른 순서). 여행 위주면 빈 목록입니다. */
   activityRegions: string[];
   intro: string | null;
-  /** 취향 태그(분야 tasterFocus). 맛객 프로필에 보이고 맛객 취향 %에도 씁니다(옛 공개 스타일과 추천 취향을 하나로 합침). */
+  /** 취향 태그(매장 이용을 뺀 모든 분류). 맛객 프로필에 보이고 맛객 취향 %에도 씁니다(옛 공개 스타일과 추천 취향을 하나로 합침). */
   profileTags: string[];
   /** 나만 보는 피하고 싶은 조건(매장 이용 태그). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다. */
   excludedTags: string[];
@@ -92,6 +96,15 @@ export type MyProfile = {
   hiddenByReports: boolean;
 };
 /** 신고로 가려진 동안의 안내(hiddenByReports). 나 탭 맨 위와 공개 프로필 편집 안내가 같은 문구를 씁니다. */
+/**
+ * 소개를 쓰지 않은 맛객에게 보여 주는 기본 소개입니다. 서버는 소개를 비워 두고(커뮤니티 V56) 화면이 이 문구로 채우며,
+ * 프로필 편집 소개 칸에는 흐린 예시로 둡니다(2026-12-11 사용자 결정).
+ */
+export const DEFAULT_INTRO = "맛있는 장소를 찾아 기록하고 있어요.";
+
+/** 신고로 임시로 가려진 맛객을 구독 목록에서 부르는 이름입니다(닉네임 · 사진 대신, 2026-12-11 사용자 결정). */
+export const HIDDEN_TASTER_NAME = "임시로 가려진 맛객";
+
 export const HIDDEN_BY_REPORTS_NOTICE = {
   title: "신고가 쌓여 내 프로필이 임시로 가려졌어요.",
   message:
@@ -108,7 +121,6 @@ export type TasterReportReason =
   | "SPAM"
   | "OTHER";
 
-export type FoodFocus = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
 export type ActivityScope = "LOCAL" | "TRAVEL" | "BOTH";
 export type TasteTag = {
   name: string;
@@ -154,7 +166,6 @@ export type ProfileChanges = {
   removedCoverPhotoIds: string[];
   shouldRemoveAvatar?: boolean;
   profileTags: string[];
-  tasterFocus: FoodFocus;
   activityScope: ActivityScope;
   activityRegions: string[];
   excludedTags: string[];

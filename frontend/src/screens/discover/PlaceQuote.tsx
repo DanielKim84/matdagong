@@ -9,7 +9,7 @@ import { splitReason } from "../record/recordModel";
 export default function PlaceQuote({ taster }: { taster?: Taster }) {
   if (!taster) return null;
   const note = taster.note.trim();
-  const headline = splitReason(note).headline || note;
+  const headline = splitReason(note).headline;
   if (headline) return <q className="r-place-card__note">{headline}</q>;
   return <span className="r-place-card__note">{isMyTaster(taster) ? "내 기록" : `${taster.tasterName}님의 기록`}</span>;
 }

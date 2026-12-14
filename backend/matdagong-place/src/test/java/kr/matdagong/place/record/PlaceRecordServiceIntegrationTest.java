@@ -91,7 +91,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         TasterRecordView before = service.findMine(FIRST).get(0).tasters().get(0);
 
         // 화면은 기존 사진을 받은 주소 그대로 다시 보냅니다.
-        service.createRecord(
+        service.updateRecord(
                 FIRST,
                 FIRST_AUTHOR,
                 unverified("국밥집"),
@@ -112,7 +112,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 메뉴_기록일은_이름이나_가격이_바뀐_메뉴만_새로워지고_순서나_공개_설정만_바꾸면_그대로다() {
+    void 메뉴_기록일은_이름이나_가격이_바뀐_메뉴만_새로워지고_순서나_사진이나_공개_설정만_바꾸면_그대로다() {
         service.createRecord(
                 FIRST,
                 FIRST_AUTHOR,
@@ -127,7 +127,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(before.menus()).extracting(MenuView::checkedAt).containsOnly("2026-01-02T03:04:05Z");
 
         // 순서를 바꾸고 공개로 돌리면서 수육 가격만 올립니다.
-        service.createRecord(
+        service.updateRecord(
                 FIRST,
                 FIRST_AUTHOR,
                 unverified("국밥집"),
@@ -143,6 +143,25 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(after.menus()).extracting(MenuView::name).containsExactly("수육", "국밥");
         assertThat(after.menus().get(0).checkedAt()).isNotEqualTo("2026-01-02T03:04:05Z");
         assertThat(after.menus().get(1).checkedAt()).isEqualTo("2026-01-02T03:04:05Z");
+
+        // 국밥 사진만 새로 올리면 새 메뉴 행이 되어도 기록일은 이어받습니다.
+        jdbc.update("UPDATE restaurant_record_menus SET checked_dt = TIMESTAMPTZ '2026-01-02 03:04:05+00'");
+        service.updateRecord(
+                FIRST,
+                FIRST_AUTHOR,
+                unverified("국밥집"),
+                request(
+                        "국밥집",
+                        RecordVisibility.PUBLIC,
+                        List.of(
+                                new MenuInput("수육", 16000, after.menus().get(0).photo()),
+                                new MenuInput("국밥", 9000, PNG)),
+                        after.photos()));
+
+        TasterRecordView photoChanged = service.findMine(FIRST).get(0).tasters().get(0);
+        assertThat(photoChanged.menus().get(1).photo())
+                .isNotEqualTo(after.menus().get(1).photo());
+        assertThat(photoChanged.menus()).extracting(MenuView::checkedAt).containsOnly("2026-01-02T03:04:05Z");
     }
 
     @Test
@@ -190,7 +209,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         drafts.saveDraft(FIRST, draft.submittedPlace(), draft);
         likes.setLiked(FIRST, place.id(), true);
 
-        service.createRecord(
+        service.updateRecord(
                 FIRST,
                 FIRST_AUTHOR,
                 unverified("국밥집"),
@@ -299,6 +318,46 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 새_기록은_내_기록을_덮어쓰지_않고_409이며_없는_기록을_고치면_404다() {
+        CreatePlaceRecordRequest first =
+                request("국밥집", RecordVisibility.PUBLIC, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG));
+        assertThatThrownBy(() -> service.updateRecord(FIRST, FIRST_AUTHOR, unverified("국밥집"), first))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(exception.getReason()).isEqualTo(PlaceRecordService.RECORD_NOT_FOUND);
+                });
+        service.createRecord(FIRST, FIRST_AUTHOR, unverified("국밥집"), first);
+
+        assertThatThrownBy(() -> service.createRecord(
+                        FIRST,
+                        FIRST_AUTHOR,
+                        unverified("국밥집"),
+                        request("국밥집", RecordVisibility.PRIVATE, List.of(), List.of(PNG))))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(exception.getReason()).isEqualTo(PlaceRecordService.ALREADY_RECORDED);
+                });
+        TasterRecordView kept = service.findMine(FIRST).get(0).tasters().get(0);
+        assertThat(kept.menus()).hasSize(1);
+        assertThat(kept.visibility()).isEqualTo(RecordVisibility.PUBLIC);
+    }
+
+    @Test
+    void 한_줄_추천이_5자보다_짧거나_30자를_넘으면_기록을_저장하지_않는다() {
+        CreatePlaceRecordRequest base = request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG));
+        for (String reason : List.of("맛집\n국물이 진하고 깔끔해서 또 가고 싶어요.", "가".repeat(31) + "\n국물이 진해요.")) {
+            assertThatThrownBy(() ->
+                            service.createRecord(FIRST, FIRST_AUTHOR, unverified("국밥집"), withReason(base, reason)))
+                    .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                        assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(exception.getReason()).isEqualTo("한 줄 추천은 5자 이상 30자까지 입력해 주세요.");
+                    });
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_records", Integer.class))
+                .isZero();
+    }
+
+    @Test
     void 정해진_매장_이용_조건이_아닌_이름이_있으면_기록을_저장하지_않는다() {
         CreatePlaceRecordRequest request = withVisitConditions(
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)), List.of("주차 편리", "뷰 좋은 곳"));
@@ -340,14 +399,14 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
 
-        assertThatThrownBy(() -> service.createRecord(
+        assertThatThrownBy(() -> service.updateRecord(
                         FIRST,
                         FIRST_AUTHOR,
                         unverified("국밥집"),
                         request("국밥집", RecordVisibility.PUBLIC, List.of(), others.photos())))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> assertThat(exception.getReason())
                         .isEqualTo("다른 맛집의 사진은 수정 기록에 넣을 수 없어요."));
-        assertThatThrownBy(() -> service.createRecord(
+        assertThatThrownBy(() -> service.updateRecord(
                         FIRST,
                         FIRST_AUTHOR,
                         unverified("국밥집"),
@@ -371,7 +430,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG, PNG, PNG)));
         List<String> before = service.findMine(FIRST).get(0).tasters().get(0).photos();
 
-        service.createRecord(
+        service.updateRecord(
                 FIRST,
                 FIRST_AUTHOR,
                 unverified("국밥집"),
@@ -406,6 +465,29 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 request.tags(),
                 request.tagGroups(),
                 visitConditions,
+                request.photos(),
+                request.deviceLocation());
+    }
+
+    private static CreatePlaceRecordRequest withReason(CreatePlaceRecordRequest request, String reason) {
+        return new CreatePlaceRecordRequest(
+                request.providerCode(),
+                request.providerPlaceId(),
+                request.placeName(),
+                request.category(),
+                request.address(),
+                request.latitude(),
+                request.longitude(),
+                request.providerPhone(),
+                request.providerUrl(),
+                request.roadAddress(),
+                request.lotAddress(),
+                reason,
+                request.visibility(),
+                request.menus(),
+                request.tags(),
+                request.tagGroups(),
+                request.visitConditions(),
                 request.photos(),
                 request.deviceLocation());
     }

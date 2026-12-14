@@ -36,12 +36,6 @@ public class QuickDraftController {
         return drafts.findDrafts(AuthenticatedAccount.id(jwt));
     }
 
-    @GetMapping("/check")
-    public QuickPlaceDuplicateView checkDraftDuplicate(
-            @AuthenticationPrincipal Jwt jwt, @RequestParam String providerCode, @RequestParam String providerPlaceId) {
-        return drafts.checkDuplicate(AuthenticatedAccount.id(jwt), providerCode, providerPlaceId);
-    }
-
     /** 카카오 장소 확인은 외부 호출이라 DB 트랜잭션(Service)에 들어가기 전에 여기서 먼저 끝냅니다. */
     @PostMapping
     public QuickPlaceDraftView saveDraft(

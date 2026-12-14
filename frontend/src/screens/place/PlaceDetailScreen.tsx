@@ -213,13 +213,13 @@ function PlaceDetail({ place }: { place: Place }) {
             />
           )}
           {selected && isLiked && !isVisited && !hasOwnRecord && (
-            <p className="r-place-note">
+            <p className="r-info-note">
               가볼 곳으로 저장했어요. 다녀오면 내 지도의 ‘기록하기’로 빠른 저장이나 기록을 남길 수 있어요.
             </p>
           )}
           {/* 별로였던 곳으로 남기면 서버가 하트를 지우므로(PlaceLikeService.setDisliked) 하트 여부는 따로 보지 않습니다. */}
           {isDisliked && !hasOwnRecord && (
-            <p className="r-place-note">
+            <p className="r-info-note">
               다녀왔는데 별로였던 곳이라 발견·내 지도의 지도에서 뺐어요. 이 맛집을 추천한 맛객과의 신뢰에도 반영돼요.
             </p>
           )}

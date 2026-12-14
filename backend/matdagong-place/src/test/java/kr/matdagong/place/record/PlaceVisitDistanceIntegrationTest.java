@@ -123,7 +123,7 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 내_기록_수정과_빠른_저장에서_이어_쓰는_기록은_위치_없이_저장한다() {
         createRecord("1001", NEAR);
-        createRecord("1001", null);
+        records.updateRecord(FIRST, AUTHOR, place(37.566, 126.991, false), recordRequest("1001", null));
 
         saveDraft("2002", NEAR);
         createRecord("2002", null);

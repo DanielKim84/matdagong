@@ -14,7 +14,6 @@ import kr.matdagong.common.module.PlaceDirectory.TrustStats;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileModels.ActivityScope;
-import kr.matdagong.community.profile.ProfileModels.FoodFocus;
 import kr.matdagong.community.profile.ProfileQueries;
 import kr.matdagong.community.subscription.SubscriptionService;
 import kr.matdagong.community.taster.TasteMatch.MyTaste;
@@ -24,7 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 다른 맛객 목록을 나와의 취향 일치율, 구독자 수 순서로 보여 주고, 같은 맛집 경험이 있으면 신뢰 %를 함께 붙입니다.
- * 취향 일치율은 SQL로 재료(내 취향 태그·분야, 맛객 분야·취향 태그)만 읽고 TasteMatch가 계산합니다.
+ * 취향 일치율은 SQL로 재료(내 취향 태그, 맛객 취향 태그)만 읽고 TasteMatch가 계산합니다.
+ * 맛객의 분야(식당·카페)는 응답에 담지 않습니다. 화면이 공개 기록의 가게 분류로 정합니다(tasters/tasterData tasterKindOf).
  * 신고가 쌓여 가려진 맛객은 목록에서 뺍니다.
  */
 @Service
@@ -49,7 +49,7 @@ public class TasterService {
         MyTaste myTaste = myTaste(currentAccountId);
         List<TasterView> views = jdbc.query(
                 """
-                SELECT p.account_id, p.nickname, p.avatar_variant, p.taster_focus,
+                SELECT p.account_id, p.nickname, p.avatar_variant,
                        p.activity_scope, p.activity_regions, p.intro, %s, %s,
                        (SELECT count(*) FROM user_subscriptions s
                         WHERE s.target_account_id = p.account_id AND s.subscription_st = 'ACTIVE') AS subscriber_count,
@@ -59,16 +59,15 @@ public class TasterService {
                 ORDER BY subscriber_count DESC, p.nickname
                 """
                         .formatted(
-                                ProfileQueries.AVATAR_VERSION,
+                                ProfileQueries.AVATAR_ID,
                                 ProfileQueries.COVER_PHOTO_IDS,
                                 ProfileQueries.PROFILE_TAG_NAMES,
                                 ProfileQueries.hiddenByReports("p.account_id")),
                 (rs, row) -> {
                     UUID accountId = rs.getObject("account_id", UUID.class);
                     List<String> coverUrls = ProfileQueries.coverUrls(rs, accountId);
-                    FoodFocus tasterFocus = FoodFocus.valueOf(rs.getString("taster_focus"));
                     List<String> profileTags = JdbcArrays.strings(rs, "profile_tags");
-                    Integer tasteMatch = TasteMatch.percent(myTaste, tasterFocus, profileTags);
+                    Integer tasteMatch = TasteMatch.percent(myTaste, profileTags);
                     TasteTrust.Result trust = TasteTrust.evaluate(trustStats.get(accountId), tasteMatch);
                     return new TasterView(
                             accountId.toString(),
@@ -76,50 +75,40 @@ public class TasterService {
                             ProfileQueries.avatarUrl(rs, accountId),
                             rs.getInt("avatar_variant"),
                             coverUrls,
-                            tasterFocus,
                             ActivityScope.valueOf(rs.getString("activity_scope")),
                             JdbcArrays.strings(rs, "activity_regions"),
                             rs.getString("intro"),
                             rs.getInt("subscriber_count"),
                             profileTags,
-                            tasteMatch == null ? 0 : tasteMatch,
+                            tasteMatch,
                             trust == null ? null : trust.score(),
                             trust == null ? null : trust.level());
                 },
                 currentAccountId);
         // SQL이 구독자 수·닉네임 순서로 읽었으므로, 안정 정렬로 일치율만 앞세우면 같은 일치율 안에서는 그 순서가 남습니다.
+        // 계산할 수 없는 일치율(null)은 맨 뒤입니다.
         return views.stream()
-                .sorted(Comparator.comparingInt(TasterView::matchScore).reversed())
+                .sorted(Comparator.comparing(
+                        TasterView::matchScore, Comparator.nullsLast(Comparator.<Integer>reverseOrder())))
                 .toList();
     }
 
-    /**
-     * 내 분야와 분류별 취향 태그(맛객 프로필에 보이는 것과 같음)를 한 번에 읽습니다. 프로필이 없으면 행이 없어 분야는 BOTH,
-     * 태그는 없습니다. 취향 태그가 없으면 프로필 한 행만 오고 태그 칼럼은 NULL입니다(LEFT JOIN).
-     */
+    /** 내 분류별 취향 태그(맛객 프로필에 보이는 것과 같음)를 읽습니다. 프로필이나 취향 태그가 없으면 빈 묶음입니다. */
     private MyTaste myTaste(UUID accountId) {
-        List<MyTagRow> rows = jdbc.query(
-                """
-                SELECT p.taster_focus, tag.tag_group, tag.tag_name
-                FROM user_profiles p
-                LEFT JOIN user_profile_tags selected ON selected.account_id = p.account_id
-                LEFT JOIN taste_tags tag ON tag.tag_id = selected.tag_id
-                WHERE p.account_id = ?
-                """,
-                (rs, row) -> new MyTagRow(
-                        FoodFocus.valueOf(rs.getString("taster_focus")),
-                        rs.getString("tag_group"),
-                        rs.getString("tag_name")),
-                accountId);
         Map<TasteTagGroup, Set<String>> tags = new EnumMap<>(TasteTagGroup.class);
-        for (MyTagRow row : rows) {
-            if (row.tagGroup() == null) continue;
-            tags.computeIfAbsent(TasteTagGroup.valueOf(row.tagGroup()), group -> new LinkedHashSet<>())
-                    .add(row.tagName());
-        }
-        return new MyTaste(rows.isEmpty() ? FoodFocus.BOTH : rows.get(0).focus(), tags);
+        jdbc.query(
+                """
+                SELECT tag.tag_group, tag.tag_name
+                FROM user_profile_tags selected
+                JOIN taste_tags tag ON tag.tag_id = selected.tag_id
+                WHERE selected.account_id = ?
+                """,
+                rs -> {
+                    tags.computeIfAbsent(
+                                    TasteTagGroup.valueOf(rs.getString("tag_group")), group -> new LinkedHashSet<>())
+                            .add(rs.getString("tag_name"));
+                },
+                accountId);
+        return new MyTaste(tags);
     }
-
-    /** 내 프로필 한 행에 취향 태그를 붙인 조회 결과입니다. 취향 태그가 없으면 tagGroup·tagName이 null입니다. */
-    private record MyTagRow(FoodFocus focus, String tagGroup, String tagName) {}
 }

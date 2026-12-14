@@ -43,13 +43,17 @@ export default function PlaceReportScreen({ place, onClose }: { place: Place; on
     setError("");
     try {
       const result = await reportPlace(app.accessToken, place.id, reason, memo);
-      app.actions.notify({
-        kind: "success",
-        title: result.duplicate ? "이미 받은 제보예요" : "제보해 주셔서 고마워요",
-        message: result.duplicate
-          ? "같은 내용을 확인하고 있어요. 확인되면 가게 정보를 고칠게요."
-          : "확인한 뒤 가게 정보를 고칠게요.",
-      });
+      app.actions.notify(
+        result.memoUpdated
+          ? { kind: "success", title: "제보 내용을 새로 바꿨어요", message: "새로 적어 주신 설명으로 확인할게요." }
+          : {
+              kind: "success",
+              title: result.duplicate ? "이미 받은 제보예요" : "제보해 주셔서 고마워요",
+              message: result.duplicate
+                ? "같은 내용을 확인하고 있어요. 확인되면 가게 정보를 고칠게요."
+                : "확인한 뒤 가게 정보를 고칠게요.",
+            },
+      );
       onClose();
     } catch (cause) {
       setError(errorMessage(cause, "제보를 보내지 못했어요. 잠시 후 다시 시도해 주세요."));

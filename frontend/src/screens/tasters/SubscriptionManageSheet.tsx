@@ -34,14 +34,15 @@ export default function SubscriptionManageSheet({
   hasProfileLink?: boolean;
 }) {
   const app = useAppData();
-  const { confirm } = useNotificationDialog();
+  const dialog = useNotificationDialog();
+  const { confirm } = dialog;
   const [isBusy, setIsBusy] = useState(false);
   const remainingDays = daysLeft(subscription.endAt);
   const isPaid = subscription.subscriptionType === "PAID";
   const isReserved = isEndReserved(subscription);
 
   async function end() {
-    const choice = await askEndSubscription(confirm, taster.tasterName, subscription, app.currentFreeSubscription);
+    const choice = await askEndSubscription(dialog, taster.tasterName, subscription, app.subscriptions);
     if (choice) await whileBusy(() => app.actions.endSubscription(subscription, choice.freeAfterEnd));
   }
 
@@ -57,11 +58,11 @@ export default function SubscriptionManageSheet({
     }
   }
 
-  async function whileBusy(action: () => Promise<void>) {
+  /** 저장됐을 때만 시트를 닫습니다. 실패는 동작 함수(useCommunity)가 알리고, 시트는 남겨 다시 누를 수 있게 합니다. */
+  async function whileBusy(action: () => Promise<boolean>) {
     setIsBusy(true);
     try {
-      await action();
-      onClose();
+      if (await action()) onClose();
     } finally {
       setIsBusy(false);
     }

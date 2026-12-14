@@ -31,6 +31,8 @@ public final class SubscriptionModels {
      * @param autoRenew 유료 구독이 종료일에 같은 개월 수로 다시 결제되는지입니다. false면 해지 예약(종료일까지 이용)입니다. 무료는 늘 true입니다.
      * @param freeAfterEnd 해지 예약한 유료 구독이 끝나면 무료 구독으로 이어 가는지입니다.
      * @param priceAmount 지금 회차의 구독료(원)입니다. 정식 결제 전 유료 구독은 0원이라 화면이 "지금은 무료"로 보여 줍니다.
+     * @param hiddenByReports 구독한 맛객이 신고로 임시로 가려졌는지입니다. 화면은 "임시로 가려진 맛객" 줄로 보이고 프로필 보기를
+     *     막습니다(맛객 목록에서 빠져 프로필이 열리지 않음, 2026-12-11 사용자 결정). 해지는 그대로 할 수 있습니다.
      */
     public record SubscriptionView(
             UUID subscriptionId,
@@ -42,7 +44,8 @@ public final class SubscriptionModels {
             Instant endAt,
             boolean autoRenew,
             boolean freeAfterEnd,
-            long priceAmount) {}
+            long priceAmount,
+            boolean hiddenByReports) {}
 
     /**
      * 유료 구독의 자동 연장을 끄거나(해지 예약) 다시 켭니다(해지 취소).
@@ -55,8 +58,10 @@ public final class SubscriptionModels {
     /**
      * 내 맛객 프로필을 구독 중인 사람 한 명입니다(나를 구독한 사람, 보드 16-02).
      *
-     * @param subscribedAt 처음 구독한 시각입니다(무료·유료를 바꿔도 그대로). 화면은 "N부터 구독" 한 줄로 보여 줍니다("N개월째"는 2026-12-03에 뺌).
+     * @param subscribedAt 이번 구독을 시작한 시각(started_dt)입니다. 해지 뒤 다시 구독하면 그날로 바뀌고, 무료·유료를 바꿔도 그대로입니다. 화면은 "N부터 구독" 한 줄로 보여 줍니다("N개월째"는 2026-12-03에 뺌).
      * @param autoRenew 유료 구독이 종료일에 다시 이어지는지입니다. false면 해지 예약이라 화면이 "해지 예약" 알약을 붙입니다. 무료는 늘 true입니다.
+     * @param hiddenByReports 구독한 사람이 신고로 임시로 가려졌는지입니다. 가려진 동안에는 닉네임 · 사진을 보내지 않고(null) 화면이
+     *     "임시로 가려진 맛객"으로 보입니다(2026-12-11 사용자 결정).
      */
     public record IncomingSubscriptionView(
             UUID subscriptionId,
@@ -66,7 +71,8 @@ public final class SubscriptionModels {
             int avatarVariant,
             SubscriptionType subscriptionType,
             Instant subscribedAt,
-            boolean autoRenew) {}
+            boolean autoRenew,
+            boolean hiddenByReports) {}
 
     /**
      * 구독 신청 결과입니다. 화면은 신청 뒤 구독 목록을 다시 받으므로 새 구독 내용은 돌려주지 않습니다.

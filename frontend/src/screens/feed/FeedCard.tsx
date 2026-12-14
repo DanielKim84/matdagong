@@ -22,7 +22,7 @@ export default function FeedCard({ record }: { record: FeedRecord }) {
   const when = formatRelativeTime(taster.recordedAt);
   const isNew = record.time > 0 && Date.now() - record.time < NEW_BADGE_MS;
   const note = taster.note.trim();
-  const headline = splitReason(note).headline || note;
+  const headline = splitReason(note).headline;
   const menu: { icon: IconName; label: string; onPick: () => void }[] = [
     { icon: "share", label: "맛집 공유", onPick: () => void sharePlaceWithNotice(place, actions.notify) },
     {

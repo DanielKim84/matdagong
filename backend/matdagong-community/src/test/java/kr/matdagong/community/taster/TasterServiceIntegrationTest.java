@@ -23,35 +23,36 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 일치율은_맛객_분야의_분류별_겹친_비율_평균이다() {
-        UUID me = profile("나", "BOTH");
-        UUID restaurant = profile("식당맛객", "RESTAURANT");
-        // 음식 종류 2개 중 1개, 맛·특징 1개 중 1개가 겹칩니다. 피하고 싶은 조건은 셈에 넣지 않습니다.
+    void 일치율은_내가_고른_분류별_겹친_비율_평균이다() {
+        UUID me = profile("나");
+        UUID taster = profile("맛객");
+        // 음식 종류 2개 중 1개, 맛·특징 1개 중 1개, 카페·디저트 1개 중 0개가 겹칩니다. 피하고 싶은 조건은 셈에 넣지 않습니다.
         profileTags(me, "한식", "일식", "매콤·얼큰", "커피 맛집");
         avoid(me, "주차 어려움");
-        profileTags(restaurant, "한식", "매콤·얼큰", "커피 맛집");
+        profileTags(taster, "한식", "매콤·얼큰");
 
-        TasterModels.TasterView view = viewOf(service.tasters(me, Map.of()), restaurant);
+        TasterModels.TasterView view = viewOf(service.tasters(me, Map.of()), taster);
 
-        // 식당 맛객은 카페·디저트를 고를 수 없는 분야라 커피 맛집은 평균에 넣지 않습니다: (1/2 + 1/1) / 2
-        assertThat(view.matchScore()).isEqualTo(75);
+        // (1/2 + 1/1 + 0/1) / 3
+        assertThat(view.matchScore()).isEqualTo(50);
         assertThat(view.trustScore()).isNull();
         assertThat(view.trustLevel()).isNull();
     }
 
     @Test
-    void 카페_맛객은_내_식당_태그로_깎이지_않고_일치율_순서로_앞에_온다() {
-        UUID me = profile("나", "BOTH");
-        UUID cafe = profile("카페맛객", "CAFE_DESSERT");
-        UUID restaurant = profile("식당맛객", "RESTAURANT");
+    void 일치율_순서로_앞에_온다() {
+        UUID me = profile("나");
+        UUID cafe = profile("카페맛객");
+        UUID restaurant = profile("식당맛객");
         profileTags(me, "한식", "일식", "커피 맛집");
         profileTags(cafe, "커피 맛집");
         profileTags(restaurant, "한식");
 
         List<TasterModels.TasterView> views = service.tasters(me, Map.of());
 
-        assertThat(viewOf(views, cafe).matchScore()).isEqualTo(100);
-        assertThat(viewOf(views, restaurant).matchScore()).isEqualTo(50);
+        // 카페맛객: 음식 종류 0/2, 카페·디저트 1/1 → 50. 식당맛객: 음식 종류 1/2, 카페·디저트 0/1 → 25
+        assertThat(viewOf(views, cafe).matchScore()).isEqualTo(50);
+        assertThat(viewOf(views, restaurant).matchScore()).isEqualTo(25);
         assertThat(views)
                 .extracting(TasterModels.TasterView::tasterId)
                 .containsExactly(cafe.toString(), restaurant.toString());
@@ -59,8 +60,8 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
     @Test
     void 같은_맛집_경험이_있으면_취향_일치와_합쳐_신뢰를_붙인다() {
-        UUID me = profile("나", "BOTH");
-        UUID taster = profile("맛객", "BOTH");
+        UUID me = profile("나");
+        UUID taster = profile("맛객");
         profileTags(me, "한식");
         profileTags(taster, "한식");
 
@@ -73,23 +74,23 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 비교할_취향이_없으면_일치율은_0이고_신뢰는_경험만으로_낸다() {
-        UUID me = profile("나", "BOTH");
-        UUID taster = profile("맛객", "BOTH");
+    void 비교할_취향이_없으면_일치율은_null이고_신뢰는_경험만으로_낸다() {
+        UUID me = profile("나");
+        UUID taster = profile("맛객");
         profileTags(taster, "한식");
 
         TasterModels.TasterView view =
                 viewOf(service.tasters(me, Map.of(taster, new TrustStats(taster, 10, 0, null))), taster);
 
-        assertThat(view.matchScore()).isZero();
+        assertThat(view.matchScore()).isNull();
         assertThat(view.trustScore()).isEqualTo(100);
     }
 
     @Test
-    void 쉼표가_든_태그_이름도_나뉘지_않고_프로필이_없으면_일치율은_0이다() {
+    void 쉼표가_든_태그_이름도_나뉘지_않고_프로필이_없으면_일치율은_null이다() {
         jdbc.update("INSERT INTO taste_tags (tag_name, tag_group, sort_order) VALUES ('국밥, 순대', 'CUISINE', 199)");
-        UUID me = profile("나", "BOTH");
-        UUID taster = profile("맛객", "BOTH");
+        UUID me = profile("나");
+        UUID taster = profile("맛객");
         profileTags(me, "국밥, 순대");
         profileTags(taster, "국밥, 순대", "한식");
 
@@ -99,19 +100,15 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         // 프로필 태그는 내 프로필 화면과 같은 태그 사전 순서(sort_order)입니다.
         assertThat(view.profileTags()).containsExactly("한식", "국밥, 순대");
         assertThat(view.matchScore()).isEqualTo(100);
-        assertThat(withoutProfile.matchScore()).isZero();
+        assertThat(withoutProfile.matchScore()).isNull();
     }
 
-    private static UUID profile(String nickname, String tasterFocus) {
+    private static UUID profile(String nickname) {
         UUID accountId = UUID.randomUUID();
         jdbc.update(
-                """
-                INSERT INTO user_profiles (account_id, nickname, avatar_variant, taster_focus)
-                VALUES (?, ?, 1, ?)
-                """,
+                "INSERT INTO user_profiles (account_id, nickname, avatar_variant) VALUES (?, ?, 1)",
                 accountId,
-                nickname,
-                tasterFocus);
+                nickname);
         return accountId;
     }
 

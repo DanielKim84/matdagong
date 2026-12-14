@@ -2,7 +2,7 @@ import GroupIcon, { tagGroupLook } from "../../components/GroupIcon";
 import { HashMark } from "../../components/HashTag";
 import TasteTagPicker from "../../components/TasteTagPicker";
 import { VISIT_CONDITION_GROUPS } from "../../models/place";
-import { groupsForFocus } from "../../models/tasteTags";
+import { groupsForFoodKind } from "../../models/tasteTags";
 import { MAX_VISIT_CONDITIONS } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
@@ -11,7 +11,7 @@ import type { RecordForm } from "./useRecordForm";
 const VISIT_CONDITIONS = VISIT_CONDITION_GROUPS.flatMap((group) => group.conditions);
 
 /**
- * 3단계 · 태그와 이용 정보(보드 11-03, 모두 선택 입력): 장소 분야(음식점·카페, 가게 분류로 정함)의 분류마다 분류 색 원 아이콘 ·
+ * 3단계 · 태그와 이용 정보(보드 11-03, 모두 선택 입력): 가게 종류(음식점·카페, 가게 분류로 정함)의 분류마다 분류 색 원 아이콘 ·
  * "음식 종류 2 / 5" 제목과 # 칩을 펼치고(TasteTagPicker inline, 가입·프로필 편집과 같은 칩), 맨 아래 "매장 이용 1 / 5" 칩입니다. 분류 사이는 가는 선으로 나눕니다.
  */
 export default function TasteStep({ form }: { form: RecordForm }) {
@@ -26,13 +26,13 @@ export default function TasteStep({ form }: { form: RecordForm }) {
           options={form.visibleTasteTags}
           value={form.tags}
           onChange={form.setTags}
-          groups={groupsForFocus(form.foodKind)}
+          groups={groupsForFoodKind(form.foodKind)}
           inline
           hasIcon
         />
       ) : (
         <p className="r-record-help" role="status">
-          이 분야에서 고를 수 있는 태그가 아직 없어요. 태그 없이도 기록할 수 있어요.
+          이 가게에 고를 수 있는 태그가 아직 없어요. 태그 없이도 기록할 수 있어요.
         </p>
       )}
 

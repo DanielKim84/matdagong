@@ -26,6 +26,8 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class QuickDraftService {
+    static final String ALREADY_RECORDED = "이미 내가 기록한 맛집이에요. 고치려면 내 기록에서 열어 주세요.";
+    static final String ALREADY_SAVED = "빠른 저장 목록에 이미 있어요. 기록하기에서 이어서 쓸 수 있어요.";
     /**
      * 목록 조회와 저장 결과(RETURNING)가 같은 칼럼을 DRAFT_MAPPER로 읽습니다. place_id는 저장할 때 함께 만든 맛다공 장소의
      * ID로, 화면이 빠른 기록을 "별로였어요"로 바꿀 때 씁니다(저장은 장소 행을 먼저 만들어 RETURNING에서도 찾음).
@@ -76,12 +78,6 @@ public class QuickDraftService {
                 accountId);
     }
 
-    /** 저장 버튼을 누르기 전에 이미 등록되었거나 임시 저장된 장소인지 확인합니다. */
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public QuickPlaceDuplicateView checkDuplicate(UUID accountId, String providerCode, String providerPlaceId) {
-        return duplicateState(accountId, PlaceIdentifiers.providerCode(providerCode), providerPlaceId);
-    }
-
     /**
      * 같은 장소를 다시 임시 저장하면 한 행을 갱신해 중복 목록을 방지합니다. 빠른 저장은 그 가게에 들른 근거가 되므로 기기
      * 위치가 가게 1km 안일 때만 저장하고, 가게 정보는 호출하는 쪽이 카카오로 확인한 값(place)을 씁니다.
@@ -90,12 +86,13 @@ public class QuickDraftService {
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public QuickPlaceDraftView saveDraft(UUID accountId, PlaceInfo place, QuickPlaceDraftRequest request) {
         String provider = PlaceIdentifiers.providerCode(request.providerCode());
-        QuickPlaceDuplicateView duplicate = duplicateState(accountId, provider, request.providerPlaceId());
-        if (duplicate.alreadyRegistered()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 내가 기록한 장소예요.");
+        // 겹치는지는 저장할 때 한 번만 봅니다(화면이 미리 묻는 확인 요청은 2026-12-11에 뺌). 409 문구를 화면이 그대로 보여 줍니다.
+        Duplicate duplicate = duplicateState(accountId, provider, request.providerPlaceId());
+        if (duplicate.alreadyRecorded()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ALREADY_RECORDED);
         }
         if (duplicate.alreadySaved()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 빠른 기록에 저장된 장소예요.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ALREADY_SAVED);
         }
         nearby.requireNearby(request.deviceLocation(), place, provider, request.providerPlaceId(), TOO_FAR);
         UUID placeId = PlaceUpserts.upsert(
@@ -148,45 +145,32 @@ public class QuickDraftService {
     }
 
     /**
-     * 내가 이미 기록한 장소인지, 빠른 기록에 담았는지, 보여 줄 가게 이름을 한 번에 봅니다. 이름은 내 기록이나 공개 기록이 있는
-     * 가게의 이름을 먼저, 없으면 빠른 기록에 담은 이름을 씁니다.
+     * 내가 이미 기록한 장소인지, 빠른 기록에 담았는지 한 번에 봅니다.
      * 다른 맛객이 공개 기록한 가게도 빠른 저장할 수 있어야 그 가게에 들른 근거(다녀온 곳)가 남아 나중에 위치 확인 없이
      * 기록하거나 '별로였어요'를 고를 수 있으므로, 이미 등록된 곳으로 보는 것은 내 기록뿐입니다.
      */
-    private QuickPlaceDuplicateView duplicateState(UUID accountId, String provider, String providerPlaceId) {
+    private Duplicate duplicateState(UUID accountId, String provider, String providerPlaceId) {
         return jdbc.queryForObject(
                 """
-                WITH place AS (
-                    SELECT place_id, place_name FROM restaurant_places WHERE provider_code = ? AND provider_place_id = ?
-                ),
-                draft AS (
-                    SELECT place_name FROM place_quick_drafts
-                    WHERE account_id = ? AND provider_code = ? AND provider_place_id = ?
-                )
                 SELECT EXISTS (
-                           SELECT 1 FROM place JOIN restaurant_records r ON r.place_id = place.place_id
-                           WHERE r.account_id = ?
-                       ) AS already_registered,
-                       EXISTS (SELECT 1 FROM draft) AS already_saved,
-                       COALESCE(
-                           (SELECT place.place_name FROM place WHERE EXISTS (
-                               SELECT 1 FROM restaurant_records r
-                               WHERE r.place_id = place.place_id AND (r.account_id = ? OR r.visibility = 'PUBLIC'))),
-                           (SELECT place_name FROM draft)
-                       ) AS place_name
+                           SELECT 1 FROM restaurant_places p JOIN restaurant_records r ON r.place_id = p.place_id
+                           WHERE p.provider_code = ? AND p.provider_place_id = ? AND r.account_id = ?
+                       ) AS already_recorded,
+                       EXISTS (
+                           SELECT 1 FROM place_quick_drafts
+                           WHERE account_id = ? AND provider_code = ? AND provider_place_id = ?
+                       ) AS already_saved
                 """,
-                (rs, row) -> new QuickPlaceDuplicateView(
-                        rs.getBoolean("already_registered"),
-                        rs.getBoolean("already_saved"),
-                        rs.getString("place_name")),
+                (rs, row) -> new Duplicate(rs.getBoolean("already_recorded"), rs.getBoolean("already_saved")),
                 provider,
                 providerPlaceId,
                 accountId,
-                provider,
-                providerPlaceId,
                 accountId,
-                accountId);
+                provider,
+                providerPlaceId);
     }
+
+    private record Duplicate(boolean alreadyRecorded, boolean alreadySaved) {}
 
     /** 분류는 카카오가 준 글자 그대로 넣습니다. 장소 행 칸(120자)에 맞게 자르고, 없으면 빈 글자입니다(칸이 NOT NULL). */
     private static String placeCategory(String draftCategory) {

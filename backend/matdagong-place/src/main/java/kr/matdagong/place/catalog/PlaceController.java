@@ -29,6 +29,14 @@ public class PlaceController {
         return places.findAll(q, AuthenticatedAccount.id(jwt));
     }
 
+    /** 카카오 같은 지도 제공자의 가게 ID로 맛다공 장소를 찾습니다. 맛다공에 없는 가게면 404입니다. */
+    @GetMapping("/providers/{providerCode}/{providerPlaceId}")
+    public PlaceView getByProvider(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable String providerCode, @PathVariable String providerPlaceId) {
+        return places.findByProvider(providerCode, providerPlaceId, AuthenticatedAccount.id(jwt))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "맛다공에 아직 없는 가게예요."));
+    }
+
     @GetMapping("/{id}")
     public PlaceView get(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return places.findById(id, AuthenticatedAccount.id(jwt))

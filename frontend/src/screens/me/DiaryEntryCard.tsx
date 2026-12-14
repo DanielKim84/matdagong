@@ -15,7 +15,7 @@ export default function DiaryEntryCard({ entry }: { entry: DiaryEntry }) {
   const { place, record, photo, isPublic } = entry;
   const position = useGrantedPosition();
   const note = record?.note.trim() ?? "";
-  const headline = splitReason(note).headline || note;
+  const headline = splitReason(note).headline;
   return (
     <PlaceCard
       place={place}

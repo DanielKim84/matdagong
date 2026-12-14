@@ -1,11 +1,12 @@
 /** 맛객 탭·맛객 프로필·구독 관리가 함께 쓰는 맛객 목록 계산, 표시 문구, 구독 해지(예약)·예약 취소 확인입니다. */
+import { RETRY_LATER_MESSAGE, type AppData } from "../../app/AppData";
 import type { useNotificationDialog } from "../../components/NotificationDialog";
 import { matchesAllWords, searchWords } from "../../utils/search";
-import type { ActiveSubscription, MyProfile } from "../../models/community";
-import type { Place, Taster } from "../../models/place";
+import { DEFAULT_INTRO, HIDDEN_TASTER_NAME, type ActiveSubscription, type MyProfile } from "../../models/community";
+import { isCafeCategory, type Place, type Taster } from "../../models/place";
 import { regionContains, regionLabel, regionsOverlap } from "../../models/region";
 import { compareByTrust } from "../../models/trust";
-import { DAY_MS, formatDotDate, parseTime } from "../../utils/format";
+import { DAY_MS, formatDotDate, parseTime, withDirectionParticle } from "../../utils/format";
 import { distanceMeters, type Coordinates } from "../../utils/geo";
 import { profileCoverFor } from "../../utils/profileMedia";
 
@@ -13,6 +14,12 @@ import { profileCoverFor } from "../../utils/profileMedia";
 export type TasterRecord = { place: Place; entry: Taster };
 
 type TasterStats = { count: number };
+
+/**
+ * 맛객의 분야: 그 맛객의 공개 기록 가게 분류로 정한 식당 · 카페·디저트 · 둘 다입니다(tasterKindOf).
+ * 맛객이 스스로 고르던 분야는 없앴습니다(2026-12-11 사용자 결정: 스스로 정한 값보다 실제 기록이 정확함).
+ */
+export type TasterKind = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
 
 export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
 
@@ -126,14 +133,48 @@ function isInScope(
   return true;
 }
 
-/** 고른 분야(식당·카페·디저트)를 다루는 맛객인지. 둘 다 다루는 맛객은 어느 분야에도 듭니다. */
-function matchesFocus(taster: Taster, focus: TasterFocusFilter): boolean {
-  return focus === "ALL" || taster.tasterFocus === focus || taster.tasterFocus === "BOTH";
+/**
+ * 공개 기록 가게 분류로 맛객 분야를 정합니다: 카페·디저트 가게(models/place isCafeCategory, 기록하기 태그 묶음과 같은 기준)가
+ * 절반을 넘으면 카페·디저트, 식당이 절반을 넘으면 식당, 정확히 반반이면 둘 다입니다. 공개 기록이 없으면 null이라 분야를 보여
+ * 주지 않고, 맛객 탭 식당·카페 거르기에서는 빠져 "전체"에서만 보입니다.
+ */
+export function tasterKindOf(categories: readonly (string | undefined | null)[]): TasterKind | null {
+  if (!categories.length) return null;
+  const cafeCount = categories.filter((category) => isCafeCategory(category)).length;
+  const restaurantCount = categories.length - cafeCount;
+  if (cafeCount > restaurantCount) return "CAFE_DESSERT";
+  return restaurantCount > cafeCount ? "RESTAURANT" : "BOTH";
+}
+
+/**
+ * 맛객별 분야(tasterKindOf)를 한 번에 정합니다. 넘긴 장소의 공개 기록만 셉니다. 맛객 탭은 검색어 없이 받은 지도 장소
+ * (app.places: 공개 기록이 있는 모든 장소와 그 공개 기록 전부, 장소 모듈 PlaceQueryService.findAll)를 넘겨 "기록 N곳"과 같은 재료로 셉니다.
+ */
+export function kindsByTaster(places: Place[]): Map<string, TasterKind> {
+  const categories = new Map<string, (string | undefined)[]>();
+  places.forEach((place) =>
+    place.tasters
+      .filter((taster) => taster.visibility !== "PRIVATE")
+      .forEach((taster) =>
+        categories.set(taster.tasterId, [...(categories.get(taster.tasterId) ?? []), place.category]),
+      ),
+  );
+  const kinds = new Map<string, TasterKind>();
+  categories.forEach((list, tasterId) => {
+    const kind = tasterKindOf(list);
+    if (kind) kinds.set(tasterId, kind);
+  });
+  return kinds;
+}
+
+/** 고른 분야(식당·카페·디저트)를 다루는 맛객인지. 둘 다(반반)인 맛객은 어느 분야에도 들고, 공개 기록이 없는 맛객은 "전체"에만 듭니다. */
+function matchesFocus(kind: TasterKind | undefined, focus: TasterFocusFilter): boolean {
+  return focus === "ALL" || kind === focus || kind === "BOTH";
 }
 
 /**
  * 고른 지역·분야에 맞는 맛객을 고른 정렬로 줄 세웁니다. 기록 많은 순은 내 주변·내 지역이면 그 안에 남긴 기록 수를 먼저 봅니다.
- * 기준이 같으면 구독자 많은 순 → 전체 기록 많은 순으로 잇습니다.
+ * 기준이 같으면 구독자 많은 순 → 전체 기록 많은 순으로 잇습니다. 분야는 kinds(kindsByTaster, 공개 기록으로 정함)로 거릅니다.
  */
 export function filterBrowseTasters(
   tasters: Taster[],
@@ -141,6 +182,7 @@ export function filterBrowseTasters(
   focus: TasterFocusFilter,
   sort: BrowseSort,
   stats: Map<string, TasterStats>,
+  kinds: Map<string, TasterKind>,
   context: ScopeContext,
 ): Taster[] {
   const counts = scopeRecordCounts(scope, context);
@@ -155,7 +197,9 @@ export function filterBrowseTasters(
       areaCountOf(right) - areaCountOf(left) || totalCountOf(right) - totalCountOf(left) || bySubscribers(left, right),
   };
   return tasters
-    .filter((taster) => isInScope(taster, scope, counts, context.myAreas) && matchesFocus(taster, focus))
+    .filter(
+      (taster) => isInScope(taster, scope, counts, context.myAreas) && matchesFocus(kinds.get(taster.tasterId), focus),
+    )
     .sort(compare[sort]);
 }
 
@@ -177,6 +221,29 @@ export function recordCounter(
  * 이름으로 찾는 일이 가장 많아 닉네임에 검색어가 든 맛객을 먼저, 그 안에서는 맛객 탭 추천순(compareByTrust: 믿고 가는 맛객 →
  * 신뢰 % → 취향 % → 입맛 다름)으로 줄 세웁니다.
  */
+type TasterLoadState = { kind: "ready" } | { kind: "loading" } | { kind: "failed"; message: string; retry: () => void };
+
+/**
+ * 맛객 탭 · 맛객 프로필의 처음 불러오기 상태입니다. 맛객 정보는 커뮤니티 정보(/tasters, communityStatus)로, 공개 기록을 남긴
+ * 맛객인지는 지도 장소 목록(isLoading · error)으로 정하므로 둘을 함께 봅니다. 이미 보여 줄 맛객이 있으면(hasData) 늘 ready입니다.
+ */
+export function tasterLoadState(
+  app: Pick<AppData, "communityStatus" | "isLoading" | "error" | "actions">,
+  hasData: boolean,
+): TasterLoadState {
+  if (hasData) return { kind: "ready" };
+  if (app.communityStatus === "loading" || app.isLoading) return { kind: "loading" };
+  if (app.communityStatus === "failed") {
+    return {
+      kind: "failed",
+      message: RETRY_LATER_MESSAGE,
+      retry: () => void app.actions.refreshCommunity().catch(() => undefined),
+    };
+  }
+  if (app.error) return { kind: "failed", message: app.error, retry: app.actions.retry };
+  return { kind: "ready" };
+}
+
 export function searchTasters(tasters: Taster[], keyword: string): Taster[] {
   if (!searchWords(keyword).length) return [];
   // 띄어 쓴 단어마다 닉네임 · 소개 · 활동 지역 · 취향 태그 중 어딘가에 맞아야 합니다("서울 맛객", 보드 08-02).
@@ -221,14 +288,14 @@ export function coversOf(taster: Taster): string[] {
 
 /** 소개가 없으면 기본 문구를 보여 줄 소개 한 줄입니다. */
 export function introOf(taster: Taster): string {
-  return taster.intro?.trim() || "맛있는 장소를 찾아 기록하고 있어요.";
+  return taster.intro?.trim() || DEFAULT_INTRO;
 }
 
-/** 맛객 분야 이름표입니다. 모르면 null이라 칩을 그리지 않습니다. */
-export function focusLabel(focus?: Taster["tasterFocus"]): string | null {
-  if (focus === "RESTAURANT") return "식당";
-  if (focus === "CAFE_DESSERT") return "카페·디저트";
-  if (focus === "BOTH") return "식당·카페";
+/** 맛객 분야(tasterKindOf) 이름표입니다. 공개 기록이 없어 모르면 null이라 그리지 않습니다. */
+export function focusLabel(kind: TasterKind | null): string | null {
+  if (kind === "RESTAURANT") return "식당";
+  if (kind === "CAFE_DESSERT") return "카페·디저트";
+  if (kind === "BOTH") return "식당·카페";
   return null;
 }
 
@@ -267,15 +334,18 @@ export function planLabel(
   return `${term} · ${formatDotDate(subscription.endAt)}까지${left !== null ? ` (D-${left})` : ""}`;
 }
 
-/** 구독한 맛객의 프로필입니다. 맛객 목록에 없는 계정이면 구독 기록의 이름과 기본 그림으로 채웁니다. */
+/**
+ * 구독한 맛객의 프로필입니다. 맛객 목록에 없는 계정이면 구독 기록의 이름과 기본 그림으로 채우고, 신고로 가려진 맛객이면
+ * "임시로 가려진 맛객"으로 둡니다(맛객 목록에서 빠져 있음).
+ */
 export function subscribedTaster(
   tasterById: Map<string, Taster>,
-  subscription: Pick<ActiveSubscription, "targetAccountId" | "targetNickname">,
+  subscription: Pick<ActiveSubscription, "targetAccountId" | "targetNickname" | "hiddenByReports">,
 ): Taster {
   return (
     tasterById.get(subscription.targetAccountId) ?? {
       tasterId: subscription.targetAccountId,
-      tasterName: subscription.targetNickname,
+      tasterName: subscription.hiddenByReports ? HIDDEN_TASTER_NAME : subscription.targetNickname,
       avatar: "",
       avatarVariant: 1,
       note: "",
@@ -293,7 +363,6 @@ export function tasterFromProfile(profile: MyProfile, nickname: string, subscrib
     note: "",
     intro: profile.intro ?? undefined,
     profileCoverUrls: profile.profileCoverUrls,
-    tasterFocus: profile.tasterFocus,
     activityScope: profile.activityScope,
     activityRegions: profile.activityRegions,
     profileTags: profile.profileTags,
@@ -302,6 +371,26 @@ export function tasterFromProfile(profile: MyProfile, nickname: string, subscrib
 }
 
 type ConfirmDialog = ReturnType<typeof useNotificationDialog>["confirm"];
+type ChooseDialog = ReturnType<typeof useNotificationDialog>["choose"];
+
+/**
+ * "끝나면 무료로 이어 가기"를 걸어 둔 다른 유료 구독입니다(무료 자리는 하나라 많아야 하나). 없으면 undefined입니다.
+ * 새 무료 구독 신청 · 다른 구독의 이어 가기를 고르면 서버가 이 예약을 풉니다(SubscriptionService.clearFreeAfterEnd).
+ * 말없이 풀리지 않게 확인창이 두 맛객 이름으로 무엇이 바뀌는지 말합니다(2026-12-11 · 12-14 사용자 결정).
+ */
+export function reservedFreeAfterEnd(
+  subscriptions: ActiveSubscription[],
+  exceptSubscriptionId?: string,
+): ActiveSubscription | undefined {
+  return subscriptions.find(
+    (subscription) => subscription.freeAfterEnd && subscription.subscriptionId !== exceptSubscriptionId,
+  );
+}
+
+/** 이어 가기 예약이 풀리는 맛객에 대한 한 문장입니다: 해지 예약만 남아 종료일에 끝납니다. */
+export function reservedFreeAfterEndEnds(reserved: Pick<ActiveSubscription, "targetNickname">): string {
+  return `${reserved.targetNickname} 맛객은 해지 예약만 남아 종료일에 끝나요.`;
+}
 
 /** 해지 예약한 유료 구독인지(종료일까지 이용하고 끝남). */
 export function isEndReserved(subscription: Pick<ActiveSubscription, "subscriptionType" | "autoRenew">): boolean {
@@ -338,13 +427,14 @@ export function confirmResumeSubscription(confirm: ConfirmDialog, tasterName: st
  * - 무료 구독: 바로 끝난다고 묻습니다.
  * - 유료 구독: 결제한 구독료는 환불하지 않아 바로 끝내지 않고 해지 예약(다음 자동 결제만 멈춤, 종료일까지 이용)으로 묻고,
  *   이어서 "끝나면 무료 구독으로 이어 갈까요?"를 묻습니다. 무료 구독은 한 명만이라 다른 맛객을 무료로 구독 중이면 그 구독이
- *   종료일에 풀린다고 알려 줍니다(서버 SubscriptionService.expireEndedSubscriptions가 바꿈).
+ *   종료일에 풀린다고 알려 주고(서버 SubscriptionService.expireEndedSubscriptions가 바꿈), 다른 유료 구독에 걸어 둔 이어 가기가
+ *   풀리는 것도 알려 줍니다. 이 창을 바깥 · Esc로 닫으면 해지 예약도 하지 않습니다("이어 가지 않기" 버튼만 무료 없이 해지 예약).
  */
 export async function askEndSubscription(
-  confirm: ConfirmDialog,
+  { confirm, choose }: { confirm: ConfirmDialog; choose: ChooseDialog },
   tasterName: string,
-  subscription: Pick<ActiveSubscription, "subscriptionType" | "endAt" | "priceAmount">,
-  currentFree?: Pick<ActiveSubscription, "targetNickname">,
+  subscription: Pick<ActiveSubscription, "subscriptionId" | "subscriptionType" | "endAt" | "priceAmount">,
+  subscriptions: ActiveSubscription[],
 ): Promise<{ freeAfterEnd: boolean } | null> {
   if (subscription.subscriptionType === "FREE" || !subscription.endAt) {
     const isAccepted = await confirm({
@@ -370,15 +460,39 @@ export async function askEndSubscription(
     confirmLabel: "해지 예약",
   });
   if (!isReserved) return null;
-  const freeAfterEnd = await confirm({
-    title: "끝나면 무료 구독으로 이어 갈까요?",
-    message: currentFree
-      ? `지금 ${currentFree.targetNickname} 맛객을 무료로 구독 중이에요. 무료 구독은 한 명만이라 ${endDay}에 ${currentFree.targetNickname} 맛객의 무료 구독을 풀고 ${tasterName} 맛객을 무료로 이어 가요.`
-      : `${endDay} 뒤에도 ${tasterName} 맛객의 공개 콘텐츠를 계속 받아볼 수 있어요.`,
-    tone: "info",
-    icon: "heart",
-    confirmLabel: "무료로 이어 가기",
-    cancelLabel: "이어 가지 않기",
-  });
-  return { freeAfterEnd };
+  const currentFree = subscriptions.find((item) => item.subscriptionType === "FREE");
+  const freeNote = currentFree
+    ? `지금 무료로 구독 중인 ${currentFree.targetNickname} 맛객은 ${endDay}에 무료 구독이 풀려요.`
+    : "";
+  const reserved = reservedFreeAfterEnd(subscriptions, subscription.subscriptionId);
+  // 이미 다른 맛객(A)에 이어 가기를 걸어 뒀으면 "바꿀까요?"로 묻고 두 이름으로 무엇이 바뀌는지 말합니다(2026-12-14 사용자 결정).
+  const freeAfterEnd = await choose(
+    reserved
+      ? {
+          title: "무료로 이어 갈 맛객을 바꿀까요?",
+          message: [
+            `지금은 ${reserved.targetNickname} 맛객 유료 구독이 끝나면 무료로 이어 가기로 해 뒀어요.`,
+            `무료는 한 명만이라 ${withDirectionParticle(tasterName)} 바꾸면 ${reservedFreeAfterEndEnds(reserved)}`,
+            freeNote,
+          ]
+            .filter(Boolean)
+            .join(" "),
+          tone: "warning",
+          icon: "heart",
+          confirmLabel: `${withDirectionParticle(tasterName)} 바꾸기`,
+          cancelLabel: "이어 가지 않기",
+        }
+      : {
+          title: "끝나면 무료 구독으로 이어 갈까요?",
+          message: currentFree
+            ? `지금 ${currentFree.targetNickname} 맛객을 무료로 구독 중이에요. 무료 구독은 한 명만이라 ${endDay}에 ${currentFree.targetNickname} 맛객의 무료 구독을 풀고 ${tasterName} 맛객을 무료로 이어 가요.`
+            : `${endDay} 뒤에도 ${tasterName} 맛객의 공개 콘텐츠를 계속 받아볼 수 있어요.`,
+          tone: "info",
+          icon: "heart",
+          confirmLabel: "무료로 이어 가기",
+          cancelLabel: "이어 가지 않기",
+        },
+  );
+  // 닫으면(null) 해지 예약도 하지 않습니다(2026-12-11 사용자 결정).
+  return freeAfterEnd === null ? null : { freeAfterEnd };
 }

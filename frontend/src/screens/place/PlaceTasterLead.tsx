@@ -1,9 +1,8 @@
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
-import TasteScore from "../../components/TasteScore";
-import TasterAvatar from "../../components/TasterAvatar";
 import { isMyTaster } from "../../models/place";
 import { splitReason } from "../record/recordModel";
+import PlaceTasterIdentity from "./PlaceTasterIdentity";
 import type { PlaceRecord } from "./placeRecords";
 
 /**
@@ -15,11 +14,7 @@ export default function PlaceTasterLead({ record }: { record: PlaceRecord }) {
   const isMine = isMyTaster(record);
   const who = (
     <>
-      <TasterAvatar taster={record} />
-      <span className="r-place-lead__name">
-        <b>{isMine ? "내 기록" : record.tasterName}</b>
-        {!isMine && <TasteScore taster={record} />}
-      </span>
+      <PlaceTasterIdentity record={record} nameClassName="r-place-lead__name" />
       {!isMine && <Icon name="chevron" />}
     </>
   );

@@ -1,4 +1,4 @@
-import type { FoodFocus, TasteTag } from "./community";
+import type { TasteTag } from "./community";
 
 /** 취향 태그 분류(음식 종류·맛·특징·카페·디저트·여행·나들이·뷰·분위기·"누구와 · 언제"·매장 이용)입니다. */
 export type TasteTagGroup = TasteTag["tagGroup"];
@@ -47,11 +47,27 @@ export function isTasteTagGroup(value: unknown): value is TasteTagGroup {
   return TASTE_TAG_GROUPS.some((group) => group.id === value);
 }
 
-/** 분야별로 보이는 분류입니다. 서버 FoodFocus.allowedGroups와 같고, 기록하기의 장소 분야(음식점·카페)도 같은 묶음을 씁니다. */
-const GROUPS_BY_FOCUS: Record<FoodFocus, TasteTagGroup[]> = {
+/**
+ * 취향 태그(프로필)로 고르는 분류입니다. 매장 이용(VISIT)을 뺀 모든 분류이고, 가입 취향 단계(04-03)와 프로필 편집 취향 태그(15-03)가
+ * 함께 씁니다. 맛객이 스스로 고르던 분야(식당·카페)는 없앴으므로(2026-12-11) 모든 분류를 보여 주고, 많아 보이지 않게 분류별로
+ * 접어 둡니다(TasteTagPicker). 서버 UserProfileService가 같은 기준(VISIT이 아닌 분류)으로 다시 확인합니다.
+ */
+export const PROFILE_TASTE_GROUPS: readonly TasteTagGroup[] = [
+  "CUISINE",
+  "TASTE",
+  "CAFE",
+  "TRAVEL",
+  "MOOD",
+  "OCCASION",
+];
+
+/** 기록하기에서 태그 묶음을 정하는 가게 종류(식당·카페)입니다. 가게 분류로만 정합니다(record/recordModel initialFoodKind). */
+export type FoodKind = "RESTAURANT" | "CAFE_DESSERT";
+
+/** 가게 종류별로 기록하기에 보이는 분류입니다. 여행·뷰·"누구와 · 언제"는 어느 가게에나 보입니다. */
+const GROUPS_BY_FOOD_KIND: Record<FoodKind, readonly TasteTagGroup[]> = {
   RESTAURANT: ["CUISINE", "TASTE", "TRAVEL", "MOOD", "OCCASION"],
   CAFE_DESSERT: ["CAFE", "TRAVEL", "MOOD", "OCCASION"],
-  BOTH: ["CUISINE", "TASTE", "CAFE", "TRAVEL", "MOOD", "OCCASION"],
 };
 
 /** 피하고 싶은 조건으로 고를 수 있는 태그(매장 이용 중 피하는 이유가 될 수 있는 것, visitRole AVOID·BOTH)인지 봅니다. */
@@ -64,27 +80,15 @@ export function isSeekableVisitTag(tag: TasteTag): boolean {
   return tag.tagGroup === "VISIT" && (tag.visitRole === "SEEK" || tag.visitRole === "BOTH");
 }
 
-/** 분야 선택과 태그 노출·저장 규칙이 화면마다 달라지지 않게 공통으로 씁니다. VISIT(매장 이용)는 들어 있지 않습니다. */
-export function groupsForFocus(focus: FoodFocus): TasteTagGroup[] {
-  return GROUPS_BY_FOCUS[focus];
+/** 기록하기에서 이 가게 종류에 보이는 태그 분류입니다(태그 노출과 거르기가 같은 기준을 쓰도록). VISIT(매장 이용)는 들어 있지 않습니다. */
+export function groupsForFoodKind(kind: FoodKind): readonly TasteTagGroup[] {
+  return GROUPS_BY_FOOD_KIND[kind];
 }
 
-/**
- * 고른 태그 중 사전에 있고 그 분야에서 보이는 분류의 것만 남깁니다. 화면에 보여 줄 때와 저장할 때 씁니다.
- * 고르는 동안에는 분야를 바꿔도 태그를 지우지 않고(replaceVisibleTags) 저장할 때만 걸러, 분야를 왔다 갔다 해도 고른 태그가 남습니다.
- */
-export function filterTagsForFocus(tags: string[], focus: FoodFocus, options: TasteTag[]): string[] {
-  const visibleGroups = groupsForFocus(focus);
+/** 고른 태그 중 사전에 있고 이 가게 종류에 보이는 분류의 것만 남깁니다(기록하기의 보관한 입력·수정할 기록, 가게를 바꿨을 때). */
+export function filterTagsForFoodKind(tags: string[], kind: FoodKind, options: TasteTag[]): string[] {
+  const visibleGroups = groupsForFoodKind(kind);
   return tags.filter((name) => options.some((tag) => tag.name === name && visibleGroups.includes(tag.tagGroup)));
-}
-
-/**
- * 지금 분야에서 보이는 태그만 새로 고른 것(visible)으로 바꾸고, 다른 분야라 숨은 태그는 그대로 둡니다.
- * 태그 고르기는 보이는 분류만 다루므로, 이것으로 합쳐야 분야를 바꿨다가 돌아와도 숨었던 태그가 살아 있습니다.
- */
-export function replaceVisibleTags(tags: string[], visible: string[], focus: FoodFocus, options: TasteTag[]): string[] {
-  const shown = new Set(filterTagsForFocus(tags, focus, options));
-  return [...tags.filter((name) => !shown.has(name)), ...visible];
 }
 
 /** 묶음을 알 수 없는 태그(태그 사전을 아직 못 받았거나 사전에서 빠진 이름)를 모아 맨 뒤에 보여 줄 묶음 열쇠입니다. */

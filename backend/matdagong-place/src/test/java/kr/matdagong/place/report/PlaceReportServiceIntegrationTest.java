@@ -32,13 +32,20 @@ class PlaceReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 맛집_정보_제보는_같은_이유로_거듭_보내도_한_건이고_없는_장소나_설명_없는_기타는_받지_않는다() {
+    void 맛집_정보_제보는_같은_이유로_거듭_보내도_한_건이고_새_설명이_있으면_설명만_바꾸며_없는_장소나_설명_없는_기타는_받지_않는다() {
         var first = reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.CLOSED, " 문 닫았어요 "));
         var again = reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.CLOSED, null));
         reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.WRONG_PHONE, null));
+        var withNewMemo =
+                reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.WRONG_PHONE, "번호가 바뀌었어요"));
 
         assertThat(first.duplicate()).isFalse();
         assertThat(again.duplicate()).isTrue();
+        assertThat(again.memoUpdated()).isFalse();
+        assertThat(withNewMemo.duplicate()).isTrue();
+        assertThat(withNewMemo.memoUpdated()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT memo FROM place_reports WHERE reason = 'WRONG_PHONE'", String.class))
+                .isEqualTo("번호가 바뀌었어요");
         assertThat(jdbc.queryForObject("SELECT memo FROM place_reports WHERE reason = 'CLOSED'", String.class))
                 .isEqualTo("문 닫았어요");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM place_reports", Integer.class))

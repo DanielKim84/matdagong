@@ -1,5 +1,6 @@
 import type { IconName } from "../../components/Icon";
 import SelectChip from "../../components/SelectChip";
+import { regionLabel } from "../../models/region";
 import { NEARBY_RADIUS_KM, type TasterFocusFilter, type TasterScope } from "./tasterData";
 import type { OnDemandLocation } from "./useOnDemandLocation";
 
@@ -64,6 +65,7 @@ export function TasterRegionChip({
   onScopeChange,
   location,
   myArea,
+  myAreas,
   hasTravel,
   action,
 }: {
@@ -71,6 +73,8 @@ export function TasterRegionChip({
   onScopeChange: (scope: TasterScope) => void;
   location: OnDemandLocation;
   myArea: string | null;
+  /** 내 활동 지역 목록(ScopeContext.myAreas). 이름표 글자(myArea)를 쪼개 세지 않고 이 목록으로 "○○ 외 N"을 만듭니다. */
+  myAreas: string[];
   hasTravel: boolean;
   action?: ResetAction;
 }) {
@@ -78,11 +82,10 @@ export function TasterRegionChip({
     .filter((value) => value !== "TRAVEL" || hasTravel)
     .map((value) => ({ value, label: SCOPE_LABELS[value], description: scopeDescription(value, myArea) }));
   // 내 지역은 "마포구"처럼 동네 이름으로 보여 줘 어느 지역인지 바로 알 수 있게 합니다. 여러 곳이면 "마포구 외 1"입니다.
-  const areas = myArea?.split(" · ") ?? [];
   const chipLabel =
     scope === "MY_AREA" && myArea
-      ? areas.length > 1
-        ? `${areas[0]} 외 ${areas.length - 1}`
+      ? myAreas.length > 1
+        ? `${regionLabel(myAreas[0])} 외 ${myAreas.length - 1}`
         : myArea
       : scope === "ALL"
         ? "활동 지역"

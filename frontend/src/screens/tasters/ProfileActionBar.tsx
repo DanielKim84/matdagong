@@ -51,7 +51,7 @@ export default function ProfileActionBar({ taster, isOwn }: { taster: Taster; is
       onClick={() => app.actions.openSubscription(taster.tasterId)}
     >
       <Icon name="user-plus" />
-      {app.currentFreeSubscription ? "구독하기" : "구독하기 · 첫 구독 무료"}
+      {app.currentFreeSubscription ? "구독하기" : "구독하기 · 무료로 시작"}
     </button>
   );
 }

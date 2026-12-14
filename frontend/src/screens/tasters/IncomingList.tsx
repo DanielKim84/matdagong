@@ -4,6 +4,7 @@ import { go } from "../../app/navigation";
 import ListMore from "../../components/ListMore";
 import { EmptyState } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
+import { HIDDEN_TASTER_NAME } from "../../models/community";
 import { formatDotDate } from "../../utils/format";
 import SubscriptionPlan from "./SubscriptionPlan";
 import TasterCard from "./TasterCard";
@@ -62,7 +63,7 @@ export default function IncomingList() {
                 taster={
                   known ?? {
                     tasterId: subscription.subscriberAccountId,
-                    tasterName: subscription.subscriberNickname,
+                    tasterName: subscription.subscriberNickname ?? HIDDEN_TASTER_NAME,
                     avatar: subscription.avatar ?? "",
                     avatarVariant: subscription.avatarVariant,
                     note: "",

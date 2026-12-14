@@ -1,7 +1,5 @@
 import Icon from "../../components/Icon";
-import TasteScore from "../../components/TasteScore";
-import TasterAvatar from "../../components/TasterAvatar";
-import { isMyTaster } from "../../models/place";
+import PlaceTasterIdentity from "./PlaceTasterIdentity";
 import type { PlaceRecord } from "./placeRecords";
 
 /**
@@ -28,11 +26,7 @@ export default function PlaceTasterSwitcher({
         </button>
       )}
       <div className="r-place-switcher__who" aria-live="polite">
-        <TasterAvatar taster={record} />
-        <span>
-          <b>{isMyTaster(record) ? "내 기록" : record.tasterName}</b>
-          {!isMyTaster(record) && <TasteScore taster={record} />}
-        </span>
+        <PlaceTasterIdentity record={record} />
       </div>
       {hasMany && (
         <button type="button" className="r-place-switcher__arrow" onClick={() => move(1)} aria-label="다음 맛객">

@@ -47,13 +47,8 @@ public final class ProfileQueries {
                 WHERE selected.account_id = p.account_id ORDER BY tag.sort_order
             ) AS excluded_tags""";
 
-    /**
-     * 프로필 사진 버전 칼럼입니다. 사진이 있으면 프로필을 마지막으로 바꾼 시각(초), 없으면 NULL입니다. 사진만 따로 바꾼 시각 칼럼이
-     * 없어 프로필 수정 시각(upd_dt, 사진 저장도 갱신함)을 쓰므로, 소개만 고쳐도 사진을 한 번 새로 받습니다.
-     * 프로필 테이블 별칭이 p인 SELECT 목록에 넣고 {@link #avatarUrl}로 읽습니다.
-     */
-    public static final String AVATAR_VERSION =
-            "CASE WHEN p.profile_img_data IS NOT NULL THEN floor(extract(epoch FROM p.upd_dt))::bigint END AS avatar_version";
+    /** 프로필 사진 번호 칼럼입니다. 프로필 테이블 별칭이 p인 SELECT 목록에 넣고 {@link #avatarUrl}로 읽습니다. */
+    public static final String AVATAR_ID = "p.profile_img_id";
 
     private ProfileQueries() {}
 
@@ -71,10 +66,10 @@ public final class ProfileQueries {
         return ProfileMediaUrls.coverPhotos(accountId, JdbcArrays.uuids(rs, "cover_photo_ids"));
     }
 
-    /** {@link #AVATAR_VERSION} 칼럼을 프로필 사진 주소로 읽습니다. 사진이 없으면 null이고 화면이 기본 캐릭터를 그립니다. */
+    /** {@link #AVATAR_ID} 칼럼을 프로필 사진 주소로 읽습니다. 사진이 없으면 null이고 화면이 기본 캐릭터를 그립니다. */
     public static String avatarUrl(ResultSet rs, UUID accountId) throws SQLException {
-        long version = rs.getLong("avatar_version");
-        return rs.wasNull() ? null : ProfileMediaUrls.avatar(accountId, version);
+        UUID photoId = rs.getObject("profile_img_id", UUID.class);
+        return photoId == null ? null : ProfileMediaUrls.avatar(accountId, photoId);
     }
 
     /**

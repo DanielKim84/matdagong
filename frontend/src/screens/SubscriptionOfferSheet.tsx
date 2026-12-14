@@ -4,6 +4,8 @@ import Icon from "../components/Icon";
 import { useNotificationDialog } from "../components/NotificationDialog";
 import SubScreen from "../components/SubScreen";
 import { ApiError } from "../services/http";
+import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/tasterData";
+import { withDirectionParticle } from "../utils/format";
 import type { ActiveSubscription } from "../models/community";
 import { errorMessage } from "../utils/errorMessage";
 
@@ -18,7 +20,7 @@ import { errorMessage } from "../utils/errorMessage";
  *   지금 보드 16-03도 "유료로 구독하기 · 지금은 무료"입니다.
  */
 export default function SubscriptionOfferSheet() {
-  const { subscriptionTarget, currentFreeSubscription, actions } = useAppData();
+  const { subscriptionTarget, subscriptions, currentFreeSubscription, actions } = useAppData();
   const { confirm } = useNotificationDialog();
   const [submitting, setSubmitting] = useState<"FREE" | "PAID" | null>(null);
   const [error, setError] = useState("");
@@ -31,18 +33,43 @@ export default function SubscriptionOfferSheet() {
   /** 다른 맛객의 무료 구독을 풀고 이 맛객으로 바꿀지 묻습니다. */
   function confirmReplacement(currentFree: ActiveSubscription) {
     const freeName = currentFree.targetNickname;
+    const reserved = reservedFreeAfterEnd(subscriptions);
     return confirm({
       title: "무료 구독은 한 명만 할 수 있어요",
-      message: `지금 ${freeName} 맛객을 무료로 구독 중이에요. ${freeName} 맛객의 무료 구독을 풀고 ${taster.tasterName} 맛객을 무료로 구독할까요? 둘 다 구독하려면 유료 구독(지금은 무료)을 골라 주세요.`,
+      message: [
+        `지금 ${freeName} 맛객을 무료로 구독 중이에요. ${freeName} 맛객의 무료 구독을 풀고 ${taster.tasterName} 맛객을 무료로 구독할까요?`,
+        reserved
+          ? `${reserved.targetNickname} 맛객 유료 구독이 끝나면 무료로 이어 가기로 한 것도 풀려서 ${reservedFreeAfterEndEnds(reserved)}`
+          : "",
+        "둘 다 구독하려면 유료 구독(지금은 무료)을 골라 주세요.",
+      ]
+        .filter(Boolean)
+        .join(" "),
       tone: "warning",
       icon: "people",
       confirmLabel: "바꿔서 구독하기",
     });
   }
 
+  /**
+   * 무료 자리가 비어 있어도, 다른 유료 구독(A)에 "끝나면 무료로 이어 가기"를 걸어 뒀으면 먼저 묻습니다. 이 맛객을 무료로 구독하면
+   * A의 예약이 풀리므로 두 이름으로 무엇이 바뀌는지 말합니다(2026-12-14 사용자 결정).
+   */
+  function confirmReleaseFreeAfterEnd(reserved: ActiveSubscription) {
+    return confirm({
+      title: "무료로 구독할 맛객을 바꿀까요?",
+      message: `지금은 ${reserved.targetNickname} 맛객 유료 구독이 끝나면 무료로 이어 가기로 해 뒀어요. 무료는 한 명만이라 ${taster.tasterName} 맛객을 지금 무료로 구독하면 ${reservedFreeAfterEndEnds(reserved)}`,
+      tone: "warning",
+      icon: "people",
+      confirmLabel: `${withDirectionParticle(taster.tasterName)} 바꾸기`,
+    });
+  }
+
   async function subscribe(type: "FREE" | "PAID") {
     const needsReplacement = type === "FREE" && isOtherFree(currentFreeSubscription);
     if (needsReplacement && !(await confirmReplacement(currentFreeSubscription))) return;
+    const reserved = type === "FREE" && !needsReplacement ? reservedFreeAfterEnd(subscriptions) : undefined;
+    if (reserved && !(await confirmReleaseFreeAfterEnd(reserved))) return;
     await submit(type, needsReplacement);
   }
 

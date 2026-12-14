@@ -22,6 +22,9 @@ public final class PlaceReportModels {
             @NotNull(message = "제보 이유를 골라 주세요.") PlaceReportReason reason,
             @Size(max = 500, message = "설명은 500자까지 쓸 수 있어요.") String memo) {}
 
-    /** duplicate는 확인 전인 같은 제보가 이미 있어 새로 만들지 않았다는 뜻입니다. 화면은 이 값으로 안내 문구만 바꿉니다. */
-    public record PlaceReportResponse(boolean duplicate) {}
+    /**
+     * duplicate는 확인 전인 같은 제보가 이미 있어 새로 만들지 않았다는 뜻이고, memoUpdated는 그때 새로 적은 설명으로 바꿨다는
+     * 뜻입니다. 화면 PlaceReportScreen은 이 두 값으로 안내 문구만 바꿉니다.
+     */
+    public record PlaceReportResponse(boolean duplicate, boolean memoUpdated) {}
 }

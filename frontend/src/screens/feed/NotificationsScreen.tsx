@@ -50,12 +50,12 @@ function resolveTarget(item: UserNotification): (() => void) | null {
  * 알림(#notifications, 보드 07-03). 상단 종 아이콘에서 엽니다. 연한 코랄 날짜 띠(.r-date-band, 최근 1주일은 날마다, 그 전은
  * "지난 알림") 아래 알림 줄(연한 코랄 네모 속 아이콘 · 굵은 제목 두 줄까지 · 설명 · 시각 · 안 읽음 코랄 점 · >)입니다. 누르면
  * 읽음으로 바꾸고 그 화면으로 갑니다. 줄을 왼쪽으로 밀거나 꾹 누르면 "지우기"(SwipeRow), 위쪽 바 오른쪽 "모두 지우기"로
- * 한꺼번에 지웁니다(보드 밖 기능). 지우기는 두 번 눌러야 해서 따로 확인·완료 안내를 띄우지 않습니다.
+ * 한꺼번에 지웁니다(보드 밖 기능). 안 읽은 알림이 있으면 그 옆 "모두 읽음"으로 한꺼번에 읽음 처리합니다(보드 밖 기능, 2026-12-11 사용자 결정). 지우기는 두 번 눌러야 해서 따로 확인·완료 안내를 띄우지 않습니다.
  */
 export default function NotificationsScreen() {
   const app = useAppData();
   const { notificationFeed, isNotificationLoading, notificationError, actions } = app;
-  const { items } = notificationFeed;
+  const { items, unreadCount } = notificationFeed;
   const page = useListPage(items);
   const groups = useMemo(() => groupByDay(page.shown, (item) => item.createdAt, DAY_GROUPING), [page.shown]);
   // 지우기 버튼이 드러난 줄은 하나뿐입니다(다른 줄을 밀거나 누르면 닫힘).
@@ -68,9 +68,16 @@ export default function NotificationsScreen() {
         fallback="feed"
         right={
           items.length > 0 ? (
-            <button type="button" className="r-text-button" onClick={() => void actions.deleteAllNotifications()}>
-              모두 지우기
-            </button>
+            <span className="r-feed-noti__actions">
+              {unreadCount > 0 && (
+                <button type="button" className="r-text-button" onClick={actions.markAllNotificationsRead}>
+                  모두 읽음
+                </button>
+              )}
+              <button type="button" className="r-text-button" onClick={() => void actions.deleteAllNotifications()}>
+                모두 지우기
+              </button>
+            </span>
           ) : undefined
         }
       />

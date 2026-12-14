@@ -1,5 +1,5 @@
 /** 지도·목록·상세가 함께 쓰는 장소와 맛객 기록 자료형, 그리고 화면 주소(#화면) 목록입니다. */
-import type { ActivityScope, FoodFocus } from "./community";
+import type { ActivityScope } from "./community";
 import type { TrustLevel } from "./trust";
 
 /** 장소 정보 제공처 코드입니다. 지금은 카카오 장소만 고릅니다. 장소 모듈 PlaceIdentifiers.KAKAO와 같은 값입니다. */
@@ -26,7 +26,10 @@ export type Place = {
   longitude: number;
   /** 보이는 기록 수. 발견에서 기록을 거르면 화면이 남은 기록 수로 바꿉니다. */
   recordCount: number;
-  /** 기록들의 매장 이용 정보를 합친 목록입니다. */
+  /**
+   * 기록들의 매장 이용 정보를 합친 목록입니다. 서버(PlaceView)는 늘 목록을 보내고(없으면 빈 목록), 화면이 만든 장소(카카오 가게 등)에만
+   * 없어서 선택 값입니다.
+   */
   visitConditions?: VisitCondition[];
   /** 맛객별 기록(최신순). 첫 기록이 카드의 대표 한마디입니다. */
   tasters: Taster[];
@@ -130,7 +133,6 @@ export type Taster = {
   visitConditions?: VisitCondition[];
   /** 커뮤니티 프로필의 배경 사진 주소(올린 순서). 장소 응답의 기록에는 없습니다. */
   profileCoverUrls?: string[];
-  tasterFocus?: FoodFocus;
   activityScope?: ActivityScope;
   /** 커뮤니티 프로필의 활동 지역(최대 3곳). 장소 응답의 기록에는 없습니다. */
   activityRegions?: string[];
@@ -139,7 +141,8 @@ export type Taster = {
   /** 기록을 남긴 시각(ISO-8601). 커뮤니티 프로필로 만든 맛객에는 없습니다. */
   recordedAt?: string | null;
   profileTags?: string[];
-  matchScore?: number;
+  /** 나와의 취향 일치율(0~100). 비교할 수 없으면 null(서버 TasterView.matchScore). 화면은 0과 null 모두 취향 %를 숨깁니다(TasteScore). */
+  matchScore?: number | null;
   /** 같은 맛집 경험으로 쌓인 나와의 신뢰 %. 함께 다녀온 맛집이 없으면 null이고 취향 %를 대신 보여 줍니다. */
   trustScore?: number | null;
   trustLevel?: TrustLevel | null;
@@ -176,17 +179,20 @@ export function isMyTaster(taster: Pick<Taster, "tasterId">): boolean {
   return taster.tasterId === MY_TASTER_ID;
 }
 
-/** 카페·디저트 계열 분류인지 확인합니다. 사진이 없을 때 커피 기호와 음식 기호를 고르는 데 씁니다. */
+/**
+ * 카페·디저트 계열 분류인지 확인합니다. 사진이 없을 때 커피 기호와 음식 기호를 고르는 데, 기록하기의 태그 묶음
+ * (record/recordModel initialFoodKind)과 맛객 분야 표시·거르기(tasters/tasterData tasterKindOf)를 정하는 데 씁니다.
+ */
 export function isCafeCategory(category?: string | null): boolean {
   return /카페|디저트|베이커리|간식|제과/.test(category ?? "");
 }
 
 /**
- * 맛객이 직접 추천한 메뉴명과 가격입니다. 가격을 모르면 비워 둘 수 있습니다. 서버는 가격·사진이 없으면 null을 보내므로
- * 읽는 쪽은 값이 있는지만 봅니다(=== undefined로 비교하지 않음).
+ * 맛객이 직접 추천한 메뉴명과 가격입니다. 가격은 꼭 있습니다(장소 V30부터 NOT NULL, 0원 이상). 사진이 없으면 서버는 null을 보내고
+ * 기록하기에서 만든 메뉴는 값이 없으므로(undefined) 읽는 쪽은 값이 있는지만 봅니다(=== undefined로 비교하지 않음).
  * checkedAt은 서버가 정하는 "맛객이 이름·가격을 적은 시각"(MenuView.checkedAt)이라 저장할 때는 보내지 않습니다.
  */
-export type RecommendedMenu = { name: string; price?: number; photo?: string; checkedAt?: string };
+export type RecommendedMenu = { name: string; price: number; photo?: string | null; checkedAt?: string };
 
 /** 기록하기가 저장할 때 보내는 새 기록입니다(recordPayload.buildNewPlace가 만듦). */
 export type NewPlace = {

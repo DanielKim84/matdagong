@@ -166,15 +166,16 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
    * 맛객 프로필과 구독 관리 시트의 해지가 같은 안내와 새로고침을 쓰도록 한곳에서 처리합니다(묻는 창은 tasterData의
    * askEndSubscription). 무료 구독은 바로 끝내고, 유료 구독은 해지 예약(종료일까지 이용, freeAfterEnd면 끝나고 무료로 이어 감)합니다.
    * 아래 구독 바꾸기들은 서버에 저장된 뒤 성공을 알리고 목록을 다시 받습니다. 다시 받기 실패는 syncCommunity가 따로 알립니다.
+   * 저장했으면 true, 실패를 알렸으면 false라 구독 관리 시트(SubscriptionManageSheet)가 실패 때 닫히지 않습니다.
    */
-  async function endSubscription(subscription: ActiveSubscription, freeAfterEnd: boolean) {
+  async function endSubscription(subscription: ActiveSubscription, freeAfterEnd: boolean): Promise<boolean> {
     const isPaid = subscription.subscriptionType === "PAID" && !!subscription.endAt;
     try {
       if (isPaid) await updateSubscriptionRenewal(accessToken, subscription.subscriptionId, false, freeAfterEnd);
       else await cancelSubscription(accessToken, subscription.subscriptionId);
     } catch (cause) {
       notify({ kind: "error", title: "구독을 해지하지 못했어요", message: errorMessage(cause, RETRY_LATER_MESSAGE) });
-      return;
+      return false;
     }
     notify(
       isPaid
@@ -186,10 +187,11 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
         : { kind: "success", title: "구독을 해지했어요", message: "언제든 다시 구독할 수 있어요." },
     );
     await syncCommunity();
+    return true;
   }
 
   /** 무료로 구독 중인 맛객을 유료로 바꿉니다(서버가 같은 구독을 유료로 바꿈, 무료 자리가 빔). 정식 결제 전이라 0원입니다. */
-  async function upgradeToPaid(subscription: ActiveSubscription) {
+  async function upgradeToPaid(subscription: ActiveSubscription): Promise<boolean> {
     try {
       await createSubscription(accessToken, subscription.targetAccountId, "PAID", PRELAUNCH_PAID_TERM_MONTHS);
     } catch (cause) {
@@ -198,7 +200,7 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
         title: "유료 구독으로 바꾸지 못했어요",
         message: errorMessage(cause, RETRY_LATER_MESSAGE),
       });
-      return;
+      return false;
     }
     notify({
       kind: "success",
@@ -206,10 +208,11 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
       message: "정식 결제 전까지는 무료예요. 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수 있어요.",
     });
     await syncCommunity();
+    return true;
   }
 
   /** 유료 구독의 해지 예약을 취소해 자동 연장을 다시 켭니다(끝나고 무료로 이어 가기도 함께 풀림). */
-  async function resumeSubscription(subscription: ActiveSubscription) {
+  async function resumeSubscription(subscription: ActiveSubscription): Promise<boolean> {
     try {
       await updateSubscriptionRenewal(accessToken, subscription.subscriptionId, true, false);
     } catch (cause) {
@@ -218,7 +221,7 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
         title: "해지 예약을 취소하지 못했어요",
         message: errorMessage(cause, RETRY_LATER_MESSAGE),
       });
-      return;
+      return false;
     }
     notify({
       kind: "success",
@@ -226,6 +229,7 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
       message: `${formatDotDate(subscription.endAt)}부터 같은 기간으로 자동 연장돼요.`,
     });
     await syncCommunity();
+    return true;
   }
 
   /**
