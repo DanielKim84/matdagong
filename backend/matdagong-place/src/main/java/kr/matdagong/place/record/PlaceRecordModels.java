@@ -31,7 +31,7 @@ public final class PlaceRecordModels {
 
     /**
      * 기록에 남길 수 있는 매장 이용 조건 이름입니다. 커뮤니티 태그 사전의 매장 이용(VISIT) 태그, 화면 models/place.ts의
-     * VISIT_CONDITIONS와 같게 맞춥니다. 화면이 내 "피하고 싶은 조건"과 기록 조건을 이름으로 비교하므로 다른 이름은 받지
+     * VISIT_CONDITIONS와 같게 맞춥니다. 서버(AvoidedPlaces)와 맛집 상세가 내 "피하고 싶은 조건"과 기록 조건을 이름으로 비교하므로 다른 이름은 받지
      * 않습니다(PlaceRecordContentWriter.validate). 목록을 바꾸면 세 곳을 함께 바꿉니다.
      */
     public static final Set<String> VISIT_CONDITIONS = Set.of(

@@ -42,7 +42,7 @@ public class PlaceQueryService {
      * 범위(area) 안만 보냅니다(AREA_LIMIT). 둘 다 없으면 비어 있습니다(예전처럼 모든 장소를 한 번에 보내지 않음, 2026-12-14).
      * 공개 기록이 있거나 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소이고, 목록에는 공개 기록만 담고 신고로 가려진 맛객의
      * 기록은 뺍니다(loader의 PUBLIC_ONLY·hiddenIds). 내 비공개 기록은 상세·내 기록 조회에서만 보여줍니다. 내가 고른 피하고 싶은
-     * 조건이 있는 장소는 LIMIT 전에 뺍니다(AvoidedPlaces).
+     * 조건을 맛객 대부분이 고른 장소는 LIMIT 전에 뺍니다(AvoidedPlaces).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<PlaceView> search(String query, MapArea area, UUID viewerId) {

@@ -39,6 +39,26 @@ export function recordTagGroups(record: PlaceRecord): TagGroupSection[] {
   });
 }
 
+/** 내 피하고 싶은 조건 하나를 이 맛집의 맛객 몇 명 중 몇 명이 골랐는지입니다(PlaceInfo 안내). */
+export type AvoidedConditionCount = { condition: string; picked: number; total: number };
+
+/**
+ * 내 피하고 싶은 조건 중 이 맛집에서 한 명이라도 고른 것을 많이 고른 순으로 돌려줍니다. 빼는 기준(models/place AVOID_RULE_TEXT)에
+ * 못 미쳐 목록에 남은 맛집에서 "왜 보이는지" 알리려고 씁니다. 서버 AvoidedPlaces와 같게 공개 기록만 셉니다(신고로 가린 맛객의
+ * 기록은 응답에 이미 없음). 한 사람은 한 맛집에 기록이 하나뿐이라 기록 수가 곧 맛객 수입니다.
+ */
+export function avoidedConditionCounts(place: Place, excluded: string[]): AvoidedConditionCount[] {
+  const records = place.tasters.filter((record) => record.visibility !== "PRIVATE");
+  return excluded
+    .map((condition) => ({
+      condition,
+      picked: records.filter((record) => record.visitConditions?.some((picked) => picked === condition)).length,
+      total: records.length,
+    }))
+    .filter((count) => count.picked > 0)
+    .sort((left, right) => right.picked - left.picked);
+}
+
 /**
  * 장소의 맛객 기록을 정렬합니다.
  * 내 기록 → 구독 중인 맛객 → 신뢰·취향 점수(compareByTrust) → 구독자 수 → 이름 순입니다.

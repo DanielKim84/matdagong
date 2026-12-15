@@ -16,8 +16,8 @@ public interface TasterDirectory {
     Set<UUID> hiddenTasters();
 
     /**
-     * 그 계정이 프로필 편집에서 고른 피하고 싶은 조건(매장 이용 태그 이름)입니다. 장소 모듈은 이 조건이 기록된 장소를 그 사람의
-     * 발견 지도·피드·맛객 프로필 목록에서 빼고 보냅니다(AvoidedPlaces). 장소 기록의 매장 이용 조건과 같은 이름입니다.
+     * 그 계정이 프로필 편집에서 고른 피하고 싶은 조건(매장 이용 태그 이름)입니다. 장소 모듈은 맛객 대부분(3명 이상 중 3분의 2
+     * 이상)이 이 조건을 기록한 장소를 그 사람의 발견 지도·피드·맛객 프로필 목록에서 빼고 보냅니다(AvoidedPlaces). 장소 기록의 매장 이용 조건과 같은 이름입니다.
      */
     Set<String> excludedConditions(UUID accountId);
 

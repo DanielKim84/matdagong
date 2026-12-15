@@ -146,6 +146,14 @@ export type Taster = {
   visibility?: RecordVisibility;
 };
 
+/**
+ * 피하고 싶은 조건으로 맛집을 빼는 기준을 사람에게 알리는 문장입니다(2026-12-15 사용자 결정). 실제로 빼는 일은 서버(장소 모듈
+ * AvoidedPlaces: 공개 기록을 남긴 맛객 MIN_TASTERS=3명 이상, 그중 3분의 2 이상)가 하므로 기준을 바꾸면 이 문장도 함께 고칩니다.
+ * 프로필 편집 › 피하고 싶은 조건 안내(AvoidTagsTab)와 맛집 상세 이용 정보 안내(PlaceInfo)가 같이 씁니다.
+ */
+export const AVOID_RULE_TEXT =
+  "맛객 3명 이상이 기록한 맛집에서 3분의 2 이상이 같은 조건을 고르면 지도와 목록에서 빼 드려요.";
+
 /** 기록의 공개 범위(서버 RecordVisibility): 공개 추천 · 나만 보기 */
 export type RecordVisibility = "PUBLIC" | "PRIVATE";
 

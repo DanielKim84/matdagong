@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 장소 검색어가 글자 그대로 검색되는지, 신고로 가려진 맛객의 기록이 다른 사람에게 빠지는지, 내 별로였던 곳이 내 목록에만
- * 나오는지, 검색어가 없으면 보이는 지도 범위 안만 나오는지, 피하고 싶은 조건이 있는 장소가 빠지는지 실제 스키마로 확인합니다.
+ * 나오는지, 검색어가 없으면 보이는 지도 범위 안만 나오는지, 피하고 싶은 조건을 맛객 대부분이 고른 장소가 빠지는지 실제 스키마로 확인합니다.
  */
 class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID VIEWER = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -110,15 +110,22 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 피하고_싶은_조건이_있는_장소는_검색에서_빠지고_내가_기록하거나_다녀온_곳은_남는다() {
+    void 피하고_싶은_조건은_3분의_2_이상이_고른_장소만_검색에서_빠지고_내가_기록하거나_다녀온_곳은_남는다() {
         PlaceQueryService avoiding = service(TestTasterDirectory.empty().withExcluded(VIEWER, "주차 어려움"));
         UUID other = UUID.randomUUID();
-        condition(record(place("주차집"), other), "주차 어려움");
+        UUID most = place("주차집");
+        condition(record(most, other), "주차 어려움");
+        condition(record(most, UUID.randomUUID()), "주차 어려움");
+        record(most, UUID.randomUUID());
+        UUID few = place("한명만고른주차집");
+        condition(record(few, other), "주차 어려움");
+        record(few, UUID.randomUUID());
+        record(few, UUID.randomUUID());
         UUID mine = place("내가남긴주차집");
-        condition(record(mine, other), "주차 어려움");
+        for (int i = 0; i < 3; i++) condition(record(mine, i == 0 ? other : UUID.randomUUID()), "주차 어려움");
         record(mine, VIEWER);
         UUID visited = place("다녀온주차집");
-        condition(record(visited, other), "주차 어려움");
+        for (int i = 0; i < 3; i++) condition(record(visited, i == 0 ? other : UUID.randomUUID()), "주차 어려움");
         jdbc.update(
                 "INSERT INTO user_place_visits (account_id, place_id, visit_source) VALUES (?, ?, 'QUICK_SAVE')",
                 VIEWER,
@@ -126,8 +133,8 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         assertThat(avoiding.search("주차집", null, VIEWER))
                 .extracting(PlaceView::name)
-                .containsExactlyInAnyOrder("내가남긴주차집", "다녀온주차집");
-        assertThat(avoiding.search("주차집", null, other)).hasSize(3);
+                .containsExactlyInAnyOrder("한명만고른주차집", "내가남긴주차집", "다녀온주차집");
+        assertThat(avoiding.search("주차집", null, other)).hasSize(4);
     }
 
     private PlaceQueryService service(TestTasterDirectory directory) {

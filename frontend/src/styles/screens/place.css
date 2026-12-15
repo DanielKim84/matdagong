@@ -424,6 +424,46 @@
   min-height: 38px;
 }
 
+/* 피하고 싶은 조건 안내(PlaceInfo): 칩 아래 옅은 회색 상자에 조건마다 i 아이콘 · 한 줄, 맨 아래 빼는 기준을 더 작게. 크게 보일 필요 없는 안내라 코랄을 쓰지 않습니다. */
+.r-place-avoided {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: var(--radius-md);
+  background: var(--neutral-50);
+  padding: 12px 14px;
+  color: var(--neutral-500);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.r-place-avoided ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.r-place-avoided li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.r-place-avoided li svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+}
+.r-place-avoided b {
+  color: var(--color-text-sub);
+  font-weight: 700;
+}
+.r-place-avoided p {
+  margin: 0;
+  font-size: 12px;
+}
+
 /* 대표 메뉴(보드 09-03): 메뉴마다 옅은 테두리 상자에 사진 · 이름 · 가격 · > */
 .r-place-record__menus {
   display: flex;

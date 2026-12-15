@@ -27,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 화면마다 필요한 장소만 나눠 보내는 조회입니다(2026-12-14, 앱을 켤 때 모든 장소와 모든 공개 기록을 한 번에 받던 것을 나눔).
  * 피드는 기록을 최신순으로 한 묶음씩, 맛객 프로필은 그 맛객의 공개 기록만, 내 지도는 내가 표시한 곳만, 맛객 탭 숫자는 서버가 센 값만
  * 보냅니다. 발견 지도는 PlaceQueryService.search가 보이는 지도 범위만 보냅니다. 모두 공개 기록만 담고 신고로 가려진 맛객의
- * 기록은 뺍니다(loader의 PUBLIC_ONLY·hiddenIds). 내 지도 말고는 내가 고른 피하고 싶은 조건이 있는 장소도 묶음을 자르기 전에
- * 뺍니다(AvoidedPlaces, 화면에서 거르면 한 묶음 수가 모자라 보임).
+ * 기록은 뺍니다(loader의 PUBLIC_ONLY·hiddenIds). 내 지도 말고는 내가 고른 피하고 싶은 조건을 맛객 대부분이 고른 장소도 묶음을
+ * 자르기 전에 뺍니다(AvoidedPlaces, 화면에서 거르면 한 묶음 수가 모자라 보임).
  */
 @Service
 public class PlaceBrowseService {

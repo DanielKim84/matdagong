@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 /**
  * 화면별로 나눠 받는 장소 조회를 실제 스키마로 확인합니다: 피드는 최신순 묶음으로 이어 받고, 맛객 프로필은 그 맛객 기록만,
  * 내 지도는 내가 표시한 곳만, 맛객 탭 숫자는 서버가 센 값입니다. 가려진 맛객과 내 기록은 피드·숫자에서 빠지고, 내가 고른 피하고
- * 싶은 조건이 있는 장소는 피드 묶음·맛객 프로필에서 빠집니다.
+ * 싶은 조건을 맛객 3명 이상 중 3분의 2 이상이 고른 장소는 피드 묶음·맛객 프로필에서 빠집니다.
  */
 class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID ME = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -63,28 +63,43 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 피하고_싶은_조건이_있는_장소는_묶음을_자르기_전에_빼고_하트한_곳과_가려진_맛객의_조건은_남긴다() {
+    void 피하고_싶은_조건은_맛객_3명_이상_중_3분의_2_이상이_고른_장소만_묶음을_자르기_전에_뺀다() {
         browse = service(TestTasterDirectory.empty().withHidden(HIDDEN).withExcluded(ME, "노키즈존"));
         for (int day = 1; day <= 3; day++) record(place("가게" + day, "한식", "서울 마포구 연남동 1"), TASTER, day);
-        condition(record(place("노키즈집", "한식", "서울 마포구 연남동 2"), TASTER, 0), "노키즈존");
-        UUID liked = place("하트한노키즈집", "한식", "서울 마포구 연남동 3");
-        condition(record(liked, OTHER, 0), "노키즈존");
+        // 3명 중 2명이 고른 곳은 뺍니다(가장 최근 기록이라 빼지 않으면 첫 묶음에 들어감).
+        UUID most = place("셋중둘노키즈", "한식", "서울 마포구 연남동 2");
+        condition(record(most, TASTER, 0), "노키즈존");
+        condition(record(most, UUID.randomUUID(), 9), "노키즈존");
+        record(most, UUID.randomUUID(), 9);
+        // 3명 중 1명만 고른 곳과, 맛객이 1명뿐이라 아직 판단하지 않는 곳은 남깁니다.
+        UUID few = place("셋중하나노키즈", "한식", "서울 마포구 연남동 3");
+        condition(record(few, TASTER, 4), "노키즈존");
+        record(few, UUID.randomUUID(), 9);
+        record(few, UUID.randomUUID(), 9);
+        condition(record(place("혼자노키즈", "한식", "서울 마포구 연남동 4"), TASTER, 5), "노키즈존");
+        // 가린 맛객은 세지 않습니다: 세면 3명 중 2명이지만, 빼고 세면 맛객이 2명뿐입니다.
+        UUID hidden = place("가린맛객노키즈", "한식", "서울 마포구 연남동 5");
+        record(hidden, TASTER, 6);
+        condition(record(hidden, HIDDEN, 9), "노키즈존");
+        condition(record(hidden, UUID.randomUUID(), 9), "노키즈존");
+        // 하트한 곳은 모두가 골라도 남깁니다.
+        UUID liked = place("하트한노키즈집", "한식", "서울 마포구 연남동 6");
+        condition(record(liked, TASTER, 7), "노키즈존");
+        condition(record(liked, OTHER, 9), "노키즈존");
+        condition(record(liked, UUID.randomUUID(), 9), "노키즈존");
         jdbc.update("INSERT INTO user_place_likes (account_id, place_id) VALUES (?, ?)", ME, liked);
-        UUID hiddenCondition = place("가려진맛객만조건", "한식", "서울 마포구 연남동 4");
-        record(hiddenCondition, TASTER, 4);
-        condition(record(hiddenCondition, HIDDEN, 4), "노키즈존");
 
-        FeedPage page = browse.feed(ME, new FeedRequest(null, null, null, 3));
+        FeedPage page = browse.feed(ME, new FeedRequest(List.of(TASTER.toString()), null, null, 3));
 
-        assertThat(page.items()).extracting(item -> item.place().name()).containsExactly("하트한노키즈집", "가게1", "가게2");
+        assertThat(page.items()).extracting(item -> item.place().name()).containsExactly("가게1", "가게2", "가게3");
         assertThat(page.nextBefore()).isNotNull();
         assertThat(browse.byTaster(TASTER.toString(), ME))
                 .extracting(PlaceView::name)
-                .containsExactly("가게1", "가게2", "가게3", "가려진맛객만조건");
+                .containsExactly("가게1", "가게2", "가게3", "셋중하나노키즈", "혼자노키즈", "가린맛객노키즈", "하트한노키즈집");
         // 조건을 고르지 않은 사람에게는 그대로 보입니다.
         assertThat(browse.byTaster(TASTER.toString(), OTHER))
                 .extracting(PlaceView::name)
-                .contains("노키즈집");
+                .contains("셋중둘노키즈");
     }
 
     @Test
