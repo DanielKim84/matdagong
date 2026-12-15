@@ -1,5 +1,5 @@
 import { placePhoto, type Place, type Taster } from "../../models/place";
-import { formatMonthDay, parseTime } from "../../utils/format";
+import { parseTime } from "../../utils/format";
 
 /** 맛집 다이어리·나 탭이 함께 쓰는 내 기록 날짜 묶기와 다이어리 주소 계산입니다. */
 
@@ -11,8 +11,6 @@ export type DiaryEntry = {
   photo?: string;
   isPublic: boolean;
 };
-
-export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
 /** 내 기록 목록을 다이어리 항목으로 바꿉니다. 최근 기록이 먼저입니다(내 기록은 서버가 늘 기록 시각을 주므로 날짜 없는 항목은 없음). */
 export function diaryEntries(
@@ -49,11 +47,6 @@ export function isSameMonth(date: Date, year: number, month: number): boolean {
 /** 그 달(month는 0부터)에 남긴 기록입니다. 날짜 없는 기록은 빠집니다. */
 export function entriesInMonth(entries: DiaryEntry[], year: number, month: number): DiaryEntry[] {
   return entries.filter((entry) => entry.date && isSameMonth(entry.date, year, month));
-}
-
-/** "10월 26일 (일)" */
-export function formatDay(date: Date): string {
-  return `${formatMonthDay(date)} (${WEEKDAYS[date.getDay()]})`;
 }
 
 /** 기록 달력 주소(#diary/<값>)에 담는 달. month는 0부터 셉니다. */

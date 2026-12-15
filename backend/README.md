@@ -21,7 +21,8 @@
                                   └─ 탈퇴 DELETE /api/v1/users/me → 장소 데이터 → 커뮤니티 데이터 순서로 지움
 
 장소 모듈 ──TasterDirectory──→ 커뮤니티 모듈   (기록 작성자 프로필, 신고로 가려진 맛객)
-커뮤니티 모듈 ──PlaceDirectory──→ 장소 모듈     (맛집 등록 알림 전 본인 기록 확인, 맛객 신뢰 재료)
+장소 모듈 ──RecordNotifier───→ 커뮤니티 모듈   (기록 저장 뒤 등록 완료·새 기록 알림)
+커뮤니티 모듈 ──PlaceDirectory──→ 장소 모듈     (신고한 장소의 공개 기록 확인, 맛객 신뢰 재료)
 ```
 
 호출마다 하는 일은 [도메인 및 API 경계](../docs/api-boundaries.md#현재-흐름)에 있습니다. 다른 모듈 DB를 읽는 호출은 자기 DB 트랜잭션에 들어가기 전에 컨트롤러에서 먼저 끝냅니다.
@@ -40,7 +41,7 @@
 
 - **장소 모듈**: 인증된 검색·상세, 내 기록(작성·수정·공개 범위·지우기), 하트(가볼 곳)·다녀온 곳·별로였던 곳, 최근 본 장소, 빠른 저장, 가볼 곳 저장(카카오 가게), 가게 정보 제보, 탈퇴 때 장소 데이터 삭제, 커뮤니티 모듈에 주는 본인 기록·경험 신뢰 재료(`PlaceDirectoryAdapter`).
   - 기록 사진은 data URL로 받아 DB에 저장하고, 응답에는 사진 주소만 담습니다. 사진 주소는 공개·나만 보기 기록 모두 무작위 ID의 고정 주소(`PlaceMediaUrls`)입니다.
-- **커뮤니티 모듈**: 프로필·이미지·취향·맛객 목록·구독·알림·태그 제안·맛객 신고, 탈퇴 때 커뮤니티 데이터 삭제, 장소 모듈에 주는 작성자 프로필·가려진 맛객(`TasterDirectoryAdapter`).
+- **커뮤니티 모듈**: 프로필·이미지·취향·맛객 목록·구독·알림·태그 제안·맛객 신고, 탈퇴 때 커뮤니티 데이터 삭제, 장소 모듈에 주는 작성자 프로필·가려진 맛객(`TasterDirectoryAdapter`), 장소 모듈이 알리는 기록 소식으로 알림 만들기(`RecordNotifierAdapter`).
 
 **구독**: 무료 1명 + 유료(정식 결제 전 0원, 자동 연장·해지 예약)입니다. 규칙·API·구현 상태는 [유료 구독·결제 기준](../docs/subscription-payment.md)에 한 곳으로 모아 둡니다.
 
@@ -57,7 +58,7 @@ kr.matdagong.MatdagongApplication  # (matdagong-api) 서버 시작점
 kr.matdagong.api/               # (matdagong-api) 보안, 오류 응답, 로그인 확인(ActiveLoginFilter), 탈퇴
 
 kr.matdagong.common/               # (matdagong-common) 공통 코드
-├─ module/          # 두 모듈이 서로 묻는 인터페이스: TasterDirectory(커뮤니티가 구현), PlaceDirectory(장소가 구현)
+├─ module/          # 두 모듈이 주고받는 인터페이스: TasterDirectory·RecordNotifier(커뮤니티가 구현), PlaceDirectory(장소가 구현)
 ├─ security/        # access token subject에서 계정 ID 꺼내기(AuthenticatedAccount)
 ├─ web/             # 공통 오류 문구(ApiErrors)
 ├─ http/            # 시간 제한을 둔 RestClient 생성(인증 서버·카카오 호출)
@@ -70,11 +71,12 @@ kr.matdagong.common/               # (matdagong-common) 공통 코드
 kr.matdagong.community/            # (matdagong-community)
 ├─ CommunityDatabase(Config)  # 커뮤니티 DB 연결·트랜잭션·Flyway
 ├─ TasterDirectoryAdapter     # 장소 모듈에 주는 맛객 정보
+├─ RecordNotifierAdapter      # 장소 모듈이 알리는 기록 소식을 알림으로 만듦
 ├─ profile/         # 내 프로필·프로필 사진·배경 갤러리, 탈퇴 때 커뮤니티 데이터 지우기(WithdrawalService)
 ├─ tastetag/        # 취향 태그 목록, 태그 추가 제안
 ├─ taster/          # 맛객 목록과 취향 일치율(TasteMatch), 경험 신뢰(TasteTrust)
 ├─ subscription/    # 구독 API·이용 기간·회차·해지 예약 처리
-├─ notification/    # 알림함·알림 설정 API, 맛집 등록 알림(장소 모듈에서 본인 기록 확인)
+├─ notification/    # 알림함·알림 설정 API, 맛집 등록·새 기록 알림 만들기(RecordNotifierAdapter가 부름)
 └─ report/          # 맛객 신고, 신고 누적 처리, 가린 맛객 목록
 
 kr.matdagong.place/                # (matdagong-place)

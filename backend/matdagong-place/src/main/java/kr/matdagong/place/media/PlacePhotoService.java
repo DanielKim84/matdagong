@@ -54,7 +54,7 @@ public class PlacePhotoService {
         return first(jdbc.query(
                 """
                 SELECT photo_data, photo_mime_type FROM restaurant_record_menus
-                WHERE menu_id = ? AND photo_data IS NOT NULL
+                WHERE menu_id = ?
                 """,
                 PHOTO_MAPPER,
                 menuId));

@@ -88,7 +88,7 @@ export type MyProfile = {
   /** 활동 지역(최대 MAX_ACTIVITY_REGIONS곳, 고른 순서). 여행 위주면 빈 목록입니다. */
   activityRegions: string[];
   intro: string | null;
-  /** 취향 태그(매장 이용을 뺀 모든 분류). 맛객 프로필에 보이고 맛객 취향 %에도 씁니다(옛 공개 스타일과 추천 취향을 하나로 합침). */
+  /** 취향 태그(매장 이용을 뺀 모든 분류). 맛객 프로필에 보이고 맛객 취향 %에도 씁니다. */
   profileTags: string[];
   /** 나만 보는 피하고 싶은 조건(매장 이용 태그). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다. */
   excludedTags: string[];

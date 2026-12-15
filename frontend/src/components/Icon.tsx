@@ -157,7 +157,7 @@ const ICON_SHAPES: Record<IconName, string> = {
  */
 const SOLID_ICONS: ReadonlySet<IconName> = new Set<IconName>(["paw", "more", "record-pencil", "pin-off-solid"]);
 
-/** className은 색 이름표 등을 더할 때 씁니다(예: "r-tone--amber", 바탕 없이 색만 넣는 칩 · 제목 아이콘, ui.css). */
+/** className은 색 이름표 등을 더할 때 씁니다(예: "r-tone--blue", 바탕 없이 색만 넣는 칩 · 제목 아이콘, ui.css). */
 export default function Icon({
   name,
   filled = false,

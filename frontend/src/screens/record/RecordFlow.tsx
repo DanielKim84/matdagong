@@ -182,7 +182,7 @@ export default function RecordFlow({
             <Icon name="alert" />
             <span>
               <b>{form.error}</b>
-              {form.canRetrySave && <small>입력 내용은 유지돼요. 다시 시도해 주세요.</small>}
+              {form.canRetrySave && <small>입력한 내용은 그대로 남아 있어요.</small>}
             </span>
             {form.canRetrySave && (
               <button type="button" disabled={form.isSaving} onClick={() => void save()}>

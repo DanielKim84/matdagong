@@ -231,7 +231,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 이름 줄: 이름(길면 말줄임) 옆에 내 장소 알약(기록하기 PlaceStep badgeOf). 색은 앱 뱃지 색 표(가볼 곳 코랄 · 기록할 곳 탠저린). */
+/* 이름 줄: 이름(길면 말줄임) 옆에 내 장소 알약(KakaoPlaceList groups, 가볼 곳 · 다녀온 곳). 색은 앱 뱃지 색 표를 따릅니다. */
 .r-record-result__name {
   display: flex;
   min-width: 0;

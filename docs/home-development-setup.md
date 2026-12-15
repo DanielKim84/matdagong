@@ -3,7 +3,6 @@
 맛다공(`dagong-matdagong`)과 공통 인증(`dagong-auth`)을 다른 PC에서 회사 PC와 같은 상태로 실행하기 위한 **유일한 기준 문서**입니다. 이 문서와 다른 안내가 있으면 이 문서를 따릅니다.
 
 - 기준: API 서버 48xx·개발용 화면 58xx 포트(끝자리가 같으면 같은 서비스)
-- 이 날짜 전에 설정한 PC는 `dagong-auth\.env`와 `dagong-matdagong\frontend\.env.local`의 주소 포트를 5장대로 고칩니다(옛 4840↔5840, 4845→5845). 카카오·네이버 콘솔 주소(4장)는 두 PC가 같은 앱을 쓰므로 한 번만 바꾸면 됩니다.
 - 두 PC는 **같은 Neon 개발 DB**를 함께 씁니다. 로컬 PostgreSQL이나 Docker는 쓰지 않습니다.
 - 비밀 값(비밀번호, 키)은 이 문서·Git·채팅에 적지 않고, 각 PC의 `.env` 파일에 직접 입력합니다.
 
@@ -251,11 +250,11 @@ npm.cmd run dev
 
 - 회사 PC의 `.env`, `.env.local`, `auth-signing.p12` 파일을 복사해 옮기지 않습니다. 각 PC에서 새로 만듭니다.
 - 비밀 값은 Git·채팅·메신저에 붙여 넣지 않습니다.
-- 서버 테스트(`gradlew test`)의 DB 테스트는 루트 `.env`가 있으면 같은 Neon 서버의 테스트 전용 DB `matdagong_test`를 씁니다(개발 DB와 분리). UAC가 꺼진 회사 PC에서는 임시 PostgreSQL이 뜨지 않아서입니다(2026-12-15). 집 PC에서도 같은 `.env`면 그대로 돌고, 임시 PostgreSQL로 돌리려면 `-PembeddedDb`를 붙입니다. GitHub Actions(`.github/workflows/test.yml`)는 임시 PostgreSQL로 돌립니다.
+- 서버 테스트(`gradlew test`)의 DB 테스트는 루트 `.env`가 있으면 같은 Neon 서버의 테스트 전용 DB `matdagong_test`를 씁니다(개발 DB와 분리). 집 PC에서도 같은 `.env`면 그대로 돌고, 임시 PostgreSQL로 돌리려면 `-PembeddedDb`를 붙입니다. 이렇게 나눈 이유(회사 PC UAC)와 자세한 방식은 [백엔드 · 테스트](../backend/README.md#테스트)에 있습니다.
 - Neon 개발 DB에는 테스트 데이터만 넣습니다. 두 PC가 같은 데이터를 보므로, 한쪽에서 지운 데이터는 다른 쪽에서도 사라집니다.
 
 ---
 
 ## 이 문서를 고칠 때
 
-포트, 환경 변수, DB, 실행 명령, 필요한 프로그램 버전이 바뀌면 같은 커밋에서 이 문서를 함께 고치고, 맨 위 "기준 시점"을 갱신합니다.
+포트, 환경 변수, DB, 실행 명령, 필요한 프로그램 버전이 바뀌면 같은 커밋에서 이 문서를 함께 고치고, 바뀐 내용 옆에 날짜를 적습니다.

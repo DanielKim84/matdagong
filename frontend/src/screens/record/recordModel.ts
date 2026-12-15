@@ -50,7 +50,7 @@ export function isMenuStarted(menu: MenuRow): boolean {
 
 /**
  * 추천 이유는 한 필드로 저장합니다. 첫 줄을 한 줄 추천, 나머지를 자세한 이야기로 나눠 보여 줍니다. 한 줄 추천은 꼭 남기고
- * 30자까지라 첫 줄이 늘 한 줄 추천입니다(옛 60자 기록은 V30에서 맞춤).
+ * 30자까지라 첫 줄이 늘 한 줄 추천입니다.
  */
 export function splitReason(reason: string): { headline: string; detail: string } {
   const [first = "", ...rest] = reason.split("\n");
@@ -93,7 +93,6 @@ export function menuRowsFromRecord(record?: Taster): MenuRow[] {
 /**
  * 기록하기 3단계에서 보여 줄 태그 묶음의 가게 종류(식당·카페)입니다. 가게 분류만 봅니다: 카페 계열이면(models/place의
  * isCafeCategory, 빠른 장소 기록의 그림·맛객 분야 표시와 같은 기준) 카페·디저트, 아니면 음식 종류·맛 묶음의 식당입니다.
- * 내 분야로 정하던 것은 분야 고르기를 없애며 뺐습니다(2026-12-11).
  */
 export function initialFoodKind(category: string | undefined): FoodKind {
   return isCafeCategory(category) ? "CAFE_DESSERT" : "RESTAURANT";

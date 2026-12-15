@@ -6,14 +6,14 @@
 
 - Kakao Maps JavaScript SDK(`services` 라이브러리 포함)를 `services/kakao.ts`에서 불러옵니다. 지도는 `components/MapCanvas`가 그립니다.
 - 기록하기 1단계·빠른 저장의 검색 전 근처 목록은 SDK의 분류 검색(`categorySearch`, 음식점 FD6·카페 CE7, `nearbyEateryPager`)으로 지금 위치 1km 안 가게를 가까운 순으로, 기록하기의 이름 검색은 키워드 검색(`nearbyKeywordPager`)으로 받습니다. 둘 다 20곳씩 보여 주고 목록 끝에 닿으면 더 불러옵니다(`usePlacePager`, `KakaoPlaceList`). 카카오 검색 한 번은 45곳(15곳 × 3쪽)까지라, 근처 목록은 원 검색이 45곳을 채우면 반경을 감싼 사각형을 4칸씩 나눠(칸이 45곳을 채우면 다시 나눔, 60m보다 작게는 나누지 않음) 가까운 칸부터 더 찾아 1km 끝까지 가까운 순으로 이어 받습니다(`categoryWithinRadius`). 기록하기에서 고른 가게는 목록 맨 위에 연한 코랄로 표시합니다(지금 목록에 없으면 맨 위에 붙임, `screens/record/PlaceStep.tsx`).
-- 내 지도 장소 검색은 지역 없이 키워드 검색(`searchKakaoPlaces`)의 첫 결과 몇 곳만 씁니다. 발견 지역 선택의 좌표 찾기(`findRegionCenter`)는 카카오 주소 검색을 먼저 쓰고, 못 찾으면 같은 키워드 검색의 첫 결과로 대신합니다.
+- 내 지도 "전체 장소 보기"(`screens/mymap/MyPlacesScreen.tsx`)의 가게 검색은 지역 없이 키워드 검색을 음식점(FD6)·카페(CE7) 분류로 나눠 찾고(`eateryKeywordPager`), 20곳씩 보여 주며 목록 끝에 닿으면 더 불러옵니다. 카카오 검색 한 번이 45곳까지라 분류마다 45곳까지입니다. 발견 지역 선택의 좌표 찾기(`findRegionCenter`)는 카카오 주소 검색을 먼저 쓰고, 못 찾으면 같은 키워드 검색의 첫 결과로 대신합니다.
 - 장소 모듈(`matdagong-place`)이 반환한 위도·경도를 마커 위치로 사용합니다.
 - 마커를 누르면 발견과 내 지도 모두 지도 아래 목록 맨 위에 그 장소를 표시하고, 같은 마커를 한 번 더 누르면 맛집 상세로 갑니다(화면별 동작은 [현재 UI 기준](ui/current-design.md)).
 - 지도 화면은 처음 열 때 안내 없이 한 번 위치를 확인해 지도를 맞추고(권한이 없거나 실패하면 기본 중심 유지), `내 위치` 버튼은 새 위치를 다시 확인해 지도를 옮깁니다(`hooks/useMyLocation`). 설정에서 위치 권한을 켜면 화면을 다시 열지 않아도 바로 위치를 잡습니다(`useLocationPermission`, `utils/geo`의 `watchLocationPermission`). 기록하기(장소 단계가 있을 때)·빠른 저장은 화면을 열 때 한 번 위치를 확인합니다(`hooks/useCurrentLocation`). 현재 위치는 내 캐릭터와 발밑 파란 원으로 표시합니다.
 - SDK 키가 아직 없으면 안내 문구를 보여주며, 앱의 다른 탭은 계속 사용할 수 있습니다.
 - 위치는 화면을 열 때와 버튼을 누를 때 한 번씩 가져옵니다. 백그라운드/실시간 추적은 구현하지 않았습니다.
 
-주변 영역을 이동할 때 서버에서 해당 지도 영역의 장소만 다시 조회하는 기능은 아직 연결되지 않았습니다. 현재 목록 API(`GET /api/v1/places?q=`)는 공개 기록이 있는 장소와 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소를 검색어로만 걸러 모두 반환합니다. 그 기능을 만들 때는 지도 경계 좌표를 받는 검색 API를 장소 모듈(`matdagong-place`)에 추가하면 됩니다.
+발견 지도는 지도를 움직일 때마다 보이는 범위 안의 장소만 서버에서 다시 받습니다(`GET /api/v1/places?south=&west=&north=&east=`, 최대 300곳). 검색어·범위 규칙은 [도메인 및 API 경계 · 주요 API](api-boundaries.md#주요-api)에 있습니다.
 
 ## 서버의 가게 기본정보 확인 (REST API 키)
 

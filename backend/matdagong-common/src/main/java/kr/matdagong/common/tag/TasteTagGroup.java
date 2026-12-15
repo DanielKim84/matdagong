@@ -4,7 +4,7 @@ package kr.matdagong.common.tag;
  * 취향 태그의 분류입니다. DB의 tag_group 값과 API JSON 값이 이 이름 그대로입니다.
  * 커뮤니티의 태그 사전과 장소 모듈의 기록 태그가 같은 분류 이름을 씁니다.
  * 화면 이름(label)과 고를 수 있는 수(maxSelections)는 화면의 models/tasteTags.ts와 같게 맞춥니다.
- * 한도: 음식 종류·맛처럼 뚜렷한 분류는 5개, 한 가게에 여러 개가 함께 맞기 쉬운 분위기 분류(여행·뷰·"누구와 · 언제")는 10개입니다.
+ * 한도: 음식 종류·맛처럼 뚜렷한 분류는 5개, 한 가게에 여러 개가 함께 맞기 쉬운 분위기 분류(여행·뷰·"누구와·언제")는 10개입니다.
  * 매장 이용(VISIT) 10개는 프로필의 피하고 싶은 조건 한도입니다(불편한 것은 원하는 만큼, 커뮤니티 ProfileModels.MAX_EXCLUDED_TAGS). 기록 한 건의 매장 이용은 따로 5개입니다
  * (장소 모듈 PlaceRecordModels, 화면 recordModel.ts MAX_VISIT_CONDITIONS).
  */
@@ -20,7 +20,7 @@ public enum TasteTagGroup {
     /** 모든 가게 기록에 보임 */
     MOOD("뷰·분위기", 10),
     /** 모든 가게 기록에 보임 */
-    OCCASION("누구와 · 언제", 10),
+    OCCASION("누구와·언제", 10),
     /** 주차·웨이팅처럼 메뉴가 아닌 매장 이용 조건입니다. 기록의 매장 이용 조건과 피하고 싶은 조건에만 씁니다. */
     VISIT("매장 이용", 10);
 

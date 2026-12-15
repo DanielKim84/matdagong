@@ -40,7 +40,7 @@ export function recordTagGroups(record: PlaceRecord): TagGroupSection[] {
 }
 
 /** 내 피하고 싶은 조건 하나를 이 맛집의 맛객 몇 명 중 몇 명이 골랐는지입니다(PlaceInfo 안내). */
-export type AvoidedConditionCount = { condition: string; picked: number; total: number };
+type AvoidedConditionCount = { condition: string; picked: number; total: number };
 
 /**
  * 내 피하고 싶은 조건 중 이 맛집에서 한 명이라도 고른 것을 많이 고른 순으로 돌려줍니다. 빼는 기준(models/place AVOID_RULE_TEXT)에
@@ -84,17 +84,16 @@ export function collectPhotos(record: PlaceRecord): PlacePhoto[] {
     photos.push(photo);
   };
   (record.photos ?? []).forEach((src) => add({ src, record }));
-  recordMenus(record).forEach((menu) => {
-    if (menu.photo)
-      add({
-        src: menu.photo,
-        record,
-        isMenu: true,
-        menuName: menu.name,
-        menuPrice: menu.price,
-        caption: [menu.name, formatWon(menu.price)].filter(Boolean).join(" · "),
-      });
-  });
+  recordMenus(record).forEach((menu) =>
+    add({
+      src: menu.photo,
+      record,
+      isMenu: true,
+      menuName: menu.name,
+      menuPrice: menu.price,
+      caption: [menu.name, formatWon(menu.price)].filter(Boolean).join(" · "),
+    }),
+  );
   return photos;
 }
 

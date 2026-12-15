@@ -5,8 +5,8 @@
  *
  *   node frontend/board-capture/shoot.mjs <저장 폴더> [화면 ID ...]
  *
- * 화면 ID를 주면 그 화면만 찍습니다. 아래 SHOTS에 없는 화면(기록 단계 2~5 · 저장 실패처럼 사진 · 글 입력이 필요한 화면)은
- * 브라우저에서 직접 찍어 같은 폴더에 같은 이름으로 둡니다.
+ * 화면 ID를 주면 그 화면만 찍습니다. 기록 단계 2~5 · 저장 실패처럼 사진 · 글 입력이 필요한 화면도 예시 사진 파일을 넣고
+ * 글을 채우는 동작(__upload · __fill)으로 자동으로 찍습니다.
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -44,7 +44,53 @@ window.__type = async (selector, text) => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await window.__wait(900);
 };
+// 선택자에 맞는 요소가 그려질 때까지(최대 6초) 기다립니다(가게 목록처럼 늦게 그려지는 칸).
+window.__waitFor = async (selector) => {
+  for (let i = 0; i < 30 && !document.querySelector(selector); i++) await window.__wait(200);
+  if (!document.querySelector(selector)) throw new Error("찾지 못함: " + selector);
+};
+// 입력칸 · 글 상자에 글을 넣습니다(placeholder 앞부분이나 선택자로 찾음).
+window.__fill = async (target, text) => {
+  const el = /^[.#[]/.test(target) ? document.querySelector(target) : [...document.querySelectorAll("input, textarea")].find((field) => field.placeholder.startsWith(target));
+  if (!el) throw new Error("찾지 못함: " + target);
+  const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, "value").set.call(el, text);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  await window.__wait(300);
+};
+// 사진 고르기 칸에 board-capture/photos의 예시 사진을 넣습니다(파일 창 대신 같은 파일 목록을 만들어 바뀜 이벤트를 보냄).
+window.__upload = async (selector, names) => {
+  const input = document.querySelector(selector);
+  if (!input) throw new Error("찾지 못함: " + selector);
+  const files = new DataTransfer();
+  for (const name of names) {
+    const blob = await (await fetch("/board-capture/photos/" + name + ".jpg")).blob();
+    files.items.add(new File([blob], name + ".jpg", { type: "image/jpeg" }));
+  }
+  input.files = files.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await window.__wait(1500);
+};
 `;
+
+/**
+ * 기록하기 단계를 채우는 동작입니다. 앞에서부터 n개(2~5)를 쓰면 n단계를 채운 화면, 다섯 개 모두 쓰면 최종 확인 화면이 됩니다.
+ * 1단계 맨 위 가게와 "오늘 이 가게에 다녀오셨나요?" 확인 → 2단계 사진 세 장 · 대표 메뉴 하나 → 3단계 태그 · 매장 이용 → 4단계 한 줄 · 이야기 · 공개 → 최종 확인.
+ */
+const RECORD_STEPS = [
+  `await __waitFor("[role=radiogroup] [role=radio]");
+   document.querySelector("[role=radiogroup] [role=radio]").click(); await __wait(400); await __click("다음"); await __click("다녀왔어요")`,
+  `await __waitFor("input[type=file]");
+   await __upload("input[type=file]:not([aria-label])", ["bibimbap", "beef-soup", "rolled-omelet"]);
+   await __upload('input[type=file][aria-label="메뉴 1 사진"]', ["bibimbap"]);
+   await __fill("예: 들기름", "돌솥비빔밥"); await __fill("예: 8", "11000"); window.scrollTo(0, 0)`,
+  `await __click("다음");
+   for (const tag of ["한식", "면·국수", "담백한", "혼자 가기 좋은", "친절 경험", "예약 권장"]) await __click(tag)`,
+  `await __click("다음"); await __fill("예: 반찬", "들기름 향이 고소해서 또 가고 싶은 곳");
+   await __fill("메뉴 맛", "면이 쫄깃하고 들기름 향이 진해요. 김가루를 듬뿍 올려 주시고, 혼자 가도 편한 바 자리가 있어요.");
+   await __click("공개"); window.scrollTo(0, 0)`,
+  `await __click("다음")`,
+];
 
 /**
  * 화면 ID → 주소(# 뒤 화면, ? 뒤 상태)와 찍기 전 동작(페이지 안에서 차례로 실행하는 JS).
@@ -101,6 +147,16 @@ const SHOTS = {
     ],
   },
   "11-01": { hash: "register" },
+  "11-02": { hash: "register", steps: RECORD_STEPS.slice(0, 2) },
+  "11-03": { hash: "register", steps: RECORD_STEPS.slice(0, 3) },
+  "11-04": { hash: "register", steps: RECORD_STEPS.slice(0, 4) },
+  "12-01": { hash: "register", steps: RECORD_STEPS },
+  // 저장 실패: 모든 저장이 실패하는 상태(?fail=save)로 끝까지 채우고 저장하기를 누릅니다.
+  "18-02": {
+    hash: "register",
+    query: "fail=save",
+    steps: [...RECORD_STEPS, `await __click("저장하기"); await __wait(800)`],
+  },
   "12-02": {
     hash: "my",
     steps: [
@@ -112,7 +168,7 @@ const SHOTS = {
        host.innerHTML = '<div class="app-view"><div class="screen-content"></div></div>';
        document.body.appendChild(host);
        createRoot(host.querySelector(".screen-content")).render(React.createElement(RecordDone, {
-         info: { placeId: "p", name: "연남 들기름국수", meta: "한식 · 국수 · 연남동", photo: "/assets/content/intro/ramen.jpg", visibility: "public" },
+         info: { placeId: "p", name: "연남 들기름국수", meta: "한식 · 국수 · 연남동", photo: "/assets/content/intro/ramen-hd.jpg", visibility: "public" },
          onMore: () => {},
        }));
        await __wait(800);`,
@@ -220,11 +276,17 @@ for (const id of wanted) {
   await send("Page.navigate", { url: `${BASE}?${query}#${shot.hash}` });
   await new Promise((resolve) => setTimeout(resolve, 3500)); // 예시 데이터 · 지도 · 사진이 그려질 때까지
   await evaluate(`(async () => { ${HELPERS} })()`);
-  for (const step of shot.steps ?? []) await evaluate(`(async () => { ${step} })()`);
+  // 동작이 실패하면 그 순간 화면을 <화면 ID>-error.jpg로 남기고 다음 화면으로 넘어갑니다(어디서 멈췄는지 보려고).
+  let failure = null;
+  try {
+    for (const step of shot.steps ?? []) await evaluate(`(async () => { ${step} })()`);
+  } catch (error) {
+    failure = error;
+  }
   await new Promise((resolve) => setTimeout(resolve, 600));
   const { data } = await send("Page.captureScreenshot", { format: "jpeg", quality: 92 });
-  writeFileSync(join(outDir, `${id}.jpg`), Buffer.from(data, "base64"));
-  console.log(`${id}: 찍음`);
+  writeFileSync(join(outDir, failure ? `${id}-error.jpg` : `${id}.jpg`), Buffer.from(data, "base64"));
+  console.log(failure ? `${id}: 실패(${failure.message.split("\n")[0]}), 화면은 ${id}-error.jpg` : `${id}: 찍음`);
 }
 
 socket.close();

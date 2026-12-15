@@ -3,12 +3,16 @@
  * 실제 앱(App)을 그대로 그리고, 서버 요청(fetch)·현재 위치만 아래 문서용 예시 데이터로 바꿉니다. 로그인·서버·DB는 쓰지 않습니다.
  * 배포 빌드에는 들어가지 않습니다(vite build 입력은 frontend/index.html 하나).
  *
+ * 앱 시작 화면은 #start(접속 중, 보드 02-01) · #login-error(로그인 오류, 02-03), 가입 전 화면은 #intro(서비스 소개) · #signup(가입 1~3단계)으로 엽니다.
  * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(사용자가 누르는 모든 저장 실패), ?empty=1(목록이 모두 빈 계정), ?empty=subscriptions(구독한 맛객만 없는 계정).
  * 보드용 캡처는 shoot.mjs가 이 페이지를 헤드리스 크롬으로 열어 자동으로 찍습니다.
  * 예시 데이터의 모양은 services/*.ts 응답 형식과 맞춥니다. 응답 형식이 바뀌면 여기도 함께 고칩니다.
  */
 import { createRoot } from "react-dom/client";
 import App from "../src/app/App";
+import IntroScreen from "../src/screens/onboarding/IntroScreen";
+import SignupScreen from "../src/screens/onboarding/SignupScreen";
+import { showSignInError, showStartupStatus } from "../src/app/startupView";
 import { STORAGE_KEYS, writeStorage } from "../src/utils/storage";
 import { applyTheme } from "../src/theme/applyTheme";
 import "../src/theme/index.css";
@@ -38,7 +42,7 @@ const TASTERS = [
     avatar: location.origin + photo("taster-minji"),
     avatarVariant: 1,
     // 첫 배경은 앱 기본 배경 5번(한옥 골목, 밝고 큰 그림) — 08-01 추천 카드 · 08-03 프로필 위가 이 그림입니다(2026-12-10 사진 교체)
-    profileCoverUrls: ["default-cover:5", photo("ramen")],
+    profileCoverUrls: ["default-cover:5", photo("ramen-hd")],
     activityScope: "LOCAL",
     activityRegions: ["연남동", "망원동"],
     intro: "연남·망원 골목에서 혼밥하기 좋은 곳을 기록해요.",
@@ -85,7 +89,7 @@ const TASTERS = [
     tasterName: "국밥원정대",
     avatar: location.origin + shot("beef-soup"),
     avatarVariant: 4,
-    profileCoverUrls: [shot("beef-soup"), photo("stew")],
+    profileCoverUrls: [shot("beef-soup"), photo("stew-hd")],
     activityScope: "TRAVEL",
     activityRegions: ["마포구"],
     intro: null,
@@ -173,10 +177,10 @@ const PLACES = [
         ME,
         "반찬까지 정갈해서 또 가고 싶은 곳\n계절 반찬이 매번 달라서 갈 때마다 새로워요.",
         [
-          { name: "제철 백반", price: 11000, photo: photo("stew") },
+          { name: "제철 백반", price: 11000, photo: photo("stew-hd") },
           { name: "계란말이", price: 7000, photo: shot("rolled-omelet") },
         ],
-        [photo("stew"), photo("table"), shot("rolled-omelet")],
+        [photo("stew-hd"), photo("table"), shot("rolled-omelet")],
         [
           ["한식", "CUISINE"],
           ["담백한", "TASTE"],
@@ -303,8 +307,8 @@ const PLACES = [
       rec(
         "t-jun",
         "돈코츠 국물이 진하고 차슈가 두툼해요",
-        [{ name: "돈코츠 라멘", price: 10000, photo: photo("ramen") }],
-        [photo("ramen"), photo("visit-2")],
+        [{ name: "돈코츠 라멘", price: 10000, photo: photo("ramen-hd") }],
+        [photo("ramen-hd"), photo("visit-2")],
         [
           ["일식", "CUISINE"],
           ["국물이 진한", "TASTE"],
@@ -396,8 +400,8 @@ const PLACES = [
       rec(
         "t-jun",
         "얼얼한 맛을 단계별로 고를 수 있어요",
-        [{ name: "마라탕", price: 11000, photo: photo("stew") }],
-        [photo("stew")],
+        [{ name: "마라탕", price: 11000, photo: photo("stew-hd") }],
+        [photo("stew-hd")],
         [
           ["중식", "CUISINE"],
           ["매콤·얼큰", "TASTE"],
@@ -1094,7 +1098,28 @@ applyTheme();
 // 실제 카카오 지도 SDK를 먼저 불러 검색만 바꿔 둔 뒤 앱을 그립니다(앱의 loadMapSdk는 이미 불러온 SDK를 그대로 씀).
 void loadKakaoSdk().then(() => {
   fakeKakaoSearch();
-  createRoot(document.getElementById("root")!).render(
-    <App accessToken={fakeToken} displayName={NICKNAME} loginProviders={["KAKAO"]} onLogout={() => {}} />,
-  );
+  // 앱 시작 화면(보드 02-01 · 02-03)은 React 전에 startupView가 DOM으로 그리므로 그 함수만 부릅니다.
+  if (location.hash === "#start") return showStartupStatus();
+  if (location.hash === "#login-error") return showSignInError();
+  const root = createRoot(document.getElementById("root")!);
+  // 가입 전 화면(보드 03 서비스 소개 · 04 가입)은 앱이 아니라 app/startupView가 그리므로 #intro · #signup이면 그 화면만 그립니다.
+  // 가입 1단계 사진은 소셜 사진이 있는 계정처럼 보이게 예시 사람 사진을 줍니다.
+  if (location.hash === "#intro") {
+    root.render(<IntroScreen onComplete={() => {}} />);
+    return;
+  }
+  if (location.hash === "#signup") {
+    root.render(
+      <SignupScreen
+        accessToken={fakeToken}
+        displayName="면요리탐험가"
+        email=""
+        profileImageUrl={location.origin + photo("taster-minji")}
+        onBack={() => {}}
+        onComplete={() => {}}
+      />,
+    );
+    return;
+  }
+  root.render(<App accessToken={fakeToken} displayName={NICKNAME} loginProviders={["KAKAO"]} onLogout={() => {}} />);
 });

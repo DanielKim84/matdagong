@@ -410,7 +410,7 @@
 }
 /*
  * 맛객 프로필 화면의 배경은 크게(화면 너비의 약 4/5, 260~320px) 두고, 아래 본문(.r-tasters-profile__body)이 위가 둥근 흰 판으로
- * 사진 위에 32px 올라와 시트처럼 덮습니다(2026-11-30 시안 A+E: 예전 흰 둥근 언덕 대신).
+ * 사진 위에 32px 올라와 시트처럼 덮습니다(2026-11-30 시안 A+E).
  */
 .r-tasters-profile > .r-tasters-profile__cover {
   height: clamp(260px, 80vw, 320px);

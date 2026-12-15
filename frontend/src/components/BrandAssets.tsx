@@ -17,7 +17,7 @@ export function FoodPhoto({ place }: { place: Pick<Place, "id"> }) {
       aria-label="맛집 음식 예시 사진"
     >
       <image
-        href="/assets/content/sample-food/food-photos.png"
+        href="/assets/content/sample-food/food-photos.jpg"
         width="1024"
         height="1024"
         x={-(cell % 2) * 512}
@@ -68,13 +68,13 @@ export function ProfileCover({ src }: { src: string }) {
   const defaultCover = src.match(/^default-cover:(\d)$/);
   const cell = defaultCover ? Number(defaultCover[1]) - 1 : -1;
   if (cell === 4) {
-    return <img src="/assets/content/covers/default-cover-5.png" alt="" />;
+    return <img src="/assets/content/covers/default-cover-5.jpg" alt="" />;
   }
   if (cell >= 0) {
     return (
       <svg viewBox="0 0 768 512" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <image
-          href="/assets/content/covers/default-covers.png"
+          href="/assets/content/covers/default-covers.jpg"
           width="1536"
           height="1024"
           x={-(cell % 2) * 768}

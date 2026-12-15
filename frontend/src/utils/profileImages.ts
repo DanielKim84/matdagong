@@ -14,7 +14,7 @@ export const MAX_IMAGE_SIZE_LABEL = `${MAX_ORIGINAL_PHOTO_MB}MB`;
 // 배경 사진 주소 형식(/media/profiles/<계정>/covers/<사진 ID>)은 커뮤니티 모듈 ProfileMediaUrls가 만듭니다. 함께 바꿉니다.
 const COVER_PHOTO_ID_PATTERN = /\/covers\/([0-9a-f-]{36})(?:$|[?#])/i;
 
-export const DEFAULT_COVER_URL = "/assets/content/covers/profile-cover.png";
+export const DEFAULT_COVER_URL = "/assets/content/covers/profile-cover.jpg";
 
 export function isAllowedImageType(file: File): boolean {
   return IMAGE_TYPE_PATTERN.test(file.type);

@@ -113,7 +113,7 @@ export function getPlaces(
 /** 피드 카드 하나: 장소(공개 기록 전부)와 카드에 쓸 기록의 맛객 ID입니다(서버 PlaceModels.FeedItem). */
 export type FeedItem = { place: Place; tasterId: string };
 /** 피드 한 묶음입니다. nextBefore가 null이면 더 받을 기록이 없습니다. */
-export type FeedPage = { items: FeedItem[]; nextBefore: string | null };
+type FeedPage = { items: FeedItem[]; nextBefore: string | null };
 
 /**
  * 다른 맛객의 공개 기록을 최신순으로 한 묶음 받습니다(서버 PlaceBrowseService.feed). tasterIds가 있으면 그 맛객들만(구독 탭·스토리),

@@ -67,9 +67,7 @@ export default function SignupPhotoField({
           <Icon name="user" />
           <span>
             <b>소셜 프로필 사진 사용</b>
-            <small>
-              {hasSocialPhoto ? "연결된 소셜의 사진을 사용할 수 있어요." : "연결된 소셜에서 받은 사진이 없어요."}
-            </small>
+            <small>{hasSocialPhoto ? "연결된 소셜 사진을 쓸 수 있어요." : "연결된 소셜에서 받은 사진이 없어요."}</small>
           </span>
           <button
             type="button"

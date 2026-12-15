@@ -197,7 +197,7 @@ export function isCafeCategory(category?: string | null): boolean {
  * 기록하기에서 만든 메뉴는 값이 없으므로(undefined) 읽는 쪽은 값이 있는지만 봅니다(=== undefined로 비교하지 않음).
  * checkedAt은 서버가 정하는 "맛객이 이름·가격을 적은 시각"(MenuView.checkedAt)이라 저장할 때는 보내지 않습니다.
  */
-export type RecommendedMenu = { name: string; price: number; photo?: string | null; checkedAt?: string };
+export type RecommendedMenu = { name: string; price: number; photo: string; checkedAt?: string };
 
 /** 기록하기가 저장할 때 보내는 새 기록입니다(recordPayload.buildNewPlace가 만듦). */
 export type NewPlace = {

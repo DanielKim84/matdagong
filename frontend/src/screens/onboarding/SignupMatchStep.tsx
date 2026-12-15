@@ -34,12 +34,15 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 export default function SignupMatchStep({
   accessToken,
   tasteTags,
+  hasPickedTags,
   onBack,
   onComplete,
 }: {
   accessToken: string;
   /** 프로필 보기의 취향 태그를 분류별로 묶을 태그 사전(가입 2단계에서 받은 것) */
   tasteTags: TasteTag[];
+  /** 2단계에서 취향을 골랐는지입니다. 추천을 받기 전 제목을 정합니다(받은 뒤에는 실제 추천 이유를 따름). */
+  hasPickedTags: boolean;
   onBack: () => void;
   onComplete: () => void;
 }) {
@@ -51,9 +54,12 @@ export default function SignupMatchStep({
   const [sortKey, setSortKey] = useState<SortKey>("taste");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // 추천을 못 받았을 때 빈 화면의 "다시 불러오기"가 올립니다.
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoadState("loading");
     loadRecommendations(accessToken)
       .then((loaded) => {
         if (!active) return;
@@ -66,12 +72,13 @@ export default function SignupMatchStep({
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, retryCount]);
 
   const selected = items.find((item) => item.taster.tasterId === selectedId)?.taster;
   const preview = items.find((item) => item.taster.tasterId === previewId);
   const toggle = (tasterId: string) => setSelectedId((current) => (current === tasterId ? null : tasterId));
-  const isByTaste = items.some((item) => item.reason === "taste");
+  // 받기 전·못 받았을 때는 고른 취향이 있는지로 제목을 정해, 받은 뒤 "많이 찾는 맛객" → "취향이 비슷한 맛객"으로 깜빡이지 않게 합니다.
+  const isByTaste = loadState === "ready" ? items.some((item) => item.reason === "taste") : hasPickedTags;
   const sorted =
     sortKey === "subscribers"
       ? [...items].sort((left, right) => (right.taster.subscriberCount ?? 0) - (left.taster.subscriberCount ?? 0))
@@ -114,6 +121,11 @@ export default function SignupMatchStep({
             tone={loadState === "error" ? "error" : "empty"}
             title={loadState === "error" ? "맛객 추천을 불러오지 못했어요" : "아직 추천할 맛객이 없어요"}
             message="맛객 탭에서 언제든 찾아볼 수 있어요."
+            action={
+              loadState === "error"
+                ? { label: "다시 불러오기", onClick: () => setRetryCount((count) => count + 1) }
+                : undefined
+            }
           >
             <MascotArt pose={9} className="r-onboarding-empty-art" />
           </EmptyState>

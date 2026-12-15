@@ -12,7 +12,11 @@
   min-height: calc(100dvh / var(--fit-zoom, 1));
   flex-direction: column;
   margin: 0 auto;
-  overflow-x: hidden;
+  /* hidden이면 세로도 auto로 바뀌어 이 칸이 스크롤 틀이 되고, 아래 고정 버튼(.r-onboarding-footer sticky)이 화면 아래에 붙지 않고
+     긴 단계(가입 2·3단계)의 맨 끝에만 보입니다. clip은 가로로 넘친 것만 자르고 스크롤 틀을 만들지 않습니다(2026-12-15). */
+  overflow-x: clip;
+  /* 한국어는 어절 단위로 줄을 바꿉니다("추천해 / 요."처럼 끝 글자만 넘어가지 않게). 띄어쓰기 없는 긴 글은 app.css body가 끊습니다. */
+  word-break: keep-all;
 }
 /* 앱 안(설정의 앱 소개)에서도 화면 끝까지 채웁니다. 휴대폰 폭에서는 screen-content에 높이가 없어 100%가 내용 높이로
    줄어들므로 화면 높이를 쓰고, 넓은 화면에서는 높이가 정해진 앱 틀(app.css)을 채웁니다. */
@@ -814,9 +818,10 @@
   font-size: 30px;
   line-height: 1.3;
 }
+/* 제목 아래 설명은 화면 안내 문단(15px 설명 글자, docs/ui/current-design.md 글자 역할)입니다. */
 .r-onboarding-heading p {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   word-break: keep-all;
   color: var(--color-text-sub);
@@ -918,7 +923,7 @@
 }
 .r-signup-photo__choices-head small {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 /* 카드 안 고르기 줄은 테두리·바탕 없이 라디오와 글만 둡니다(보드 04-02). */
 .r-signup-photo__choices .r-options {
@@ -954,12 +959,6 @@
   font-size: 18px;
   font-weight: 700;
 }
-.r-onboarding-field label span {
-  margin-left: 4px;
-  color: var(--color-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
 .r-onboarding-field input {
   width: 100%;
   min-height: 54px;
@@ -979,9 +978,11 @@
 .r-onboarding-field input[aria-invalid="true"] {
   border-color: var(--color-danger);
 }
+/* 글자 수 "6/12"는 글자 수·개수 표시(13px 흐린 안내)입니다. */
 .r-onboarding-field small {
   align-self: flex-end;
-  font-size: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
 }
 
 /* EmptyState는 그림(children)을 문구 아래에 두므로 순서만 위로 올립니다. */
@@ -1024,7 +1025,7 @@
 .r-onboarding-subhead small {
   margin-left: 6px;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1038,13 +1039,17 @@
   gap: 14px;
   margin-top: 12px;
 }
+/* 고르는 방법 안내는 ⓘ 안내와 같은 14px 설명 글자입니다(흐린 글자는 개수 표시에만). */
 .r-signup-match__note {
   margin: 6px 0 0;
-  color: var(--color-muted);
-  font-size: 13px;
+  color: var(--color-text-sub);
+  font-size: 14px;
+  line-height: 1.5;
 }
 .r-signup-match__card {
   position: relative;
+  /* 카드 안 겹침 순서(고르기 단추 1 · 글 2 · 프로필 보기 3)를 카드 안에 가둡니다. 없으면 프로필 보기가 아래 고정 버튼 줄(z-index 2) 위로 올라옵니다. */
+  isolation: isolate;
   overflow: hidden;
   aspect-ratio: 16 / 10;
   border-radius: var(--radius-card);

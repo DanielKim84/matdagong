@@ -85,22 +85,20 @@ class PlaceRecordContentWriter {
 
     /**
      * 사진 주소를 다시 보낸 기존 메뉴는 사진을 유지한 채 이름·가격·순서만 바꾸고, 나머지 메뉴는 새로 저장합니다.
-     * 다시 보낸 메뉴 사진은 이 기록의 사진 있는 메뉴여야 합니다(다른 기록의 사진을 끌어오지 못하게).
+     * 다시 보낸 메뉴 사진은 이 기록의 메뉴여야 합니다(다른 기록의 사진을 끌어오지 못하게).
      * 사진만 새로 올린 메뉴는 새 행이 되지만, 빠진 기존 메뉴와 이름 · 가격이 같으면 그 기록일을 이어받습니다(사진만 바꿔도 "N개월 전
      * 기록"이 오늘로 바뀌지 않게, 2026-12-11 사용자 결정).
      */
     private void replaceMenus(UUID recordId, List<MenuInput> menus) {
-        Map<UUID, Boolean> existingHasPhoto = new HashMap<>();
         Map<UUID, String> existingKey = new HashMap<>();
         Map<UUID, OffsetDateTime> existingCheckedAt = new HashMap<>();
         jdbc.query(
                 """
-                SELECT menu_id, photo_data IS NOT NULL AS has_photo, menu_name, price_amt, checked_dt
+                SELECT menu_id, menu_name, price_amt, checked_dt
                 FROM restaurant_record_menus WHERE record_id = ?
                 """,
                 rs -> {
                     UUID menuId = rs.getObject("menu_id", UUID.class);
-                    existingHasPhoto.put(menuId, rs.getBoolean("has_photo"));
                     existingKey.put(
                             menuId, menuKey(rs.getString("menu_name"), rs.getObject("price_amt", Integer.class)));
                     existingCheckedAt.put(menuId, rs.getObject("checked_dt", OffsetDateTime.class));
@@ -112,7 +110,7 @@ class PlaceRecordContentWriter {
                 .distinct()
                 .toList();
         for (UUID menuId : keptMenuIds) {
-            if (!Boolean.TRUE.equals(existingHasPhoto.get(menuId))) {
+            if (!existingKey.containsKey(menuId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다른 맛집의 메뉴 사진은 수정 기록에 넣을 수 없어요.");
             }
         }

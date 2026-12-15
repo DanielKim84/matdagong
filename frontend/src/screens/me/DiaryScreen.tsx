@@ -6,13 +6,12 @@ import {
   dayKey,
   entriesInMonth,
   entriesByDay,
-  formatDay,
   formatDiaryRoute,
   isSameMonth,
   parseDiaryRoute,
-  WEEKDAYS,
   type DiaryEntry,
 } from "./diary";
+import { formatDayWithWeekday, WEEKDAYS } from "../../utils/format";
 import DiaryEntryCard from "./DiaryEntryCard";
 import { useDiaryEntries } from "./useDiaryEntries";
 
@@ -139,7 +138,7 @@ function CalendarView({
                 key={key}
                 className={`r-me-day is-recorded${state}`}
                 aria-pressed={key === active}
-                aria-label={`${formatDay(date)} 기록 ${dayEntries.length}곳`}
+                aria-label={`${formatDayWithWeekday(date)} 기록 ${dayEntries.length}곳`}
                 onClick={() => onSelect(key === active ? null : key)}
               >
                 {index + 1}
@@ -152,7 +151,7 @@ function CalendarView({
       <section className="r-me-section">
         <p className="r-date-band">
           {selectedDate
-            ? `${formatDay(selectedDate)}의 기록 ${shown.length}곳`
+            ? `${formatDayWithWeekday(selectedDate)}의 기록 ${shown.length}곳`
             : `${month + 1}월 기록 ${shown.length}곳`}
         </p>
         {shown.length ? (

@@ -1,15 +1,7 @@
-import { DAY_MS, parseTime, startOfDay } from "./format";
+import { DAY_MS, formatDayWithWeekday, parseTime, startOfDay } from "./format";
 
 /** 날짜 띠 하나와 그 아래 항목입니다. isOlder는 날마다 나누지 않고 한데 묶은 오래된 항목 묶음인지입니다. */
 export type DateGroup<T> = { key: string; label: string; isOlder: boolean; items: T[] };
-
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-
-/** "11월 25일 (수)" */
-function dayTitle(dayStart: number): string {
-  const date = new Date(dayStart);
-  return `${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]})`;
-}
 
 /**
  * 항목을 날짜 띠로 나눕니다(알림 07-03, 최근 본 곳 14-02가 같이 씀). 오늘과 그 앞 dailyPastDays일까지는 날마다
@@ -35,7 +27,7 @@ export function groupByDay<T>(
     let group = daily.get(dayStart);
     if (!group) {
       const prefix = dayStart >= today ? "오늘 · " : dayStart >= today - DAY_MS ? "어제 · " : "";
-      group = { key: String(dayStart), label: `${prefix}${dayTitle(dayStart)}`, isOlder: false, items: [] };
+      group = { key: String(dayStart), label: `${prefix}${formatDayWithWeekday(dayStart)}`, isOlder: false, items: [] };
       daily.set(dayStart, group);
     }
     group.items.push(item);
@@ -55,7 +47,7 @@ export function countByGroup<T>(groups: DateGroup<T>[]): Record<string, number> 
 
 /** 내 장소 목록(가볼 곳 · 내 기록 · 기록할 곳 · 별로였던 곳)의 기간입니다(보드 13-03 "오늘 | 최근 7일 | 그 전"). */
 export const PERIODS = ["오늘", "최근 7일", "그 전"] as const;
-export type Period = (typeof PERIODS)[number];
+type Period = (typeof PERIODS)[number];
 
 /**
  * 기기 시간대의 자정으로 나눈 기간입니다. 최근 7일은 오늘을 포함한 7일 가운데 오늘(따로 묶음)을 뺀 6일입니다.
@@ -76,7 +68,7 @@ export function groupByPeriod<T>(items: T[], timeOf: (item: T) => string | null 
   const today = startOfDay();
   return PERIODS.map((period) => ({
     key: period,
-    label: period === "오늘" ? `오늘 · ${dayTitle(today)}` : period,
+    label: period === "오늘" ? `오늘 · ${formatDayWithWeekday(today)}` : period,
     isOlder: period === "그 전",
     items: items.filter((item) => periodOf(timeOf(item)) === period),
   })).filter((group) => group.items.length > 0);

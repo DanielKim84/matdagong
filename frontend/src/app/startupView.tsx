@@ -19,11 +19,14 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", 
   return node;
 }
 
-/** 세로 로고(입체 심볼 + 맛다공 글자, 보드 02-01·02-03)입니다. 한 줄 소개는 접속 중 화면만 붙입니다. */
+/**
+ * 세로 로고(입체 심볼 + 맛다공 글자, 보드 02-01·02-03)입니다. 한 줄 소개는 접속 중 화면만 붙입니다.
+ * 심볼은 흰 바탕이 깔린 앱 아이콘(app-icon.png) 대신 투명 입체 심볼을 써서 로고 뒤에 옅은 네모가 비치지 않게 합니다.
+ */
 function brandBlock(withTagline: boolean): HTMLElement {
   const brand = element("div", "auth-start-brand");
   const symbol = element("img", "auth-start-brand__symbol");
-  symbol.src = "/assets/brand/app-icon.png";
+  symbol.src = "/assets/brand/brand-symbol-3d.png";
   symbol.alt = "";
   const name = element("h1", "auth-start-brand__name", "맛다공");
   brand.append(symbol, name);

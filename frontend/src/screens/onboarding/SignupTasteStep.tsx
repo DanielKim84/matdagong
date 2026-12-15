@@ -8,7 +8,7 @@ import type { LoadState } from "./loadRecommendations";
 
 /**
  * 가입 때 칩을 바로 펼쳐 보여 주는 분류입니다(보드 04-03: 음식 종류 · 맛·특징 · 카페·디저트).
- * 여행·분위기·"누구와 · 언제"는 나중에 골라도 되는 덤이라 프로필 편집처럼 분류 줄만 두고 누르면 시트에서 고릅니다.
+ * 여행·분위기·"누구와·언제"는 나중에 골라도 되는 덤이라 프로필 편집처럼 분류 줄만 두고 누르면 시트에서 고릅니다.
  * 취향 %는 내가 고른 분류만 세므로(TasteMatch) 덤을 안 골라도 추천이 되고, 하나도 안 골라도 인기 맛객을 추천합니다(loadRecommendations).
  */
 const FIRST_GROUPS: readonly TasteTagGroup[] = ["CUISINE", "TASTE", "CAFE"];
@@ -22,13 +22,15 @@ type Props = {
   error: string;
   isSubmitting: boolean;
   onBack: () => void;
+  /** 취향 목록을 다시 받습니다(못 받았을 때 빈 화면의 버튼). */
+  onRetryTags: () => void;
   /** 고른 취향으로 다음 단계로 갑니다. 빈 배열이면 취향 없이 갑니다. */
   onSubmit: (tags: string[]) => void;
 };
 
 /**
  * 가입 2단계 · 취향 태그(보드 04-03): "어떤 맛집을 찾으시나요?" → 분류마다 "음식 종류 2/10"처럼 제목과
- * 칩을 바로 펼쳐 고르고(TasteTagPicker inline, 제목 앞에 분류 아이콘·색, 칩은 보드 모양 회색 테두리 칩에 코랄 #, "더 고르기" 시트 칩도 같은 모양), 여행·분위기·"누구와 · 언제"는 "더 고르기" 아래 분류 줄을 눌러 시트에서 고릅니다. 고르지 않아도 다음으로 갑니다.
+ * 칩을 바로 펼쳐 고르고(TasteTagPicker inline, 제목 앞에 분류 아이콘·색, 칩은 보드 모양 회색 테두리 칩에 코랄 #, "더 고르기" 시트 칩도 같은 모양), 여행·분위기·"누구와·언제"는 "더 고르기" 아래 분류 줄을 눌러 시트에서 고릅니다. 고르지 않아도 다음으로 갑니다.
  * 보드의 찾는 분야(식당·카페·둘 다) 고르기는 두지 않고 모든 분류를 보여 줍니다(2026-12-11 사용자 결정, board-gaps.md).
  * 나중에 프로필 편집의 취향 태그에서 바꿀 수 있습니다.
  */
@@ -40,10 +42,11 @@ export default function SignupTasteStep({
   error,
   isSubmitting,
   onBack,
+  onRetryTags,
   onSubmit,
 }: Props) {
   const fitZoom = useFitZoom();
-  // 태그 목록을 못 받으면 취향 없이 가입을 마치고 설정에서 고르게 합니다.
+  // 태그 목록을 못 받으면 다시 불러오거나, 취향 없이 가입을 마치고 설정에서 고르게 합니다.
   const hasNoTags = tagsState === "error" || (tagsState === "ready" && !tasteTags.length);
   return (
     <main className="r-screen r-onboarding r-onboarding-signup r-signup-step" style={fitZoom}>
@@ -60,7 +63,8 @@ export default function SignupTasteStep({
             icon="tag"
             tone={tagsState === "error" ? "error" : "empty"}
             title="취향 목록을 불러오지 못했어요"
-            message="가입을 먼저 마치고, 설정에서 취향을 골라 주세요."
+            message="다시 불러오거나, 가입을 먼저 마치고 설정에서 취향을 골라 주세요."
+            action={tagsState === "error" ? { label: "다시 불러오기", onClick: onRetryTags } : undefined}
           />
         ) : (
           <>

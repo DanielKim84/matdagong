@@ -19,10 +19,10 @@ export type TasterRecord = { place: Place; entry: Taster };
 type TasterStats = TasterStatsMap;
 
 /**
- * 맛객의 분야: 그 맛객의 공개 기록 가게 분류로 정한 식당 · 카페·디저트 · 둘 다입니다(tasterKindOf).
- * 맛객이 스스로 고르던 분야는 없앴습니다(2026-12-11 사용자 결정: 스스로 정한 값보다 실제 기록이 정확함).
+ * 맛객의 분야: 그 맛객의 공개 기록 가게 분류로 정한 식당 · 카페·디저트 · 둘 다입니다(tasterKindOf). 스스로 고르게 하지 않는 것은
+ * 스스로 정한 값보다 실제 기록이 정확하기 때문입니다(2026-12-11 사용자 결정).
  */
-export type TasterKind = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
+type TasterKind = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
 
 export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
 

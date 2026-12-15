@@ -16,7 +16,7 @@ type NotificationGroup = DateGroup<UserNotification>;
 /** 오늘을 빼고 이만큼 앞의 날까지(최근 1주일)는 날마다 나누고, 그보다 오래된 알림은 "지난 알림" 하나로 묶습니다. */
 const DAY_GROUPING = { dailyPastDays: 6, olderLabel: "지난 알림" };
 
-/** 줄의 시각: 오늘은 "3시간 전", 그 주의 다른 날은 띠에 날짜가 있어 "오후 3:20", 지난 알림은 "11월 10일" */
+/** 줄의 시각: 오늘은 "3시간 전", 그 주의 다른 날은 띠에 날짜가 있어 "오후 3:20", 지난 알림은 "2026.11.10"(formatDotDate) */
 function itemTime(item: UserNotification, group: NotificationGroup): string {
   if (group.isOlder) return formatDotDate(item.createdAt);
   const time = parseTime(item.createdAt);

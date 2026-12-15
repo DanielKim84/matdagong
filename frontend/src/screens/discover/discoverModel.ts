@@ -54,7 +54,7 @@ export function filterConditionsOf(tasteTags: TasteTag[]): VisitCondition[] {
     .filter(isVisitCondition);
 }
 
-/** 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와 · 언제는 기록·프로필에서만 씀). */
+/** 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와·언제는 기록·프로필에서만 씀). */
 export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD"];
 
 /** 이전 필터 이름이 세션에 남아 있으면 현재 취향 사전에 있는 선택만 살립니다. */

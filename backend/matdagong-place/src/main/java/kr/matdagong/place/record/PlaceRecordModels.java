@@ -25,7 +25,7 @@ public final class PlaceRecordModels {
     private static final int MAX_PHOTO_CHARS = 7_000_000;
     /**
      * 기록 하나의 태그 수 한도입니다. 기록은 식당 또는 카페 한 분야라, 더 많은 식당 분야의 분류별 한도
-     * (TasteTagGroup.maxSelections: 음식 종류 5 + 맛·특징 5 + 여행 10 + 뷰 10 + "누구와 · 언제" 10)의 합과 같습니다.
+     * (TasteTagGroup.maxSelections: 음식 종류 5 + 맛·특징 5 + 여행 10 + 뷰 10 + "누구와·언제" 10)의 합과 같습니다.
      */
     private static final int MAX_RECORD_TAGS = 40;
 
@@ -102,7 +102,6 @@ public final class PlaceRecordModels {
 
     /**
      * 대표 메뉴 한 줄입니다. 이름·가격·사진(메뉴마다 한 장)이 모두 있어야 합니다(화면 recordValidation menuStepError와 같은 규칙).
-     * DB 칼럼(price_amt·photo_data)은 규칙을 정하기 전 기록 때문에 아직 비어 있을 수 있습니다.
      * 가격 상한(10,000,000원)은 화면 recordModel.ts의 MENU_PRICE_MAX와 같은 값이라 함께 바꿉니다(화면 입력이 이 값으로 막음).
      */
     public record MenuInput(

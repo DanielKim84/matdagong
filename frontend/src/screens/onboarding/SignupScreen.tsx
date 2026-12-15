@@ -62,9 +62,12 @@ export default function SignupScreen({
   // 고른 취향 태그입니다. 나중에 프로필 편집의 취향 태그에서 바꿀 수 있습니다.
   const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [isMembershipComplete, setIsMembershipComplete] = useState(false);
+  // 취향 목록을 못 받았을 때 2단계의 "다시 불러오기"가 올립니다.
+  const [tagsRetry, setTagsRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setTagsState("loading");
     getTasteTags(accessToken)
       .then((tags) => {
         if (!active) return;
@@ -79,7 +82,7 @@ export default function SignupScreen({
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, tagsRetry]);
 
   /** 회원 가입 → 맛객 프로필 만들기 → 취향 저장 → 프로필 사진(고른 파일 올리기 또는 소셜 사진 가져오기) 순서입니다. 실패하면 같은 단계에서 다시 시도하고, 끝난 회원 가입은 건너뜁니다. */
   async function finishSignup(tags: string[]): Promise<boolean> {
@@ -183,6 +186,7 @@ export default function SignupScreen({
         error={error}
         isSubmitting={isSubmitting}
         onBack={() => move(-1)}
+        onRetryTags={() => setTagsRetry((count) => count + 1)}
         onSubmit={(tags) => void submitTaste(tags)}
       />
     );
@@ -192,6 +196,7 @@ export default function SignupScreen({
     <SignupMatchStep
       accessToken={accessToken}
       tasteTags={tasteTags}
+      hasPickedTags={pickedTags.length > 0}
       onBack={() => move(-1)}
       onComplete={() => finish(() => onComplete(displayName.trim()))}
     />

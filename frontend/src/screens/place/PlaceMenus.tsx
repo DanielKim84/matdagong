@@ -32,7 +32,7 @@ export default function PlaceMenus({
       </h2>
       <ul className="r-place-record__menus">
         {menus.map((menu, index) => {
-          const photoIndex = photoIndexOf(photos, menu.photo ?? undefined);
+          const photoIndex = photoIndexOf(photos, menu.photo);
           const age = formatAge(menu.checkedAt);
           const label = (
             <span className="r-place-record__menu-text">
@@ -45,24 +45,11 @@ export default function PlaceMenus({
           );
           return (
             <li key={`${menu.name}-${index}`}>
-              {photoIndex >= 0 && menu.photo ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenPhoto(photoIndex)}
-                  aria-label={`${menu.name} 사진 크게 보기`}
-                >
-                  <img className="r-place-record__menu-photo" src={menu.photo} alt="" loading="lazy" decoding="async" />
-                  {label}
-                  <Icon name="chevron" />
-                </button>
-              ) : (
-                <div>
-                  <span className="r-place-record__menu-photo is-empty" aria-hidden="true">
-                    <Icon name="fork" />
-                  </span>
-                  {label}
-                </div>
-              )}
+              <button type="button" onClick={() => onOpenPhoto(photoIndex)} aria-label={`${menu.name} 사진 크게 보기`}>
+                <img className="r-place-record__menu-photo" src={menu.photo} alt="" loading="lazy" decoding="async" />
+                {label}
+                <Icon name="chevron" />
+              </button>
             </li>
           );
         })}

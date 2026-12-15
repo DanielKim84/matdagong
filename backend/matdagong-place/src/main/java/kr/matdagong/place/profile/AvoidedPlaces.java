@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * <p>한 사람의 경험만으로 가게가 계속 숨겨지지 않게(숨겨지면 아무도 안 가서 새 기록도 안 쌓임), 공개 기록을 남긴 맛객이
  * {@link #MIN_TASTERS}명 이상이고 그중 3분의 2 이상이 같은 조건을 고른 장소만 뺍니다(2026-12-15 사용자 결정). 한 사람은 한 장소에
  * 기록을 하나만 남기므로(uk_restaurant_records_owner_place) 기록 수가 곧 맛객 수입니다. 기준에 못 미쳐 남은 장소는 맛집 상세가
- * "맛객 N명 중 M명이 골랐어요"로 알려 줍니다. 화면의 같은 기준(models/place.ts AVOID_MIN_TASTERS·isAvoidedShare)과 함께 바꿉니다.
+ * "맛객 N명 중 M명이 골랐어요"로 알려 줍니다. 기준을 바꾸면 화면 안내 문장(models/place.ts AVOID_RULE_TEXT)도 함께 고칩니다.
  *
  * <p>신고로 가려진 맛객의 기록은 보이지 않으므로 세지 않고, 내가 직접 기록한 곳과 하트·다녀온 곳은 조건과 상관없이 남깁니다(내
  * 다이어리·내 지도에 있는데 사라지지 않게). 내 지도(PlaceBrowseService.marked)·상세·최근 본 곳은 거르지 않습니다.

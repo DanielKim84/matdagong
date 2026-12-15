@@ -28,16 +28,11 @@ public final class JdbcArrays {
                 .toList();
     }
 
-    /** integer[] 칼럼을 읽습니다. 배열 안의 NULL(예: 비워 둔 가격)은 null 원소로 둡니다. 값이 NULL이면 빈 목록입니다. */
+    /** integer[] 칼럼을 읽습니다. 배열 안의 NULL은 null 원소로 둡니다. 값이 NULL이면 빈 목록입니다. */
     public static List<Integer> integers(ResultSet rs, String column) throws SQLException {
         return Arrays.stream(values(rs, column))
                 .map(value -> value == null ? null : ((Number) value).intValue())
                 .toList();
-    }
-
-    /** boolean[] 칼럼을 읽습니다. 배열 안의 NULL은 false로 봅니다. 값이 NULL이면 빈 목록입니다. */
-    public static List<Boolean> booleans(ResultSet rs, String column) throws SQLException {
-        return Arrays.stream(values(rs, column)).map(Boolean.TRUE::equals).toList();
     }
 
     /** {@code = ANY(?::uuid[])}에 바인딩할 값입니다. 빈 목록이면 아무것도 맞지 않는 빈 배열입니다. */

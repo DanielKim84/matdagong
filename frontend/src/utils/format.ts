@@ -56,7 +56,16 @@ export function formatAge(value?: string | null): string {
   return `${Math.floor(months / 12)}년 전`;
 }
 
-/** "10월 26일". 요일이 붙는 묶음 머리(기록 달력 "12월 2일 (수)의 기록")에만 씁니다. 날짜 하나를 알릴 때는 formatDotDate입니다. */
+/** 일요일부터 요일 한 글자(기록 달력 머리줄 · 요일 붙은 날짜). */
+export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
+
+/** "11월 25일 (수)". 날짜로 묶는 띠(알림 · 최근 본 곳)와 기록 달력 "12월 2일 (수)의 기록"이 같이 씁니다. */
+export function formatDayWithWeekday(value: string | number | Date): string {
+  const time = parseTime(value);
+  return time === null ? "" : `${formatMonthDay(time)} (${WEEKDAYS[new Date(time).getDay()]})`;
+}
+
+/** "10월 26일". 요일이 붙는 묶음 머리(formatDayWithWeekday)에만 씁니다. 날짜 하나를 알릴 때는 formatDotDate입니다. */
 export function formatMonthDay(value?: string | number | Date | null): string {
   const time = parseTime(value);
   return time === null ? "" : new Date(time).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });

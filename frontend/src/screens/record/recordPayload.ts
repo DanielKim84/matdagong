@@ -20,9 +20,11 @@ type RecordPayloadInput = {
 
 /** 채운 메뉴 줄만 남기고(빈 줄은 빼고), 콤마를 지운 가격을 숫자로 바꿉니다. 채운 줄은 menuStepError가 셋 다 있는지 이미 봤습니다. */
 function recommendedMenus(menus: MenuRow[]): RecommendedMenu[] {
-  return menus
-    .filter(isMenuStarted)
-    .map((item) => ({ name: item.name.trim(), price: Number(item.price.replaceAll(",", "")), photo: item.photo }));
+  return menus.filter(isMenuStarted).map((item) => ({
+    name: item.name.trim(),
+    price: Number(item.price.replaceAll(",", "")),
+    photo: item.photo ?? "",
+  }));
 }
 
 /** 기록하기 입력을 서버에 보낼 새 기록으로 만듭니다. */

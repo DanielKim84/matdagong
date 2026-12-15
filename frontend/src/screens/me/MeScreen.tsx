@@ -4,14 +4,14 @@ import { Avatar } from "../../components/BrandAssets";
 import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import { HIDDEN_BY_REPORTS_NOTICE } from "../../models/community";
-import { formatNumber } from "../../utils/format";
+import { formatNumber, WEEKDAYS } from "../../utils/format";
 import {
   MY_PLACE_CATEGORY_ICONS,
   MY_PLACE_CATEGORY_LABELS,
   openCategoryList,
   type MyPlaceCategory,
 } from "../mymap/myMapModel";
-import { dayKey, isSameMonth, WEEKDAYS } from "./diary";
+import { dayKey, isSameMonth } from "./diary";
 import { useMyPlaceEntries } from "./myPlaceCollection";
 import { useDiaryEntries } from "./useDiaryEntries";
 

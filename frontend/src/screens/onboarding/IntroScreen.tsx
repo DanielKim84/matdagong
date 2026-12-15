@@ -29,7 +29,7 @@ const SLIDES: Slide[] = [
     key: "review",
     title: ["이 리뷰,", <mark key="ad">광고일까?</mark>, <mark key="sponsor">협찬일까?</mark>],
     body: ["맛다공은 헷갈리는 리뷰 속에서", "진짜 방문 후기를 찾아드려요."],
-    photo: { src: `${PHOTO}/ramen.jpg`, width: 576, height: 372 },
+    photo: { src: `${PHOTO}/ramen-hd.jpg`, width: 1024, height: 661 },
     scene: `${PHOTO}/ramen-scene.jpg`,
     cards: <ReviewCards />,
   },
@@ -42,7 +42,7 @@ const SLIDES: Slide[] = [
       </>,
     ],
     body: ["내 입맛과 비슷한 맛객을 찾아", "믿고 참고할 수 있어요."],
-    photo: { src: `${PHOTO}/steak.jpg`, width: 576, height: 332 },
+    photo: { src: `${PHOTO}/steak-hd.jpg`, width: 1024, height: 590 },
     cards: <TasterCard />,
   },
   {
@@ -53,7 +53,7 @@ const SLIDES: Slide[] = [
       "그 맛집들을 직접 다녀와 좋은 경험이",
       "쌓일수록 더 믿을 수 있는 맛객이 돼요.",
     ],
-    photo: { src: `${PHOTO}/stew.jpg`, width: 576, height: 284 },
+    photo: { src: `${PHOTO}/stew-hd.jpg`, width: 1024, height: 505 },
     cards: <VisitCards />,
   },
   {

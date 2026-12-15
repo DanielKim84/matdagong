@@ -33,7 +33,7 @@ public final class ProfileModels {
 
     /**
      * 취향 태그(프로필)로 고를 수 있는 분류입니다. 매장 이용(VISIT)만 빼고 모두 고르며, VISIT은 피하고 싶은 조건에만 씁니다.
-     * 맛객이 스스로 고르던 분야(식당·카페)는 없앴으므로(2026-12-11, 커뮤니티 V55) 분야마다 다르게 거르지 않습니다.
+     * 식당·카페 분야에 따라 다르게 거르지 않습니다.
      * 화면 models/tasteTags.ts의 PROFILE_TASTE_GROUPS와 같습니다.
      */
     public static final Set<TasteTagGroup> PROFILE_TAG_GROUPS =
