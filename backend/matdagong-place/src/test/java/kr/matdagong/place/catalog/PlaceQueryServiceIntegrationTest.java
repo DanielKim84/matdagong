@@ -7,13 +7,15 @@ import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.media.PlacePhotoService;
-import kr.matdagong.place.profile.TestHiddenTasters;
+import kr.matdagong.place.profile.AvoidedPlaces;
+import kr.matdagong.place.profile.HiddenTasters;
+import kr.matdagong.place.profile.TestTasterDirectory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
  * 장소 검색어가 글자 그대로 검색되는지, 신고로 가려진 맛객의 기록이 다른 사람에게 빠지는지, 내 별로였던 곳이 내 목록에만
- * 나오는지 실제 스키마로 확인합니다.
+ * 나오는지, 검색어가 없으면 보이는 지도 범위 안만 나오는지, 피하고 싶은 조건이 있는 장소가 빠지는지 실제 스키마로 확인합니다.
  */
 class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID VIEWER = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -24,8 +26,7 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("restaurant_places");
-        places = new PlaceQueryService(
-                jdbc, new PlaceViewLoader(jdbc, TestHiddenTasters.none()), TestHiddenTasters.none());
+        places = service(TestTasterDirectory.empty());
         publicPlace("국밥집");
         publicPlace("100% 국밥");
         publicPlace("면_식당");
@@ -55,21 +56,20 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
     @Test
     void 가려진_맛객의_기록은_다른_사람에게_빠지고_본인에게만_보인다() {
-        PlaceQueryService hiddenAware = new PlaceQueryService(
-                jdbc, new PlaceViewLoader(jdbc, TestHiddenTasters.of(HIDDEN)), TestHiddenTasters.of(HIDDEN));
+        PlaceQueryService hiddenAware = service(TestTasterDirectory.empty().withHidden(HIDDEN));
         UUID onlyHidden = place("가려진집");
         photo(record(onlyHidden, HIDDEN));
         UUID shared = place("함께간집");
         record(shared, HIDDEN);
         record(shared, VIEWER);
 
-        assertThat(hiddenAware.findAll("가려진집", VIEWER)).isEmpty();
+        assertThat(hiddenAware.search("가려진집", null, VIEWER)).isEmpty();
         assertThat(hiddenAware.findById(shared.toString(), VIEWER)).hasValueSatisfying(view -> {
             assertThat(view.tasters()).extracting(TasterRecordView::tasterId).containsExactly(VIEWER.toString());
             assertThat(view.recordCount()).isOne();
         });
         // 가려진 본인도 자기 기록 사진을 봅니다. 사진 주소는 가림과 관계없이 열리므로(PlacePhotoService) 고정 주소 그대로입니다.
-        assertThat(hiddenAware.findAll("가려진집", HIDDEN)).singleElement().satisfies(view -> {
+        assertThat(hiddenAware.search("가려진집", null, HIDDEN)).singleElement().satisfies(view -> {
             assertThat(view.tasters()).extracting(TasterRecordView::tasterId).containsExactly(HIDDEN.toString());
             String photo = view.tasters().get(0).photos().get(0);
             assertThat(photo).matches("^/media/place-record-photos/[0-9a-f-]{36}$");
@@ -80,19 +80,64 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
     @Test
     void 공개_기록이_없는_별로였던_곳은_남긴_사람_목록에만_나오고_가려진_맛객_기록은_빠진다() {
-        PlaceQueryService hiddenAware = new PlaceQueryService(
-                jdbc, new PlaceViewLoader(jdbc, TestHiddenTasters.of(HIDDEN)), TestHiddenTasters.of(HIDDEN));
+        PlaceQueryService hiddenAware = service(TestTasterDirectory.empty().withHidden(HIDDEN));
         UUID disliked = place("별로집");
         record(disliked, HIDDEN);
         jdbc.update("INSERT INTO user_place_dislikes (account_id, place_id) VALUES (?, ?)", VIEWER, disliked);
 
-        assertThat(hiddenAware.findAll("별로집", VIEWER)).singleElement().satisfies(view -> assertThat(view.tasters())
+        assertThat(hiddenAware.search("별로집", null, VIEWER)).singleElement().satisfies(view -> assertThat(view.tasters())
                 .isEmpty());
-        assertThat(hiddenAware.findAll("별로집", UUID.randomUUID())).isEmpty();
+        assertThat(hiddenAware.search("별로집", null, UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void 검색어가_없으면_보이는_지도_범위_안만_보내고_범위도_없으면_비어_있다() {
+        UUID far = place("부산집");
+        record(far, VIEWER);
+        jdbc.update("UPDATE restaurant_places SET latitude = 35.1, longitude = 129.0 WHERE place_id = ?", far);
+
+        assertThat(places.search(null, MapArea.of(37.5, 126.9, 37.6, 127.1), VIEWER))
+                .extracting(PlaceView::name)
+                .containsExactlyInAnyOrder("국밥집", "100% 국밥", "면_식당", "역슬래시\\분식");
+        assertThat(places.search(null, MapArea.of(35.0, 128.9, 35.2, 129.1), VIEWER))
+                .extracting(PlaceView::name)
+                .containsExactly("부산집");
+        assertThat(places.search(" ", null, VIEWER)).isEmpty();
+        // 검색어가 있으면 범위와 상관없이 찾습니다.
+        assertThat(places.search("부산집", MapArea.of(37.5, 126.9, 37.6, 127.1), VIEWER))
+                .extracting(PlaceView::name)
+                .containsExactly("부산집");
+    }
+
+    @Test
+    void 피하고_싶은_조건이_있는_장소는_검색에서_빠지고_내가_기록하거나_다녀온_곳은_남는다() {
+        PlaceQueryService avoiding = service(TestTasterDirectory.empty().withExcluded(VIEWER, "주차 어려움"));
+        UUID other = UUID.randomUUID();
+        condition(record(place("주차집"), other), "주차 어려움");
+        UUID mine = place("내가남긴주차집");
+        condition(record(mine, other), "주차 어려움");
+        record(mine, VIEWER);
+        UUID visited = place("다녀온주차집");
+        condition(record(visited, other), "주차 어려움");
+        jdbc.update(
+                "INSERT INTO user_place_visits (account_id, place_id, visit_source) VALUES (?, ?, 'QUICK_SAVE')",
+                VIEWER,
+                visited);
+
+        assertThat(avoiding.search("주차집", null, VIEWER))
+                .extracting(PlaceView::name)
+                .containsExactlyInAnyOrder("내가남긴주차집", "다녀온주차집");
+        assertThat(avoiding.search("주차집", null, other)).hasSize(3);
+    }
+
+    private PlaceQueryService service(TestTasterDirectory directory) {
+        HiddenTasters hidden = new HiddenTasters(directory);
+        return new PlaceQueryService(
+                jdbc, new PlaceViewLoader(jdbc, hidden), hidden, new AvoidedPlaces(jdbc, directory));
     }
 
     private List<String> names(String query) {
-        return places.findAll(query, VIEWER).stream().map(PlaceView::name).toList();
+        return places.search(query, null, VIEWER).stream().map(PlaceView::name).toList();
     }
 
     private static void publicPlace(String name) {
@@ -123,6 +168,13 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 placeId,
                 accountId);
         return recordId;
+    }
+
+    private static void condition(UUID recordId, String name) {
+        jdbc.update(
+                "INSERT INTO restaurant_record_visit_conditions (record_id, condition_name) VALUES (?, ?)",
+                recordId,
+                name);
     }
 
     private static void photo(UUID recordId) {

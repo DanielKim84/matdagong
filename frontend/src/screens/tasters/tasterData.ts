@@ -1,19 +1,22 @@
 /** 맛객 탭·맛객 프로필·구독 관리가 함께 쓰는 맛객 목록 계산, 표시 문구, 구독 해지(예약)·예약 취소 확인입니다. */
 import { RETRY_LATER_MESSAGE, type AppData } from "../../app/AppData";
+import type { TasterStatsMap } from "../../app/useTasterStats";
 import type { useNotificationDialog } from "../../components/NotificationDialog";
 import { matchesAllWords, searchWords } from "../../utils/search";
 import { DEFAULT_INTRO, HIDDEN_TASTER_NAME, type ActiveSubscription, type MyProfile } from "../../models/community";
-import { isCafeCategory, type Place, type Taster } from "../../models/place";
-import { regionContains, regionLabel, regionsOverlap } from "../../models/region";
+import type { Place, Taster } from "../../models/place";
+import type { TasterRecordStats } from "../../services/places";
+import { regionLabel, regionsOverlap } from "../../models/region";
 import { compareByTrust } from "../../models/trust";
 import { DAY_MS, formatDotDate, parseTime, withDirectionParticle } from "../../utils/format";
-import { distanceMeters, type Coordinates } from "../../utils/geo";
+import type { Coordinates } from "../../utils/geo";
 import { profileCoverFor } from "../../utils/profileMedia";
 
 /** 맛객이 남긴 기록 하나: 장소와 그 장소에 남긴 맛객의 글 */
 export type TasterRecord = { place: Place; entry: Taster };
 
-type TasterStats = { count: number };
+/** 맛객별 공개 기록 숫자(서버가 셈, app/useTasterStats). */
+type TasterStats = TasterStatsMap;
 
 /**
  * 맛객의 분야: 그 맛객의 공개 기록 가게 분류로 정한 식당 · 카페·디저트 · 둘 다입니다(tasterKindOf).
@@ -31,9 +34,15 @@ export type TasterScope = "ALL" | "NEARBY" | "MY_AREA" | "TRAVEL";
 
 /**
  * 범위를 거를 때 필요한 값. 내 주변은 position, 내 지역은 myAreas(내 활동 지역 목록)가 있어야 거를 수 있습니다.
- * myArea는 화면 문구에 쓰는 내 지역 이름("마포구 · 연남동")이고, 활동 지역이 없으면 null입니다.
+ * myArea는 화면 문구에 쓰는 내 지역 이름("마포구 · 연남동")이고, 활동 지역이 없으면 null입니다. scopedStats는 내 위치·지역을 넣어
+ * 서버에서 받은 맛객별 숫자(nearbyCount·areaCount, 맛객 탭 useScopedTasterStats)이고 아직 못 받았으면 null입니다.
  */
-export type ScopeContext = { places: Place[]; position: Coordinates | null; myArea: string | null; myAreas: string[] };
+export type ScopeContext = {
+  position: Coordinates | null;
+  myArea: string | null;
+  myAreas: string[];
+  scopedStats: TasterStats | null;
+};
 
 /** 내 지역 이름표: 활동 지역 짧은 이름을 " · "로 잇습니다. 여행 위주이거나 지역이 없으면 null입니다. */
 export function myAreaLabel(profile: Pick<MyProfile, "activityScope" | "activityRegions"> | null): string | null {
@@ -44,7 +53,10 @@ export function myAreaLabel(profile: Pick<MyProfile, "activityScope" | "activity
 /** 맛객 둘러보기 정렬: 구독자 많은 순 · 취향 맞는 순(믿고 가는 맛객 → 신뢰 % → 취향 %) · 기록 많은 순 */
 export type BrowseSort = "SUBSCRIBERS" | "TASTE" | "RECORDS";
 
-/** "내 주변"으로 볼 거리(m). 이 안에 공개 기록이 있는 맛객을 내 주변 맛객으로 봅니다. */
+/**
+ * "내 주변"으로 볼 거리(m). 이 안에 공개 기록이 있는 맛객을 내 주변 맛객으로 봅니다. 서버가 세므로(장소 모듈
+ * PlaceBrowseService.NEARBY_RADIUS_METERS) 바꿀 때 함께 바꿉니다. 화면은 안내 문구("5km")에만 씁니다.
+ */
 const NEARBY_RADIUS_METERS = 5_000;
 export const NEARBY_RADIUS_KM = NEARBY_RADIUS_METERS / 1000;
 
@@ -63,19 +75,6 @@ export function recordsOf(places: Place[], isAuthor: (tasterId: string) => boole
     .sort((left, right) => recordedTime(right.entry.recordedAt) - recordedTime(left.entry.recordedAt));
 }
 
-/** 맛객별 기록 수를 한 번에 셉니다. */
-export function statsByTaster(places: Place[]): Map<string, TasterStats> {
-  const stats = new Map<string, TasterStats>();
-  places.forEach((place) => {
-    place.tasters.forEach((taster) => {
-      const current = stats.get(taster.tasterId) ?? { count: 0 };
-      current.count += 1;
-      stats.set(taster.tasterId, current);
-    });
-  });
-  return stats;
-}
-
 function isTraveler(taster: Taster): boolean {
   return taster.activityScope === "TRAVEL" || taster.activityScope === "BOTH";
 }
@@ -85,29 +84,17 @@ export function hasTravelers(tasters: Taster[]): boolean {
   return tasters.some(isTraveler);
 }
 
-/** 조건에 맞는 장소에 공개 기록을 남긴 맛객별 기록 수입니다. */
-function countRecords(places: Place[], isIn: (place: Place) => boolean): Map<string, number> {
-  const counts = new Map<string, number>();
-  places
-    .filter(isIn)
-    .forEach((place) =>
-      place.tasters
-        .filter((taster) => taster.visibility !== "PRIVATE")
-        .forEach((taster) => counts.set(taster.tasterId, (counts.get(taster.tasterId) ?? 0) + 1)),
-    );
-  return counts;
-}
-
 /**
- * 내 주변·내 지역 범위 안에 남긴 맛객별 기록 수입니다. 맛객이 적어 둔 지역 글자보다 실제 기록 위치를 먼저 봅니다.
- * 전체·여행이거나 위치·내 지역을 아직 모르면 undefined입니다.
+ * 내 주변·내 지역 범위 안에 남긴 맛객별 기록 수입니다(서버가 실제 기록 위치·주소로 셈). 맛객이 적어 둔 지역 글자보다 실제 기록
+ * 위치를 먼저 봅니다. 전체·여행이거나 위치·내 지역을 아직 모르거나 숫자를 아직 못 받았으면 undefined입니다.
  */
 function scopeRecordCounts(scope: TasterScope, context: ScopeContext): Map<string, number> | undefined {
-  const { places, position, myAreas } = context;
-  if (scope === "NEARBY" && position)
-    return countRecords(places, (place) => distanceMeters(position, place) <= NEARBY_RADIUS_METERS);
-  if (scope === "MY_AREA" && myAreas.length)
-    return countRecords(places, (place) => myAreas.some((area) => regionContains(area, place.address)));
+  const { position, myAreas, scopedStats } = context;
+  if (!scopedStats) return undefined;
+  const countsOf = (pick: (stats: TasterRecordStats) => number) =>
+    new Map([...scopedStats.values()].map((stats) => [stats.tasterId, pick(stats)]));
+  if (scope === "NEARBY" && position) return countsOf((stats) => stats.nearbyCount);
+  if (scope === "MY_AREA" && myAreas.length) return countsOf((stats) => stats.areaCount);
   return undefined;
 }
 
@@ -134,34 +121,22 @@ function isInScope(
 }
 
 /**
- * 공개 기록 가게 분류로 맛객 분야를 정합니다: 카페·디저트 가게(models/place isCafeCategory, 기록하기 태그 묶음과 같은 기준)가
- * 절반을 넘으면 카페·디저트, 식당이 절반을 넘으면 식당, 정확히 반반이면 둘 다입니다. 공개 기록이 없으면 null이라 분야를 보여
- * 주지 않고, 맛객 탭 식당·카페 거르기에서는 빠져 "전체"에서만 보입니다.
+ * 공개 기록 가게 분류로 맛객 분야를 정합니다: 카페·디저트 가게(models/place isCafeCategory, 서버 PlaceBrowseService.CAFE_WORDS와
+ * 같은 기준)가 절반을 넘으면 카페·디저트, 식당이 절반을 넘으면 식당, 정확히 반반이면 둘 다입니다. 공개 기록이 없으면 null이라
+ * 분야를 보여 주지 않고, 맛객 탭 식당·카페 거르기에서는 빠져 "전체"에서만 보입니다.
  */
-export function tasterKindOf(categories: readonly (string | undefined | null)[]): TasterKind | null {
-  if (!categories.length) return null;
-  const cafeCount = categories.filter((category) => isCafeCategory(category)).length;
-  const restaurantCount = categories.length - cafeCount;
+export function tasterKindOf(cafeCount: number, recordCount: number): TasterKind | null {
+  if (recordCount <= 0) return null;
+  const restaurantCount = recordCount - cafeCount;
   if (cafeCount > restaurantCount) return "CAFE_DESSERT";
   return restaurantCount > cafeCount ? "RESTAURANT" : "BOTH";
 }
 
-/**
- * 맛객별 분야(tasterKindOf)를 한 번에 정합니다. 넘긴 장소의 공개 기록만 셉니다. 맛객 탭은 검색어 없이 받은 지도 장소
- * (app.places: 공개 기록이 있는 모든 장소와 그 공개 기록 전부, 장소 모듈 PlaceQueryService.findAll)를 넘겨 "기록 N곳"과 같은 재료로 셉니다.
- */
-export function kindsByTaster(places: Place[]): Map<string, TasterKind> {
-  const categories = new Map<string, (string | undefined)[]>();
-  places.forEach((place) =>
-    place.tasters
-      .filter((taster) => taster.visibility !== "PRIVATE")
-      .forEach((taster) =>
-        categories.set(taster.tasterId, [...(categories.get(taster.tasterId) ?? []), place.category]),
-      ),
-  );
+/** 맛객별 분야(tasterKindOf)를 서버가 센 숫자(기록 수·카페 수)로 한 번에 정합니다. */
+export function kindsByTaster(stats: TasterStats): Map<string, TasterKind> {
   const kinds = new Map<string, TasterKind>();
-  categories.forEach((list, tasterId) => {
-    const kind = tasterKindOf(list);
+  stats.forEach((item, tasterId) => {
+    const kind = tasterKindOf(item.cafeCount, item.recordCount);
     if (kind) kinds.set(tasterId, kind);
   });
   return kinds;
@@ -181,7 +156,7 @@ export function filterBrowseTasters(
   scope: TasterScope,
   focus: TasterFocusFilter,
   sort: BrowseSort,
-  stats: Map<string, TasterStats>,
+  stats: TasterStats,
   kinds: Map<string, TasterKind>,
   context: ScopeContext,
 ): Taster[] {
@@ -209,7 +184,7 @@ export function filterBrowseTasters(
  */
 export function recordCounter(
   scope: TasterScope,
-  stats: Map<string, TasterStats>,
+  stats: TasterStats,
   context: ScopeContext,
 ): (taster: Taster) => number {
   const counts = scopeRecordCounts(scope, context);
@@ -225,14 +200,15 @@ type TasterLoadState = { kind: "ready" } | { kind: "loading" } | { kind: "failed
 
 /**
  * 맛객 탭 · 맛객 프로필의 처음 불러오기 상태입니다. 맛객 정보는 커뮤니티 정보(/tasters, communityStatus)로, 공개 기록을 남긴
- * 맛객인지는 지도 장소 목록(isLoading · error)으로 정하므로 둘을 함께 봅니다. 이미 보여 줄 맛객이 있으면(hasData) 늘 ready입니다.
+ * 맛객인지는 서버가 센 맛객 숫자(tasterStatsStatus, app/useTasterStats)로 정하므로 둘을 함께 봅니다. 이미 보여 줄 맛객이 있으면
+ * (hasData) 늘 ready입니다.
  */
 export function tasterLoadState(
-  app: Pick<AppData, "communityStatus" | "isLoading" | "error" | "actions">,
+  app: Pick<AppData, "communityStatus" | "tasterStatsStatus" | "actions">,
   hasData: boolean,
 ): TasterLoadState {
   if (hasData) return { kind: "ready" };
-  if (app.communityStatus === "loading" || app.isLoading) return { kind: "loading" };
+  if (app.communityStatus === "loading" || app.tasterStatsStatus === "loading") return { kind: "loading" };
   if (app.communityStatus === "failed") {
     return {
       kind: "failed",
@@ -240,7 +216,8 @@ export function tasterLoadState(
       retry: () => void app.actions.refreshCommunity().catch(() => undefined),
     };
   }
-  if (app.error) return { kind: "failed", message: app.error, retry: app.actions.retry };
+  if (app.tasterStatsStatus === "failed")
+    return { kind: "failed", message: RETRY_LATER_MESSAGE, retry: app.actions.reloadTasterStats };
   return { kind: "ready" };
 }
 
@@ -259,9 +236,9 @@ export function searchTasters(tasters: Taster[], keyword: string): Taster[] {
     .sort((left, right) => Number(isNameMatch(right)) - Number(isNameMatch(left)) || compareByTrust(left, right));
 }
 
-/** 전체 기록 수입니다. 지도에 받은 공개 장소에서 센 수이고, 받은 기록이 없으면 0입니다. */
-function recordCountOf(taster: Taster, stats: Map<string, TasterStats>): number {
-  return stats.get(taster.tasterId)?.count ?? 0;
+/** 전체 공개 기록 수입니다(서버가 센 수, 아직 못 받았거나 기록이 없으면 0). */
+function recordCountOf(taster: Taster, stats: TasterStats): number {
+  return stats.get(taster.tasterId)?.recordCount ?? 0;
 }
 
 /**
@@ -270,7 +247,7 @@ function recordCountOf(taster: Taster, stats: Map<string, TasterStats>): number 
  */
 export function cardStatsOf(
   known: Taster | undefined,
-  stats: Map<string, TasterStats>,
+  stats: TasterStats,
 ): { subscriberCount: number; recordCount: number } | null {
   return known ? { subscriberCount: known.subscriberCount ?? 0, recordCount: recordCountOf(known, stats) } : null;
 }

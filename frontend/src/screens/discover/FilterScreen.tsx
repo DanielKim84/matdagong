@@ -62,7 +62,7 @@ export default function FilterScreen({
 }: {
   initial: DiscoverFilters;
   cuisineOptions: string[];
-  /** 취향 태그 묶음(여행·나들이·뷰·분위기). 태그는 이 근처에서 많이 쓰인 순입니다. */
+  /** 취향 태그 묶음(여행·나들이·뷰·분위기). 태그는 지금 받은 장소들에서 많이 쓰인 순입니다. */
   tagSections: { group: TasteTagGroup; tags: string[] }[];
   /** 매장 이용 칩: 태그 사전의 찾아가는 이유가 될 수 있는 것(discoverModel filterConditionsOf) */
   conditionOptions: VisitCondition[];

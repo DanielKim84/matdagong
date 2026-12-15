@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import ListMore from "../../components/ListMore";
 import Icon from "../../components/Icon";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState, Segmented } from "../../components/ui";
+import { useListPage } from "../../hooks/useListPage";
 import { useRegionCatalog } from "../../hooks/useRegionCatalog";
 import { shortSidoName, sidoOrder, type RegionData } from "../../models/region";
 
@@ -44,7 +46,7 @@ export default function RegionScreen({
   onMyArea: () => void;
   onClose: () => void;
 }) {
-  const { regions, hasCatalogError } = useRegionCatalog();
+  const { regions, hasCatalogError, retry } = useRegionCatalog();
   const sidos = [...regions].sort((a, b) => sidoOrder(a.name) - sidoOrder(b.name));
   const [keyword, setKeyword] = useState("");
   const [step, setStep] = useState<Step>("sido");
@@ -67,6 +69,19 @@ export default function RegionScreen({
           .map((name) => ({ sido: item, district: name })),
       ])
     : [];
+  // "구"처럼 넓게 찾으면 결과가 많으므로 다른 목록처럼 20개씩 나눠 그립니다.
+  const matchPage = useListPage(matches, text);
+  // 지역명 검색도 같은 목록에서 찾으므로, 목록을 못 받았으면 검색·고르기 모두 이 안내 하나로 다시 받게 합니다.
+  const catalogNotice = !regions.length && (
+    <div className="r-region-sheet__empty" role={hasCatalogError ? "alert" : "status"}>
+      {hasCatalogError ? "지역 목록을 불러오지 못했어요." : "지역 목록을 불러오고 있어요…"}
+      {hasCatalogError && (
+        <button type="button" className="r-text-button" onClick={retry}>
+          다시 불러오기
+        </button>
+      )}
+    </div>
+  );
 
   function pickSido(next: RegionData) {
     setSido(next);
@@ -127,19 +142,23 @@ export default function RegionScreen({
       </label>
 
       {text ? (
-        matches.length ? (
-          <ul className="r-region-sheet__results" aria-label="지역 검색 결과">
-            {matches.slice(0, 20).map((match) => (
-              <li key={`${match.sido.name}-${match.district ?? ""}`}>
-                <button type="button" onClick={() => pick(match.sido, match.district)}>
-                  <Icon name="pin" />
-                  {labelOf(match.sido)}
-                  {match.district && ` ${match.district}`}
-                  <Icon name="chevron" />
-                </button>
-              </li>
-            ))}
-          </ul>
+        catalogNotice ||
+        (matches.length ? (
+          <>
+            <ul className="r-region-sheet__results" aria-label="지역 검색 결과">
+              {matchPage.shown.map((match) => (
+                <li key={`${match.sido.name}-${match.district ?? ""}`}>
+                  <button type="button" onClick={() => pick(match.sido, match.district)}>
+                    <Icon name="pin" />
+                    {labelOf(match.sido)}
+                    {match.district && ` ${match.district}`}
+                    <Icon name="chevron" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <ListMore hasMore={matchPage.hasMore} onMore={matchPage.showMore} itemCount={matchPage.shown.length} />
+          </>
         ) : (
           <EmptyState
             icon="search"
@@ -147,7 +166,7 @@ export default function RegionScreen({
             message="시·구 이름으로 찾아보세요."
             action={{ label: "검색어 지우기", onClick: () => setKeyword("") }}
           />
-        )
+        ))
       ) : (
         <>
           <button type="button" className="r-region-sheet__mine" onClick={onMyArea}>
@@ -176,13 +195,7 @@ export default function RegionScreen({
             ]}
           />
 
-          {!regions.length ? (
-            <p className="r-region-sheet__empty">
-              {hasCatalogError
-                ? "지역 목록을 불러오지 못했어요. 지역명 검색을 써 주세요."
-                : "지역 목록을 불러오고 있어요…"}
-            </p>
-          ) : (
+          {catalogNotice || (
             <div className="r-region-sheet__grid" role="group" aria-label={step === "sido" ? "시/도" : "구/군"}>
               {step === "sido"
                 ? sidos.map((item) => (

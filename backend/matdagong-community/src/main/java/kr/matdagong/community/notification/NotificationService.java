@@ -5,7 +5,7 @@ import static kr.matdagong.community.notification.NotificationModels.*;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcTimes;
-import kr.matdagong.common.module.PlaceDirectory.RecordedPlace;
+import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.text.Texts;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileQueries;
@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 알림 스냅샷과 사용자별 읽음·삭제 상태를 관리합니다.
- * 알림은 서버 이벤트(맛집 기록 확인, 구독 신청, 신고 누적 가림)에서만 만듭니다.
+ * 알림은 서버 이벤트(기록 저장·공개, 구독 신청, 신고 누적 가림)에서만 만듭니다.
  * 받는 사람이 끈 종류(구독 맛객 새 기록·새 구독자)는 만들지 않습니다(user_notification_settings, 행이 없으면 기본값).
  */
 @Service
@@ -106,46 +106,54 @@ public class NotificationService {
         return new NotificationFeed(items, unreadCount);
     }
 
+    /** 보관 기간이 지나지 않은 안 읽은 알림 수입니다. list의 unreadCount와 같은 기준입니다. */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
+    public UnreadCount unreadCount(UUID recipientId) {
+        Integer count = jdbc.queryForObject(
+                """
+                SELECT count(*) FROM user_notifications
+                WHERE recipient_account_id = ? AND expires_at > now() AND read_at IS NULL
+                """,
+                Integer.class,
+                recipientId);
+        return new UnreadCount(count == null ? 0 : count);
+    }
+
     /**
-     * 확인된 맛집 기록으로 등록 완료 알림과 구독자 알림을 만듭니다.
-     * 이벤트 키를 장소 기준으로 서버에서 정해 같은 장소로 반복 호출해도 구독자에게 한 번만 알립니다.
-     * 보관 기간이 지난 같은 이벤트 키의 알림이 새 알림을 막지 않도록 먼저 지웁니다.
+     * 새 기록을 남긴 본인에게 등록 완료 알림을 만듭니다(설정과 관계없이). 장소 모듈이 저장을 마친 뒤 부르고(RecordNotifier),
+     * 기록 ID를 이벤트 키로 써서 같은 기록은 한 번만 알립니다. 지웠다가 다시 남긴 기록은 새 기록이라 다시 알립니다.
      */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
-    public NotificationView placeRegistered(UUID recipientId, RecordedPlace place) {
-        deleteExpired();
-        String eventKey = "place-recorded:" + place.placeId();
-        String placeName = place.placeName().trim();
+    public void recordCreated(UUID authorId, RecordEvent record) {
+        String placeName = record.placeName().trim();
         insert(
-                recipientId,
+                authorId,
                 NotificationType.PLACE_RECORD_CREATED,
                 "맛집 등록이 완료됐어요.",
                 placeName + "의 맛있는 이야기를 확인해 보세요.",
                 PLACE_TARGET,
-                place.placeId(),
-                eventKey);
-        if (place.publicRecord()) {
-            String tasterName = ProfileQueries.nickname(jdbc, recipientId).orElse(UNKNOWN_TASTER_NAME);
-            for (UUID subscriberId : subscribersToNotify(recipientId)) {
-                insert(
-                        subscriberId,
-                        NotificationType.TASTER_NEW_PLACE,
-                        "구독 중인 맛객이 새 기록을 남겼어요.",
-                        tasterName + " 맛객이 " + placeName + Texts.objectParticle(placeName) + " 등록했어요.",
-                        PLACE_TARGET,
-                        place.placeId(),
-                        eventKey + ":" + subscriberId);
-            }
+                record.placeId(),
+                "record-created:" + record.recordId());
+    }
+
+    /**
+     * 기록이 처음 공개됐을 때 구독자(새 기록 알림을 끄지 않은 사람)에게 알립니다. 처음 공개인지는 장소 모듈이
+     * restaurant_records.first_published_at으로 정해 기록마다 한 번만 부르고, 여기서도 기록 ID 키로 한 번 더 막습니다.
+     */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void recordPublished(UUID authorId, RecordEvent record) {
+        String placeName = record.placeName().trim();
+        String tasterName = ProfileQueries.nickname(jdbc, authorId).orElse(UNKNOWN_TASTER_NAME);
+        for (UUID subscriberId : subscribersToNotify(authorId)) {
+            insert(
+                    subscriberId,
+                    NotificationType.TASTER_NEW_PLACE,
+                    "구독 중인 맛객이 새 기록을 남겼어요.",
+                    tasterName + " 맛객이 " + placeName + Texts.objectParticle(placeName) + " 등록했어요.",
+                    PLACE_TARGET,
+                    record.placeId(),
+                    "record-published:" + record.recordId() + ":" + subscriberId);
         }
-        return jdbc.queryForObject(
-                """
-                SELECT %s FROM user_notifications
-                WHERE recipient_account_id = ? AND event_key = ?
-                """
-                        .formatted(NOTIFICATION_COLUMNS),
-                NOTIFICATION_MAPPER,
-                recipientId,
-                eventKey);
     }
 
     /**
@@ -165,7 +173,11 @@ public class NotificationService {
                 eventKey);
     }
 
-    /** 받는 사람이 새 구독자 알림을 껐으면 만들지 않습니다. eventId(구독 회차 ID)로 같은 회차의 알림은 한 번만 만듭니다. */
+    /**
+     * 받는 사람이 새 구독자 알림을 껐으면 만들지 않습니다. eventId(구독 회차 ID)로 같은 회차의 알림은 한 번만 만듭니다.
+     *
+     * @param subscriberName 알림 글의 주어("민지님", 가려진 맛객이면 ProfileQueries.HIDDEN_TASTER_NAME)입니다.
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public void newSubscriber(UUID recipientId, UUID subscriberId, String subscriberName, UUID eventId) {
         deleteExpired();
@@ -174,7 +186,7 @@ public class NotificationService {
                 recipientId,
                 NotificationType.NEW_SUBSCRIBER,
                 "새 구독자가 생겼어요.",
-                subscriberName + "님이 당신의 맛집을 구독했어요.",
+                subscriberName + "이 나를 구독했어요.",
                 MY_SUBSCRIBERS_TARGET,
                 subscriberId.toString(),
                 eventId.toString());

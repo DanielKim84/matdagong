@@ -9,13 +9,13 @@ import java.util.UUID;
  * 인터페이스만 압니다. 한 서버(matdagong-api) 안에서 함수 호출로 이어집니다.
  */
 public interface PlaceDirectory {
-    /** 그 계정이 그 장소에 남긴 기록입니다. 장소나 본인 기록이 없으면 비어 있습니다(맛집 등록 알림 확인에 씀). */
+    /** 그 계정이 그 장소에 남긴 기록입니다. 장소나 본인 기록이 없으면 비어 있습니다(신고한 장소에 공개 기록이 있는지 확인에 씀). */
     Optional<RecordedPlace> ownRecord(UUID accountId, String placeId);
 
     /** 그 계정과 다른 계정 사이 경험 신뢰 재료를 다른 계정 ID별로 돌려줍니다(맛객 신뢰 % 계산에 씀). */
     Map<UUID, TrustStats> trustStats(UUID accountId);
 
-    /** 장소 모듈이 저장한 본인 기록입니다. publicRecord가 true일 때만 구독자에게 알립니다. */
+    /** 장소 모듈이 저장한 본인 기록입니다. publicRecord는 다른 사람에게 보이는 공개 기록인지입니다. */
     record RecordedPlace(String placeId, String placeName, boolean publicRecord) {}
 
     /**

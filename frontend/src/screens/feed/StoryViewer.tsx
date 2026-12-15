@@ -10,12 +10,11 @@ import { formatRelativeTime } from "../../utils/format";
 import { sharePlaceWithNotice } from "../../utils/placeLinks";
 import { type StoryGroup } from "./feedRecords";
 
-/**
- * 전체 화면 스토리 뷰어입니다. 진행 막대가 다 차면 다음 기록으로 넘어가고,
- * 화면 왼쪽을 누르면 이전, 오른쪽을 누르면 다음 기록입니다. 마지막 맛객 다음엔 닫힙니다.
- */
 /** 사진이 화면보다 이 비율 넘게 가로로 넓으면(가로·정사각 사진) 꽉 채우지 않고 전체를 보여 줍니다. */
 const WHOLE_PHOTO_RATIO = 1.25;
+
+/** 꾹 눌러 넘김을 멈췄다가 뗀 것으로 보는 시간입니다. 이보다 오래 누르면 뗄 때 이전·다음으로 넘기지 않습니다. */
+const HOLD_MS = 300;
 
 /** 사진 가로세로 비율이 화면보다 많이 넓은지 봅니다. 화면 크기를 모르면 꽉 채웁니다. */
 function shouldShowWhole(image: HTMLImageElement): boolean {
@@ -24,6 +23,10 @@ function shouldShowWhole(image: HTMLImageElement): boolean {
   return image.naturalWidth / image.naturalHeight / (box.width / box.height) > WHOLE_PHOTO_RATIO;
 }
 
+/**
+ * 전체 화면 스토리 뷰어입니다. 진행 막대가 다 차면 다음 기록으로 넘어가고,
+ * 화면 왼쪽을 누르면 이전, 오른쪽을 누르면 다음 기록입니다. 마지막 맛객 다음엔 닫힙니다.
+ */
 export default function StoryViewer({
   groups,
   startGroup,
@@ -41,6 +44,7 @@ export default function StoryViewer({
   // 지금 사진을 잘리지 않게 전체로 보여 줄지(shouldShowWhole). 사진을 불러온 뒤 비율로 정합니다.
   const [isPhotoWhole, setIsPhotoWhole] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const pressedAt = useRef(0);
   const group = groups[position.group];
   const record = group?.records[position.item];
 
@@ -73,21 +77,38 @@ export default function StoryViewer({
     if (group && record) onSeen(group.tasterId, record.key);
   }, [group, record, onSeen]);
 
-  // 목록이 바뀌어 위치가 사라지면 닫습니다.
+  // 묶음은 열 때 고정하므로(FeedScreen) 위치가 사라지는 일은 없지만, 빈 묶음이 넘어오면 빈 화면 대신 닫습니다.
   useEffect(() => {
     if (!record) onClose();
   }, [record, onClose]);
+
+  // 다음 사진을 불러오기 전까지 앞 사진의 "전체 보기"가 남아 있으면 세로 사진이 잠깐 작게 보였다가 커지므로 기록마다 처음으로 돌립니다.
+  useEffect(() => {
+    setIsPhotoWhole(false);
+  }, [record?.photo]);
 
   if (!group || !record) return null;
   const { place, taster } = record;
   const isLiked = likedPlaceIds.includes(place.id);
   const when = formatRelativeTime(taster.recordedAt);
-  // 화면 왼쪽·오른쪽을 누르고 있는 동안에는 넘김을 멈춥니다.
+  // 화면 왼쪽·오른쪽을 누르고 있는 동안에는 넘김을 멈춥니다. 오래 눌렀다 떼면 이어 보던 기록에 머뭅니다(tapTo).
   const holdToPause = {
-    onPointerDown: () => setIsPaused(true),
+    onPointerDown: () => {
+      pressedAt.current = Date.now();
+      setIsPaused(true);
+    },
     onPointerUp: () => setIsPaused(false),
     onPointerLeave: () => setIsPaused(false),
   };
+
+  /** 짧게 누른 것만 넘김으로 칩니다(키보드로 누르면 pointerdown이 없어 늘 넘깁니다). */
+  function tapTo(move: () => void) {
+    return () => {
+      const heldMs = pressedAt.current ? Date.now() - pressedAt.current : 0;
+      pressedAt.current = 0;
+      if (heldMs < HOLD_MS) move();
+    };
+  }
 
   async function chooseLike() {
     // 하트 선택 시트가 떠 있고 저장하는 동안에는 넘김을 멈춥니다.
@@ -186,7 +207,7 @@ export default function StoryViewer({
         type="button"
         className="r-feed-story__tap r-feed-story__tap--prev"
         aria-label="이전 기록"
-        onClick={previous}
+        onClick={tapTo(previous)}
         {...holdToPause}
       >
         <span className="r-feed-story__arrow" aria-hidden="true">
@@ -197,7 +218,7 @@ export default function StoryViewer({
         type="button"
         className="r-feed-story__tap r-feed-story__tap--next"
         aria-label="다음 기록"
-        onClick={next}
+        onClick={tapTo(next)}
         {...holdToPause}
       >
         <span className="r-feed-story__arrow" aria-hidden="true">

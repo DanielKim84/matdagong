@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.place.PlaceDatabase;
@@ -89,10 +90,6 @@ public class PlaceViewLoader {
             PlaceRow place = places.get(placeId);
             if (place == null) continue;
             List<TasterRecordView> authors = authorsByPlace.getOrDefault(placeId, List.of());
-            List<String> conditions = authors.stream()
-                    .flatMap(author -> author.visitConditions().stream())
-                    .distinct()
-                    .toList();
             result.add(new PlaceView(
                     place.placeId().toString(),
                     place.name(),
@@ -101,7 +98,6 @@ public class PlaceViewLoader {
                     place.latitude(),
                     place.longitude(),
                     place.recordCount(),
-                    conditions,
                     authors,
                     place.providerCode(),
                     place.providerPlaceId(),
@@ -122,7 +118,7 @@ public class PlaceViewLoader {
         Map<UUID, List<TasterRecordView>> authorsByPlace = new LinkedHashMap<>();
         jdbc.query(
                 """
-                SELECT r.place_id, r.account_id, r.author_name, r.reason, r.visibility, r.reg_dt,
+                SELECT r.place_id, r.account_id, r.author_name, r.reason, r.visibility, r.reg_dt, r.edited_at,
                        menus.menu_ids, menus.menu_names, menus.prices, menus.has_photos, menus.checked_ats,
                        tags.tag_names, tags.tag_groups, conditions.condition_names, photos.photo_ids
                 FROM restaurant_records r
@@ -198,7 +194,10 @@ public class PlaceViewLoader {
                 JdbcArrays.strings(rs, "condition_names"),
                 photos,
                 RecordVisibility.valueOf(rs.getString("visibility")),
-                rs.getObject("reg_dt", OffsetDateTime.class).toString());
+                rs.getObject("reg_dt", OffsetDateTime.class).toString(),
+                Optional.ofNullable(rs.getObject("edited_at", OffsetDateTime.class))
+                        .map(OffsetDateTime::toString)
+                        .orElse(null));
     }
 
     private static String recordFilter(RecordScope scope) {

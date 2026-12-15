@@ -3,10 +3,10 @@ package kr.matdagong.place.record;
 import static kr.matdagong.place.catalog.PlaceModels.*;
 import static kr.matdagong.place.record.PlaceRecordModels.*;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.module.TasterDirectory.AuthorProfile;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
@@ -81,22 +81,25 @@ public class PlaceRecordService {
      * 쪽이 트랜잭션 밖에서 먼저 확인해 넘깁니다. 내 기록이 있는 장소는 하트·별로였던 곳으로 두지 않으므로 같은 장소의 빠른 기록·하트·별로였던 곳
      * 표시를 함께 지웁니다(하트한 곳을 기록할 때는 화면이 직접 다녀왔는지 먼저 묻습니다).
      * 새 기록은 같은 가게에 내 기록이 이미 있으면 덮어쓰지 않고 409입니다(두 기기에서 동시에 새로 쓴 경우 등, 2026-12-11 사용자
-     * 결정). 고치기는 {@link #updateRecord}로만 합니다.
+     * 결정). 고치기는 {@link #updateRecord}로만 합니다. 공개로 남기면 처음 공개된 시각을 함께 남깁니다(구독자 알림 기준, SavedRecord).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
-    public PlaceView createRecord(
+    public SavedRecord createRecord(
             UUID accountId, AuthorProfile author, PlaceInfo placeInfo, CreatePlaceRecordRequest request) {
         return saveRecord(accountId, author, placeInfo, request, false);
     }
 
-    /** 내 기록을 요청 내용으로 고칩니다. 내 기록이 없으면(다른 곳에서 지움) 404입니다. 나머지는 {@link #createRecord}와 같습니다. */
+    /**
+     * 내 기록을 요청 내용으로 고칩니다. 내 기록이 없으면(다른 곳에서 지움) 404입니다. 고친 시각(edited_at, 피드 "수정됨")을 남기고,
+     * 나만 보기였던 기록을 이번에 처음 공개하면 처음 공개된 시각도 남깁니다. 나머지는 {@link #createRecord}와 같습니다.
+     */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
-    public PlaceView updateRecord(
+    public SavedRecord updateRecord(
             UUID accountId, AuthorProfile author, PlaceInfo placeInfo, CreatePlaceRecordRequest request) {
         return saveRecord(accountId, author, placeInfo, request, true);
     }
 
-    private PlaceView saveRecord(
+    private SavedRecord saveRecord(
             UUID accountId,
             AuthorProfile author,
             PlaceInfo placeInfo,
@@ -121,7 +124,23 @@ public class PlaceRecordService {
         likes.removeLike(accountId, placeId);
         likes.removeDislike(accountId, placeId);
         visits.markVisited(accountId, placeId, VisitSource.RECORD);
-        return places.findById(placeId, accountId).orElseThrow();
+        boolean isFirstPublished = markFirstPublished(recordId);
+        PlaceView place = places.findById(placeId, accountId).orElseThrow();
+        return new SavedRecord(place, new RecordEvent(recordId, place.id(), place.name()), isFirstPublished);
+    }
+
+    /**
+     * 공개 기록이 아직 공개된 적 없으면 지금을 처음 공개된 시각으로 남기고 true입니다. 구독자 새 기록 알림은 기록마다 이때 한 번만
+     * 보냅니다(RecordNotifier.recordPublished). 나만 보기로 바꿔도 이 시각은 비우지 않습니다.
+     */
+    private boolean markFirstPublished(UUID recordId) {
+        return jdbc.update(
+                        """
+                        UPDATE restaurant_records SET first_published_at = now()
+                        WHERE record_id = ? AND visibility = 'PUBLIC' AND first_published_at IS NULL
+                        """,
+                        recordId)
+                > 0;
     }
 
     /**
@@ -145,23 +164,41 @@ public class PlaceRecordService {
                 request.providerPlaceId()));
     }
 
-    /** 내 기록 여러 곳의 공개 범위를 한 번에 바꿉니다. 내 기록이 없는 장소는 건너뛰고, 바뀐 기록 수를 돌려줍니다. */
+    /**
+     * 내 기록 여러 곳의 공개 범위를 한 번에 바꿉니다. 내 기록이 없는 장소는 건너뜁니다. 공개로 바꾸면서 처음 공개된 기록은
+     * 처음 공개된 시각을 남기고 돌려줍니다(구독자 알림, 기록마다 한 번). 공개 범위만 바꾼 것은 "수정됨"(edited_at)에 넣지 않습니다.
+     */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
-    public int changeVisibility(UUID accountId, List<String> placeIds, RecordVisibility visibility) {
-        List<Object[]> targets = placeIds.stream()
+    public VisibilityChange changeVisibility(UUID accountId, List<String> placeIds, RecordVisibility visibility) {
+        UUID[] ids = placeIds.stream()
                 .map(PlaceIdentifiers::uuidOrNull)
                 .filter(Objects::nonNull)
                 .distinct()
-                .map(placeId -> new Object[] {visibility.name(), placeId, accountId})
-                .toList();
-        if (targets.isEmpty()) return 0;
-        int[] counts = jdbc.batchUpdate(
+                .toArray(UUID[]::new);
+        if (ids.length == 0) return new VisibilityChange(0, List.of());
+        int changed = jdbc.update(
                 """
                 UPDATE restaurant_records SET visibility = ?, upd_dt = now()
-                WHERE place_id = ? AND account_id = ?
+                WHERE place_id = ANY(?::uuid[]) AND account_id = ?
                 """,
-                targets);
-        return Arrays.stream(counts).sum();
+                visibility.name(),
+                ids,
+                accountId);
+        List<RecordEvent> firstPublished = jdbc.query(
+                """
+                UPDATE restaurant_records r SET first_published_at = now()
+                FROM restaurant_places p
+                WHERE p.place_id = r.place_id AND r.place_id = ANY(?::uuid[]) AND r.account_id = ?
+                  AND r.visibility = 'PUBLIC' AND r.first_published_at IS NULL
+                RETURNING r.record_id, r.place_id, p.place_name
+                """,
+                (rs, row) -> new RecordEvent(
+                        rs.getObject("record_id", UUID.class),
+                        rs.getObject("place_id", UUID.class).toString(),
+                        rs.getString("place_name")),
+                ids,
+                accountId);
+        return new VisibilityChange(changed, firstPublished);
     }
 
     /**
@@ -205,7 +242,7 @@ public class PlaceRecordService {
         List<UUID> updated = jdbc.queryForList(
                 """
                 UPDATE restaurant_records
-                SET author_name = ?, reason = ?, visibility = ?, upd_dt = now()
+                SET author_name = ?, reason = ?, visibility = ?, upd_dt = now(), edited_at = now()
                 WHERE place_id = ? AND account_id = ?
                 RETURNING record_id
                 """,

@@ -30,6 +30,7 @@ import { useMyPlaces } from "./useMyPlaces";
 import { useNotifications } from "./useNotifications";
 import { useSignedInDeviceCheck } from "./useSignedInDeviceCheck";
 import { usePlaceSearch } from "./usePlaceSearch";
+import { useTasterStats } from "./useTasterStats";
 
 type Props = { accessToken: string; displayName: string; loginProviders: string[]; onLogout: () => void };
 
@@ -66,9 +67,11 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   useSignedInDeviceCheck(accessToken);
   const community = useCommunity(accessToken, displayName, notify);
   const { myProfile, refreshCommunity, reloadTasters } = community;
-  const search = usePlaceSearch(accessToken, route.screen);
-  const { setPlaces, query } = search;
-  const myPlaces = useMyPlaces({ accessToken, screen: route.screen, notify, setPlaces, query, refreshCommunity });
+  const search = usePlaceSearch(accessToken, route.screen, myProfile?.excludedTags.join(",") ?? "");
+  const { setPlaces } = search;
+  const myPlaces = useMyPlaces({ accessToken, screen: route.screen, notify, refreshCommunity });
+  const tasterStats = useTasterStats(accessToken, route.screen);
+  const publicTasterIds = useMemo(() => new Set(tasterStats.stats.keys()), [tasterStats.stats]);
   const { setMyPlaceRecords, setLikedPlaceIds, setDislikedPlaceIds, applyMarks } = myPlaces;
   /** 장소 응답의 작성자가 나인지 확인합니다. 프로필 응답 전에도 JWT subject로 알아봅니다. */
   const isMyTasterId = (tasterId: string) =>
@@ -119,6 +122,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   );
   const views = enrichPlaces({
     places: search.places,
+    markedPlaces: myPlaces.markedPlaces,
     myPlaceRecords: myPlaces.myPlaceRecords,
     recentPlaces: myPlaces.recentPlaces,
     detail: kakaoDetail ?? detail,
@@ -130,6 +134,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     displayName,
     query: search.query,
     isMyTasterId,
+    publicTasterIds,
   });
 
   const hasActivePlace = !!views.activePlace;
@@ -149,8 +154,9 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     setLikedPlaceIds,
     setDislikedPlaceIds,
     placeOf: (id) =>
-      [...views.places, ...views.recentPlaces, ...views.myRecords, detail].find((place) => place?.id === id) ??
-      undefined,
+      [...views.places, ...views.markedPlaces, ...views.recentPlaces, ...views.myRecords, detail].find(
+        (place) => place?.id === id,
+      ) ?? undefined,
     isOwnRecord: (id) =>
       myPlaces.myPlaceRecords.some(
         (place) => place.id === id && place.tasters.some((taster) => isMyTasterId(taster.tasterId)),
@@ -164,7 +170,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     route,
     isHiddenByReports: !!myProfile?.hiddenByReports,
     notify,
-    addNotification: notifications.add,
+    checkNotifications: notifications.checkNew,
     refreshTasters,
     retryPlaces: search.retry,
     setPlaces,
@@ -208,6 +214,8 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     myProfile,
     nickname: myProfile?.nickname ?? displayName,
     places: views.places,
+    markedPlaces: views.markedPlaces,
+    preparePlaces: views.preparePlaces,
     privatePlaces: views.privatePlaces,
     myRecords: views.myRecords,
     recentPlaces: views.recentPlaces,
@@ -228,6 +236,8 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     tasters: views.tasters,
     browseTasters: views.browseTasters,
     tasterById: views.tasterById,
+    tasterStats: tasterStats.stats,
+    tasterStatsStatus: tasterStats.status,
     recommendedTasters: views.recommendedTasters,
     tasteTags: community.tasteTags,
     subscriptionTarget,
@@ -240,13 +250,16 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     error: search.error,
     placeDetailStatus,
     query: search.query,
+    placesQuery: search.placesQuery,
     setQuery: search.setQuery,
+    setSearchArea: search.setArea,
     isMyTasterId,
     photoFor: views.photoFor,
     actions: {
       retry: search.retry,
       retryPlaceDetail: () => setDetailRetryCount((count) => count + 1),
       reloadMyPlaces: myPlaces.reload,
+      reloadTasterStats: tasterStats.reload,
       notify,
       chooseLike: likeChoice.chooseLike,
       saveWishPlace,

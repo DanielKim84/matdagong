@@ -1,6 +1,6 @@
-# 서버 테스트(DB 테스트 포함)를 GitHub의 리눅스에서 돌립니다.
-# 회사 PC는 UAC가 꺼져 있어 내장 PostgreSQL(DB 테스트)이 뜨지 않아서 둔 것입니다(docs/roadmap.md 1장, 2026-12-08).
-# 집 PC로 옮겨 거기서 `gradlew test`를 돌리게 되면, 배포 설정(CI)으로 이어 쓰지 않을 경우 이 파일을 지웁니다.
+# 서버 테스트(DB 테스트 포함)를 GitHub의 리눅스에서 내장 PostgreSQL로 돌립니다(.env가 없으므로 원격 테스트 DB를 쓰지 않음).
+# 회사 PC는 UAC가 꺼져 있어 내장 PostgreSQL이 뜨지 않아 처음 둔 것이고(2026-12-08), 지금은 회사 PC도 Neon 테스트 전용 DB로
+# `gradlew test`를 돌립니다(2026-12-15, backend/README.md 테스트). 내장 PostgreSQL 경로를 확인하는 곳으로 남겨 둡니다.
 name: 서버 테스트
 
 on:

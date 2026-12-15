@@ -55,5 +55,25 @@ subprojects {
 
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
+        // DB 테스트는 보통 embedded PostgreSQL을 띄웁니다(CI). 회사 PC는 그룹 정책 때문에 그게 뜨지 않아, .env에 장소 개발 DB
+        // 접속 정보가 있으면 같은 Neon 서버의 테스트 전용 DB(matdagong_test)를 쓰게 합니다(EmbeddedPostgresTestSupport, 2026-12-15).
+        // 모듈마다 스키마를 따로 써서(test_place 등) 모듈 테스트가 함께 돌아도 섞이지 않습니다. -PembeddedDb를 주면 embedded로 돌립니다.
+        def envFile = rootProject.file('.env')
+        if (envFile.exists() && !project.hasProperty('embeddedDb')) {
+            def values = [:]
+            envFile.eachLine { line ->
+                def eq = line.indexOf('=')
+                if (eq > 0 && !line.startsWith('#')) values[line.substring(0, eq).trim()] = line.substring(eq + 1).trim()
+            }
+            def devUrl = values['PLACE_DB_URL']
+            def testUrl = devUrl?.replaceFirst('(jdbc:postgresql://[^/]+/)[^?]+', '\$1matdagong_test')
+            // 바꾼 주소가 테스트 DB가 아니면(형식이 달라 그대로면) 개발 DB를 지우지 않도록 넣지 않습니다.
+            if (testUrl && testUrl != devUrl && testUrl.contains('/matdagong_test')) {
+                environment 'TEST_DB_URL', testUrl
+                environment 'TEST_DB_USERNAME', values['PLACE_DB_USERNAME']
+                environment 'TEST_DB_PASSWORD', values['PLACE_DB_PASSWORD']
+                environment 'TEST_DB_SCHEMA', 'test_' + project.name.replace('matdagong-', '').replace('-', '_')
+            }
+        }
     }
 }

@@ -1,9 +1,11 @@
 package kr.matdagong.common.test;
 
+import com.zaxxer.hikari.HikariDataSource;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.sql.Connection;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -17,9 +19,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 /**
- * DB 테스트(*IntegrationTest)의 공통 바탕입니다. 테스트 클래스마다 embedded PostgreSQL을 한 번 띄우고 그 모듈의
- * Flyway 마이그레이션(classpath:db/migration 아래 place 또는 community 폴더)을 모두 적용합니다. 테스트끼리 데이터가 섞이지 않도록 각 테스트 클래스는
+ * DB 테스트(*IntegrationTest)의 공통 바탕입니다. 테스트 클래스마다 빈 DB를 하나 준비하고 그 모듈의 Flyway 마이그레이션
+ * (classpath:db/migration 아래 place 또는 community 폴더)을 모두 적용합니다. 테스트끼리 데이터가 섞이지 않도록 각 테스트 클래스는
  * {@code @BeforeEach}에서 {@link #truncate(String)}로 쓰는 테이블을 비웁니다.
+ *
+ * <p>빈 DB는 보통 embedded PostgreSQL을 띄워 만듭니다(CI). 회사 PC는 관리자 권한 셸에서 PostgreSQL이 뜨지 않고 권한을 낮춰
+ * 다시 실행하는 것도 그룹 정책이 막으므로(2026-12-15), 환경 변수 TEST_DB_URL이 있으면 그 원격 테스트 전용 DB(Neon의
+ * matdagong_test, 개발 DB와 분리)의 모듈별 스키마(TEST_DB_SCHEMA)를 씁니다. 원격은 마이그레이션이 느려(30초쯤) 테스트 실행마다
+ * 한 번만 스키마를 지우고 새로 만들며, 마이그레이션이 넣은 기본 데이터(취향 태그 목록 등)는 옆 스키마(이름_seed)에 복사해 둡니다.
+ * 그 뒤 테스트 클래스마다 모든 테이블을 비우고 기본 데이터를 되돌려 갓 마이그레이션한 DB와 같게 시작합니다. 이 변수는 루트
+ * build.gradle이 .env를 읽어 넣으며, 개발 DB를 가리키게 되면 넣지 않습니다.
  */
 public abstract class EmbeddedPostgresTestSupport {
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofSeconds(10);
@@ -29,8 +38,19 @@ public abstract class EmbeddedPostgresTestSupport {
     protected static DataSource dataSource;
     protected static JdbcTemplate jdbc;
 
+    /** 원격 테스트 DB 연결입니다. 테스트 실행(JVM) 동안 한 번 만들어 모든 테스트 클래스가 함께 씁니다. */
+    private static HikariDataSource externalDataSource;
+
+    /** 마이그레이션이 기본 데이터를 넣은 테이블(만든 순서)입니다. 테스트 클래스마다 _seed 스키마에서 되돌립니다. */
+    private static List<String> seedTables = List.of();
+
     @BeforeAll
     protected static void startEmbeddedDatabase() throws IOException {
+        String externalUrl = System.getenv("TEST_DB_URL");
+        if (externalUrl != null && !externalUrl.isBlank()) {
+            useExternalDatabase(externalUrl, System.getenv("TEST_DB_SCHEMA"));
+            return;
+        }
         postgres = EmbeddedPostgres.start();
         dataSource = postgres.getPostgresDatabase();
         jdbc = new JdbcTemplate(dataSource);
@@ -39,6 +59,79 @@ public abstract class EmbeddedPostgresTestSupport {
                 .locations("classpath:db/migration")
                 .load()
                 .migrate();
+    }
+
+    /**
+     * 처음이면 모듈 스키마를 지우고 새로 만들어 마이그레이션한 뒤 기본 데이터를 복사해 두고, 이미 했으면 모든 테이블을 비우고 기본
+     * 데이터를 되돌립니다. Neon은 연결 설정의 기본 스키마(currentSchema)를 무시하므로 연결마다 search_path를 직접 정합니다.
+     */
+    private static void useExternalDatabase(String url, String schema) {
+        if (schema == null || !schema.matches("test_[a-z_]+")) {
+            throw new IllegalStateException("테스트 스키마 이름은 test_로 시작해야 합니다.");
+        }
+        if (externalDataSource == null) {
+            HikariDataSource pool = new HikariDataSource();
+            pool.setJdbcUrl(url);
+            pool.setUsername(System.getenv("TEST_DB_USERNAME"));
+            pool.setPassword(System.getenv("TEST_DB_PASSWORD"));
+            pool.setMaximumPoolSize(6);
+            pool.setConnectionInitSql("SET search_path TO " + schema);
+            String seed = schema + "_seed";
+            new JdbcTemplate(pool)
+                    .execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE; DROP SCHEMA IF EXISTS " + seed
+                            + " CASCADE; CREATE SCHEMA " + schema + "; CREATE SCHEMA " + seed);
+            Flyway.configure()
+                    .dataSource(pool)
+                    .schemas(schema)
+                    .locations("classpath:db/migration")
+                    .load()
+                    .migrate();
+            externalDataSource = pool;
+            dataSource = pool;
+            jdbc = new JdbcTemplate(pool);
+            seedTables = schemaTables(schema).stream()
+                    .filter(table -> Boolean.TRUE.equals(
+                            jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + table + ")", Boolean.class)))
+                    .toList();
+            seedTables.forEach(table -> jdbc.execute("CREATE TABLE " + seed + "." + table + " AS TABLE " + table));
+            return;
+        }
+        List<String> tables = schemaTables(schema);
+        if (!tables.isEmpty()) jdbc.execute("TRUNCATE " + String.join(", ", tables) + " RESTART IDENTITY CASCADE");
+        for (String table : seedTables) {
+            jdbc.execute(
+                    "INSERT INTO " + table + " OVERRIDING SYSTEM VALUE SELECT * FROM " + schema + "_seed." + table);
+        }
+        resetSequences(schema);
+    }
+
+    /** 스키마의 테이블을 만든 순서로 돌려줍니다(Flyway 기록 제외). 되돌릴 때 참조되는 테이블이 먼저 채워집니다. */
+    private static List<String> schemaTables(String schema) {
+        return jdbc.queryForList(
+                """
+                SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = ? AND c.relkind = 'r' AND c.relname <> 'flyway_schema_history'
+                ORDER BY c.oid
+                """,
+                String.class,
+                schema);
+    }
+
+    /** 기본 데이터를 되돌린 뒤 일련번호가 그 다음부터 이어지도록 맞춥니다. */
+    private static void resetSequences(String schema) {
+        jdbc.queryForList(
+                        """
+                        SELECT format('SELECT setval(%L, COALESCE((SELECT max(%I) FROM %I), 0) + 1, false)',
+                                      s.oid::regclass::text, a.attname, t.relname)
+                        FROM pg_class s
+                        JOIN pg_namespace n ON n.oid = s.relnamespace
+                        JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i')
+                        JOIN pg_class t ON t.oid = d.refobjid
+                        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+                        WHERE s.relkind = 'S' AND n.nspname = ?
+                        """,
+                        String.class, schema)
+                .forEach(jdbc::execute);
     }
 
     @AfterAll
@@ -80,7 +173,8 @@ public abstract class EmbeddedPostgresTestSupport {
         long deadline = System.nanoTime() + LOCK_WAIT_TIMEOUT.toNanos();
         while (!result.isDone() && System.nanoTime() < deadline) {
             Integer waiting = jdbc.queryForObject(
-                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'", Integer.class);
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()",
+                    Integer.class);
             if (waiting != null && waiting > 0) return;
             Thread.sleep(LOCK_POLL_MILLIS);
         }

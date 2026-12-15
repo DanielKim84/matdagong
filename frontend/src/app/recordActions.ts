@@ -1,5 +1,4 @@
 import type { Dispatch, SetStateAction } from "react";
-import { createPlaceRegisteredNotification } from "../services/community";
 import {
   MY_ACTIVITY_CHANGED_EVENT,
   changeRecordVisibility,
@@ -8,7 +7,6 @@ import {
   getPlace,
 } from "../services/places";
 import { ApiError } from "../services/http";
-import type { UserNotification } from "../models/community";
 import type { NewPlace, Place, RecordVisibility, Screen } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
@@ -20,7 +18,8 @@ type Context = {
   /** 신고로 가려진 맛객인지(내 프로필 hiddenByReports). 공개로 바꿀 때 안내를 맞춥니다. */
   isHiddenByReports: boolean;
   notify: (notice: AppNotice) => void;
-  addNotification: (notification: UserNotification) => void;
+  /** 알림 종 점을 바로 새로 읽습니다(서버가 기록을 저장하면서 만든 등록 완료 알림을 1분 기다리지 않고 보이게). */
+  checkNotifications: () => void;
   refreshTasters: () => void;
   retryPlaces: () => void;
   setPlaces: Dispatch<SetStateAction<Place[]>>;
@@ -71,16 +70,8 @@ export function recordActions(context: Context) {
     // 등록 화면 주소에 기록 ID가 있으면(#register/<id>) 기존 기록 수정입니다.
     const isEditing = route.screen === "register" && !!route.id;
     const created = await savePlaceRecord(accessToken, place, isEditing);
-    // 새 기록 알림은 저장 완료를 늦추지 않도록 기다리지 않고 만들고, 실패했을 때만 따로 알립니다(수정은 알림을 만들지 않음).
-    if (!isEditing) {
-      createPlaceRegisteredNotification(accessToken, created.id).then(context.addNotification, () =>
-        notify({
-          kind: "error",
-          title: "맛집은 등록했지만 알림 저장에 실패했어요",
-          message: "맛집 기록은 저장됐어요. 알림함에는 다시 표시되지 않을 수 있어요.",
-        }),
-      );
-    }
+    // 등록 완료·구독자 새 기록 알림은 서버가 저장하면서 만듭니다(PlaceRecordController → RecordNotifier). 내 알림 점만 새로 읽습니다.
+    if (!isEditing) context.checkNotifications();
     context.setMyPlaceRecords((current) => [created, ...current.filter((item) => item.id !== created.id)]);
     // 내 기록이 있는 곳은 하트·별로였던 곳으로 두지 않아 서버가 둘 다 지웠습니다. 같은 맛집 맛객과의 신뢰도 달라집니다.
     context.setLikedPlaceIds((current) => current.filter((item) => item !== created.id));

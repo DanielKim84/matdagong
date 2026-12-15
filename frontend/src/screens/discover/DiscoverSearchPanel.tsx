@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import SelectChip from "../../components/SelectChip";
+import { explainDistanceSort } from "./SortToggle";
 import { detailFilterCount, SCOPE_OPTIONS, type DiscoverFilters, type SortOrder } from "./discoverModel";
 
 /** 검색 결과의 정렬 칩(보드 05-01 "가까운 곳 ▾") 고르기 목록입니다. */
@@ -49,15 +50,12 @@ export default function DiscoverSearchPanel({
   const app = useAppData();
   const detailCount = detailFilterCount(filters);
   const query = app.query.trim();
+  // 지금 목록이 이번 검색어로 받은 것일 때만 결과 수를 보입니다(실패한 새 검색에 이전 결과 수가 붙지 않게).
+  const hasCurrentResult = !app.isLoading && app.placesQuery === query;
 
   function chooseSort(next: SortOrder) {
     if (next === "distance" && !canSortByDistance) {
-      app.actions.notify({
-        kind: "info",
-        title: "내 위치가 필요해요",
-        icon: "locate",
-        message: "위치 권한을 켜면 가까운 곳부터 볼 수 있어요.",
-      });
+      explainDistanceSort(app.actions.notify);
       return;
     }
     onSortChange(next);
@@ -104,7 +102,7 @@ export default function DiscoverSearchPanel({
       ) : query ? (
         <>
           <h2 className="r-home-title">
-            ‘{query}’ 검색 결과 {app.isLoading ? "" : `${resultCount}곳`}
+            ‘{query}’ 검색 결과 {hasCurrentResult ? `${resultCount}곳` : ""}
           </h2>
           {/* 발견 검색은 맛객 기록이 있는 곳만 찾습니다. 카카오 전체 장소 검색은 내 지도에서 합니다(보드 05-01). */}
           <p className="r-info-note">
@@ -173,7 +171,8 @@ export default function DiscoverSearchPanel({
         </div>
       )}
 
-      {app.error && app.places.length > 0 ? (
+      {/* 이전 결과를 그대로 둔 채 새로 받기만 실패했을 때의 작은 안내입니다. 다른 검색어의 결과뿐이면 화면이 오류 빈 화면을 보여 줍니다. */}
+      {app.error && app.places.length > 0 && app.placesQuery === query ? (
         <p className="r-discover-status" role="alert">
           새 목록을 불러오지 못했어요
           <button type="button" onClick={app.actions.retry}>
@@ -183,7 +182,7 @@ export default function DiscoverSearchPanel({
       ) : (
         app.isLoading && (
           <p className="r-discover-status" role="status">
-            주변 맛집을 불러오고 있어요…
+            {query ? "검색 결과를 불러오고 있어요…" : "주변 맛집을 불러오고 있어요…"}
           </p>
         )
       )}

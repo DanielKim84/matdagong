@@ -4,6 +4,7 @@ import {
   deleteAllNotifications,
   deleteNotification,
   getNotifications,
+  getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
   markPassiveNotificationsRead,
@@ -25,83 +26,105 @@ function isPassiveUnread(item: UserNotification): boolean {
 }
 
 /**
- * 알림함 상태와 동작입니다. 1분마다·창으로 돌아올 때 새로 읽고, 알림함 화면을 열면 이동할 곳 없는 알림을 읽음 처리합니다.
- * 동시에 여러 곳에서 새로고침을 요청해도 요청은 하나만 보냅니다.
+ * 알림함 상태와 동작입니다. 목록 전체는 알림함 화면을 열 때와 그 화면에 있는 동안만 받고, 다른 화면에서는 1분마다·창으로
+ * 돌아올 때 안 읽은 수만 받아 종 아이콘 점을 갱신합니다(서버 부담을 줄이려고). 알림함을 열면 이동할 곳 없는 알림을 읽음 처리합니다.
+ * 동시에 여러 곳에서 새로고침을 요청해도 요청은 하나만 보냅니다. 다만 읽음·지우기처럼 목록을 바꾼 뒤에는 그 전에 보낸 요청을
+ * 다시 쓰지 않고, 바꾸기 전에 보낸 요청의 응답은 버립니다(지운 알림이 늦게 온 옛 응답으로 되살아나지 않게).
  */
 export function useNotifications(accessToken: string, screen: Screen, notify: (notice: AppNotice) => void) {
   const { confirm } = useNotificationDialog();
   const [feed, setFeed] = useState<NotificationFeed>(EMPTY_FEED);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const pendingRequest = useRef<Promise<NotificationFeed | null> | null>(null);
+  const pendingRequest = useRef<{ version: number; promise: Promise<NotificationFeed | null> } | null>(null);
+  // 화면에서 목록을 바꿀 때마다(읽음 · 지우기) 올립니다. 응답은 보낼 때의 값과 같을 때만 씁니다.
+  const changeVersion = useRef(0);
+  const hasItems = useRef(false);
+  hasItems.current = feed.items.length > 0;
+  const currentScreen = useRef(screen);
+  currentScreen.current = screen;
 
   const refresh = useCallback(
     async (shouldShowLoading = false) => {
-      if (pendingRequest.current) return pendingRequest.current;
+      // 이미 보낸 요청을 다시 쓸 때도 불러오는 중 표시는 먼저 켭니다(빈 알림함이 "새로운 알림이 없어요"로 먼저 보이지 않게).
       if (shouldShowLoading) setIsLoading(true);
+      const version = changeVersion.current;
+      if (pendingRequest.current?.version === version) return pendingRequest.current.promise;
       const request = (async () => {
         try {
           const nextFeed = await getNotifications(accessToken);
+          if (version !== changeVersion.current) return null;
           setFeed(nextFeed);
           setError("");
           return nextFeed;
         } catch (cause) {
-          setError(errorMessage(cause, "알림을 불러오지 못했어요."));
+          if (version === changeVersion.current) setError(errorMessage(cause, "알림을 불러오지 못했어요."));
           return null;
         } finally {
-          setIsLoading(false);
-          pendingRequest.current = null;
+          if (pendingRequest.current?.version === version) {
+            pendingRequest.current = null;
+            setIsLoading(false);
+          }
         }
       })();
-      pendingRequest.current = request;
+      pendingRequest.current = { version, promise: request };
       return request;
     },
     [accessToken],
   );
 
-  useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
-    const refreshOnFocus = () => void refresh();
-    window.addEventListener("focus", refreshOnFocus);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refreshOnFocus);
-    };
-  }, [refresh]);
+  /**
+   * 알림함에 있으면 목록을, 다른 화면이면 안 읽은 수만 새로 읽습니다. 안 읽은 수도 목록처럼 그 사이 읽음·지우기를 했으면 버립니다.
+   * 실패는 조용히 넘깁니다(종 아이콘 점만 늦게 바뀌고, 알림함을 열면 목록을 다시 받음).
+   */
+  const poll = useCallback(() => {
+    if (currentScreen.current === "notifications") {
+      void refresh();
+      return;
+    }
+    const version = changeVersion.current;
+    void getUnreadNotificationCount(accessToken)
+      .then(({ unreadCount }) => {
+        if (version !== changeVersion.current) return;
+        setFeed((current) => (current.unreadCount === unreadCount ? current : { ...current, unreadCount }));
+      })
+      .catch(() => undefined);
+  }, [accessToken, refresh]);
 
   useEffect(() => {
-    if (screen === "notifications") void refresh(feed.items.length === 0);
-  }, [screen, feed.items.length, refresh]);
+    poll();
+    const timer = window.setInterval(poll, REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", poll);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", poll);
+    };
+  }, [poll]);
+
+  // 알림함을 열 때 목록을 새로 읽습니다(다른 화면에서는 안 읽은 수만 받으므로 열 때마다). 지우기로 목록 수가 바뀔 때는 다시 읽지 않습니다.
+  useEffect(() => {
+    if (screen === "notifications") void refresh(!hasItems.current);
+  }, [screen, refresh]);
 
   useEffect(() => {
     if (screen !== "notifications") return;
     const passiveUnreadCount = feed.items.filter(isPassiveUnread).length;
     if (!passiveUnreadCount) return;
     const readAt = new Date().toISOString();
+    changeVersion.current += 1;
     setFeed((current) => ({
       ...current,
       unreadCount: Math.max(0, current.unreadCount - passiveUnreadCount),
       items: current.items.map((item) => (isPassiveUnread(item) ? { ...item, readAt } : item)),
     }));
-    void markPassiveNotificationsRead(accessToken).catch(() => {
-      void refresh();
-    });
+    // 읽음 표시로 그 전에 보낸 목록 요청의 응답은 버려지므로, 성공·실패와 상관없이 서버 목록을 다시 읽습니다.
+    void markPassiveNotificationsRead(accessToken)
+      .catch(() => undefined)
+      .then(() => refresh());
   }, [screen, feed.items, accessToken, refresh]);
 
-  /** 방금 만든 알림을 서버 목록을 다시 읽기 전에 알림함 맨 앞에 넣습니다. */
-  const add = useCallback((notification: UserNotification) => {
-    setFeed((current) => {
-      const isListed = current.items.some((item) => item.notificationId === notification.notificationId);
-      return {
-        items: [notification, ...current.items.filter((item) => item.notificationId !== notification.notificationId)],
-        unreadCount: current.unreadCount + (!isListed && !notification.readAt ? 1 : 0),
-      };
-    });
-    setError("");
-  }, []);
-
   function runUpdate(request: Promise<unknown>, failureTitle: string) {
+    changeVersion.current += 1;
     void request
       .then(() => refresh())
       .catch((cause: unknown) =>
@@ -114,7 +137,8 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
     isLoading,
     error,
     refresh,
-    add,
+    /** 기다리지 않고 지금 새로 읽습니다(알림함이면 목록, 아니면 안 읽은 수). 기록 저장 뒤 서버가 만든 알림을 바로 보이게 합니다. */
+    checkNew: poll,
     markRead: (item: UserNotification) => {
       if (!item.readAt)
         runUpdate(markNotificationRead(accessToken, item.notificationId), "알림을 읽음 처리하지 못했어요");
@@ -122,6 +146,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
     markAllRead: () => runUpdate(markAllNotificationsRead(accessToken), "알림을 읽음 처리하지 못했어요"),
     /** 알림 하나를 바로 목록에서 빼고(밀어서 지우기가 끊기지 않게) 서버에 지웁니다. 실패하면 서버 목록으로 되돌립니다. */
     remove: (id: string) => {
+      changeVersion.current += 1;
       setFeed((current) => {
         const removed = current.items.find((item) => item.notificationId === id);
         return {
@@ -144,6 +169,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
       if (!isAccepted) return;
       try {
         await deleteAllNotifications(accessToken);
+        changeVersion.current += 1;
         setFeed(EMPTY_FEED);
       } catch (cause) {
         notify({

@@ -19,7 +19,9 @@ import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
 import kr.matdagong.place.media.PlacePhotoService;
+import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
+import kr.matdagong.place.profile.TestTasterDirectory;
 import kr.matdagong.place.visit.PlaceVisitService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +48,8 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void setUp() {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
         PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
-        places = new PlaceQueryService(jdbc, loader, TestHiddenTasters.none());
+        places = new PlaceQueryService(
+                jdbc, loader, TestHiddenTasters.none(), new AvoidedPlaces(jdbc, TestTasterDirectory.empty()));
         NearbyPlaceGuard nearby = new NearbyPlaceGuard(jdbc);
         likes = new PlaceLikeService(jdbc, nearby);
         PlaceVisitService visits = new PlaceVisitService(jdbc);
@@ -65,10 +68,11 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 비공개_기록_사진은_base64가_아닌_고정_주소로_내려가고_다른_사람에게는_보이지_않는다() {
         PlaceView created = service.createRecord(
-                FIRST,
-                FIRST_AUTHOR,
-                unverified("국밥집"),
-                request("국밥집", RecordVisibility.PRIVATE, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)));
+                        FIRST,
+                        FIRST_AUTHOR,
+                        unverified("국밥집"),
+                        request("국밥집", RecordVisibility.PRIVATE, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)))
+                .place();
 
         TasterRecordView mine = service.findMine(FIRST).get(0).tasters().get(0);
         assertThat(mine.tasterName()).isEqualTo("첫맛객");
@@ -76,7 +80,8 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(mine.photos()).singleElement().asString().matches("^/media/place-record-photos/[0-9a-f-]{36}$");
         assertThat(mine.menus().get(0).photo()).matches("^/media/place-menu-photos/[0-9a-f-]{36}$");
 
-        assertThat(places.findAll(null, SECOND)).noneMatch(place -> place.id().equals(created.id()));
+        assertThat(places.search("국밥집", null, SECOND))
+                .noneMatch(place -> place.id().equals(created.id()));
         assertThat(places.findById(created.id(), SECOND).orElseThrow().tasters())
                 .isEmpty();
     }
@@ -167,10 +172,11 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 같은_가게를_여러_맛객이_등록하면_기록은_각자_쌓이고_가게_정보는_카카오_확인_값으로만_바뀐다() {
         PlaceView created = service.createRecord(
-                FIRST,
-                FIRST_AUTHOR,
-                unverified("국밥집"),
-                request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
+                        FIRST,
+                        FIRST_AUTHOR,
+                        unverified("국밥집"),
+                        request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)))
+                .place();
 
         service.createRecord(
                 SECOND,
@@ -184,12 +190,12 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 .extracting(TasterRecordView::tasterName)
                 .containsExactlyInAnyOrder("첫맛객", "둘맛객");
 
-        service.createRecord(
+        service.updateRecord(
                 SECOND,
                 SECOND_AUTHOR,
                 verified("국밥집 본점"),
                 request("국밥집 본점", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
-        PlaceView afterVerified = places.findAll(null, FIRST).stream()
+        PlaceView afterVerified = places.search("국밥집", null, FIRST).stream()
                 .filter(place -> place.id().equals(created.id()))
                 .findFirst()
                 .orElseThrow();
@@ -200,16 +206,17 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 하트한_곳을_기록하면_빠른_기록과_하트가_빠지고_다시_하트할_수_없다() {
         PlaceView place = service.createRecord(
-                SECOND,
-                SECOND_AUTHOR,
-                unverified("국밥집"),
-                request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
+                        SECOND,
+                        SECOND_AUTHOR,
+                        unverified("국밥집"),
+                        request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)))
+                .place();
         QuickPlaceDraftRequest draft = new QuickPlaceDraftRequest(
                 "KAKAO", "1001", "국밥집", "한식", "서울 중구 을지로 1", 37.566, 126.991, null, null, null, null, NEAR);
         drafts.saveDraft(FIRST, draft.submittedPlace(), draft);
         likes.setLiked(FIRST, place.id(), true);
 
-        service.updateRecord(
+        service.createRecord(
                 FIRST,
                 FIRST_AUTHOR,
                 unverified("국밥집"),
@@ -227,22 +234,30 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 내_기록의_공개_범위만_한꺼번에_바뀌고_다른_사람_기록과_잘못된_ID는_건너뛴다() {
         PlaceView created = service.createRecord(
-                FIRST,
-                FIRST_AUTHOR,
-                unverified("국밥집"),
-                request("국밥집", RecordVisibility.PRIVATE, List.of(), List.of(PNG)));
+                        FIRST,
+                        FIRST_AUTHOR,
+                        unverified("국밥집"),
+                        request("국밥집", RecordVisibility.PRIVATE, List.of(), List.of(PNG)))
+                .place();
         service.createRecord(
                 SECOND,
                 SECOND_AUTHOR,
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PRIVATE, List.of(), List.of(PNG)));
 
-        int changed = service.changeVisibility(
+        VisibilityChange change = service.changeVisibility(
                 FIRST,
                 List.of(created.id(), created.id(), UUID.randomUUID().toString(), "없는-ID"),
                 RecordVisibility.PUBLIC);
 
-        assertThat(changed).isEqualTo(1);
+        assertThat(change.changed()).isEqualTo(1);
+        // 나만 보기로 남긴 기록이 처음 공개되면 구독자 알림 재료로 돌려주고, 다시 나만 보기 → 공개로 바꿔도 또 돌려주지 않습니다.
+        assertThat(change.firstPublished()).singleElement().satisfies(event -> assertThat(event.placeId())
+                .isEqualTo(created.id()));
+        service.changeVisibility(FIRST, List.of(created.id()), RecordVisibility.PRIVATE);
+        assertThat(service.changeVisibility(FIRST, List.of(created.id()), RecordVisibility.PUBLIC)
+                        .firstPublished())
+                .isEmpty();
         TasterRecordView changedRecord =
                 service.findMine(FIRST).get(0).tasters().get(0);
         assertThat(changedRecord.visibility()).isEqualTo(RecordVisibility.PUBLIC);
@@ -294,10 +309,11 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 내_기록을_지우면_하위_내용까지_지워지고_다른_맛객_기록과_가게는_남는다() {
         PlaceView created = service.createRecord(
-                FIRST,
-                FIRST_AUTHOR,
-                unverified("국밥집"),
-                request("국밥집", RecordVisibility.PUBLIC, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)));
+                        FIRST,
+                        FIRST_AUTHOR,
+                        unverified("국밥집"),
+                        request("국밥집", RecordVisibility.PUBLIC, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)))
+                .place();
         service.createRecord(
                 SECOND,
                 SECOND_AUTHOR,

@@ -102,7 +102,10 @@ export type MyProfile = {
  */
 export const DEFAULT_INTRO = "맛있는 장소를 찾아 기록하고 있어요.";
 
-/** 신고로 임시로 가려진 맛객을 구독 목록에서 부르는 이름입니다(닉네임 · 사진 대신, 2026-12-11 사용자 결정). */
+/**
+ * 신고로 임시로 가려진 맛객을 구독 목록에서 부르는 이름입니다(닉네임 · 사진 대신, 2026-12-11 사용자 결정).
+ * 서버 ProfileQueries.HIDDEN_TASTER_NAME(알림 글에 쓰는 이름)과 같아야 합니다.
+ */
 export const HIDDEN_TASTER_NAME = "임시로 가려진 맛객";
 
 export const HIDDEN_BY_REPORTS_NOTICE = {

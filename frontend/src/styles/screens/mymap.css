@@ -98,11 +98,11 @@
 .r-mymap__stat-icon.is-record {
   background: var(--shared-500);
 }
-/* 내 장소 이름표(MyMapPlaceList, MyPlacesScreen): 마커·수와 같은 색 */
+/* 내 장소 이름표(MyMapPlaceCard, MyPlacesScreen): 마커·수와 같은 색 */
 .r-mymap-tag.is-wish {
   border-color: var(--brand-200);
-  background: var(--brand-50);
-  color: var(--color-primary);
+  background: var(--badge-wish-bg);
+  color: var(--badge-wish-fg);
 }
 .r-mymap-tag.is-visited {
   border-color: var(--visited-200);
@@ -156,15 +156,10 @@
 .r-my-places__count {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   margin: 14px 0 6px;
   color: var(--color-ink);
   font-size: 14px;
   font-weight: 700;
-}
-.r-my-places__count .r-text-button {
-  min-height: 36px;
-  font-size: 13px;
 }
 .r-my-places__list {
   display: flex;

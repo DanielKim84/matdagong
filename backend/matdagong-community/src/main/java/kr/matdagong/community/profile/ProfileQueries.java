@@ -50,6 +50,12 @@ public final class ProfileQueries {
     /** 프로필 사진 번호 칼럼입니다. 프로필 테이블 별칭이 p인 SELECT 목록에 넣고 {@link #avatarUrl}로 읽습니다. */
     public static final String AVATAR_ID = "p.profile_img_id";
 
+    /**
+     * 신고로 가려진 맛객을 이름 대신 부르는 말입니다. 화면은 응답의 hiddenByReports로 이름을 바꾸지만, 알림처럼 글로 저장하는 곳은
+     * 서버가 이 말을 씁니다. 화면 models/community.ts의 HIDDEN_TASTER_NAME과 같아야 합니다.
+     */
+    public static final String HIDDEN_TASTER_NAME = "임시로 가려진 맛객";
+
     private ProfileQueries() {}
 
     /**

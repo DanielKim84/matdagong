@@ -8,8 +8,10 @@ import { MY_TASTER_ID, type Place, type Taster } from "../models/place";
 import { compareByTrust, isTrustedTaster } from "../models/trust";
 
 type PlaceSources = {
-  /** 지도 검색 결과(공개 장소) */
+  /** 발견 지도 검색 결과(보이는 지도 범위 또는 검색어로 받은 장소) */
   places: Place[];
+  /** 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소(/places/marked). 내 지도·나 탭·별로였던 곳이 씁니다. */
+  markedPlaces: Place[];
   myPlaceRecords: Place[];
   recentPlaces: Place[];
   /** 상세 화면(#place/<id>)용으로 따로 받은 장소 */
@@ -23,11 +25,14 @@ type PlaceSources = {
   /** 지도 검색어. 비공개 기록도 같은 검색어로 거릅니다. */
   query: string;
   isMyTasterId: (tasterId: string) => boolean;
+  /** 공개 기록을 남긴 맛객(서버가 센 맛객 숫자 app/useTasterStats의 키). 맛객 탭 둘러보기·추천은 이 맛객만 보여 줍니다. */
+  publicTasterIds: ReadonlySet<string>;
 };
 
 /** 장소마다 작성자 사진·캐릭터를 커뮤니티 프로필로 채우고, 내 기록 ID를 MY_TASTER_ID로 바꾸고, 맛객·구독 목록을 합칩니다. */
 export function enrichPlaces({
   places,
+  markedPlaces,
   myPlaceRecords,
   recentPlaces,
   detail,
@@ -39,6 +44,7 @@ export function enrichPlaces({
   displayName,
   query,
   isMyTasterId,
+  publicTasterIds,
 }: PlaceSources) {
   /**
    * 장소 응답에는 작성자 사진·캐릭터가 없고(services/places가 기본값으로 둠) 이름도 기록할 때의 값일 수 있으므로,
@@ -75,23 +81,13 @@ export function enrichPlaces({
     };
   }
 
-  // 프로필 편집의 "피하고 싶은 조건"으로 고른 매장 조건(예: 노키즈존)이 있는 장소는 목록과 지도에서 뺍니다. 이름으로 비교하므로
-  // 제외 태그(커뮤니티 VISIT 태그)와 기록의 매장 이용 정보(models/place VISIT_CONDITIONS)는 같은 이름이어야 합니다.
-  // 내가 직접 기록한 곳은 조건과 상관없이 남깁니다(내 다이어리에 있는데 지도에서 사라지지 않게).
-  const excludedConditions = new Set(myProfile?.excludedTags ?? []);
-  const allPlaces = places
-    .filter(
-      (place) =>
-        place.tasters.some((taster) => isMyTasterId(taster.tasterId)) ||
-        !(place.visitConditions ?? []).some((condition) => excludedConditions.has(condition)),
-    )
-    .map(enrichPlace);
-  // 구독만 하고 공개 기록이 없는 계정이 맛객 추천에 섞이지 않도록 공개 기록 작성자만 맛객으로 취급합니다.
-  const publicTasterIds = new Set(
-    places.flatMap((place) =>
-      place.tasters.filter((taster) => taster.visibility !== "PRIVATE").map((taster) => taster.tasterId),
-    ),
-  );
+  // "피하고 싶은 조건"(예: 노키즈존)이 있는 장소는 서버가 빼고 보냅니다(장소 모듈 AvoidedPlaces, 2026-12-15). 화면에서 거르면
+  // 피드 한 묶음 수가 모자라 보여서 옮겼습니다. 조건을 바꾸면 발견 지도는 usePlaceSearch가 다시 받고, 피드·맛객 프로필은 화면을
+  // 다시 열 때 새로 받습니다.
+  /** 화면마다 따로 받은 장소(피드·맛객 프로필)도 발견 지도와 같게 작성자 프로필을 채웁니다. */
+  const preparePlaces = (list: Place[]) => list.map(enrichPlace);
+  const allPlaces = preparePlaces(places);
+  const marked = markedPlaces.map(enrichPlace);
   const profileAccountIds = new Set([
     ...subscriptions.map((subscription) => subscription.targetAccountId),
     ...incomingSubscriptions.map((subscription) => subscription.subscriberAccountId),
@@ -105,18 +101,20 @@ export function enrichPlaces({
     .filter((place) => matchesAllWords([place.name, place.category, place.address], query));
   const activePlace = detail?.id === routeId ? enrichPlace(detail) : listedWithMyRecord(routeId);
   /**
-   * 상세 응답이 오기 전(또는 실패했을 때) 보여 줄 장소입니다. 지도 목록 버전에는 공개 기록만 있어(서버 findAll) 내 나만 보기
+   * 상세 응답이 오기 전(또는 실패했을 때) 보여 줄 장소입니다. 지도 목록 버전에는 공개 기록만 있어(서버 search·marked) 내 나만 보기
    * 기록이 빠지고, 내 기록 목록(records/mine) 버전에는 내 기록만 있으므로 둘을 합칩니다. 목록 버전만 쓰면 나만 보기 기록이
    * 있는 곳이 잠깐 "다녀온 곳 · 아직 기록 없음"으로 보였습니다.
    */
   function listedWithMyRecord(id: string | undefined): Place | undefined {
-    const listed = allPlaces.find((place) => place.id === id);
+    const listed = [...allPlaces, ...marked].find((place) => place.id === id);
     const mine = registered.find((place) => place.id === id);
     if (!listed || !mine) return listed ?? mine;
     const myRecords = mine.tasters.filter((taster) => isMyTasterId(taster.tasterId));
     return { ...listed, tasters: [...myRecords, ...listed.tasters.filter((taster) => !isMyTasterId(taster.tasterId))] };
   }
-  const tasterById = new Map(allPlaces.flatMap((place) => place.tasters).map((taster) => [taster.tasterId, taster]));
+  const tasterById = new Map(
+    [...marked, ...allPlaces].flatMap((place) => place.tasters).map((taster) => [taster.tasterId, taster]),
+  );
   // 공개 작성자와 현재 구독 관계가 있는 계정은 지도에 장소가 없어도 프로필을 열 수 있습니다.
   communityTasters
     .filter((taster) => publicTasterIds.has(taster.tasterId) || profileAccountIds.has(taster.tasterId))
@@ -135,6 +133,8 @@ export function enrichPlaces({
 
   return {
     places: allPlaces,
+    markedPlaces: marked,
+    preparePlaces,
     privatePlaces: privateRecords,
     myRecords: registered,
     recentPlaces: recentPlaces.map(enrichPlace),
@@ -148,7 +148,7 @@ export function enrichPlaces({
     editablePlace: (id: string) => registered.find((place) => place.id === id),
     /** 목록 타일에는 내가 올린 사진을 우선 보여줍니다. 없으면 타일이 기본 이미지를 고릅니다. */
     photoFor: (id: string) =>
-      [...allPlaces, ...privateRecords, ...myPlaceRecords]
+      [...allPlaces, ...marked, ...privateRecords, ...myPlaceRecords]
         .find((place) => place.id === id)
         ?.tasters.find((taster) => isMyTasterId(taster.tasterId))?.photos?.[0],
   };

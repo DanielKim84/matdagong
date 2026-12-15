@@ -55,7 +55,7 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         });
         assertThat(notifications.list(FIRST_TASTER).items()).singleElement().satisfies(item -> {
             assertThat(item.notificationType()).isEqualTo(NotificationType.NEW_SUBSCRIBER);
-            assertThat(item.message()).isEqualTo("나님이 당신의 맛집을 구독했어요.");
+            assertThat(item.message()).isEqualTo("나님이 나를 구독했어요.");
         });
     }
 

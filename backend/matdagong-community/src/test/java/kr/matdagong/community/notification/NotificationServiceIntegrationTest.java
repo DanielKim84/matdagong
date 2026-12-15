@@ -4,7 +4,7 @@ import static kr.matdagong.community.notification.NotificationModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
-import kr.matdagong.common.module.PlaceDirectory.RecordedPlace;
+import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscribeRequest;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscriptionType;
@@ -31,20 +31,31 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 공개_기록은_같은_장소로_여러_번_알려도_본인과_구독자에게_한_번씩만_알린다() {
-        RecordedPlace place = new RecordedPlace("p-001", " 연남옥 ", true);
+    void 같은_기록은_여러_번_알려도_본인과_구독자에게_한_번씩만_알린다() {
+        RecordEvent record = new RecordEvent(UUID.randomUUID(), "p-001", " 연남옥 ");
 
-        NotificationView first = service.placeRegistered(TASTER, place);
-        NotificationView again = service.placeRegistered(TASTER, place);
+        service.recordCreated(TASTER, record);
+        service.recordCreated(TASTER, record);
+        service.recordPublished(TASTER, record);
+        service.recordPublished(TASTER, record);
 
-        assertThat(again.notificationId()).isEqualTo(first.notificationId());
-        assertThat(first.notificationType()).isEqualTo(NotificationType.PLACE_RECORD_CREATED);
-        assertThat(first.message()).isEqualTo("연남옥의 맛있는 이야기를 확인해 보세요.");
+        assertThat(service.list(TASTER).items())
+                .filteredOn(item -> item.notificationType() == NotificationType.PLACE_RECORD_CREATED)
+                .singleElement()
+                .satisfies(item -> assertThat(item.message()).isEqualTo("연남옥의 맛있는 이야기를 확인해 보세요."));
         assertThat(service.list(SUBSCRIBER).items()).singleElement().satisfies(item -> {
             assertThat(item.notificationType()).isEqualTo(NotificationType.TASTER_NEW_PLACE);
             assertThat(item.message()).isEqualTo("골목맛객 맛객이 연남옥을 등록했어요.");
             assertThat(item.targetId()).isEqualTo("p-001");
         });
+    }
+
+    @Test
+    void 같은_가게를_지웠다가_다시_기록하면_새_기록으로_다시_알린다() {
+        service.recordPublished(TASTER, new RecordEvent(UUID.randomUUID(), "p-001", "연남옥"));
+        service.recordPublished(TASTER, new RecordEvent(UUID.randomUUID(), "p-001", "연남옥"));
+
+        assertThat(service.list(SUBSCRIBER).items()).hasSize(2);
     }
 
     @Test
@@ -60,12 +71,9 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 구독_맛객_새_기록_알림을_끈_구독자에게는_알리지_않는다() {
         service.updateSettings(SUBSCRIBER, new NotificationSettings(false, true, false));
 
-        service.placeRegistered(TASTER, new RecordedPlace("p-003", "연남옥", true));
+        service.recordPublished(TASTER, new RecordEvent(UUID.randomUUID(), "p-003", "연남옥"));
 
         assertThat(service.list(SUBSCRIBER).items()).isEmpty();
-        assertThat(service.list(TASTER).items())
-                .extracting(NotificationView::notificationType)
-                .contains(NotificationType.PLACE_RECORD_CREATED);
     }
 
     @Test
@@ -77,13 +85,6 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         // 설정을 바꾸기 전 구독(setUp)으로 생긴 알림 하나만 남습니다.
         assertThat(service.list(TASTER).items()).singleElement().satisfies(item -> assertThat(item.notificationType())
                 .isEqualTo(NotificationType.NEW_SUBSCRIBER));
-    }
-
-    @Test
-    void 비공개_기록은_구독자에게_알리지_않는다() {
-        service.placeRegistered(TASTER, new RecordedPlace("p-002", "소금집델리", false));
-
-        assertThat(service.list(SUBSCRIBER).items()).isEmpty();
     }
 
     @Test
@@ -103,11 +104,14 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 TASTER);
         assertThat(service.list(TASTER).unreadCount()).isEqualTo(2);
         assertThat(service.list(TASTER).items()).hasSize(2);
+        // 알림함 밖에서 받는 안 읽은 수도 목록과 같은 기준입니다.
+        assertThat(service.unreadCount(TASTER).unreadCount()).isEqualTo(2);
 
         service.markPassiveRead(TASTER);
 
         NotificationFeed feed = service.list(TASTER);
         assertThat(feed.unreadCount()).isEqualTo(1);
+        assertThat(service.unreadCount(TASTER).unreadCount()).isEqualTo(1);
         assertThat(feed.items())
                 .filteredOn(item -> item.readAt() == null)
                 .singleElement()

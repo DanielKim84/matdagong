@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import ListMore from "../../components/ListMore";
@@ -8,7 +7,7 @@ import { HIDDEN_TASTER_NAME } from "../../models/community";
 import { formatDotDate } from "../../utils/format";
 import SubscriptionPlan from "./SubscriptionPlan";
 import TasterCard from "./TasterCard";
-import { cardStatsOf, statsByTaster } from "./tasterData";
+import { cardStatsOf } from "./tasterData";
 
 /**
  * 나를 구독한 사람(보드 16-02): 연한 코랄 "유료 구독자 N명" · 회색 "무료 구독자 N명" 상자, "총 구독자 N명",
@@ -23,7 +22,7 @@ export default function IncomingList() {
     (left, right) => Number(right.subscriptionType === "PAID") - Number(left.subscriptionType === "PAID"),
   );
   const page = useListPage(subscriptions);
-  const stats = useMemo(() => statsByTaster(app.places), [app.places]);
+  const stats = app.tasterStats;
   const paidCount = subscriptions.filter((item) => item.subscriptionType === "PAID").length;
 
   return (

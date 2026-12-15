@@ -3,10 +3,10 @@ import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../util
 
 let sdkPromise: Promise<void> | undefined;
 
-// 내 지도 검색 한 번에 받을 결과 수입니다.
-const SEARCH_RESULT_SIZE = 8;
-// 기록하기·빠른 저장 목록이 카카오에서 한 쪽에 받는 수(카카오 최대 15, 최대 3쪽)입니다.
+// 가게 목록(내 지도 장소 검색·기록하기·빠른 저장)이 카카오에서 한 쪽에 받는 수(카카오 최대 15, 최대 3쪽)입니다.
 const PAGE_RESULT_SIZE = 15;
+/** 카카오 장소 분류 코드: 음식점(FD6)·카페(CE7). 맛다공이 다루는 가게입니다. */
+const EATERY_CATEGORY_CODES = ["FD6", "CE7"] as const;
 
 /** 카카오 SDK를 한 번만 불러옵니다. 불러오지 못하면 다음 호출 때 다시 시도합니다. */
 export function loadMapSdk() {
@@ -33,14 +33,33 @@ export function loadMapSdk() {
 }
 
 /**
- * 카카오 장소를 지역 없이 키워드로 찾아 첫 결과 몇 곳만 받습니다(내 지도 검색, 지역 이름으로 좌표 찾기).
- * 결과의 id(카카오 장소 ID)로 같은 장소를 구분합니다. 지금 위치 근처만 찾는 기록하기·빠른 저장은 nearbyKeywordPager를 씁니다.
+ * 지역과 상관없이 키워드로 음식점·카페만 찾는 넘김입니다(내 지도 장소 검색, 보드 06-04). 분류마다 카카오가 정한 관련도 순서이고
+ * 45곳(15곳 × 3쪽)까지입니다. 내 위치를 알면 함께 넘겨 카카오가 거리를 담아 주게 합니다(순서는 관련도 그대로).
  */
-export async function searchKakaoPlaces(keyword: string): Promise<KakaoPlaceResult[]> {
-  const { services } = await placesServices();
-  return pagedSearch(services, (callback) =>
-    new services.Places().keywordSearch(keyword, callback, { size: SEARCH_RESULT_SIZE }),
-  ).next();
+export async function eateryKeywordPager(keyword: string, center: Coordinates | null): Promise<PlacePager> {
+  const { maps, services } = await placesServices();
+  const location = center ? new maps.LatLng(center.latitude, center.longitude) : undefined;
+  return mergedPager(eateryKeywordSearches(services, keyword, { location }), { order: "alternate" });
+}
+
+/**
+ * 키워드 검색을 음식점·카페 두 분류로 나눠 엽니다. 역·은행·병원 같은 장소가 가게 목록에 섞이지 않게 하려고, 카카오 검색 하나에
+ * 분류를 하나만 줄 수 있어 분류마다 따로 찾습니다(mergedPager가 번갈아 섞음). 내 지도 장소 검색과 기록하기 이름 검색이 함께 씁니다.
+ */
+function eateryKeywordSearches(
+  services: KakaoServices,
+  keyword: string,
+  options: { location?: MapCoordinate; radius?: number },
+) {
+  return EATERY_CATEGORY_CODES.map((code) =>
+    pagedSearch(services, (callback) =>
+      new services.Places().keywordSearch(keyword, callback, {
+        ...options,
+        size: PAGE_RESULT_SIZE,
+        category_group_code: code,
+      }),
+    ),
+  );
 }
 
 /**
@@ -102,23 +121,17 @@ async function placesServices() {
 }
 
 /**
- * 지금 위치 radiusMeters 안의 카카오 장소를 이름·주소로 찾는 넘김입니다(기록하기 1단계 검색). 카카오가 정한 관련도 순서이고,
+ * 지금 위치 radiusMeters 안의 음식점·카페를 이름·주소로 찾는 넘김입니다(기록하기 1단계 검색). 카카오가 정한 관련도 순서이고,
  * 받은 결과도 좌표로 한 번 더 걸러 반경 밖 가게를 뺍니다.
  */
 export async function nearbyKeywordPager(keyword: string, center: Coordinates, radiusMeters: number) {
   const { maps, services } = await placesServices();
-  const search = pagedSearch(services, (callback) =>
-    new services.Places().keywordSearch(keyword, callback, {
-      size: PAGE_RESULT_SIZE,
-      location: new maps.LatLng(center.latitude, center.longitude),
-      radius: radiusMeters,
-    }),
-  );
-  return mergedPager([search], center, radiusMeters, false);
+  const location = new maps.LatLng(center.latitude, center.longitude);
+  return mergedPager(eateryKeywordSearches(services, keyword, { location, radius: radiusMeters }), {
+    order: "alternate",
+    within: { center, radiusMeters },
+  });
 }
-
-/** 카카오 장소 분류 코드: 음식점(FD6)·카페(CE7). 맛다공이 다루는 가게입니다. */
-const EATERY_CATEGORY_CODES = ["FD6", "CE7"] as const;
 
 /**
  * 검색어 없이 지금 위치 radiusMeters 안의 음식점·카페를 가까운 순으로 이어 받는 넘김입니다
@@ -131,7 +144,7 @@ export async function nearbyEateryPager(center: Coordinates, radiusMeters: numbe
   const searches = EATERY_CATEGORY_CODES.map((code) =>
     categoryWithinRadius(maps, services, code, center, radiusMeters),
   );
-  return mergedPager(searches, center, radiusMeters, true);
+  return mergedPager(searches, { order: "distance", within: { center, radiusMeters } });
 }
 
 /** 카카오 장소 검색 한 번이 줄 수 있는 최대 결과 수(15곳 × 3쪽)입니다. 카카오가 알려 주는 전체 수(totalCount)도 이 값에서 멈추므로, 이만큼이면 더 있을 수 있다고 봅니다. */
@@ -271,18 +284,24 @@ function categoryWithinRadius(
 }
 
 /**
- * 여러 갈래 검색을 하나의 넘김으로 묶습니다. byDistance면 갈래마다 가까운 순인 결과를 앞에서부터 하나씩 비교해 섞어,
- * 더 받아도 이미 보여 준 줄 위로 가까운 가게가 끼어들지 않습니다. 반경 밖 가게와 겹치는 가게(같은 카카오 ID)는 뺍니다.
+ * 여러 갈래 검색을 하나의 넘김으로 묶습니다. 겹치는 가게(같은 카카오 ID)는 뺍니다.
+ * - order "distance": 갈래마다 가까운 순인 결과를 앞에서부터 하나씩 비교해 섞어, 더 받아도 이미 보여 준 줄 위로 가까운 가게가
+ *   끼어들지 않습니다(근처 음식점·카페 목록).
+ * - order "alternate": 갈래를 하나씩 번갈아 꺼냅니다(관련도 순 키워드 검색. 음식점만 45곳 먼저 나오고 카페가 뒤로 밀리지 않게).
+ * within이 있으면 그 반경 밖 가게는 뺍니다.
  */
 function mergedPager(
   searches: { readonly hasMore: boolean; next(): Promise<KakaoPlaceResult[]> }[],
-  center: Coordinates,
-  radiusMeters: number,
-  byDistance: boolean,
+  options: { order: "distance" | "alternate"; within?: { center: Coordinates; radiusMeters: number } },
 ): PlacePager {
-  const distanceOf = (place: KakaoPlaceResult) => distanceMeters(center, kakaoPlaceCoordinates(place));
+  const { within } = options;
+  const distanceOf = (place: KakaoPlaceResult) =>
+    within ? distanceMeters(within.center, kakaoPlaceCoordinates(place)) : 0;
+  const isInside = (place: KakaoPlaceResult) => !within || distanceOf(place) <= within.radiusMeters;
   const buffers = searches.map(() => [] as KakaoPlaceResult[]);
   const seen = new Set<string>();
+  // alternate일 때 다음에 꺼낼 갈래입니다.
+  let turn = 0;
   return {
     get hasMore() {
       return buffers.some((buffer) => buffer.length > 0) || searches.some((search) => search.hasMore);
@@ -290,20 +309,27 @@ function mergedPager(
     async next(count) {
       const picked: KakaoPlaceResult[] = [];
       while (picked.length < count) {
-        // 비어 있는 갈래는 다음 쪽을 먼저 받아 와야 어느 갈래가 더 가까운지 비교할 수 있습니다.
+        // 비어 있는 갈래는 다음 쪽을 먼저 받아 와야 어느 갈래에서 꺼낼지 정할 수 있습니다.
         await Promise.all(
           searches.map(async (search, index) => {
             while (!buffers[index].length && search.hasMore) {
               const page = await search.next();
-              buffers[index].push(...page.filter((place) => distanceOf(place) <= radiusMeters));
+              buffers[index].push(...page.filter(isInside));
             }
           }),
         );
         let from = -1;
-        buffers.forEach((buffer, index) => {
-          if (!buffer.length) return;
-          if (from < 0 || (byDistance && distanceOf(buffer[0]) < distanceOf(buffers[from][0]))) from = index;
-        });
+        if (options.order === "distance") {
+          buffers.forEach((buffer, index) => {
+            if (buffer.length && (from < 0 || distanceOf(buffer[0]) < distanceOf(buffers[from][0]))) from = index;
+          });
+        } else {
+          for (let step = 0; step < buffers.length && from < 0; step += 1) {
+            const index = (turn + step) % buffers.length;
+            if (buffers[index].length) from = index;
+          }
+          turn = (from + 1) % buffers.length;
+        }
         if (from < 0) break;
         const place = buffers[from].shift()!;
         if (seen.has(place.id)) continue;
@@ -330,8 +356,17 @@ export async function findRegionCenter(query: string): Promise<Coordinates | nul
     });
   });
   if (byAddress) return byAddress;
-  const [place] = await searchKakaoPlaces(query).catch(() => []);
+  const place = await firstKakaoPlace(query).catch(() => undefined);
   return place ? kakaoPlaceCoordinates(place) : null;
+}
+
+/** 키워드 장소 검색의 첫 결과 하나입니다(지역 이름을 주소로 못 찾았을 때 좌표를 대신 찾음). 분류는 거르지 않습니다. */
+async function firstKakaoPlace(keyword: string): Promise<KakaoPlaceResult | undefined> {
+  const { services } = await placesServices();
+  const [first] = await pagedSearch(services, (callback) =>
+    new services.Places().keywordSearch(keyword, callback, { size: 1 }),
+  ).next();
+  return first;
 }
 
 /**

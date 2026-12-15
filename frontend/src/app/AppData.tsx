@@ -15,7 +15,9 @@ import type {
 } from "../models/community";
 import type { IconName } from "../components/Icon";
 import type { NewPlace, Place, RecordVisibility, Taster } from "../models/place";
+import type { MapArea } from "../services/places";
 import type { MarkedAt, MyPlacesStatus } from "./useMyPlaces";
+import type { TasterStatsMap, TasterStatsStatus } from "./useTasterStats";
 
 /** 안내창 종류입니다. 확인창 tone으로 같은 이름 그대로 띄웁니다(실패는 느낌표, 안내는 i, 끝남은 체크). icon으로 뜻에 맞는 아이콘을 고릅니다. */
 export type NoticeKind = "info" | "success" | "error";
@@ -40,8 +42,16 @@ export type AppData = {
   /** 화면에 보일 내 이름(맛객 닉네임 우선) */
   nickname: string;
 
-  /** 지도·목록에 보일 공개 장소(취향에서 제외한 조건은 빠짐). 작성자 정보는 커뮤니티 프로필로 맞춰져 있습니다. */
+  /**
+   * 발견 지도·목록에 보일 장소: 검색어가 있으면 검색 결과, 없으면 지도에 보이는 범위(setSearchArea) 안의 장소입니다(피하고 싶은
+   * 조건이 있는 곳은 서버가 뺌). 앱 전체 장소가 아니므로 다른 화면은 자기 장소를 따로 받습니다(피드·맛객 프로필·내 지도의 markedPlaces).
+   * 작성자 정보는 커뮤니티 프로필로 맞춰져 있습니다.
+   */
   places: Place[];
+  /** 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소(공개 기록 담음). 내 지도·나 탭·별로였던 곳이 장소 정보를 찾을 때 씁니다. */
+  markedPlaces: Place[];
+  /** 화면이 따로 받은 장소(피드·맛객 프로필 등)의 작성자 프로필을 places와 같게 채웁니다(피하고 싶은 조건은 서버가 이미 뺌). */
+  preparePlaces: (places: Place[]) => Place[];
   /** 내 비공개 기록 장소 */
   privatePlaces: Place[];
   /** 내가 기록한 장소(공개·비공개) */
@@ -80,6 +90,9 @@ export type AppData = {
   /** 공개 기록을 남긴 맛객만(맛객 탭 둘러보기·검색) */
   browseTasters: Taster[];
   tasterById: Map<string, Taster>;
+  /** 맛객별 공개 기록 숫자(서버가 셈, app/useTasterStats). "기록 N곳"·분야와 공개 기록이 있는 맛객인지에 씁니다. */
+  tasterStats: TasterStatsMap;
+  tasterStatsStatus: TasterStatsStatus;
   /** 취향 점수나 신뢰 등급이 있고 아직 구독하지 않은 맛객(models/trust compareByTrust 순) */
   recommendedTasters: Taster[];
   tasteTags: TasteTag[];
@@ -96,14 +109,18 @@ export type AppData = {
    * isLoading 대신 이것을 보고, 못 받았으면 actions.reloadMyPlaces로 다시 불러옵니다.
    */
   myPlacesStatus: MyPlacesStatus;
-  /** 공개 장소 목록을 불러오는 중인지와 그 오류 문구 */
+  /** 발견 장소(places: 보이는 지도 범위·검색어)를 불러오는 중인지와 그 오류 문구. 발견 화면만 봅니다. */
   isLoading: boolean;
   error: string;
   /** 지금 주소의 맛집 상세 요청 상태(지도 검색 상태와 따로). 상세 화면이 목록에 없는 곳을 기다리거나 실패를 알릴 때 씁니다. */
   placeDetailStatus: PlaceDetailStatus;
   /** 지도 검색어 */
   query: string;
+  /** places를 받은 검색어(다듬은 값, 아직 못 받았으면 null). 지금 검색어와 다르면 places는 이전 검색의 결과입니다. */
+  placesQuery: string | null;
   setQuery: (query: string) => void;
+  /** 발견 지도에 지금 보이는 범위를 알립니다. 검색어가 없으면 이 범위 안의 장소를 받습니다(app/usePlaceSearch). */
+  setSearchArea: (area: MapArea) => void;
 
   isMyTasterId: (tasterId: string) => boolean;
   /** 목록 타일에 쓸 내 사진(있으면) */
@@ -115,6 +132,8 @@ export type AppData = {
     retryPlaceDetail: () => void;
     /** 내 맛집 상태를 다시 불러옵니다(myPlacesStatus가 failed일 때). */
     reloadMyPlaces: () => void;
+    /** 맛객 숫자를 다시 받습니다(tasterStatsStatus가 failed일 때). */
+    reloadTasterStats: () => void;
     notify: (notice: AppNotice) => void;
     /** 하트 버튼: 빈 하트는 바로 가볼 곳으로 저장하고, 찬 하트는 고르는 시트를 열어 저장이 끝날 때까지 기다립니다. */
     chooseLike: (placeId: string) => Promise<void>;

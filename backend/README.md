@@ -101,4 +101,7 @@ kr.matdagong.place/                # (matdagong-place)
 
 ## 테스트
 
-저장소 루트에서 `.\gradlew.bat test`로 실행합니다. DB 테스트(`*IntegrationTest`)는 `matdagong-common`의 `EmbeddedPostgresTestSupport`를 상속해 테스트 클래스마다 embedded PostgreSQL을 한 번 띄우고 그 모듈의 Flyway 스키마(`classpath:db/migration` 아래, 모듈마다 자기 폴더만 있음)를 적용한 뒤, 테스트마다 쓰는 테이블을 TRUNCATE합니다. Docker나 개발 DB는 필요 없습니다. DB가 필요 없는 단위 테스트는 `*Test`이고, 다른 모듈 대신 정해 둔 값을 돌려주는 모듈 인터페이스 구현을 넣어 시험합니다(`TestHiddenTasters` 등).
+저장소 루트에서 `.\gradlew.bat test`로 실행합니다. DB 테스트(`*IntegrationTest`)는 `matdagong-common`의 `EmbeddedPostgresTestSupport`를 상속해 테스트 클래스마다 빈 DB에 그 모듈의 Flyway 스키마(`classpath:db/migration` 아래, 모듈마다 자기 폴더만 있음)를 적용한 뒤, 테스트마다 쓰는 테이블을 TRUNCATE합니다. 빈 DB는 두 가지입니다.
+
+- **embedded PostgreSQL**(GitHub Actions, 루트 `.env`가 없는 PC, `-PembeddedDb`): 테스트 클래스마다 새로 띄웁니다. Docker나 개발 DB는 필요 없습니다.
+- **Neon 테스트 전용 DB `matdagong_test`**(루트 `.env`에 `PLACE_DB_*`가 있으면): 회사 PC는 UAC가 꺼져 모든 프로그램이 관리자 권한으로 돌고 PostgreSQL은 그것을 거부하므로(권한을 낮춘 재실행도 그룹 정책이 막음) 이 방식을 씁니다(2026-12-15). 루트 `build.gradle`이 `PLACE_DB_URL`의 DB 이름만 `matdagong_test`로 바꿔 넘기며(같은 서버·계정, 개발 DB는 건드리지 않음), 모듈마다 스키마(`test_place`·`test_community`)를 씁니다. 마이그레이션이 30초쯤 걸려 테스트 실행마다 한 번만 스키마를 새로 만들고, 마이그레이션이 넣은 기본 데이터는 `스키마_seed`에 복사해 두었다가 테스트 클래스마다 모든 테이블을 비운 뒤 되돌립니다. 전체 테스트는 3분쯤 걸립니다. `matdagong_test` DB가 없으면 Neon 콘솔이나 `CREATE DATABASE matdagong_test`로 만듭니다. DB가 필요 없는 단위 테스트는 `*Test`이고, 다른 모듈 대신 정해 둔 값을 돌려주는 모듈 인터페이스 구현을 넣어 시험합니다(`TestHiddenTasters` 등).

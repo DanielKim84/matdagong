@@ -17,13 +17,13 @@ import {
   recordCounter,
   searchTasters,
   tasterLoadState,
-  statsByTaster,
   type BrowseSort,
   type ScopeContext,
   type TasterFocusFilter,
   type TasterScope,
 } from "./tasterData";
 import { useOnDemandLocation } from "./useOnDemandLocation";
+import { useScopedTasterStats } from "./useScopedTasterStats";
 
 type SubscriptionFilter = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
 
@@ -66,18 +66,22 @@ export default function TastersScreen() {
   const location = useOnDemandLocation();
   const myAreas = app.myProfile?.activityScope === "TRAVEL" ? [] : (app.myProfile?.activityRegions ?? []);
   const myArea = myAreaLabel(app.myProfile);
-  const scopeContext: ScopeContext = { places: app.places, position: location.position, myArea, myAreas };
+  // 내 주변·내 지역 안 기록 수는 내 위치·활동 지역을 넣어 서버에서 따로 받습니다(그 범위를 골랐을 때만).
+  const scopedStats = useScopedTasterStats(app.accessToken, scope, location.position, myAreas);
+  const scopeContext: ScopeContext = { position: location.position, myArea, myAreas, scopedStats };
+  const isScopeCounting =
+    (scope === "NEARBY" || scope === "MY_AREA") && isScopeReady(scope, location, myArea) && !scopedStats;
 
-  const stats = useMemo(() => statsByTaster(app.places), [app.places]);
-  // 분야 거르기는 맛객이 고른 값 대신 공개 기록의 가게 분류로 정합니다(tasterData.kindsByTaster).
-  const kinds = useMemo(() => kindsByTaster(app.places), [app.places]);
+  const stats = app.tasterStats;
+  // 분야 거르기는 맛객이 고른 값 대신 공개 기록의 가게 분류로 정합니다(서버가 센 카페 수, tasterData.kindsByTaster).
+  const kinds = useMemo(() => kindsByTaster(stats), [stats]);
   const others = app.browseTasters.filter((taster) => !app.isMyTasterId(taster.tasterId));
   const keyword = query.trim().toLowerCase();
   const searchResults = searchTasters(others, keyword);
   // 줄의 "기록 N곳" 알약: 검색 결과는 전체 기록 수, 둘러보기는 고른 지역 안 기록 수(기록순 정렬과 같은 수)입니다.
   const totalRecordCount = recordCounter("ALL", stats, scopeContext);
   const scopeRecordCount = recordCounter(scope, stats, scopeContext);
-  // 둘러보기 목록은 맛객 정보(/tasters, communityStatus)와 공개 기록을 남긴 맛객(지도 장소 목록, isLoading · error)을 함께 써서
+  // 둘러보기 목록은 맛객 정보(/tasters, communityStatus)와 공개 기록을 남긴 맛객(서버가 센 맛객 숫자, tasterStatsStatus)을 함께 써서
   // 둘 중 하나라도 처음 불러오는 중이면 불러오는 중, 처음 불러오기가 실패하면 그쪽 다시 불러오기를 보여 줍니다(tasterLoadState).
   const loadState = tasterLoadState(app, app.browseTasters.length > 0);
   const list = filterBrowseTasters(others, scope, focus, sort, stats, kinds, scopeContext).filter((taster) => {
@@ -193,6 +197,8 @@ export default function TastersScreen() {
             {!isScopeReady(scope, location, myArea) ? (
               // 내 주변인데 위치를 모르거나 내 지역이 없으면 목록 대신 안내 하나만 보여 줍니다.
               <ScopeNotice scope={scope} location={location} myArea={myArea} />
+            ) : isScopeCounting ? (
+              <Skeleton shape="row" count={4} label="맛객을 불러오고 있어요…" />
             ) : list.length ? (
               <>
                 <RecommendCard taster={list[0]} recordCount={scopeRecordCount(list[0])} />

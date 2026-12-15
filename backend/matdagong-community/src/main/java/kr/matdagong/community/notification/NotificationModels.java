@@ -1,8 +1,6 @@
 package kr.matdagong.community.notification;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -19,9 +17,6 @@ public final class NotificationModels {
         SYSTEM_NOTICE
     }
 
-    /** 장소 이름·공개 여부·중복 방지 키는 서버가 장소 모듈에 저장된 기록에서 정하므로 장소 ID만 받습니다. */
-    public record PlaceRegisteredRequest(@NotBlank @Size(max = 128) String placeId) {}
-
     /** targetType·targetId는 알림을 눌렀을 때 이동할 대상(PLACE·MY_SUBSCRIBERS)입니다. 안내성 알림은 비어 있습니다. */
     public record NotificationView(
             UUID notificationId,
@@ -34,6 +29,9 @@ public final class NotificationModels {
             Instant readAt) {}
 
     public record NotificationFeed(List<NotificationView> items, int unreadCount) {}
+
+    /** 알림함을 열지 않았을 때 1분마다·창으로 돌아올 때 화면이 읽는 안 읽은 수입니다(종 아이콘 점). 목록 전체를 받지 않게 따로 둡니다. */
+    public record UnreadCount(int unreadCount) {}
 
     /**
      * 알림 수신 설정입니다. 구독 맛객의 새 기록(TASTER_NEW_PLACE)·새 구독자(NEW_SUBSCRIBER) 알림과 소식·이벤트 수신 동의를 켜고 끕니다.

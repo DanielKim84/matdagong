@@ -9,7 +9,7 @@ import kr.matdagong.place.trust.TasteTrustService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** 커뮤니티 모듈의 맛집 등록 알림이 쓰는 본인 기록 확인(ownRecord)을 실제 스키마로 확인합니다. */
+/** 커뮤니티 모듈의 맛객 신고가 쓰는 본인 기록 확인(ownRecord)을 실제 스키마로 확인합니다. */
 class PlaceDirectoryAdapterIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID OWNER = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID OTHER = UUID.fromString("22222222-2222-2222-2222-222222222222");

@@ -15,6 +15,7 @@ import Icon from "./Icon";
 import KakaoPlaceList from "./KakaoPlaceList";
 import { useNotificationDialog } from "./NotificationDialog";
 import SubScreen from "./SubScreen";
+import { Skeleton } from "./ui";
 
 /**
  * 빠른 저장(보드 12-04, 전체 화면): 위 바 "빠른 저장"과 오른쪽 (i), 큰 제목과 설명, 연한 코랄 "현재 위치: 동네" 줄(고른 가게까지 거리),
@@ -34,6 +35,14 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
   // 기록하기 1단계와 같은 기준: 이미 내 기록이 있는 가게는 빼고, 기록할 곳·가볼 곳은 알약을 붙여 위로 올립니다.
   const groups = useKakaoPlaceGroups();
   const places = orderByMyPlaces(nearby.places, groups);
+  // 받은 묶음이 모두 내 기록이라 빈 목록이면 끝에 닿을 줄이 없으니, 남은 쪽이 있을 때 바로 이어 받습니다(기록하기 1단계 PlaceStep과 같음).
+  const isAllRecorded = nearby.places.length > 0 && !places.length;
+  useEffect(() => {
+    if (isAllRecorded && nearby.hasMore && !nearby.isLoadingMore) void nearby.loadMore();
+  }, [isAllRecorded, nearby]);
+  // 근처 가게를 다시 찾는 번호("다시 불러오기")와, 마지막으로 찾다가 실패했는지입니다.
+  const [searchCount, setSearchCount] = useState(0);
+  const [isNearbyFailed, setIsNearbyFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +53,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!location) return;
     setError("");
+    setIsNearbyFailed(false);
     nearby
       .start(() => nearbyEateryPager(location, VISIT_RADIUS_METERS))
       .then(
@@ -51,9 +61,12 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
           if (first && !first.length)
             setError(`${VISIT_RADIUS_LABEL} 안에서 가게를 찾지 못했어요. 가게 근처에서 다시 열어 주세요.`);
         },
-        (cause: unknown) => setError(errorMessage(cause, "근처 장소를 찾지 못했어요.")),
+        (cause: unknown) => {
+          setIsNearbyFailed(true);
+          setError(errorMessage(cause, "근처 장소를 찾지 못했어요."));
+        },
       );
-  }, [location]);
+  }, [location, searchCount]);
 
   function explain() {
     actions.notify({
@@ -157,7 +170,16 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
       {/* 위치를 몰라 근처 가게가 없어도 보드 12-04처럼 "근처 장소" 자리는 두고 짧은 안내를 남깁니다. */}
       <section className="r-quick-screen__part" aria-labelledby="quick-nearby-title">
         <h3 id="quick-nearby-title">근처 장소</h3>
-        {places.length === 0 ? (
+        {places.length === 0 && (nearby.isLoading || (isAllRecorded && nearby.hasMore)) ? (
+          <Skeleton count={3} label="근처 가게를 찾는 중" />
+        ) : places.length === 0 && isNearbyFailed ? (
+          <p className="r-muted r-quick-screen__empty">
+            근처 가게를 찾지 못했어요.{" "}
+            <button type="button" className="r-text-button" onClick={() => setSearchCount((count) => count + 1)}>
+              다시 불러오기
+            </button>
+          </p>
+        ) : places.length === 0 ? (
           <p className="r-muted r-quick-screen__empty">지금 위치 {VISIT_RADIUS_LABEL} 안의 가게가 여기에 보여요.</p>
         ) : (
           <KakaoPlaceList

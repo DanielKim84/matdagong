@@ -50,7 +50,8 @@ export default function KakaoPlaceList({
   const app = useAppData();
 
   const photoOf = (result: KakaoPlaceResult) => {
-    const known = app.places.find((place) => isSameKakaoPlace(place, result.id));
+    // 맛다공에 있는 가게면 사진을 씁니다. 내가 표시한 곳과 발견에서 받은 곳만 알고, 모르는 가게는 기본 사진입니다.
+    const known = [...app.markedPlaces, ...app.places].find((place) => isSameKakaoPlace(place, result.id));
     return known ? placePhoto(known) : undefined;
   };
 

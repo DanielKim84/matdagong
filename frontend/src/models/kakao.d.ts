@@ -93,7 +93,8 @@ declare global {
           keywordSearch(
             keyword: string,
             callback: KakaoPlacesCallback,
-            options?: { size?: number; location?: MapCoordinate; radius?: number },
+            /** category_group_code는 카카오 분류 코드 하나(FD6 음식점·CE7 카페)로 결과를 거릅니다. */
+            options?: { size?: number; location?: MapCoordinate; radius?: number; category_group_code?: string },
           ): void;
           categorySearch(
             categoryCode: string,

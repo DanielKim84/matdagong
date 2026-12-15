@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import ListMore from "../../components/ListMore";
@@ -9,7 +9,7 @@ import SubscriptionManageSheet from "./SubscriptionManageSheet";
 import SubscriptionPlan from "./SubscriptionPlan";
 import type { SubscriptionFilter } from "./SubscriptionsManageScreen";
 import TasterCard from "./TasterCard";
-import { cardStatsOf, statsByTaster, subscribedTaster } from "./tasterData";
+import { cardStatsOf, subscribedTaster } from "./tasterData";
 
 /**
  * 내가 구독 중인 맛객 목록(보드 16-01): 공통 사람 카드(TasterCard: 닉네임 · 점수 / 구독자·기록 / 활동 지역)에 마지막 줄로
@@ -23,7 +23,7 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
     (subscription) => filter === "all" || subscription.subscriptionType === filter,
   );
   const page = useListPage(shown, filter);
-  const stats = useMemo(() => statsByTaster(app.places), [app.places]);
+  const stats = app.tasterStats;
 
   if (!app.subscriptions.length) {
     return (

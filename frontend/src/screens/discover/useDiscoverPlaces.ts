@@ -46,7 +46,7 @@ export function useDiscoverPlaces({
     () => tasteTags.filter((tag) => tag.tagGroup === "CUISINE").map((tag) => tag.name),
     [tasteTags],
   );
-  // 필터의 나머지 태그 묶음(여행·나들이·뷰·분위기)은 이 지역에서 많이 쓰인 순으로 보여 줍니다.
+  // 필터의 나머지 태그 묶음(여행·나들이·뷰·분위기)은 지금 받은 장소들(검색 중이면 검색 결과)에서 많이 쓰인 순으로 보여 줍니다.
   const tagSections = useMemo(
     () =>
       FILTER_TAG_GROUPS.map((group) => ({
@@ -59,15 +59,25 @@ export function useDiscoverPlaces({
     [tasteTags, allPlaces],
   );
 
-  const visible = filtered.filter((place) => isInBounds(place, bounds));
+  // 지도를 끌거나 글자를 칠 때마다 전체를 다시 정렬하지 않도록, 목록·경계·정렬이 바뀔 때만 셉니다.
+  const rows = useMemo(
+    () =>
+      sortPlaces(
+        filtered.filter((place) => isInBounds(place, bounds)),
+        sort,
+        ctx,
+      ),
+    [filtered, bounds, sort, ctx],
+  );
+  const allRows = useMemo(() => sortPlaces(filtered, sort, ctx), [filtered, sort, ctx]);
 
   return {
     ctx,
     filtered,
     /** 지금 지도에 보이는 곳(지도 목록) */
-    rows: sortPlaces(visible, sort, ctx),
+    rows,
     /** 지도와 상관없이 조건에 맞는 곳 전부(검색 결과 목록, 보드 05-01) */
-    allRows: sortPlaces(filtered, sort, ctx),
+    allRows,
     cuisineOptions,
     tagSections,
   };

@@ -48,7 +48,7 @@ function resolveTarget(item: UserNotification): (() => void) | null {
 
 /**
  * 알림(#notifications, 보드 07-03). 상단 종 아이콘에서 엽니다. 연한 코랄 날짜 띠(.r-date-band, 최근 1주일은 날마다, 그 전은
- * "지난 알림") 아래 알림 줄(연한 코랄 네모 속 아이콘 · 굵은 제목 두 줄까지 · 설명 · 시각 · 안 읽음 코랄 점 · >)입니다. 누르면
+ * "지난 알림") 아래 알림 줄(알림 종류별 색 네모 속 아이콘 · 굵은 제목 · 설명 · 시각 · 안 읽음 코랄 점 · >)입니다. 누르면
  * 읽음으로 바꾸고 그 화면으로 갑니다. 줄을 왼쪽으로 밀거나 꾹 누르면 "지우기"(SwipeRow), 위쪽 바 오른쪽 "모두 지우기"로
  * 한꺼번에 지웁니다(보드 밖 기능). 안 읽은 알림이 있으면 그 옆 "모두 읽음"으로 한꺼번에 읽음 처리합니다(보드 밖 기능, 2026-12-11 사용자 결정). 지우기는 두 번 눌러야 해서 따로 확인·완료 안내를 띄우지 않습니다.
  */
@@ -58,6 +58,14 @@ export default function NotificationsScreen() {
   const { items, unreadCount } = notificationFeed;
   const page = useListPage(items);
   const groups = useMemo(() => groupByDay(page.shown, (item) => item.createdAt, DAY_GROUPING), [page.shown]);
+  // 날짜 띠의 "N개"는 20개씩 나눠 그린 것과 상관없이 그날 알림 전체 수입니다(더 보기를 눌러도 수가 바뀌지 않게).
+  const dayCounts = useMemo(
+    () =>
+      new Map(
+        groupByDay(items, (item) => item.createdAt, DAY_GROUPING).map((group) => [group.key, group.items.length]),
+      ),
+    [items],
+  );
   // 지우기 버튼이 드러난 줄은 하나뿐입니다(다른 줄을 밀거나 누르면 닫힘).
   const [swipedId, setSwipedId] = useState<string | null>(null);
 
@@ -85,7 +93,8 @@ export default function NotificationsScreen() {
       <div className="r-feed-noti__body">
         {isNotificationLoading ? (
           <Skeleton count={3} label="알림을 불러오는 중…" className="r-feed-noti__skeletons" />
-        ) : notificationError ? (
+        ) : notificationError && items.length === 0 ? (
+          // 목록이 있으면 1분마다·창으로 돌아올 때 새로 읽기가 한 번 실패해도 보던 목록을 그대로 둡니다.
           <EmptyState
             icon="bell"
             tone="error"
@@ -110,7 +119,7 @@ export default function NotificationsScreen() {
             {groups.map((group) => (
               <section className="r-feed-noti__group" key={group.key} aria-label={group.label}>
                 <p className="r-date-band">
-                  {group.label} <small>{group.items.length}개</small>
+                  {group.label} <small>{dayCounts.get(group.key) ?? group.items.length}개</small>
                 </p>
                 <ul className="r-feed-noti__list">
                   {group.items.map((item) => {

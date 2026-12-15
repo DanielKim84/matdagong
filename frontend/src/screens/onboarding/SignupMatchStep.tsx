@@ -188,6 +188,7 @@ export default function SignupMatchStep({
         createPortal(
           <TasterPreviewSheet
             recommendation={preview}
+            accessToken={accessToken}
             tasteTags={tasteTags}
             isSelected={preview.taster.tasterId === selectedId}
             onToggle={() => toggle(preview.taster.tasterId)}

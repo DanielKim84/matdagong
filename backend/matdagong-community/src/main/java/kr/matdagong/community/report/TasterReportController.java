@@ -35,7 +35,7 @@ public class TasterReportController {
      * 확인되지 않으면 장소만 빼고 프로필에서 한 신고처럼 받습니다. 신고 창을 연 사이에 맛객이 기록을 지우거나 나만 보기로
      * 바꿔도 신고는 막지 않고, 운영팀에는 엉뚱한 장소가 남지 않게 하려는 것입니다(2026-12-11 사용자 결정).
      * 나만 보기 기록은 신고한 사람이 볼 수 없는 기록이라 없는 것으로 봅니다.
-     * 장소 DB 조회는 알림(NotificationController.placeRegistered)처럼 커뮤니티 DB 트랜잭션에 들어가기 전에 여기서 끝냅니다.
+     * 장소 DB 조회는 커뮤니티 DB 트랜잭션에 들어가기 전에 여기서 끝냅니다.
      */
     @PostMapping("/api/v1/tasters/{tasterId}/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)

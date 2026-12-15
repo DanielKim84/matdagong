@@ -21,7 +21,6 @@ import { distanceMeters, type Coordinates } from "../../utils/geo";
 /** 상단 칩의 "누구의 기록" 범위입니다. 내 기록·하트한 곳은 발견이 아니라 내 지도 탭에서 봅니다. */
 type Scope = "all" | "subscribed" | "unsubscribed";
 export type SortOrder = "priority" | "distance";
-/** 지도 아래 카드에 한 번에 보여 줄 최대 장소 수입니다(발견·내 지도). */
 /** 지도에 보이는 영역(위도·경도) */
 export type VisibleBounds = { south: number; west: number; north: number; east: number };
 
@@ -55,7 +54,6 @@ export function filterConditionsOf(tasteTags: TasteTag[]): VisitCondition[] {
     .filter(isVisitCondition);
 }
 
-/** 음식 종류는 별도 한 칸으로 고르고, 나머지 탐색 태그는 시트의 묶음으로 보여 줍니다. */
 /** 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와 · 언제는 기록·프로필에서만 씀). */
 export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD"];
 
@@ -145,10 +143,9 @@ function placeTags(place: Place): string[] {
   ];
 }
 
+/** 매장 이용 조건은 기록마다 있으므로, 범위로 거른 장소(scopedPlace)의 기록에서만 모읍니다. */
 function placeConditions(place: Place): VisitCondition[] {
-  return [
-    ...new Set([...(place.visitConditions ?? []), ...place.tasters.flatMap((taster) => taster.visitConditions ?? [])]),
-  ];
+  return [...new Set(place.tasters.flatMap((taster) => taster.visitConditions ?? []))];
 }
 
 function distanceTo(place: Place, ctx: PlaceContext): number | null {
@@ -213,14 +210,27 @@ function leadScoreOf(place: Place, ctx: PlaceContext): number {
  * 가까운 순은 거리만 봅니다(내 위치를 모르면 추천순). 같은 단계 안에서 거리를 먼저 보면 두 정렬이 똑같아 보여 점수·기록 수를 먼저 봅니다.
  */
 export function sortPlaces(list: Place[], order: SortOrder, ctx: PlaceContext): Place[] {
-  const distance = (place: Place) => distanceTo(place, ctx) ?? Number.POSITIVE_INFINITY;
-  return [...list].sort((left, right) => {
-    if (order === "distance" && ctx.device) return distance(left) - distance(right);
+  // 비교할 때마다 대표 맛객을 다시 고르지 않도록 장소마다 정렬 값을 한 번만 셉니다.
+  const keys = new Map(
+    list.map((place) => [
+      place.id,
+      {
+        priority: priorityOf(place, ctx),
+        leadScore: leadScoreOf(place, ctx),
+        distance: distanceTo(place, ctx) ?? Number.POSITIVE_INFINITY,
+      },
+    ]),
+  );
+  const keyOf = (place: Place) => keys.get(place.id)!;
+  return [...list].sort((leftPlace, rightPlace) => {
+    const left = keyOf(leftPlace);
+    const right = keyOf(rightPlace);
+    if (order === "distance" && ctx.device) return left.distance - right.distance;
     return (
-      priorityOf(left, ctx) - priorityOf(right, ctx) ||
-      leadScoreOf(right, ctx) - leadScoreOf(left, ctx) ||
-      right.recordCount - left.recordCount ||
-      (ctx.device ? distance(left) - distance(right) : 0)
+      left.priority - right.priority ||
+      right.leadScore - left.leadScore ||
+      rightPlace.recordCount - leftPlace.recordCount ||
+      (ctx.device ? left.distance - right.distance : 0)
     );
   });
 }

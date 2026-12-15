@@ -14,12 +14,14 @@
 
 공통 로그인은 `dagong-auth`가 처리합니다. 맛다공은 로그인 토큰의 공통 계정 UUID로 커뮤니티 API를 호출해 프로필·취향·구독 상태를 읽고, 지도와 장소 정보는 같은 서버의 장소 API에서 가져옵니다. 장소 기록·하트·다녀온 곳·별로였던 곳·최근 본 장소는 계정별로 장소 DB에 저장되어 기기 간에 공유됩니다(화면은 이 값들을 브라우저에 따로 두지 않습니다).
 
-모듈끼리 묻는 것은 네 가지이고, 모두 같은 서버 안의 함수 호출입니다(예전 서비스 간 HTTP 호출 대신).
+모듈끼리 묻고 알리는 것은 여섯 가지이고, 모두 같은 서버 안의 함수 호출입니다(예전 서비스 간 HTTP 호출 대신).
 
 - 장소 → 커뮤니티 `TasterDirectory.authorProfile`: 기록을 저장할 때 로그인한 계정의 작성자 닉네임과 신고로 가려졌는지(`hiddenByReports`)를 읽습니다(`AuthorProfiles`). 요청 본문의 작성자 정보는 받지 않고, 작성자 캐릭터·사진은 화면이 커뮤니티 프로필에서 채웁니다.
-- 커뮤니티 → 장소 `PlaceDirectory.ownRecord`: 화면이 보낸 장소 ID로 본인 기록과 공개 여부를 확인한 뒤 맛집 등록 알림을 만듭니다. 알림 제목·내용·중복 방지 키는 서버가 정합니다.
+- 장소 → 커뮤니티 `RecordNotifier`: 기록을 저장한 뒤(장소 DB 트랜잭션이 끝난 뒤, `PlaceRecordController`) 알립니다. 새 기록이면 본인에게 등록 완료 알림(`recordCreated`), 기록이 처음 공개되면(공개로 새로 남김 · 나만 보기에서 공개로 바꿈) 구독자에게 새 기록 알림(`recordPublished`)을 만듭니다. 처음 공개인지는 `restaurant_records.first_published_at`으로 정해 기록마다 한 번만 알리고, 글·사진만 고치거나 다시 공개해도 또 알리지 않습니다. 알림을 만들지 못해도 기록 저장은 성공입니다. 화면은 알림을 따로 만들지 않습니다.
+- 커뮤니티 → 장소 `PlaceDirectory.ownRecord`: 신고할 때 고른 장소에 그 맛객의 공개 기록이 있는지 확인합니다(`TasterReportController`).
 - 커뮤니티 → 장소 `PlaceDirectory.trustStats`: 맛객 목록을 만들 때 같은 맛집 경험 신뢰 재료(인정·엇갈림·태그 일치)를 읽습니다. 장소 DB를 읽지 못하면 신뢰는 비워 두고 목록은 취향 %만으로 보여 줍니다. 화면은 `GET /tasters`의 `trustScore`·`trustLevel`만 읽습니다.
 - 장소 → 커뮤니티 `TasterDirectory.hiddenTasters`: 장소를 보여 줄 때마다 신고로 가린 맛객 목록을 읽습니다(아래 [신고로 가린 맛객](#커뮤니티-db의-주요-테이블) 설명).
+- 장소 → 커뮤니티 `TasterDirectory.excludedConditions`: 발견 지도·피드·스토리·맛객 프로필 목록을 보낼 때 조회하는 사람의 피하고 싶은 조건을 읽어, 그 조건이 공개 기록에 있는 장소를 빼고 보냅니다(`profile/AvoidedPlaces`, 2026-12-15). 내가 기록한 곳과 하트·다녀온 곳은 남기고, 신고로 가린 맛객의 기록에 있는 조건으로는 빼지 않습니다. 내 지도·맛집 상세·최근 본 곳은 거르지 않습니다.
 
 ### 직접 다녀온 곳 확인
 
@@ -41,7 +43,7 @@
 
 구독 관계(`user_subscriptions`, 현재 상태)와 회차별 이력(무료·유료 유형, 기간, 금액, 이용 기간)은 따로 둡니다. 규칙과 구현 상태는 [유료 구독·결제 기준](subscription-payment.md)에 한 곳으로 모아 둡니다.
 
-태그 사전은 `tag_group` 하나를 분류 기준으로 사용합니다(V39에서 만들고 V49에서 7개 분류·69개 태그로 줄임, 정리 기준은 [태그 정리안](ui/proposals/taste-tag-catalog-v2.md)). `CUISINE`(음식 종류)·`TASTE`(맛·특징)·`CAFE`(카페·디저트)·`TRAVEL`(여행·나들이)·`MOOD`(뷰·분위기)·`OCCASION`(누구와 · 언제)은 취향 태그로 모두 고르고(기록하기는 가게 분류로 식당이면 `CAFE`를, 카페·디저트 가게면 `CUISINE`·`TASTE`를 뺌), `VISIT`(매장 이용)은 기록의 매장 이용 조건과 피하고 싶은 조건에만 씁니다. 분류마다 고를 수 있는 수는 공통 `TasteTagGroup.maxSelections`가 정하고 화면 `models/tasteTags.ts`도 같은 값을 씁니다(분류·한도 표는 [프런트엔드 구조 · 데이터와 화면 경계](frontend-structure.md#데이터와-화면-경계)). 매장 이용 태그 이름은 장소 모듈 `restaurant_record_visit_conditions`의 조건 이름과 같아야 합니다(화면이 이름으로 비교). 태그 API(`GET /taste-tags`)는 이름 · `tagGroup` · (매장 이용 태그만) `visitRole`을 돌려주고(태그 제안 응답은 상태 · 제안 이유 · 검토 메모 · 제안·검토 시각을 더함), 매장 이용 태그인지는 `tagGroup`이 `VISIT`인지로 구분합니다(따로 저장·응답하는 상위 분류는 없음).
+태그 사전은 `tag_group` 하나를 분류 기준으로 사용합니다(V39에서 만들고 V49에서 7개 분류·69개 태그로 줄임, 정리 기준은 [태그 정리안](ui/proposals/taste-tag-catalog-v2.md)). `CUISINE`(음식 종류)·`TASTE`(맛·특징)·`CAFE`(카페·디저트)·`TRAVEL`(여행·나들이)·`MOOD`(뷰·분위기)·`OCCASION`(누구와 · 언제)은 취향 태그로 모두 고르고(기록하기는 가게 분류로 식당이면 `CAFE`를, 카페·디저트 가게면 `CUISINE`·`TASTE`를 뺌), `VISIT`(매장 이용)은 기록의 매장 이용 조건과 피하고 싶은 조건에만 씁니다. 분류마다 고를 수 있는 수는 공통 `TasteTagGroup.maxSelections`가 정하고 화면 `models/tasteTags.ts`도 같은 값을 씁니다(분류·한도 표는 [프런트엔드 구조 · 데이터와 화면 경계](frontend-structure.md#데이터와-화면-경계)). 매장 이용 태그 이름은 장소 모듈 `restaurant_record_visit_conditions`의 조건 이름과 같아야 합니다(장소 모듈 `AvoidedPlaces`가 이름으로 비교). 태그 API(`GET /taste-tags`)는 이름 · `tagGroup` · (매장 이용 태그만) `visitRole`을 돌려주고(태그 제안 응답은 상태 · 제안 이유 · 검토 메모 · 제안·검토 시각을 더함), 매장 이용 태그인지는 `tagGroup`이 `VISIT`인지로 구분합니다(따로 저장·응답하는 상위 분류는 없음).
 
 ## 커뮤니티 DB의 주요 테이블
 
@@ -51,7 +53,7 @@
 | `user_profile_cover_photos`  | 맛객 프로필 배경 사진(최대 10장)과 표시 순서                                                                                                                                                 |
 | `taste_tags`                 | 취향 태그·피하고 싶은 조건이 함께 쓰는 태그 사전(7개 분류 `tag_group`). 장소 모듈 기록 태그·매장 이용 조건은 이 이름과 같게 저장                                                             |
 | `user_profile_tags`          | 취향 태그(프로필에 공개하고 취향 % 계산에도 씀, V50에서 공개 스타일과 추천 취향을 합침)                                                                                                      |
-| `user_excluded_tags`         | 나만 보는 피하고 싶은 조건(매장 이용 태그만, 프로필 편집 `#profile-edit/avoid`). 이 조건이 있는 맛집은 내 목록·지도에서 뺍니다                                                               |
+| `user_excluded_tags`         | 나만 보는 피하고 싶은 조건(매장 이용 태그만, 프로필 편집 `#profile-edit/avoid`). 이 조건이 공개 기록에 있는 맛집은 장소 모듈이 내 발견 지도·피드·스토리·맛객 프로필 목록에서 빼고 보냅니다                                                               |
 | `taste_tag_requests`         | 사용자가 제안한 취향 태그(`TAG`)·매장 이용 조건(`PLACE_INFO`, 분류는 VISIT)과 관리자 검토 결과. 이미 사전에 있는 이름이면 두 종류 모두 409                                                   |
 | `user_subscriptions`         | 사용자와 맛객 사이의 현재 구독 관계. 유료 구독의 자동 연장(`auto_renew`, FALSE면 해지 예약)과 끝나면 무료로 이어 가기(`free_after_end`, 구독자당 한 건), V53                                 |
 | `user_subscription_history`  | 구독 회차별 유형·기간·금액 이력                                                                                                                                                              |
@@ -89,7 +91,9 @@
 
 | 모듈     | 경로(`/api/v1` 아래)                                                                                                                      | 하는 일                                                                                              |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 장소     | `GET /places?q=`(띄어 쓴 단어마다 이름 · 분류 · 주소 중 한 곳에 맞아야 함), `GET /places/{id}`                                            | 검색, 상세                                                                                           |
+| 장소     | `GET /places?q=` 또는 `?south=&west=&north=&east=`(검색어가 있으면 지역과 상관없이, 없으면 그 지도 범위 안만), `GET /places/{id}`                                   | 발견 지도·목록(검색 최대 100곳·범위 최대 300곳, 기록 많은 순), 상세. 둘 다 없으면 빈 목록                                           |
+| 장소     | `POST /places/feed`(`{ tasterIds?, before?, since?, limit }`), `POST /places/stories`(`{ tasterIds, since }`)                             | 피드 기록 묶음(최신순, `nextBefore`로 이어 받기)·구독한 맛객 스토리(기간 안 기록 + 맛객마다 최근 3개)                                  |
+| 장소     | `GET /places/tasters/{tasterId}`, `GET /places/marked`, `POST /places/taster-stats`(`{ latitude?, longitude?, areas? }`)                  | 그 맛객 공개 기록 장소(프로필), 내가 표시한 장소(내 지도), 맛객별 기록 수·카페 수·내 주변·내 지역 수                                       |
 | 장소     | `GET /places/records/mine`, `POST /places/records`, `PUT /places/records`                                                                 | 내 기록 목록, 새 기록(이미 있으면 409)·내 기록 고치기(없으면 404), 하트한 곳도 같은 경로             |
 | 장소     | `PUT /places/records/visibility`(`{ placeIds, visibility }`), `DELETE /places/records/{placeId}`                                          | 여러 기록의 공개 범위 한 번에 바꾸기, 내 기록 지우기(가게 정보는 남고 다녀온 곳으로 남음)            |
 | 장소     | `GET /places/likes`, `PUT /places/{placeId}/like`, `POST /places/wishes`                                                                  | 하트(가볼 곳) 목록(`[{ placeId, markedAt }]`)·저장·풀기, 카카오 가게를 가볼 곳으로 저장              |
@@ -102,7 +106,7 @@
 | 서버     | `DELETE /users/me`                                                                                                                        | 탈퇴: 내 장소 데이터와 커뮤니티 데이터 지우기(아래 [탈퇴](#탈퇴))                                    |
 | 커뮤니티 | `GET /tasters`, `GET /taste-tags`, `/taste-tags/requests`                                                                                 | 맛객 목록·취향 일치율, 태그 사전, 태그 제안                                                          |
 | 커뮤니티 | `/subscriptions`(`GET`, `subscribers`, `POST`, 무료 해지 `DELETE /{subscriptionId}`, 유료 해지 예약·취소 `PUT /{subscriptionId}/renewal`) | 내 구독·나를 구독                                                                                    |
-| 커뮤니티 | `/notifications`(`settings`, `place-recorded`, 읽음·지우기)                                                                               | 알림함, 알림 설정(`{ tasterNewPlace, newSubscriber, serviceNews }`), 맛집 등록 알림 만들기           |
+| 커뮤니티 | `/notifications`(`unread-count`, `settings`, 읽음·지우기)                                                                               | 알림함, 알림 설정(`{ tasterNewPlace, newSubscriber, serviceNews }`)           |
 | 커뮤니티 | `POST /tasters/{tasterId}/reports`(`{ reason, memo, placeId }`, 204), `GET /users/me/taster-reports`                                      | 맛객 신고, 내가 신고한(확인 전) 맛객                                                                 |
 
 ## 탈퇴

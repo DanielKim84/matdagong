@@ -40,7 +40,10 @@ export default function FeedCard({ record }: { record: FeedRecord }) {
           <Avatar src={author.avatar} name={author.name} variant={author.variant} />
           <span className="r-feed-card__who">
             <b>{author.name}</b>
-            <small>{[when, isNew ? "새로운 기록" : "기록"].filter(Boolean).join(" · ")}</small>
+            {/* 남긴 뒤 내용을 고친 기록은 "수정됨"을 붙입니다(고쳐도 구독자 알림은 다시 보내지 않으므로 여기서 알 수 있게). */}
+            <small>
+              {[when, isNew ? "새로운 기록" : "기록", taster.editedAt ? "수정됨" : ""].filter(Boolean).join(" · ")}
+            </small>
           </span>
         </button>
         <button

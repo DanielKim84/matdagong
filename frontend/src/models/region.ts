@@ -53,12 +53,24 @@ export function regionLabel(region: string): string {
  * 주소(카카오 "서울 마포구 연남동 …" 또는 공식 이름)가 활동 지역 안인지 봅니다. 시·도는 짧은 이름으로 맞추고,
  * 그 아래(시·군·구, 읍·면·동)는 지역에 적힌 이름이 주소에 모두 있어야 합니다. 시·도만 고른 지역이면 같은 시·도면 됩니다.
  */
-export function regionContains(region: string, address: string | null | undefined): boolean {
+function regionContains(region: string, address: string | null | undefined): boolean {
   const regionParts = region.trim().split(/\s+/);
   const addressParts = address?.trim().split(/\s+/) ?? [];
   const sido = shortSidoName(regionParts[0]);
   if (!sido || sido !== shortSidoName(addressParts[0])) return false;
   return regionParts.slice(1).every((part) => addressParts.includes(part));
+}
+
+/**
+ * 활동 지역 한 곳을 서버가 주소와 견줄 모양으로 바꿉니다(맛객 탭 내 지역 숫자, 서버 PlaceModels.AreaMatch). regionContains와 같은
+ * 기준이라 시·도는 짧은 이름과 공식 이름을 모두 넘기고, 그 아래 이름은 주소 낱말에 모두 있어야 합니다. 시·도가 아니면 null입니다.
+ */
+export function areaMatchOf(region: string): { sidoNames: string[]; parts: string[] } | null {
+  const regionParts = region.trim().split(/\s+/);
+  const sido = shortSidoName(regionParts[0]);
+  if (!sido) return null;
+  const longNames = Object.keys(SIDO_SHORT_NAMES).filter((name) => SIDO_SHORT_NAMES[name] === sido);
+  return { sidoNames: [sido, ...longNames], parts: regionParts.slice(1) };
 }
 
 /** 두 활동 지역이 겹치는지(한쪽이 다른 쪽 안에 있으면 겹침). 맛객 탭 "내 지역"에서 맛객 활동 지역과 내 지역을 견줄 때 씁니다. */

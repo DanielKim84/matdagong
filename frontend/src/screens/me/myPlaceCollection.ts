@@ -5,6 +5,34 @@ import type { QuickPlaceDraft } from "../../services/places";
 import { categoryOf, myMapPlaces, type MyPlaceCategory, type MyPlaceSources } from "../mymap/myMapModel";
 
 /**
+ * 내 장소를 모을 재료입니다. 나 탭 · 내 맛집 모음 · 기록할 곳(useMyPlaceEntries)과 내 지도가 같은 목록·순서로 장소를 찾도록
+ * 한 곳에서 만듭니다. 별로였던 곳은 별로였던 곳 화면에만 두려고 다녀온 곳에서 뺍니다.
+ */
+export function useMyPlaceSources(): MyPlaceSources {
+  const {
+    places,
+    markedPlaces,
+    privatePlaces,
+    myRecords,
+    recentPlaces,
+    likedPlaceIds,
+    visitedPlaceIds,
+    dislikedPlaceIds,
+  } = useAppData();
+  return useMemo(
+    () => ({
+      myRecords,
+      // 가볼 곳 · 다녀온 곳의 가게 정보는 내가 표시한 장소(/places/marked)에서 찾고, 방금 하트해 아직 다시 받지 않은 곳은
+      // 발견에서 받은 장소(places)에서 찾습니다.
+      knownPlaces: [...markedPlaces, ...places, ...privatePlaces, ...myRecords, ...recentPlaces],
+      likedPlaceIds,
+      visitedPlaceIds: visitedPlaceIds.filter((id) => !dislikedPlaceIds.includes(id)),
+    }),
+    [places, markedPlaces, privatePlaces, myRecords, recentPlaces, likedPlaceIds, visitedPlaceIds, dislikedPlaceIds],
+  );
+}
+
+/**
  * 내 맛집 모음의 묶음 계산입니다. 내 지도(myMapPlaces · categoryOf)와 같은 세 갈래(내 기록 · 다녀온 곳 · 가볼 곳)로 나눕니다.
  * 한 장소는 내 기록 → 다녀온 곳 → 가볼 곳 순서로 한 갈래에만 들어갑니다. hasRecord는 내 기록이 있는 곳입니다.
  */
@@ -20,16 +48,11 @@ function myPlaceEntries(sources: MyPlaceSources): MyPlaceEntry[] {
 
 /**
  * 지금 앱 데이터로 만든 내 맛집 모음입니다. 나 탭 숫자 칸, 내 맛집 모음(가볼 곳 · 내 기록), 기록할 곳(다녀온 곳)이 같은 수를
- * 보이도록 모두 이것을 씁니다. 별로였던 곳은 별로였던 곳 화면에만 두려고 다녀온 곳에서 뺍니다(내 지도에서도 빠짐).
+ * 보이도록 모두 이것을 씁니다(내 지도는 같은 재료 useMyPlaceSources로 마커 모양까지 만듦).
  */
 export function useMyPlaceEntries(): MyPlaceEntry[] {
-  const app = useAppData();
-  return myPlaceEntries({
-    myRecords: app.myRecords,
-    knownPlaces: [...app.places, ...app.privatePlaces, ...app.myRecords, ...app.recentPlaces],
-    likedPlaceIds: app.likedPlaceIds,
-    visitedPlaceIds: app.visitedPlaceIds.filter((id) => !app.dislikedPlaceIds.includes(id)),
-  });
+  const sources = useMyPlaceSources();
+  return useMemo(() => myPlaceEntries(sources), [sources]);
 }
 
 /** 빠른 저장 목록이 없을 때 쓰는 빈 목록(매번 새 배열이면 useMemo가 매번 다시 계산함) */

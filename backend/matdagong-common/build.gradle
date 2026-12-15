@@ -13,4 +13,6 @@ dependencies {
     testFixturesApi 'org.flywaydb:flyway-database-postgresql'
     testFixturesApi 'org.springframework:spring-jdbc'
     testFixturesApi 'org.junit.jupiter:junit-jupiter-api'
+    // 회사 PC에서 원격 테스트 DB(Neon)를 쓸 때 연결을 다시 쓰려는 연결 풀입니다(embedded일 때는 쓰지 않음).
+    testFixturesApi 'com.zaxxer:HikariCP'
 }

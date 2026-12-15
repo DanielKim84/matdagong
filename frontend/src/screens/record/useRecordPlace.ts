@@ -24,7 +24,9 @@ export function useRecordPlace({
   isEditing: boolean;
   setError: (message: string) => void;
 }) {
-  const { places, likedPlaceIds, accessToken } = useAppData();
+  const { places, markedPlaces, likedPlaceIds, accessToken } = useAppData();
+  // 하트한 곳의 장소 정보는 내가 표시한 장소에 있고, 방금 하트해 아직 다시 받지 않은 곳은 발견에서 받은 장소에 있습니다.
+  const knownPlaces = [...markedPlaces, ...places];
 
   const [selectedPlace, setSelectedPlace] = useState<KakaoPlaceResult | null>(() =>
     draft ? draft.selectedPlace : editPlace ? kakaoPlaceFromPlace(editPlace) : null,
@@ -49,7 +51,7 @@ export function useRecordPlace({
   const { drafts } = useQuickDrafts({ accessToken, isEnabled: !isEditing });
 
   const selectedLikedPlace = selectedPlace
-    ? places.find((place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, selectedPlace.id))
+    ? knownPlaces.find((place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, selectedPlace.id))
     : undefined;
 
   // 하트로 저장만 한 장소를 고르면 직접 방문했는지 먼저 확인합니다.
@@ -94,7 +96,9 @@ export function useRecordPlace({
       setError(`현재 위치에서 ${VISIT_RADIUS_LABEL} 안에 있는 장소만 등록할 수 있어요.`);
       return false;
     }
-    const likedPlace = places.find((place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, result.id));
+    const likedPlace = knownPlaces.find(
+      (place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, result.id),
+    );
     search.resetSearch();
     setSelectedPlace(result);
     setIsVisitConfirmed(isVisitAlreadyConfirmed);

@@ -38,7 +38,7 @@ export default function MapListScreen({
       className="r-map-list"
       // 보드 06-02는 막대 오른쪽이 비어 있어, 마커 안내(05-04)는 눈에 띄지 않는 ⓘ 버튼 하나로만 둡니다.
       right={
-        <button type="button" className="r-icon-button" onClick={onMarkerGuide} aria-label="정렬과 마커 안내">
+        <button type="button" className="r-icon-button" onClick={onMarkerGuide} aria-label="마커 안내">
           <Icon name="info" />
         </button>
       }

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MY_ACTIVITY_CHANGED_EVENT,
   getDislikedPlaces,
   getLikedPlaces,
+  getMarkedPlaces,
   getMyPlaceRecords,
-  getPlaces,
   getRecentPlaces,
   getVisitedPlaces,
   type PlaceMarks,
@@ -20,10 +20,6 @@ type Options = {
   accessToken: string;
   screen: Screen;
   notify: (notice: AppNotice) => void;
-  /** 내 요약을 다시 읽을 때 공개 장소 목록도 함께 바꿉니다. */
-  setPlaces: Dispatch<SetStateAction<Place[]>>;
-  /** 발견 검색창의 검색어입니다. 장소 목록을 다시 받을 때 같은 검색어로 받아 검색 결과가 전체 목록으로 바뀌지 않게 합니다. */
-  query: string;
   /** 내 요약을 다시 읽은 뒤 커뮤니티 정보(맛객 신뢰 % 등)도 맞춥니다. */
   refreshCommunity: () => Promise<void>;
 };
@@ -41,7 +37,11 @@ export type MarkedAt = {
  */
 export type MyPlacesStatus = "loading" | "failed" | "loaded";
 
-/** 내 요약(기록 · 하트 · 다녀온 곳 · 별로였던 곳 · 최근 본 곳)을 한꺼번에 받습니다. 하나가 실패해도 나머지는 받습니다. */
+/**
+ * 내 요약(기록 · 하트 · 다녀온 곳 · 별로였던 곳 · 최근 본 곳 · 표시한 장소 정보)을 한꺼번에 받습니다. 하나가 실패해도 나머지는 받습니다.
+ * 표시한 장소 정보(/places/marked)는 하트·다녀온 곳·별로였던 곳의 장소 내용이라 내 지도·나 탭·별로였던 곳이 씁니다(발견 지도
+ * 범위와 상관없이 내가 고른 곳만 받음, 2026-12-14 모든 장소를 한 번에 받던 것을 나눔).
+ */
 function fetchMySummary(accessToken: string) {
   return Promise.allSettled([
     getMyPlaceRecords(accessToken),
@@ -50,7 +50,8 @@ function fetchMySummary(accessToken: string) {
     getVisitedPlaces(accessToken),
     getDislikedPlaces(accessToken),
     getRecentPlaces(accessToken),
-  ]);
+    getMarkedPlaces(accessToken),
+  ] as const);
 }
 
 /**
@@ -59,11 +60,9 @@ function fetchMySummary(accessToken: string) {
  * (MY_ACTIVITY_CHANGED_EVENT) 다시 읽습니다.
  * 바꾸는 동작은 돌려준 setter로 App과 하트 선택이 맞춥니다.
  */
-export function useMyPlaces({ accessToken, screen, notify, setPlaces, query, refreshCommunity }: Options) {
-  // 검색어가 바뀔 때마다 활동 알림 구독을 다시 걸지 않도록 마지막 검색어만 들고 있습니다.
-  const queryRef = useRef(query);
-  queryRef.current = query;
+export function useMyPlaces({ accessToken, screen, notify, refreshCommunity }: Options) {
   const [myPlaceRecords, setMyPlaceRecords] = useState<Place[]>([]);
+  const [markedPlaces, setMarkedPlaces] = useState<Place[]>([]);
   const [recent, setRecentPlaces] = useState<RecentPlaces>({ places: [], viewedAt: {} });
   const [likedPlaceIds, setLikedPlaceIds] = useState<string[]>([]);
   const [visitedPlaceIds, setVisitedPlaceIds] = useState<string[]>([]);
@@ -90,12 +89,13 @@ export function useMyPlaces({ accessToken, screen, notify, setPlaces, query, ref
   /** 받은 내 요약 가운데 받은 것만 반영하고, 못 받은 것이 있으면 그 실패를 돌려줍니다(다른 목록은 그대로 보이게). */
   const applyMySummary = useCallback(
     (summary: Awaited<ReturnType<typeof fetchMySummary>>): PromiseRejectedResult | undefined => {
-      const [records, likedIds, visitedIds, dislikedIds, recentItems] = summary;
+      const [records, likedIds, visitedIds, dislikedIds, recentItems, marked] = summary;
       if (records.status === "fulfilled") setMyPlaceRecords(records.value);
       if (likedIds.status === "fulfilled") applyMarks("liked", likedIds.value);
       if (visitedIds.status === "fulfilled") applyMarks("visited", visitedIds.value);
       if (dislikedIds.status === "fulfilled") applyMarks("disliked", dislikedIds.value);
       if (recentItems.status === "fulfilled") setRecentPlaces(recentItems.value);
+      if (marked.status === "fulfilled") setMarkedPlaces(marked.value);
       return summary.find((result): result is PromiseRejectedResult => result.status === "rejected");
     },
     [applyMarks],
@@ -122,15 +122,11 @@ export function useMyPlaces({ accessToken, screen, notify, setPlaces, query, ref
   }, [accessToken, notify, applyMySummary, loadRound]);
 
   const refreshMySummary = useCallback(async () => {
-    const [summary, placeList] = await Promise.all([
-      fetchMySummary(accessToken),
-      getPlaces(accessToken, queryRef.current.trim()).catch(() => null),
-    ]);
+    const summary = await fetchMySummary(accessToken);
     // 처음 불러오기가 실패했어도 나 탭 화면에 들어와 다시 읽은 것이 모두 받아지면 오류 안내를 거둡니다.
     if (!applyMySummary(summary)) setStatus("loaded");
-    if (placeList) setPlaces(placeList);
     await refreshCommunity();
-  }, [accessToken, refreshCommunity, setPlaces, applyMySummary]);
+  }, [accessToken, refreshCommunity, applyMySummary]);
 
   useEffect(() => {
     if (MY_SUMMARY_SCREENS.includes(screen)) void refreshMySummary().catch(() => {});
@@ -146,6 +142,7 @@ export function useMyPlaces({ accessToken, screen, notify, setPlaces, query, ref
     reload,
     myPlaceRecords,
     setMyPlaceRecords,
+    markedPlaces,
     recentPlaces: recent.places,
     recentViewedAt: recent.viewedAt,
     likedPlaceIds,

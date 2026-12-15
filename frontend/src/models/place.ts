@@ -26,11 +26,6 @@ export type Place = {
   longitude: number;
   /** 보이는 기록 수. 발견에서 기록을 거르면 화면이 남은 기록 수로 바꿉니다. */
   recordCount: number;
-  /**
-   * 기록들의 매장 이용 정보를 합친 목록입니다. 서버(PlaceView)는 늘 목록을 보내고(없으면 빈 목록), 화면이 만든 장소(카카오 가게 등)에만
-   * 없어서 선택 값입니다.
-   */
-  visitConditions?: VisitCondition[];
   /** 맛객별 기록(최신순). 첫 기록이 카드의 대표 한마디입니다. */
   tasters: Taster[];
 };
@@ -69,7 +64,7 @@ export function kakaoNeighborhood(result: Pick<KakaoPlaceResult, "address_name" 
 
 /**
  * 맛객이 직접 다녀와 확인한 매장 이용 정보입니다. 커뮤니티 DB의 VISIT 태그 이름(V49)과 반드시 같아야 합니다.
- * app/enrichPlaces가 내 "피하고 싶은 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
+ * 서버(장소 모듈 AvoidedPlaces)가 내 "피하고 싶은 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
  * 기록하기에서 하나만 고르는 묶음을 나누려고 화면에도 이름을 둡니다. 장소 모듈 PlaceRecordModels.VISIT_CONDITIONS와
  * 함께 고칩니다.
  */
@@ -140,6 +135,8 @@ export type Taster = {
   subscriberCount?: number;
   /** 기록을 남긴 시각(ISO-8601). 커뮤니티 프로필로 만든 맛객에는 없습니다. */
   recordedAt?: string | null;
+  /** 기록 내용을 마지막으로 고친 시각(ISO-8601). 고친 적 없으면 null(서버 TasterRecordView.editedAt). 피드 카드 "수정됨"에 씁니다. */
+  editedAt?: string | null;
   profileTags?: string[];
   /** 나와의 취향 일치율(0~100). 비교할 수 없으면 null(서버 TasterView.matchScore). 화면은 0과 null 모두 취향 %를 숨깁니다(TasteScore). */
   matchScore?: number | null;

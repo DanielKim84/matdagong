@@ -123,9 +123,8 @@ export default function CollectionsScreen() {
   // 띠의 "N곳"은 20개씩 보여 준 만큼이 아니라 그 기간 전체 수입니다(기록할 곳과 같은 countByGroup).
   const bandCounts = countByGroup(groupByPeriod(sorted, timeOf));
   const title = MY_PLACE_CATEGORY_LABELS[filter];
-  // 내 기록·하트는 내 맛집 상태(myPlacesStatus)로 받고, 가볼 곳의 가게 정보는 공개 장소 목록에서 찾으므로 그 목록도 기다립니다.
-  const isWaitingPlaces = filter === "wish" && app.likedPlaceIds.length > 0 && app.isLoading;
-  const isLoadingFirst = !base.length && (app.myPlacesStatus === "loading" || isWaitingPlaces);
+  // 내 기록·하트와 가볼 곳의 가게 정보(/places/marked)는 모두 내 맛집 상태(myPlacesStatus)로 함께 받습니다.
+  const isLoadingFirst = !base.length && app.myPlacesStatus === "loading";
   const isLoadFailed = !base.length && app.myPlacesStatus === "failed";
 
   /** 내 기록을 지웁니다. 응답 전에 같은 줄을 또 지우지 않게 지우는 중인 장소는 건너뜁니다. */

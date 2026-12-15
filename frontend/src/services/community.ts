@@ -10,7 +10,6 @@ import type {
   TagRequestInput,
   TasteTag,
   TasterReportReason,
-  UserNotification,
 } from "../models/community";
 import type { Taster } from "../models/place";
 import type { TrustLevel } from "../models/trust";
@@ -128,6 +127,11 @@ export function getNotifications(accessToken: string): Promise<NotificationFeed>
   return request("/notifications", accessToken);
 }
 
+/** 안 읽은 알림 수만 받습니다(서버 NotificationController.unreadCount). 알림함 밖에서 종 아이콘 점을 갱신할 때 씁니다. */
+export function getUnreadNotificationCount(accessToken: string): Promise<{ unreadCount: number }> {
+  return request("/notifications/unread-count", accessToken);
+}
+
 export function getNotificationSettings(accessToken: string): Promise<NotificationSettings> {
   return request("/notifications/settings", accessToken);
 }
@@ -137,14 +141,6 @@ export function updateNotificationSettings(
   settings: NotificationSettings,
 ): Promise<NotificationSettings> {
   return request("/notifications/settings", accessToken, { method: "PUT", body: JSON.stringify(settings) });
-}
-
-export function createPlaceRegisteredNotification(accessToken: string, placeId: string): Promise<UserNotification> {
-  // 장소 이름과 공개 여부는 서버가 저장된 기록에서 확인합니다.
-  return request("/notifications/place-recorded", accessToken, {
-    method: "POST",
-    body: JSON.stringify({ placeId }),
-  });
 }
 
 async function updateNotification(accessToken: string, path: string, method: "PUT" | "DELETE"): Promise<void> {

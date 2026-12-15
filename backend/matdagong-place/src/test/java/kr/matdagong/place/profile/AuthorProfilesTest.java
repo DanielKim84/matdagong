@@ -3,10 +3,9 @@ package kr.matdagong.place.profile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.module.TasterDirectory.AuthorProfile;
 import kr.matdagong.common.web.ApiErrors;
 import org.junit.jupiter.api.Test;
@@ -35,17 +34,7 @@ class AuthorProfilesTest {
     }
 
     private static AuthorProfiles profiles(AuthorProfile profile) {
-        return new AuthorProfiles(new TasterDirectory() {
-            @Override
-            public Optional<AuthorProfile> authorProfile(UUID accountId) {
-                return Optional.ofNullable(profile);
-            }
-
-            @Override
-            public Set<UUID> hiddenTasters() {
-                return Set.of();
-            }
-        });
+        return new AuthorProfiles(new TestTasterDirectory(profile, Set.of(), Map.of()));
     }
 
     private static void assertStatus(AuthorProfiles profiles, HttpStatus status, String detail) {

@@ -188,7 +188,11 @@ public class SubscriptionService {
         UUID subscriptionId = activate(subscriberId, targetId, request.subscriptionType());
         UUID historyId = openPeriod(subscriptionId, request.subscriptionType(), termMonths, start, end);
 
-        notifications.newSubscriber(targetId, subscriberId, subscriberNickname, historyId);
+        // 구독자가 신고로 가려진 동안에는 받는 사람의 구독자 목록처럼 알림 글에도 닉네임을 쓰지 않습니다.
+        String subscriberName = ProfileQueries.isHiddenByReports(jdbc, subscriberId)
+                ? ProfileQueries.HIDDEN_TASTER_NAME
+                : subscriberNickname + "님";
+        notifications.newSubscriber(targetId, subscriberId, subscriberName, historyId);
         return new SubscribeResult(replacedNickname);
     }
 

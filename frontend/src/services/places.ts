@@ -86,11 +86,112 @@ export function kakaoPlaceFromPlace(place: Place): KakaoPlaceResult | null {
   };
 }
 
-// 검색어가 바뀌면 이전 요청을 취소해 늦게 도착한 응답이 최신 결과를 덮지 않게 합니다.
-export function getPlaces(accessToken: string, search: string, signal?: AbortSignal): Promise<Place[]> {
-  return requestPlaces(search ? `?q=${encodeURIComponent(search)}` : "", accessToken, {
+/** 발견 지도에 지금 보이는 범위입니다(위도 south~north, 경도 west~east). */
+export type MapArea = { south: number; west: number; north: number; east: number };
+
+/**
+ * 발견 지도·목록의 장소입니다(서버 PlaceQueryService.search). 검색어가 있으면 지역과 상관없이 찾고, 없으면 area 안만 받습니다.
+ * 둘 다 없으면 서버가 빈 목록을 줍니다(모든 장소를 한 번에 받지 않음). 검색어·지도가 바뀌면 이전 요청을 취소해 늦게 도착한
+ * 응답이 최신 결과를 덮지 않게 합니다.
+ */
+export function getPlaces(
+  accessToken: string,
+  search: string,
+  area: MapArea | null,
+  signal?: AbortSignal,
+): Promise<Place[]> {
+  const params = new URLSearchParams();
+  if (search) params.set("q", search);
+  else if (area) Object.entries(area).forEach(([key, value]) => params.set(key, value.toFixed(6)));
+  const query = params.toString();
+  return requestPlaces(query ? `?${query}` : "", accessToken, {
     signal,
     errorMessage: "맛집을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+  });
+}
+
+/** 피드 카드 하나: 장소(공개 기록 전부)와 카드에 쓸 기록의 맛객 ID입니다(서버 PlaceModels.FeedItem). */
+export type FeedItem = { place: Place; tasterId: string };
+/** 피드 한 묶음입니다. nextBefore가 null이면 더 받을 기록이 없습니다. */
+export type FeedPage = { items: FeedItem[]; nextBefore: string | null };
+
+/**
+ * 다른 맛객의 공개 기록을 최신순으로 한 묶음 받습니다(서버 PlaceBrowseService.feed). tasterIds가 있으면 그 맛객들만(구독 탭·스토리),
+ * since가 있으면 그 뒤 기록만(스토리 기간), before는 앞 묶음의 nextBefore입니다. 구독 목록이 길 수 있어 POST로 보냅니다(조회만 함).
+ */
+export async function getFeedPage(
+  accessToken: string,
+  feedRequest: { tasterIds?: string[]; before?: string | null; since?: string; limit: number },
+  signal?: AbortSignal,
+): Promise<FeedPage> {
+  const page = await request<{ items: { place: PlaceResponse; tasterId: string }[]; nextBefore: string | null }>(
+    "/feed",
+    accessToken,
+    { method: "POST", body: JSON.stringify(feedRequest), signal, errorMessage: "피드를 불러오지 못했어요." },
+  );
+  return {
+    items: page.items.map((item) => ({ place: toPlace(item.place), tasterId: item.tasterId })),
+    nextBefore: page.nextBefore,
+  };
+}
+
+/**
+ * 구독한 맛객 스토리 재료입니다(서버 PlaceBrowseService.stories): 맛객마다 since 뒤 공개 기록과, 기간과 상관없이 가장 최근 몇 개입니다.
+ */
+export async function getStoryItems(
+  accessToken: string,
+  tasterIds: string[],
+  since: string,
+  signal?: AbortSignal,
+): Promise<FeedItem[]> {
+  const items = await request<{ place: PlaceResponse; tasterId: string }[]>("/stories", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ tasterIds, since }),
+    signal,
+    errorMessage: "스토리를 불러오지 못했어요.",
+  });
+  return items.map((item) => ({ place: toPlace(item.place), tasterId: item.tasterId }));
+}
+
+/** 그 맛객이 공개로 기록한 장소입니다(맛객 프로필·추천 맛객 미리 보기, 서버 PlaceBrowseService.byTaster). */
+export function getTasterPlaces(accessToken: string, tasterId: string, signal?: AbortSignal): Promise<Place[]> {
+  return requestPlaces(`/tasters/${encodeURIComponent(tasterId)}`, accessToken, {
+    signal,
+    errorMessage: "맛객 기록을 불러오지 못했어요.",
+  });
+}
+
+/** 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소입니다(내 지도·별로였던 곳, 서버 PlaceBrowseService.marked). */
+export function getMarkedPlaces(accessToken: string): Promise<Place[]> {
+  return requestPlaces("/marked", accessToken);
+}
+
+/**
+ * 맛객 한 명의 공개 기록 숫자입니다(서버 PlaceModels.TasterRecordStats). recordCount는 "기록 N곳", cafeCount는 분야 정하기,
+ * nearbyCount·areaCount는 맛객 탭 내 주변·내 지역(요청에 위치·지역을 넣었을 때만 셈)입니다.
+ */
+export type TasterRecordStats = {
+  tasterId: string;
+  recordCount: number;
+  cafeCount: number;
+  nearbyCount: number;
+  areaCount: number;
+};
+
+/** 활동 지역 한 곳을 주소와 견줄 모양입니다(서버 PlaceModels.AreaMatch, models/region areaMatchOf가 만듦). */
+export type AreaMatch = { sidoNames: string[]; parts: string[] };
+
+/** 맛객별 공개 기록 숫자를 서버에서 받습니다(서버 PlaceBrowseService.tasterStats). 조회만 하지만 지역 목록을 본문으로 보냅니다. */
+export function getTasterStats(
+  accessToken: string,
+  scope: { latitude?: number; longitude?: number; areas?: AreaMatch[] } = {},
+  signal?: AbortSignal,
+): Promise<TasterRecordStats[]> {
+  return request<TasterRecordStats[]>("/taster-stats", accessToken, {
+    method: "POST",
+    body: JSON.stringify(scope),
+    signal,
+    errorMessage: "맛객 정보를 불러오지 못했어요.",
   });
 }
 
@@ -164,7 +265,8 @@ export function saveQuickPlaceDraft(
   accessToken: string,
   place: KakaoPlaceResult,
   deviceLocation: Coordinates | null,
-): Promise<QuickPlaceDraft> {
+): Promise<void> {
+  // 서버는 204로 답합니다. 저장한 뒤 목록은 MY_ACTIVITY_CHANGED_EVENT로 다시 읽습니다.
   return request("/drafts", accessToken, {
     method: "POST",
     body: JSON.stringify({ ...kakaoPlaceBody(place), deviceLocation }),

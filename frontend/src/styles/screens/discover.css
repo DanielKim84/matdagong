@@ -242,6 +242,35 @@
   width: 16px;
   height: 16px;
 }
+/* 검색 결과 끝의 "맛객 기록 없는 가게도 찾아보기"(카카오 가게 검색으로 이어 줌). 위 "모두 보기"와 같은 흰 칸에 두 줄입니다. */
+.r-discover__store-search {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-family: var(--font-body);
+}
+.r-discover__store-search span {
+  color: var(--color-text-sub);
+  font-size: 13px;
+}
+.r-discover__store-search b {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-primary-strong);
+  font-size: 14px;
+  font-weight: 700;
+}
+.r-discover__store-search .icon {
+  width: 16px;
+  height: 16px;
+}
 
 /* ── 지도 목록 펼침(보드 06-02, MapListScreen) ── */
 .r-map-list .r-segmented {
@@ -319,6 +348,7 @@
   height: 24px;
 }
 .r-discover-row__save.is-on {
+  /* 내 지도 가볼 곳 카드의 찬 하트(MyMapPlaceCard). 발견 카드의 하트는 늘 빈 하트입니다. */
   color: var(--color-primary);
 }
 .r-discover-row__mine {
@@ -483,6 +513,9 @@
 .r-region-sheet .r-segmented,
 /* 지역 목록을 불러오는 중 · 불러오지 못함 한 줄 안내 */
 .r-region-sheet__empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
   margin: 24px 0;
   color: var(--color-muted);
   font-size: 14px;

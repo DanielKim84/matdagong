@@ -9,6 +9,7 @@ import ProfileCoverGallery from "../tasters/ProfileCoverGallery";
 import { TasteGroupRows } from "../tasters/TasteGroups";
 import { activityLabel, coversOf, introOf, tagsOf } from "../tasters/tasterData";
 import type { Recommendation } from "./loadRecommendations";
+import { useTasterPlaces } from "../tasters/useTasterPlaces";
 
 /** 다녀온 맛집은 고르는 데 도움이 될 만큼만 보여 줍니다. */
 const PLACE_LIMIT = 5;
@@ -21,18 +22,23 @@ const PLACE_LIMIT = 5;
  */
 export default function TasterPreviewSheet({
   recommendation,
+  accessToken,
   tasteTags,
   isSelected,
   onToggle,
   onClose,
 }: {
   recommendation: Recommendation;
+  accessToken: string;
   tasteTags: TasteTag[];
   isSelected: boolean;
   onToggle: () => void;
   onClose: () => void;
 }) {
-  const { taster, recordCount, places, reason } = recommendation;
+  const { taster, recordCount, reason } = recommendation;
+  // 다녀온 맛집은 시트를 열 때 이 맛객의 공개 기록만 받습니다(PlaceBrowseService.byTaster).
+  const tasterPlaces = useTasterPlaces(accessToken, taster.tasterId);
+  const places = tasterPlaces.places;
   const area = activityLabel(taster);
   return (
     <Sheet title={`${taster.tasterName} 프로필`} onClose={onClose} className="r-taster-preview">
@@ -62,9 +68,11 @@ export default function TasterPreviewSheet({
 
       <section className="r-taster-preview__section">
         <h3>
-          다녀온 맛집 <small>{formatNumber(places.length)}곳</small>
+          다녀온 맛집 <small>{formatNumber(recordCount)}곳</small>
         </h3>
-        {places.length ? (
+        {tasterPlaces.status === "loading" ? (
+          <p className="r-muted">다녀온 맛집을 불러오고 있어요…</p>
+        ) : places.length ? (
           <ul className="r-taster-preview__places">
             {places.slice(0, PLACE_LIMIT).map((place) => {
               const record = place.tasters.find((item) => item.tasterId === taster.tasterId);

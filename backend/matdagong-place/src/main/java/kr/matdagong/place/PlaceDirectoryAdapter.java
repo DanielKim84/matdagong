@@ -23,7 +23,7 @@ class PlaceDirectoryAdapter implements PlaceDirectory {
         this.trust = trust;
     }
 
-    /** 맛집 등록 알림에는 장소 이름과 공개 여부만 필요해 본인 기록 한 줄만 읽습니다. 장소 ID 형식이 틀리면 없는 것으로 봅니다. */
+    /** 신고 확인에는 장소 이름과 공개 여부만 필요해 본인 기록 한 줄만 읽습니다. 장소 ID 형식이 틀리면 없는 것으로 봅니다. */
     @Override
     public Optional<RecordedPlace> ownRecord(UUID accountId, String placeId) {
         UUID id = PlaceIdentifiers.uuidOrNull(placeId);

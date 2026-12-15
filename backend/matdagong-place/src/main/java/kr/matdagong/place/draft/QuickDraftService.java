@@ -29,8 +29,8 @@ public class QuickDraftService {
     static final String ALREADY_RECORDED = "이미 내가 기록한 맛집이에요. 고치려면 내 기록에서 열어 주세요.";
     static final String ALREADY_SAVED = "빠른 저장 목록에 이미 있어요. 기록하기에서 이어서 쓸 수 있어요.";
     /**
-     * 목록 조회와 저장 결과(RETURNING)가 같은 칼럼을 DRAFT_MAPPER로 읽습니다. place_id는 저장할 때 함께 만든 맛다공 장소의
-     * ID로, 화면이 빠른 기록을 "별로였어요"로 바꿀 때 씁니다(저장은 장소 행을 먼저 만들어 RETURNING에서도 찾음).
+     * 목록 조회가 읽는 칼럼입니다. place_id는 저장할 때 함께 만든 맛다공 장소의 ID로, 화면이 빠른 기록을 "별로였어요"로
+     * 바꿀 때 씁니다.
      */
     private static final String DRAFT_COLUMNS =
             """
@@ -84,7 +84,7 @@ public class QuickDraftService {
      * 저장한 가게는 맛다공 장소로도 저장해 다녀온 곳으로 남깁니다(기록이 없으면 저장한 사람의 지도에만 보임).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
-    public QuickPlaceDraftView saveDraft(UUID accountId, PlaceInfo place, QuickPlaceDraftRequest request) {
+    public void saveDraft(UUID accountId, PlaceInfo place, QuickPlaceDraftRequest request) {
         String provider = PlaceIdentifiers.providerCode(request.providerCode());
         // 겹치는지는 저장할 때 한 번만 봅니다(화면이 미리 묻는 확인 요청은 2026-12-11에 뺌). 409 문구를 화면이 그대로 보여 줍니다.
         Duplicate duplicate = duplicateState(accountId, provider, request.providerPlaceId());
@@ -99,7 +99,7 @@ public class QuickDraftService {
                 jdbc, provider, request.providerPlaceId(), placeCategory(request.category()), place);
         visits.markVisited(accountId, placeId, VisitSource.QUICK_SAVE);
         // 위 확인과 동시에 들어온 같은 요청은 ON CONFLICT로 한 행만 남깁니다.
-        return jdbc.queryForObject(
+        jdbc.update(
                 """
                 INSERT INTO place_quick_drafts (account_id, provider_code, provider_place_id, place_name, category,
                     address, latitude, longitude, provider_phone, provider_url, road_address, lot_address)
@@ -109,10 +109,7 @@ public class QuickDraftService {
                     latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude,
                     provider_phone = EXCLUDED.provider_phone, provider_url = EXCLUDED.provider_url,
                     road_address = EXCLUDED.road_address, lot_address = EXCLUDED.lot_address, reg_dt = now()
-                RETURNING
-                """
-                        + DRAFT_COLUMNS,
-                DRAFT_MAPPER,
+                """,
                 accountId,
                 provider,
                 request.providerPlaceId(),

@@ -11,7 +11,9 @@ import kr.matdagong.place.catalog.PlaceViewLoader;
 import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.NearbyPlaceGuard;
+import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
+import kr.matdagong.place.profile.TestTasterDirectory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -40,7 +42,8 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void setUp() {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits");
         PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
-        places = new PlaceQueryService(jdbc, loader, TestHiddenTasters.none());
+        places = new PlaceQueryService(
+                jdbc, loader, TestHiddenTasters.none(), new AvoidedPlaces(jdbc, TestTasterDirectory.empty()));
         likes = new PlaceLikeService(jdbc, new NearbyPlaceGuard(jdbc));
         wishes = new WishService(jdbc, places, likes);
     }
@@ -52,8 +55,10 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(saved.name()).isEqualTo("제주 고기국수");
         assertThat(saved.tasters()).isEmpty();
         assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(saved.id());
-        assertThat(places.findAll("제주 고기국수", ME)).extracting(view -> view.id()).contains(saved.id());
-        assertThat(places.findAll("제주 고기국수", OTHER))
+        assertThat(places.search("제주 고기국수", null, ME))
+                .extracting(view -> view.id())
+                .contains(saved.id());
+        assertThat(places.search("제주 고기국수", null, OTHER))
                 .extracting(view -> view.id())
                 .doesNotContain(saved.id());
     }

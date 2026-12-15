@@ -1,5 +1,6 @@
 /** 피드 탭(FeedScreen)과 스토리 뷰어가 쓰는 기록 펼치기·스토리 본 기록 저장입니다. */
 import type { Place, Taster } from "../../models/place";
+import type { FeedItem } from "../../services/places";
 import type { TrustTaster } from "../../models/trust";
 import { DAY_MS, parseTime } from "../../utils/format";
 import { avatarSource } from "../../utils/profileMedia";
@@ -42,21 +43,22 @@ const SEEN_KEEP_LIMIT = 50;
 export const NEW_BADGE_MS = DAY_MS;
 
 /**
- * 공개 장소의 맛객 기록을 기록 단위로 펼쳐 최신순으로 정렬합니다.
- * 시각이 없는 기록은 뒤로 보내고, 내 기록과 비공개 기록은 뺍니다.
+ * 서버가 최신순으로 보낸 피드 항목(장소 + 기록한 맛객 ID, services/places FeedItem)을 카드 모양으로 바꿉니다. 피하고 싶은 조건이
+ * 있는 장소는 서버가 이미 뺐고, 장소는 화면이 app.preparePlaces로 작성자 프로필을 채운 것을 넘깁니다.
  */
-export function collectFeedRecords(
-  places: Place[],
+export function feedRecordsOf(
+  items: FeedItem[],
+  placeById: Map<string, Place>,
   tasterById: Map<string, Taster>,
-  isMine: (tasterId: string) => boolean,
 ): FeedRecord[] {
-  const records: FeedRecord[] = [];
-  for (const place of places) {
-    for (const taster of place.tasters) {
-      if (taster.visibility === "PRIVATE" || isMine(taster.tasterId)) continue;
-      const profile = tasterById.get(taster.tasterId);
-      const rawAvatar = profile?.avatar || taster.avatar;
-      records.push({
+  return items.flatMap((item) => {
+    const place = placeById.get(item.place.id);
+    const taster = place?.tasters.find((entry) => entry.tasterId === item.tasterId);
+    if (!place || !taster || taster.visibility === "PRIVATE") return [];
+    const profile = tasterById.get(taster.tasterId);
+    const rawAvatar = profile?.avatar || taster.avatar;
+    return [
+      {
         key: `${place.id}:${taster.tasterId}`,
         place,
         taster,
@@ -71,11 +73,9 @@ export function collectFeedRecords(
         },
         time: parseTime(taster.recordedAt) ?? 0,
         photo: taster.photos?.find(Boolean),
-      });
-    }
-  }
-  // 시각이 없으면(0) 자연스럽게 맨 뒤로 갑니다. 같은 값끼리는 원래 순서를 지킵니다.
-  return records.sort((left, right) => right.time - left.time);
+      },
+    ];
+  });
 }
 
 /** 맛객별로 스토리에서 본 기록 key 목록입니다. */

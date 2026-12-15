@@ -37,4 +37,17 @@ class TasterDirectoryAdapter implements TasterDirectory {
     public Set<UUID> hiddenTasters() {
         return reports.hiddenTasters();
     }
+
+    /** 장소 목록을 보낼 때마다 불리므로 태그 이름만 읽습니다(내 프로필 응답 ProfileQueries의 excluded_tags와 같은 값). */
+    @Override
+    public Set<String> excludedConditions(UUID accountId) {
+        return Set.copyOf(jdbc.queryForList(
+                """
+                SELECT tag.tag_name FROM user_excluded_tags selected
+                JOIN taste_tags tag ON tag.tag_id = selected.tag_id
+                WHERE selected.account_id = ?
+                """,
+                String.class,
+                accountId));
+    }
 }

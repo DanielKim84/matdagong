@@ -12,7 +12,9 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
+import kr.matdagong.place.catalog.PlaceModels.PlaceView;
 import kr.matdagong.place.catalog.PlaceModels.RecordVisibility;
 import kr.matdagong.place.kakao.SubmittedPlaceRequest;
 import kr.matdagong.place.location.DeviceLocation;
@@ -116,4 +118,15 @@ public final class PlaceRecordModels {
 
     /** changed는 실제로 바뀐 내 기록 수입니다. */
     public record ChangeVisibilityResponse(int changed) {}
+
+    /**
+     * 저장한 기록과 알림 재료입니다(PlaceRecordService → PlaceRecordController). 컨트롤러가 장소 DB 트랜잭션이 끝난 뒤
+     * RecordNotifier로 알립니다.
+     *
+     * @param isFirstPublished 이번 저장으로 처음 공개됐는지(restaurant_records.first_published_at을 이번에 채움). 구독자 알림 기준입니다.
+     */
+    public record SavedRecord(PlaceView place, RecordEvent event, boolean isFirstPublished) {}
+
+    /** 공개 범위를 바꾼 기록 수와, 이번에 처음 공개된 기록(구독자에게 알릴 것)입니다. */
+    public record VisibilityChange(int changed, List<RecordEvent> firstPublished) {}
 }
