@@ -242,7 +242,7 @@
   width: 16px;
   height: 16px;
 }
-/* 검색 결과 끝의 "맛객 기록 없는 가게도 찾아보기"(카카오 가게 검색으로 이어 줌). 위 "모두 보기"와 같은 흰 칸에 두 줄입니다. */
+/* 검색 결과 끝의 "맛객 기록 없는 가게도 찾아보기"(누르면 아래에 카카오 가게를 이어 붙임). 위 "모두 보기"와 같은 흰 칸에 두 줄입니다. */
 .r-discover__store-search {
   display: grid;
   width: 100%;
@@ -270,6 +270,25 @@
 .r-discover__store-search .icon {
   width: 16px;
   height: 16px;
+}
+/* 펼친 "맛객 기록 없는 가게"(DiscoverStoreResults): 위 맛객 추천과 구분선 · 제목으로 나누고, 줄은 장소 검색(.r-my-places__list)과 같습니다. */
+.r-discover-stores {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-line);
+}
+.r-discover-stores__title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 800;
+}
+.r-discover-stores__note {
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: 15px;
 }
 
 /* ── 지도 목록 펼침(보드 06-02, MapListScreen) ── */
