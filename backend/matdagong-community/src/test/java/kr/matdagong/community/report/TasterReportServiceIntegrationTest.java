@@ -108,7 +108,7 @@ class TasterReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 () -> reports.report(REPORTERS.get(0), TARGET, new ReportRequest(ReportReason.ADVERTISING, " ", null)),
                 HttpStatus.BAD_REQUEST,
                 "어떤 점이 문제인지 적어 주세요.");
-        // 서비스를 거치지 않은 저장도 DB가 빈 설명을 막습니다(V43).
+        // 서비스를 거치지 않은 저장도 DB 제약(ck_taster_reports_memo)이 빈 설명을 막습니다.
         assertThatThrownBy(() -> jdbc.update(
                         """
                         INSERT INTO taster_reports (report_id, target_account_id, reporter_account_id, reason, memo)

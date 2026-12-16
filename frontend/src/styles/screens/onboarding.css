@@ -1111,14 +1111,12 @@
   font-style: normal;
   font-weight: 800;
 }
+/* 색 표: 취향 %는 노랑(맛객 탭 .r-match--taste와 같음), 인기·구독자 수는 코랄(구독자가 많아서 인기이므로 같은 색) */
 .r-signup-match__copy em.is-taste {
-  background: var(--green-50);
-  color: var(--green-700);
-}
-.r-signup-match__copy em.is-popular {
-  background: var(--amber-50);
+  background: var(--amber-100);
   color: var(--amber-700);
 }
+.r-signup-match__copy em.is-popular,
 .r-signup-match__copy em.is-subscribers {
   background: var(--brand-50);
   color: var(--color-primary-strong);

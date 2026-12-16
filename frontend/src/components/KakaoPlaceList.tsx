@@ -15,6 +15,7 @@ import SearchHighlight from "./SearchHighlight";
  * 사진 칸: 카카오 장소 검색은 사진을 주지 않아, 맛다공에 이미 기록된 가게면 그 기록 사진(placePhoto)을, 아니면 분류 기호를 둡니다.
  * 목록 끝에 닿으면(또는 "더 보기"를 누르면) onLoadMore로 다음 묶음을 붙여, 근처 가게가 더 있다는 것을 보여 줍니다.
  * trailing은 줄 오른쪽에 붙일 표시(빠른 저장의 고르기 동그라미), groups는 이름 옆 내 장소 알약(가볼 곳 · 다녀온 곳)입니다.
+ * 기록하기 1단계 "빠른 저장한 곳 이어서 쓰기" 펼친 목록도 같은 카드로 그립니다(caption 없이, 모두 "다녀온 곳", 2026-12-16).
  */
 export default function KakaoPlaceList({
   label,
@@ -32,7 +33,8 @@ export default function KakaoPlaceList({
   groups,
 }: {
   label: string;
-  caption: string;
+  /** 목록 위 한 줄 안내. 없으면 줄을 두지 않습니다(빠른 저장 이어 쓰기). */
+  caption?: string;
   places: KakaoPlaceResult[];
   selectedId: string | null;
   onSelect: (place: KakaoPlaceResult) => void;
@@ -57,10 +59,12 @@ export default function KakaoPlaceList({
 
   return (
     <div className="r-kakao-places">
-      <p className="r-kakao-places__caption">
-        <Icon name="locate" />
-        {caption}
-      </p>
+      {caption && (
+        <p className="r-kakao-places__caption">
+          <Icon name="locate" />
+          {caption}
+        </p>
+      )}
       <div className="r-record-results" role="radiogroup" aria-label={label}>
         {places.map((result) => {
           const isOn = selectedId === result.id;

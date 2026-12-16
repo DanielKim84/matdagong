@@ -58,7 +58,7 @@ public class UserProfileService {
                     accountId,
                     nickname,
                     avatarVariant);
-            // 소개는 비워 둡니다. 소개가 없으면 화면이 기본 문구를 보여 줍니다(tasterData DEFAULT_INTRO, V56).
+            // 소개는 비워 둡니다. 소개가 없으면 화면이 기본 문구를 보여 줍니다(tasterData DEFAULT_INTRO).
             // 같은 계정의 요청이 동시에 와 다른 요청이 먼저 만들었어도 그 프로필을 돌려줍니다.
             existing = findProfile(accountId);
             if (inserted > 0 || existing.isPresent()) return existing.orElseThrow();
@@ -151,7 +151,7 @@ public class UserProfileService {
     }
 
     /**
-     * 피하고 싶은 조건은 매장 이용(VISIT) 태그 중 피하는 이유가 될 수 있는 것(visit_role AVOID·BOTH, 커뮤니티 V52)만
+     * 피하고 싶은 조건은 매장 이용(VISIT) 태그 중 피하는 이유가 될 수 있는 것(taste_tags.visit_role AVOID·BOTH)만
      * 고를 수 있습니다. 취향 태그는 VISIT을 고를 수 없어 둘이 겹치지 않습니다.
      */
     private void replaceExcludedTags(UUID accountId, List<String> requestedTags) {

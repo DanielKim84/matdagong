@@ -54,7 +54,7 @@ public final class ProfileModels {
                     String nickname) {}
 
     /**
-     * 활동 지역은 최대 3곳입니다(프로필 편집 보드 15-01). DB 제약 ck_user_profiles_activity_regions(V45)와 화면의
+     * 활동 지역은 최대 3곳입니다(프로필 편집 보드 15-01). DB 제약 ck_user_profiles_activity_regions와 화면의
      * MAX_ACTIVITY_REGIONS(frontend models/community.ts)와 같은 값입니다.
      */
     public static final int MAX_ACTIVITY_REGIONS = 3;

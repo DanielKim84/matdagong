@@ -149,8 +149,8 @@ class PlaceRecordContentWriter {
                 removedCheckedAt.remove(menuKey(name, menu.price()))
             });
         }
-        // 기록일(checked_dt)은 이름·가격이 바뀐 메뉴만 오늘로 바꿉니다(순서·사진만 바뀌면 그대로, V29). 새 메뉴는 오늘이고, 사진만 바꾼
-        // 메뉴는 빠진 기존 메뉴의 날짜를 이어받습니다(removedCheckedAt).
+        // 기록일(checked_dt)은 이름·가격이 바뀐 메뉴만 오늘로 바꿉니다(순서·사진만 바뀌면 그대로, checked_dt 칼럼 설명).
+        // 새 메뉴는 오늘이고, 사진만 바꾼 메뉴는 빠진 기존 메뉴의 날짜를 이어받습니다(removedCheckedAt).
         // 맛집 상세 대표 메뉴의 "N개월 전 기록"(화면 PlaceMenus)이 이 날짜를 씁니다.
         batch(
                 """

@@ -21,7 +21,7 @@ public class PlaceVisitService {
     private static final String VISIT_NOT_FOUND = "다녀온 곳을 찾을 수 없어요.";
     private static final String OWN_RECORD_EXISTS = "내 기록이 있는 곳은 기록을 먼저 지워 주세요.";
 
-    /** 다녀온 근거입니다. DB user_place_visits.visit_source 값과 같습니다(ck_user_place_visits_source, 장소 V26). */
+    /** 다녀온 근거입니다. DB user_place_visits.visit_source 값과 같습니다(ck_user_place_visits_source). */
     public enum VisitSource {
         QUICK_SAVE,
         RECORD

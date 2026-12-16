@@ -1284,6 +1284,11 @@
   background: var(--amber-100);
   color: var(--amber-700);
 }
+/* 인기(구독자 많은순으로 고른 맛객, 가입 맛객 고르기·프로필 보기 시트): 구독자 수와 같은 코랄 */
+.r-match--popular {
+  background: var(--brand-50);
+  color: var(--color-primary-strong);
+}
 /* 신뢰 칩은 믿고 가는 맛객이든 보통이든 이 초록 하나입니다(TasteScore). 입맛이 다른 편만 아래 회색입니다. */
 .r-match--trust {
   background: var(--green-100);

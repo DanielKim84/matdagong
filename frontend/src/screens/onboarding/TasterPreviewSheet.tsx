@@ -48,7 +48,8 @@ export default function TasterPreviewSheet({
         <span>
           <b>
             {taster.tasterName}
-            <span className={`r-match ${reason === "taste" ? "r-match--trust" : "r-match--taste"}`}>
+            {/* 취향 %는 노랑(맛객 탭과 같음), 인기는 가입 카드처럼 코랄 */}
+            <span className={`r-match ${reason === "taste" ? "r-match--taste" : "r-match--popular"}`}>
               {reason === "taste" ? `취향 ${taster.matchScore ?? 0}%` : "인기"}
             </span>
           </b>

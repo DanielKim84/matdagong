@@ -51,7 +51,7 @@
 
 ## 지금 구현된 것
 
-- DB: `user_subscriptions.auto_renew`(자동 연장, FALSE면 해지 예약)·`free_after_end`(끝나면 무료로 이어 가기), 커뮤니티 V53.
+- DB: `user_subscriptions.auto_renew`(자동 연장, FALSE면 해지 예약)·`free_after_end`(끝나면 무료로 이어 가기).
 - 서버(`SubscriptionService`):
   - 신청 `POST /api/v1/subscriptions`: 무료로 구독 중인 맛객을 유료로 신청하면 같은 구독을 유료로 바꿉니다(`upgradeToPaid`). 유료 회차 금액은 0원(`PRELAUNCH_PRICE`)입니다.
   - 무료 구독 해지 `DELETE /api/v1/subscriptions/{id}`(유료는 409), 유료 해지 예약·예약 취소 `PUT /api/v1/subscriptions/{id}/renewal`(`autoRenew`, `freeAfterEnd`).

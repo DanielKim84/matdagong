@@ -1,7 +1,7 @@
 # 취향 태그 정리안 (v2, 적용됨)
 
-옛 태그 사전(커뮤니티 V39, 8개 분류·107개)은 빵 종류처럼 너무 잘게 나뉘어 고르기 힘들고, 분류마다 고를 수 있는 수(5개·10개)가 들쭉날쭉합니다.
-누구나 아는 넓은 이름으로 줄였습니다. 2026-11-26 커뮤니티 V49 · 장소 V24로 적용했습니다.
+옛 태그 사전(8개 분류·107개)은 빵 종류처럼 너무 잘게 나뉘어 고르기 힘들고, 분류마다 고를 수 있는 수(5개·10개)가 들쭉날쭉합니다.
+누구나 아는 넓은 이름으로 줄였습니다. 2026-11-26에 적용했습니다.
 
 ## 규칙
 
@@ -30,5 +30,5 @@
 
 ## 이후 바뀐 점
 
-- 2026-11-26 커뮤니티 V50에서 공개 스타일 태그와 추천 취향을 하나의 "취향 태그"(`user_profile_tags`, 분야 `taster_focus`)로 합쳤습니다. 프로필에 공개하고 맛객 취향 %에도 씁니다. 추천 취향 표 `user_preference_tags`는 피하고 싶은 조건만 남겨 `user_excluded_tags`로 이름을 바꿨고(`preference_type`·`preference_focus`는 지움), 위 "바꾼 곳"의 `user_preference_tags`는 V49 당시 이름입니다.
-- 2026-12-11 커뮤니티 V55에서 맛객이 스스로 고르던 분야(`taster_focus`)를 지웠습니다. 취향 태그는 매장 이용(VISIT)을 뺀 모든 분류에서 고르고(서버 `ProfileModels.PROFILE_TAG_GROUPS`, 화면 `PROFILE_TASTE_GROUPS`, 위 "바꾼 곳"의 `FoodFocus.allowedGroups`는 그 전 이름), 기록하기는 가게 분류로 정한 가게 종류(`groupsForFoodKind`)로 분류를 나눕니다.
+- 2026-11-26에 공개 스타일 태그와 추천 취향을 하나의 "취향 태그"(`user_profile_tags`, 분야 `taster_focus`)로 합쳤습니다. 프로필에 공개하고 맛객 취향 %에도 씁니다. 추천 취향 표 `user_preference_tags`는 피하고 싶은 조건만 남겨 `user_excluded_tags`로 이름을 바꿨고(`preference_type`·`preference_focus`는 지움), 위 "바꾼 곳"의 `user_preference_tags`는 태그 정리 당시 이름입니다.
+- 2026-12-11에 맛객이 스스로 고르던 분야(`taster_focus`)를 지웠습니다. 취향 태그는 매장 이용(VISIT)을 뺀 모든 분류에서 고르고(서버 `ProfileModels.PROFILE_TAG_GROUPS`, 화면 `PROFILE_TASTE_GROUPS`, 위 "바꾼 곳"의 `FoodFocus.allowedGroups`는 그 전 이름), 기록하기는 가게 분류로 정한 가게 종류(`groupsForFoodKind`)로 분류를 나눕니다.

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import KakaoPlaceList from "../../components/KakaoPlaceList";
 import { EmptyState } from "../../components/ui";
 import { VISIT_RADIUS_LABEL } from "../../models/place";
+import { kakaoPlaceFromQuickDraft } from "../../services/places";
 import { orderByMyPlaces, useKakaoPlaceGroups } from "../me/myPlaceCollection";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
@@ -31,6 +32,9 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
   // 고른 가게가 지금 목록에 없으면(임시 저장에서 고름 등) 맨 위에 붙여 무엇을 골랐는지 보이게 합니다.
   const rows =
     selectedPlace && !listed.some((result) => result.id === selectedPlace.id) ? [selectedPlace, ...listed] : listed;
+  // 빠른 저장한 곳은 모두 다녀온 곳이라 같은 알약을 붙입니다.
+  const draftPlaces = useMemo(() => form.drafts.map(kakaoPlaceFromQuickDraft), [form.drafts]);
+  const draftGroups = useMemo(() => new Map(draftPlaces.map((place) => [place.id, "visited" as const])), [draftPlaces]);
 
   return (
     <section className="r-record-step" aria-label="장소 고르기">
@@ -53,29 +57,23 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
             </span>
             <b>{form.drafts.length}</b>
           </button>
+          {/* 펼친 목록은 아래 가게 목록과 같은 카드(사진 칸 · 이름 + "다녀온 곳" · "분류 · 거리 · 동네")입니다. */}
           {isDraftsOpen && (
-            <div className="r-record-drafts__list">
-              {form.drafts.map((item) => (
-                <button
-                  type="button"
-                  className="r-row"
-                  key={`${item.providerCode}:${item.providerPlaceId}`}
-                  onClick={() => {
-                    form.chooseQuickDraft(item);
-                    setIsDraftsOpen(false);
-                  }}
-                >
-                  <span className="r-badge-icon is-quiet">
-                    <Icon name="clock" />
-                  </span>
-                  <span className="r-row__copy">
-                    <b>{item.placeName}</b>
-                    <small>{item.address}</small>
-                  </span>
-                  <Icon name="chevron" />
-                </button>
-              ))}
-            </div>
+            <KakaoPlaceList
+              label="빠른 저장한 곳"
+              places={draftPlaces}
+              selectedId={null}
+              onSelect={(place) => {
+                const item = form.drafts.find((draft) => draft.providerPlaceId === place.id);
+                if (item) form.chooseQuickDraft(item);
+                setIsDraftsOpen(false);
+              }}
+              location={location}
+              hasMore={false}
+              isLoadingMore={false}
+              onLoadMore={() => undefined}
+              groups={draftGroups}
+            />
           )}
         </div>
       )}

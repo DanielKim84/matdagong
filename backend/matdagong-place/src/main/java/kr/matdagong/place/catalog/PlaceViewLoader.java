@@ -166,7 +166,7 @@ public class PlaceViewLoader {
         List<String> checkedAts = JdbcArrays.strings(rs, "checked_ats");
         List<MenuView> menus = new ArrayList<>();
         for (int index = 0; index < menuIds.size(); index++) {
-            // 메뉴는 늘 사진이 있습니다(place V34).
+            // 메뉴는 늘 사진이 있습니다(restaurant_record_menus.photo_data NOT NULL).
             String photo = PlaceMediaUrls.menuPhoto(menuIds.get(index));
             menus.add(new MenuView(menuNames.get(index), prices.get(index), photo, checkedAts.get(index)));
         }

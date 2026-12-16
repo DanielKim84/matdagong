@@ -258,10 +258,11 @@
 .r-record-empty {
   padding: 24px 12px;
 }
+/* 펼친 빠른 저장 카드와 알림 줄 사이는 카드 사이(10px)와 같게 둡니다. */
 .r-record-drafts {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
 }
 /* 검색창 위 "빠른 저장한 곳 이어서 쓰기 N": 기록할 곳 뱃지와 같은 탠저린(--visited)으로 눈에 띄게 둡니다. */
 .r-record-drafts__toggle {
@@ -300,11 +301,6 @@
   color: var(--on-strong);
   font-size: 13px;
   font-weight: 800;
-}
-.r-record-drafts__list .r-row > .icon {
-  width: 18px;
-  height: 18px;
-  color: var(--color-muted);
 }
 .r-record-location {
   display: flex;

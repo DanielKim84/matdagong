@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class NotificationService {
-    /** 설정 행이 없는 계정의 값입니다. user_notification_settings 칼럼 기본값(V35)과 같게 둡니다. */
+    /** 설정 행이 없는 계정의 값입니다. user_notification_settings 칼럼 기본값과 같게 둡니다. */
     private static final NotificationSettings DEFAULT_SETTINGS = new NotificationSettings(true, true, false);
     // 알림을 눌렀을 때 이동할 대상 종류(target_type)입니다. 화면(models/community.ts UserNotification.targetType)이 이 값으로
     // 장소 상세·내 구독자 화면을 열고, DB ck_user_notifications_target_type도 같은 값만 받습니다.
