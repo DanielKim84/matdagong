@@ -97,6 +97,7 @@ export async function completeSignIn(): Promise<void> {
 
   await exchangeAuthorizationCode({ clientId: CLIENT_ID, redirectUri: REDIRECT_URI, code, verifier });
   clearPendingSignIn();
+  writeStorage(STORAGE_KEYS.signedInBefore, "true", "local");
   // 인가 코드가 주소창과 새로고침 기록에 남지 않도록 정리합니다.
   window.history.replaceState(null, "", `/${takeReturnHash()}`);
   resetRouteHistory();
@@ -117,9 +118,15 @@ export async function logout(): Promise<void> {
   await clearServerSession({ shouldEndDeviceLogin: true });
   clearStoredAccessToken();
   clearPendingSignIn();
+  removeStorage(STORAGE_KEYS.signedInBefore, "local");
   // 로그아웃은 다른 계정으로 다시 들어올 수 있으므로 돌아갈 화면과 작성 중 입력을 남기지 않습니다.
   removeStorage(STORAGE_KEYS.returnHash, "session");
   clearRegisterDraft();
   // 로그인 페이지만 열면 인증 완료 후 돌아올 앱이 없어지므로 OAuth 흐름을 다시 시작합니다.
   await beginSignIn();
+}
+
+/** 이 기기에서 맛다공에 로그인한 적이 있는지 봅니다. 없으면 공유 링크를 둘러보기(app/GuestApp)로 엽니다(main.tsx). */
+export function hasSignedInBefore(): boolean {
+  return readStorage(STORAGE_KEYS.signedInBefore, "local") === "true";
 }

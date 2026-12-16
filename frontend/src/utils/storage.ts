@@ -18,6 +18,11 @@ export const STORAGE_KEYS = {
   returnHash: "matdagong.auth.return-hash",
   /** local: 가입 전 서비스 소개를 보거나 건너뛰었는지. 가입 완료 여부는 서버 응답으로 판단합니다. */
   onboardingCompleted: "matdagong.onboarding.completed",
+  /**
+   * local: 이 기기에서 맛다공에 로그인한 적이 있는지(app/signIn이 로그인 때 쓰고 로그아웃 때 지움). 있으면 공유 링크로 와도
+   * 둘러보기 대신 바로 로그인으로 보냅니다(공통 로그인 세션이 남아 있으면 화면 없이 돌아오므로). main.tsx가 읽습니다.
+   */
+  signedInBefore: "matdagong.auth.signed-in-before",
   /** session: 다른 화면이 기록 화면을 열면서 넘기는 일회성 장소 값 */
   quickPlaceHandoff: "matdagong.quick-place.selected-place",
   placeDetailHandoff: "matdagong.place-detail.record-place",

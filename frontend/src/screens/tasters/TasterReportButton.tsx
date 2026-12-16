@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import { useGuest } from "../../app/guestAccess";
 import TasterReportSheet from "./TasterReportSheet";
 
 /**
@@ -16,6 +17,7 @@ export default function TasterReportButton({
   className?: string;
 }) {
   const app = useAppData();
+  const guest = useGuest();
   const [isOpen, setIsOpen] = useState(false);
   const isReported = app.reportedTasterIds.includes(tasterId);
 
@@ -25,7 +27,8 @@ export default function TasterReportButton({
         type="button"
         className={`r-text-button r-report-button ${className}`.trim()}
         disabled={isReported}
-        onClick={() => setIsOpen(true)}
+        // 로그인 없이 보기에서는 신고 대신 가입 안내 시트를 엽니다(app/GuestApp).
+        onClick={() => (guest ? guest.openJoin() : setIsOpen(true))}
         aria-label={isReported ? `${tasterName} 신고함, 운영팀 확인 중` : `${tasterName} 신고하기`}
       >
         {isReported ? "신고했어요 · 확인 중" : "신고하기"}

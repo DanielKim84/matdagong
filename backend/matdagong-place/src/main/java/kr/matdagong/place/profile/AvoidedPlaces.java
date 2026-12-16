@@ -33,8 +33,12 @@ public class AvoidedPlaces {
         this.tasters = tasters;
     }
 
-    /** 고른 조건이 없으면 DB를 읽지 않고 빈 배열입니다. hiddenIds는 HiddenTasters.idsExcept(viewerId) 값입니다. */
+    /**
+     * 고른 조건이 없으면 DB를 읽지 않고 빈 배열입니다. hiddenIds는 HiddenTasters.idsExcept(viewerId) 값입니다. viewerId가 null이면
+     * (로그인하지 않은 공개 보기) 고른 조건이 있을 수 없으므로 거르지 않습니다. 공개 기록만 담는 규칙은 PlaceViewLoader가 지킵니다.
+     */
     public String[] idsFor(UUID viewerId, String[] hiddenIds) {
+        if (viewerId == null) return new String[0];
         String[] conditions = tasters.excludedConditions(viewerId).toArray(String[]::new);
         if (conditions.length == 0) return new String[0];
         // picked: 장소·조건마다 그 조건을 고른 맛객 수입니다. 기준을 넘으려면 적어도 2명은 골라야 하므로(3명 중 2명) 그 아래는

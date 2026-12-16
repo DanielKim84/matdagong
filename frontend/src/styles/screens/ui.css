@@ -2568,3 +2568,100 @@
   margin-top: -4px;
   font-size: 13px;
 }
+
+/* ── 로그인 없이 보기(공유 링크, app/GuestApp · components/GuestJoin, 2026-12-16 시안) ── */
+/* 맨 위 왼쪽: 뒤로 버튼 자리에 맛다공 로고(32px). 누르면 가입 안내 시트 */
+.r-topbar__guest-logo img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+/* 아래에 뜨는 가입 안내 띠: 옅은 코랄 바탕, 인사하는 마스코트 · 두 줄 글 · 가입하기. 화면마다 높이(bottom)만 정합니다(place.css · tasters.css). */
+.r-guest-band {
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: 24;
+  display: flex;
+  width: calc(min(var(--app-width), 100%) - 40px);
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto;
+  border: 1px solid var(--brand-100);
+  border-radius: 14px;
+  background: var(--brand-50);
+  padding: 10px 12px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 8%);
+}
+.r-guest-band__art {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.r-guest-band__copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+/* 제목은 이름만 …로 줄이고 "의 추천 맛집 4곳" 같은 뒷말은 남깁니다. */
+.r-guest-band__copy b {
+  display: flex;
+  min-width: 0;
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.r-guest-band__name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.r-guest-band__tail {
+  flex: none;
+}
+.r-guest-band__copy > span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-sub);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.r-guest-band__join.r-button {
+  height: 36px;
+  flex: none;
+  padding: 0 14px;
+  font-size: 14px;
+}
+/* 가입 안내 시트: 하트를 든 마스코트, 제목 · 안내, 가입하고 시작하기 · 계속 둘러보기(위아래 넓은 버튼) */
+.r-join-sheet {
+  text-align: center;
+}
+.r-join-sheet__art {
+  display: block;
+  width: 104px;
+  height: 104px;
+  margin: 0 auto 10px;
+}
+.r-join-sheet__title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 20px;
+  font-weight: 800;
+}
+.r-join-sheet__lead {
+  margin: 10px 0 20px;
+  color: var(--color-text-sub);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.r-join-sheet__actions {
+  display: grid;
+  gap: 10px;
+}

@@ -129,16 +129,32 @@ export async function apiRequest<T>(
     headers.set("Content-Type", "application/json");
   }
 
+  return sendRequest<T>(url, { ...init, headers }, errorMessage, true);
+}
+
+/**
+ * 로그인 없이 여는 공개 읽기 API(/api/v1/public/**, 공유 링크로 들어온 둘러보기)를 호출합니다. 토큰을 붙이지 않고,
+ * 401도 로그인 만료로 다루지 않습니다(둘러보기는 로그인 전이라 다시 로그인할 세션이 없음). 요청이 많으면 서버가 429를 줍니다.
+ */
+export function publicApiRequest<T>(
+  url: string,
+  { errorMessage = "요청을 처리하지 못했어요.", ...init }: ApiRequestOptions = {},
+): Promise<T> {
+  return sendRequest<T>(url, init, errorMessage, false);
+}
+
+/** 요청을 보내고 응답을 읽는 공통 부분입니다. isSignedIn이면 401을 로그인 만료로 처리합니다. */
+async function sendRequest<T>(url: string, init: RequestInit, errorMessage: string, isSignedIn: boolean): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, { ...init, headers });
+    response = await fetch(url, init);
   } catch (cause) {
     // 화면 이동으로 취소한 요청은 호출한 쪽이 구분할 수 있도록 그대로 전달합니다.
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
     throw new ApiError(0, NETWORK_ERROR_MESSAGE);
   }
 
-  if (response.status === 401) {
+  if (isSignedIn && response.status === 401) {
     notifySessionExpired();
     throw new SessionExpiredError();
   }

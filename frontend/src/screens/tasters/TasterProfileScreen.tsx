@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
+import { GuestJoinBand } from "../../components/GuestJoin";
 import Icon from "../../components/Icon";
 import MoreText from "../../components/MoreText";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
@@ -9,7 +10,7 @@ import { useScrolledPast } from "../../hooks/useScrolledPast";
 import { isCafeCategory, type Taster } from "../../models/place";
 import { hasSettledTrust } from "../../models/trust";
 import { formatNumber } from "../../utils/format";
-import { sharePageWithNotice } from "../../utils/placeLinks";
+import { shareTasterWithNotice } from "../../utils/placeLinks";
 import ProfileActionBar from "./ProfileActionBar";
 import ProfileCoverGallery from "./ProfileCoverGallery";
 import SubscriptionPlan from "./SubscriptionPlan";
@@ -108,7 +109,7 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           <button
             type="button"
             className="r-icon-button"
-            onClick={() => void sharePageWithNotice(`${taster.tasterName} · 맛다공 맛객`, app.actions.notify)}
+            onClick={() => void shareTasterWithNotice(taster, app.actions.notify)}
             aria-label="프로필 공유"
           >
             <Icon name="share" />
@@ -225,6 +226,13 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           />
         )}
       </div>
+      {/* 로그인 없이 보기(공유 링크)일 때만 맨 아래에 가입 안내 띠를 띄웁니다(2026-12-16 시안, 로그인한 앱에서는 그리지 않음). */}
+      <GuestJoinBand
+        name={taster.tasterName}
+        tail={isRecordsLoading || isRecordsFailed ? "의 추천 맛집" : `의 추천 맛집 ${formatNumber(records.length)}곳`}
+        message="가입하면 구독하고 새 기록을 받아요"
+        className="r-tasters-guest-band"
+      />
       {isRecordsOpen && (
         <TasterRecordsScreen
           tasterName={taster.tasterName}

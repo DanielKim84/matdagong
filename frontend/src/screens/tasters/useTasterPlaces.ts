@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Place } from "../../models/place";
-import { getTasterPlaces } from "../../services/places";
+import { getPublicTasterPlaces, getTasterPlaces } from "../../services/places";
 
 type TasterPlacesStatus = "loading" | "failed" | "loaded";
 
@@ -16,7 +16,11 @@ export function useTasterPlaces(accessToken: string, tasterId: string | null) {
     if (!tasterId) return;
     const controller = new AbortController();
     setResult({ tasterId, places: [], status: "loading" });
-    getTasterPlaces(accessToken, tasterId, controller.signal)
+    // 토큰이 빈 값이면(로그인 없이 보기, app/GuestApp) 로그인 없이 여는 공개 주소로 받습니다.
+    (accessToken
+      ? getTasterPlaces(accessToken, tasterId, controller.signal)
+      : getPublicTasterPlaces(tasterId, controller.signal)
+    )
       .then((places) => setResult({ tasterId, places, status: "loaded" }))
       .catch(() => {
         if (!controller.signal.aborted) setResult({ tasterId, places: [], status: "failed" });

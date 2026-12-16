@@ -28,6 +28,12 @@ export type CommunityStatus = "loading" | "loaded" | "failed";
 
 export type AppNotice = { kind: NoticeKind; title: string; message: string; icon?: IconName };
 /** 서버가 이유를 알려 주지 않은 실패 안내의 기본 문구입니다. */
+/** 알림 종류를 알림창(components/NotificationDialog) 색으로 바꿉니다. 로그인한 앱과 둘러보기(app/GuestApp)가 같이 씁니다. */
+export const NOTICE_TONES = { info: "info", success: "success", error: "error" } as const satisfies Record<
+  NoticeKind,
+  string
+>;
+
 export const RETRY_LATER_MESSAGE = "잠시 후 다시 시도해 주세요.";
 
 /**

@@ -120,4 +120,19 @@ public class PlaceQueryService {
         return loader.load(List.of(placeId), viewerId, PlaceViewLoader.RecordScope.PUBLIC_AND_OWN).stream()
                 .findFirst();
     }
+
+    /**
+     * 로그인하지 않은 사람이 공유 링크로 연 맛집 상세입니다(PublicPlaceController, docs/planned-features.md 2-3). 조회하는 사람이 없으므로
+     * 공개 기록만 담고(PUBLIC_ONLY) 신고로 가려진 맛객의 기록은 모두 뺍니다. 로그인한 상세(findById)와 달리 보이는 공개 기록이 하나도
+     * 없으면 비어 있어(404) 하트만 있는 장소나 기록을 나만 보기로 바꾼·지운 장소는 링크로도 열리지 않습니다. 열 때마다 다시 읽으므로
+     * 이미 보낸 링크도 그 순간의 공개 여부를 따릅니다.
+     */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<PlaceView> findPublicById(String id) {
+        UUID placeId = PlaceIdentifiers.uuidOrNull(id);
+        if (placeId == null) return Optional.empty();
+        return loader.load(List.of(placeId), null, PlaceViewLoader.RecordScope.PUBLIC_ONLY).stream()
+                .filter(view -> !view.tasters().isEmpty())
+                .findFirst();
+    }
 }

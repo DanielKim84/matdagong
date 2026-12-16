@@ -10,7 +10,8 @@
 | `matdagong-common`    | 공통 코드 — 로그인 계정 읽기(`AuthenticatedAccount`)·공통 오류(`ApiErrors`)·RestClient 생성·이미지 형식 검사·JDBC 도우미·글자 다듬기·취향 태그 분류, 두 모듈이 서로 묻는 인터페이스(`module` 패키지). 토큰 검증·ProblemDetail 오류 응답은 `matdagong-api`(`SecurityConfig`·`ApiExceptionHandler`)에 있습니다 | 아니요   |
 
 - **모듈 경계**: 장소·커뮤니티 모듈은 서로의 코드를 직접 부르지 않습니다(Gradle 의존도 없음). 장소 모듈이 맛객 정보를 물을 때는 `TasterDirectory`(커뮤니티가 구현), 커뮤니티 모듈이 기록 정보를 물을 때는 `PlaceDirectory`(장소가 구현)를 씁니다. 두 모듈에 걸친 것(탈퇴처럼 둘 다 지워야 하는 것)만 `matdagong-api`에 둡니다.
-- **로그인 확인**: `ActiveLoginFilter`가 `/api/v1/**` 요청마다 그 토큰이 아직 로그인 중인지 공통 인증 서버에 물어(토큰별 30초 기억), 다른 기기 로그인·로그아웃·탈퇴로 끝난 토큰을 401로 막습니다. 토큰 서명은 `SecurityConfig`가 확인합니다.
+- **로그인 확인**: `ActiveLoginFilter`가 `/api/v1/**` 요청마다(공개 API `/api/v1/public/**` 제외) 그 토큰이 아직 로그인 중인지 공통 인증 서버에 물어(토큰별 30초 기억), 다른 기기 로그인·로그아웃·탈퇴로 끝난 토큰을 401로 막습니다. 토큰 서명은 `SecurityConfig`가 확인합니다.
+- **로그인 없이 보기**: 공유 링크로 연 맛집 상세·맛객 프로필이 읽는 `GET /api/v1/public/**`(장소 `PublicPlaceController`, 커뮤니티 `PublicTasterController`)만 토큰 없이 엽니다. `SecurityConfig.publicApiSecurity`가 GET만 열고 토큰은 읽지 않으며, 공개 기록만 돌려줍니다. `PublicApiRateLimitFilter`가 접속 IP마다 1분 60번(`dagong.public-api.rate-limit`)을 넘으면 429로 막습니다. 프록시 뒤에 배포하면 `X-Forwarded-For`를 믿을지 정해야 합니다(지금은 믿지 않음). 규칙은 [로그인 없이 보기](../docs/api-boundaries.md#로그인-없이-보기)에 있습니다.
 - **요청 크기**: 사진 올리기(multipart, 프로필·배경)는 `spring.servlet.multipart` 55MB, 장소 API(`/api/v1/places/**`, base64 사진이 담긴 기록 JSON)는 `RequestSizeLimitFilter` 30MB까지 받습니다.
 - 2026-11-25 이전에는 게이트웨이·커뮤니티·장소 서버 세 개(옛 포트 5843·5844·5845)였습니다. 두 서비스가 늘 서로를 불러 장애 격리의 의미가 없어 한 서버로 합쳤고, 서비스 사이 HTTP 호출(`/internal/v1/hidden-tasters`, 신뢰 재료 `/api/v1/places/trust-stats` 등)은 모듈 인터페이스 호출로 바뀌었습니다.
 
@@ -55,7 +56,7 @@
 
 ```text
 kr.matdagong.MatdagongApplication  # (matdagong-api) 서버 시작점
-kr.matdagong.api/               # (matdagong-api) 보안, 오류 응답, 로그인 확인(ActiveLoginFilter), 탈퇴
+kr.matdagong.api/               # (matdagong-api) 보안, 오류 응답, 로그인 확인(ActiveLoginFilter), 공개 API 요청 수 제한(PublicApiRateLimitFilter), 탈퇴
 
 kr.matdagong.common/               # (matdagong-common) 공통 코드
 ├─ module/          # 두 모듈이 주고받는 인터페이스: TasterDirectory·RecordNotifier(커뮤니티가 구현), PlaceDirectory(장소가 구현)
@@ -74,7 +75,7 @@ kr.matdagong.community/            # (matdagong-community)
 ├─ RecordNotifierAdapter      # 장소 모듈이 알리는 기록 소식을 알림으로 만듦
 ├─ profile/         # 내 프로필·프로필 사진·배경 갤러리, 탈퇴 때 커뮤니티 데이터 지우기(WithdrawalService)
 ├─ tastetag/        # 취향 태그 목록, 태그 추가 제안
-├─ taster/          # 맛객 목록과 취향 일치율(TasteMatch), 경험 신뢰(TasteTrust)
+├─ taster/          # 맛객 목록과 취향 일치율(TasteMatch), 경험 신뢰(TasteTrust), 로그인 없이 보는 맛객(PublicTasterController)
 ├─ subscription/    # 구독 API·이용 기간·회차·해지 예약 처리
 ├─ notification/    # 알림함·알림 설정 API, 맛집 등록·새 기록 알림 만들기(RecordNotifierAdapter가 부름)
 └─ report/          # 맛객 신고, 신고 누적 처리, 가린 맛객 목록
@@ -82,7 +83,7 @@ kr.matdagong.community/            # (matdagong-community)
 kr.matdagong.place/                # (matdagong-place)
 ├─ PlaceDatabase(Config)      # 장소 DB 연결·트랜잭션·Flyway
 ├─ PlaceDirectoryAdapter      # 커뮤니티 모듈에 주는 본인 기록·경험 신뢰 재료
-├─ catalog/         # 장소 검색·상세, 장소 응답 조립(PlaceViewLoader)
+├─ catalog/         # 장소 검색·상세, 장소 응답 조립(PlaceViewLoader), 로그인 없이 보는 공개 상세·추천 맛집(PublicPlaceController)
 ├─ record/          # 맛집 기록 저장·수정·지우기·공개 범위(하트한 곳을 기록하면 하트를 지움)
 ├─ draft/           # 빠른 저장(나중에 이어 쓸 장소)
 ├─ like/            # 하트(가볼 곳), 별로였던 곳(방문 근거 확인)

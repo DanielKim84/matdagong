@@ -1,6 +1,7 @@
 /** 화면들이 함께 쓰는 작은 공통 부품(상단 바, 알림 버튼, 탭 전환, 섹션 제목, 빈 화면, 불러오는 중)입니다. */
 import type { ReactNode } from "react";
 import { useAppData } from "../app/AppData";
+import { useGuest } from "../app/guestAccess";
 import { back, go } from "../app/navigation";
 import type { Screen } from "../models/place";
 import Icon, { type IconName } from "./Icon";
@@ -20,7 +21,18 @@ type TopBarProps = {
 
 /** 화면 상단 바(뒤로 버튼 + 제목 + 오른쪽 칸)입니다. */
 export function TopBar({ title, fallback = "home", right, aside, isBrand = false, variant = "default" }: TopBarProps) {
-  const backButton = (
+  const guest = useGuest();
+  // 로그인 없이 보기(공유 링크)는 돌아갈 앱 화면이 없어 뒤로 버튼 대신 맛다공 로고를 두고, 누르면 가입 안내 시트를 엽니다(2026-12-16 시안).
+  const backButton = guest ? (
+    <button
+      type="button"
+      className="r-icon-button r-topbar__guest-logo"
+      onClick={guest.openJoin}
+      aria-label="맛다공 시작하기"
+    >
+      <img src="/assets/brand/brand-symbol-3d.png" alt="" />
+    </button>
+  ) : (
     <button type="button" className="r-icon-button" onClick={() => back(fallback)} aria-label="이전 화면으로 돌아가기">
       <Icon name="back" />
     </button>

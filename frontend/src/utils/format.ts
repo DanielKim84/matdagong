@@ -133,3 +133,13 @@ export function withDirectionParticle(word: string): string {
   const finalConsonant = code % 28;
   return `${word}${finalConsonant === 0 || finalConsonant === 8 ? "로" : "으로"}`;
 }
+
+/**
+ * 낱말 뒤에 "를"/"을"을 붙입니다(예: 민지를, 준을). 받침이 없으면 "를", 있으면 "을"이고, 마지막 글자가 한글이 아니면 "을(를)"입니다.
+ * withDirectionParticle과 같은 방식으로 받침을 셉니다. 가입 안내 시트("맛객 민지를 구독할 수 있어요")에 씁니다.
+ */
+export function withObjectParticle(word: string): string {
+  const code = word.trim().charCodeAt(word.trim().length - 1) - 0xac00;
+  if (Number.isNaN(code) || code < 0 || code > 11171) return `${word}을(를)`;
+  return `${word}${code % 28 === 0 ? "를" : "을"}`;
+}

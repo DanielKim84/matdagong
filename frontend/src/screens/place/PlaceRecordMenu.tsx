@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import { useGuest } from "../../app/guestAccess";
 import { go } from "../../app/navigation";
 import Icon, { type IconName } from "../../components/Icon";
 import Sheet from "../../components/Sheet";
@@ -38,6 +39,7 @@ export default function PlaceRecordMenu({
   onDeleteOwn: () => void;
 }) {
   const { subscriptionIds, reportedTasterIds, actions } = useAppData();
+  const guest = useGuest();
   const [open, setOpen] = useState<"menu" | "visibility" | "delete" | "report" | null>(null);
   const isMine = isMyTaster(record);
   const isPrivate = record.visibility === "PRIVATE";
@@ -104,7 +106,12 @@ export default function PlaceRecordMenu({
                 icon: "alert" as const,
                 title: "신고하기",
                 description: "광고·거짓 기록이면 알려 주세요.",
-                onPick: () => setOpen("report"),
+                // 로그인 없이 보기에서는 신고 대신 가입 안내 시트를 엽니다(app/GuestApp).
+                onPick: () => {
+                  if (!guest) return setOpen("report");
+                  close();
+                  guest.openJoin();
+                },
               },
             ]),
       ];

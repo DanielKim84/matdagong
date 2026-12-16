@@ -10,6 +10,7 @@ import type { MembershipStatus } from "../services/auth";
 import { accountIdFromAccessToken } from "../utils/accessToken";
 import { onboardingCompletedKey, readStorage, writeStorage } from "../utils/storage";
 import App from "./App";
+import GuestApp from "./GuestApp";
 import { logout, readReturnHash } from "./signIn";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -95,6 +96,15 @@ function isSignupEntry(): boolean {
 }
 
 /** 가입한 계정은 바로 앱을, 아직 가입하지 않은 계정은 서비스 소개(계정별 한 번)와 가입 화면을 먼저 그립니다. */
+/** 로그인 없이 공유 링크 화면을 그립니다(app/GuestApp). 가입하기를 누르면 그 화면에서 로그인으로 떠납니다. */
+export function renderGuest(root: HTMLElement): void {
+  createRoot(root).render(
+    <StrictMode>
+      <GuestApp />
+    </StrictMode>,
+  );
+}
+
 export function renderMatdagong(root: HTMLElement, accessToken: string, membership: MembershipStatus): void {
   const reactRoot = createRoot(root);
   // 가입을 마치면 가입 화면에서 정한 닉네임으로 앱을 그립니다(가입 전 계정 이름은 비어 있을 수 있음).

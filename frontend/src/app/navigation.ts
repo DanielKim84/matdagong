@@ -75,7 +75,18 @@ function syncRouteHistory() {
 }
 
 /** 해시 화면으로 이동합니다. 같은 주소면 무시하고, shouldReplace면 기록을 늘리지 않고 바꾼 뒤 hashchange를 직접 알립니다. */
+/**
+ * 화면 이동을 막을지 정하는 검사입니다. 로그인 없이 보기(app/GuestApp)만 걸어, 맛집 상세·맛객 프로필 밖으로 가려 하면 이동 대신
+ * 가입 안내 시트를 엽니다(false를 돌려주면 이동하지 않음). 로그인한 앱은 걸지 않습니다.
+ */
+let navigationGuard: ((screen: Screen) => boolean) | null = null;
+
+export function setNavigationGuard(guard: ((screen: Screen) => boolean) | null) {
+  navigationGuard = guard;
+}
+
 export function go(screen: Screen, id = "", shouldReplace = false) {
+  if (navigationGuard && !navigationGuard(screen)) return;
   const next = routeKey(screen, id);
   if (next === currentHashPath()) return;
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import { useGuest } from "../../app/guestAccess";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import type { Taster } from "../../models/place";
@@ -11,6 +12,7 @@ import SubscriptionManageSheet from "./SubscriptionManageSheet";
  */
 export default function ProfileActionBar({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
   const app = useAppData();
+  const guest = useGuest();
   const [isManaging, setIsManaging] = useState(false);
   const subscription = app.subscriptions.find((item) => item.targetAccountId === taster.tasterId);
 
@@ -51,7 +53,8 @@ export default function ProfileActionBar({ taster, isOwn }: { taster: Taster; is
       onClick={() => app.actions.openSubscription(taster.tasterId)}
     >
       <Icon name="user-plus" />
-      {app.currentFreeSubscription ? "구독하기" : "구독하기 · 무료로 시작"}
+      {/* 로그인 없이 보기는 무료 구독 여부를 몰라 시안처럼 "구독하기"만 씁니다(누르면 가입 안내 시트, app/GuestApp). */}
+      {guest || app.currentFreeSubscription ? "구독하기" : "구독하기 · 무료로 시작"}
     </button>
   );
 }

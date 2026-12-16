@@ -788,3 +788,12 @@
 .r-place-skeleton .r-skeleton:last-of-type {
   width: 55%;
 }
+
+/* 로그인 없이 보기: 가입 안내 띠를 바로가기 · 길찾기 줄(.r-action-bar, 높이 83px = 위 12 · 버튼 56 · 아래 14 · 선 1) 바로 위에 띄우고,
+   본문이 띠에 가려지지 않게 아래 여백을 띠 높이(약 64px)만큼 더 둡니다. */
+.r-place-guest-band {
+  bottom: calc(93px + env(safe-area-inset-bottom));
+}
+.is-guest .r-place {
+  padding-bottom: calc(176px + env(safe-area-inset-bottom));
+}

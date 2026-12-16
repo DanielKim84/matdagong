@@ -10,6 +10,7 @@
  */
 import { createRoot } from "react-dom/client";
 import App from "../src/app/App";
+import GuestApp from "../src/app/GuestApp";
 import IntroScreen from "../src/screens/onboarding/IntroScreen";
 import SignupScreen from "../src/screens/onboarding/SignupScreen";
 import { showSignInError, showStartupStatus } from "../src/app/startupView";
@@ -765,6 +766,36 @@ function meters(lat1: number, lng1: number, lat2: number, lng2: number) {
 /** 내가 하트·다녀온 곳·별로였던 곳으로 표시한 장소 ID입니다(아래 likes·visits·dislikes 예시와 같음). */
 const MARKED_IDS = ["p8", "p5", "p3", "p9", "p1", "p4", "p6", "p2", "p10", "p11", "p12", "p7"];
 
+/** 로그인 없이 보기의 공개 주소 예시 응답입니다(서버 공개 컨트롤러와 같은 규칙: 공개 기록만, 개인 값 없음). */
+function respondPublic(api: string, query: URLSearchParams): unknown {
+  const onlyPublic = (p: (typeof PLACES)[number]) => ({
+    ...p,
+    tasters: p.tasters.filter((t) => t.visibility === "PUBLIC"),
+  });
+  const placeMatch = api.match(/^\/places\/(p\d+)$/);
+  if (placeMatch) {
+    const place = PLACES.find((p) => p.id === placeMatch[1]);
+    if (!place || !onlyPublic(place).tasters.length)
+      throw new Response(JSON.stringify({ detail: "장소를 찾을 수 없어요." }), { status: 404 });
+    return onlyPublic(place);
+  }
+  const tasterMatch = api.match(/^\/places\/tasters\/(.+)$/);
+  if (tasterMatch) {
+    const id = decodeURIComponent(tasterMatch[1]);
+    return PLACES.filter((p) => p.tasters.some((t) => t.tasterId === id && t.visibility === "PUBLIC")).map(onlyPublic);
+  }
+  if (api === "/tasters") {
+    const ids = (query.get("ids") ?? "").split(",");
+    return TASTERS.filter((t) => ids.includes(t.tasterId)).map((t) => ({
+      ...t,
+      matchScore: null,
+      trustScore: null,
+      trustLevel: null,
+    }));
+  }
+  return undefined;
+}
+
 /**
  * 화면별로 나눠 받는 장소 조회의 예시 응답입니다(서버 PlaceBrowseService·PlaceQueryService.search와 같은 규칙).
  * 조회만 하는 POST(피드·스토리·맛객 숫자)도 여기서 답합니다.
@@ -847,6 +878,9 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
   if (shouldFail && !isAutomatic) {
     throw new Response(JSON.stringify({ detail: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." }), { status: 503 });
   }
+  // 로그인 없이 보기(?guest=1)의 공개 주소(서버 /api/v1/public/**): 공개 기록만, 보는 사람 기준 값(취향 % · 신뢰)은 비웁니다.
+  const publicApi = path.match(/^\/api\/v1\/public(\/.+)$/)?.[1];
+  if (method === "GET" && publicApi) return respondPublic(publicApi, query);
   if (path.endsWith("/matdagong/membership")) {
     return { registered: true, displayName: NICKNAME, email: null, loginProviders: ["KAKAO"], profileImageUrl: null };
   }
@@ -1119,6 +1153,11 @@ void loadKakaoSdk().then(() => {
         onComplete={() => {}}
       />,
     );
+    return;
+  }
+  // ?guest=1이면 공유 링크로 처음 온 사람의 로그인 없이 보기(app/GuestApp)를 그립니다(#place/p2, #profile/<맛객>).
+  if (params.get("guest") === "1") {
+    root.render(<GuestApp />);
     return;
   }
   root.render(<App accessToken={fakeToken} displayName={NICKNAME} loginProviders={["KAKAO"]} onLogout={() => {}} />);

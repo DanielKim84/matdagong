@@ -1,6 +1,14 @@
 /** 앱 진입점입니다. 테마·전역 스타일을 적용하고 로그인 상태를 확인한 뒤 앱을 그립니다. */
-import { beginSignIn, clearPendingSignIn, completeSignIn, rememberReturnHash, restartSignIn } from "./app/signIn";
-import { renderMatdagong, showSignInError, showStartupStatus } from "./app/startupView";
+import { isGuestEntryHash, openSharedPath } from "./app/guestAccess";
+import {
+  beginSignIn,
+  clearPendingSignIn,
+  completeSignIn,
+  hasSignedInBefore,
+  rememberReturnHash,
+  restartSignIn,
+} from "./app/signIn";
+import { renderGuest, renderMatdagong, showSignInError, showStartupStatus } from "./app/startupView";
 import { clearStoredAccessToken, getMembership, readStoredAccessToken } from "./services/auth";
 import { SESSION_EXPIRING_EVENT, setSessionExpiredHandler } from "./services/http";
 import { applyTheme } from "./theme/applyTheme";
@@ -20,14 +28,21 @@ async function startMatdagong(): Promise<void> {
   if (!root) return;
 
   try {
+    openSharedPath();
     const isCallback = window.location.pathname === CALLBACK_PATH;
     showStartupStatus();
     if (isCallback) await completeSignIn();
 
     const accessToken = readStoredAccessToken();
+    // 처음 온 사람이 공유 링크(맛집 상세 · 맛객 프로필)로 들어오면 로그인 없이 그 화면부터 보여 줍니다(로그인 없이 보기,
+    // docs/planned-features.md 2-5). 로그인한 적 있는 기기는 공통 로그인 세션으로 바로 돌아오므로 지금처럼 로그인으로 보냅니다.
+    if (!accessToken && !isCallback && !hasSignedInBefore() && isGuestEntryHash(window.location.hash)) {
+      renderGuest(root);
+      return;
+    }
     if (!accessToken) {
       clearStoredAccessToken();
-      // 공유받은 /#place/<id> 같은 주소로 처음 들어와도 로그인 뒤 같은 화면을 엽니다.
+      // 공유받은 /place/<id> 같은 주소로 들어와도(openSharedPath가 #place/<id>로 바꿔 둠) 로그인 뒤 같은 화면을 엽니다.
       rememberReturnHash();
       await beginSignIn();
       return;

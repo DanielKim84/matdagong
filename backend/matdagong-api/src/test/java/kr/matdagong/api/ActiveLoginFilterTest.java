@@ -67,6 +67,17 @@ class ActiveLoginFilterTest {
     }
 
     @Test
+    void 공개_API는_토큰을_함께_보내도_묻지_않고_넘긴다() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/public/places/a");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer token-d");
+
+        run(request);
+
+        assertThat(forwarded).hasValue(1);
+        authServer.verify();
+    }
+
+    @Test
     void 인증_서버에_닿지_못하면_막지_않고_기억하지도_않는다() throws Exception {
         authServer.expect(times(2), requestTo(SESSION_URL)).andRespond(withServiceUnavailable());
 

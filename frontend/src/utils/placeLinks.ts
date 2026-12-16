@@ -1,14 +1,10 @@
-/** 맛집을 밖으로 여는 주소(카카오맵 장소·길찾기)와 이 앱의 상세·프로필 주소 공유입니다. */
+/** 맛집을 밖으로 여는 주소(카카오맵 장소·길찾기)와 이 앱의 맛집 상세·맛객 프로필 공유입니다(공유 주소 모양은 app/guestAccess sharedUrl). */
 import { RETRY_LATER_MESSAGE, type AppNotice } from "../app/AppData";
+import { sharedUrl } from "../app/guestAccess";
 import type { Place } from "../models/place";
 
 // 길찾기 출발지는 오래 기다리지 않고(5초), 1분 안에 얻은 위치면 그대로 씁니다.
 const ORIGIN_LOCATION_OPTIONS: PositionOptions = { timeout: 5000, maximumAge: 60_000 };
-
-/** 이 앱에서 장소 상세(#place/<id>)를 여는 주소입니다. 공유·복사에 씁니다. */
-function placeUrl(place: Pick<Place, "id">): string {
-  return `${window.location.origin}${window.location.pathname}#place/${encodeURIComponent(place.id)}`;
-}
 
 /** 카카오맵 앱·웹에서 장소를 엽니다. 카카오 장소 ID가 없으면 좌표로 엽니다. */
 export function kakaoPlaceUrl(place: Pick<Place, "providerPlaceId" | "latitude" | "longitude">): string {
@@ -36,7 +32,7 @@ export function openDirections(place: Pick<Place, "name" | "latitude" | "longitu
 /** shared: 공유 창으로 보냄, copied: 링크 복사, cancelled: 사용자가 공유 창을 닫음, failed: 둘 다 못 함 */
 type ShareResult = "shared" | "copied" | "cancelled" | "failed";
 
-/** 링크를 공유하거나(지원 기기) 복사합니다. 화면에서는 안내까지 함께 띄우는 sharePlaceWithNotice·sharePageWithNotice를 씁니다. */
+/** 링크를 공유하거나(지원 기기) 복사합니다. 화면에서는 안내까지 함께 띄우는 sharePlaceWithNotice·shareTasterWithNotice를 씁니다. */
 async function shareLink(title: string, text: string, url: string): Promise<ShareResult> {
   try {
     if (navigator.share) {
@@ -59,13 +55,17 @@ export async function sharePlaceWithNotice(
   place: Pick<Place, "id" | "name">,
   notify: (notice: AppNotice) => void,
 ): Promise<void> {
-  const result = await shareLink(place.name, `맛다공에서 본 ${place.name}`, placeUrl(place));
+  const result = await shareLink(place.name, `맛다공에서 본 ${place.name}`, sharedUrl("place", place.id));
   noticeShareResult(result, place.name, notify);
 }
 
-/** 지금 보고 있는 화면(맛객 프로필 등)의 주소를 공유하고, sharePlaceWithNotice와 같은 안내를 띄웁니다. */
-export async function sharePageWithNotice(title: string, notify: (notice: AppNotice) => void): Promise<void> {
-  const result = await shareLink(title, `맛다공에서 본 ${title}`, window.location.href);
+/** 맛객 프로필을 공유하고, sharePlaceWithNotice와 같은 안내를 띄웁니다. */
+export async function shareTasterWithNotice(
+  taster: { tasterId: string; tasterName: string },
+  notify: (notice: AppNotice) => void,
+): Promise<void> {
+  const title = `${taster.tasterName} · 맛다공 맛객`;
+  const result = await shareLink(title, `맛다공에서 본 ${title}`, sharedUrl("profile", taster.tasterId));
   noticeShareResult(result, title, notify);
 }
 

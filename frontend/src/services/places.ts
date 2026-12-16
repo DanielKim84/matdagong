@@ -8,7 +8,7 @@ import {
   type Taster,
 } from "../models/place";
 import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
-import { API_BASE_URL, ApiError, apiRequest, type ApiRequestOptions } from "./http";
+import { API_BASE_URL, ApiError, apiRequest, publicApiRequest, type ApiRequestOptions } from "./http";
 
 /** 빠른 저장처럼 나 탭 숫자가 바뀌는 저장을 마친 뒤 window에 알리는 이벤트입니다. */
 export const MY_ACTIVITY_CHANGED_EVENT = "matdagong:my-activity-changed";
@@ -197,6 +197,27 @@ export function getTasterStats(
 
 export function getPlace(accessToken: string, id: string): Promise<Place> {
   return requestPlace(`/${encodeURIComponent(id)}`, accessToken, { errorMessage: "맛집 정보를 불러오지 못했어요." });
+}
+
+/**
+ * 로그인 없이 보는 맛집 상세입니다(공유 링크 둘러보기, 서버 /api/v1/public/places/{id}). 응답 모양은 getPlace와 같고,
+ * 공개 기록만 담기며 보는 사람의 하트·다녀온 곳 같은 내 정보는 없습니다. 볼 수 있는 공개 기록이 없으면 404입니다.
+ */
+export async function getPublicPlace(id: string): Promise<Place> {
+  return toPlace(
+    await publicApiRequest<PlaceResponse>(`${API_BASE_URL}/v1/public/places/${encodeURIComponent(id)}`, {
+      errorMessage: "맛집 정보를 불러오지 못했어요.",
+    }),
+  );
+}
+
+/** 로그인 없이 보는 맛객의 공개 기록 장소입니다(공유 링크로 연 맛객 프로필, 서버 /api/v1/public/places/tasters/{id}). */
+export async function getPublicTasterPlaces(tasterId: string, signal?: AbortSignal): Promise<Place[]> {
+  const places = await publicApiRequest<PlaceResponse[]>(
+    `${API_BASE_URL}/v1/public/places/tasters/${encodeURIComponent(tasterId)}`,
+    { signal, errorMessage: "맛객 기록을 불러오지 못했어요." },
+  );
+  return places.map(toPlace);
 }
 
 /**

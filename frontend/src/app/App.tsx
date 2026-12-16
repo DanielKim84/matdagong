@@ -16,7 +16,7 @@ import {
   RETRY_LATER_MESSAGE,
   type AppData,
   type AppNotice,
-  type NoticeKind,
+  NOTICE_TONES,
   type PlaceDetailStatus,
 } from "./AppData";
 import { enrichPlaces } from "./enrichPlaces";
@@ -33,8 +33,6 @@ import { usePlaceSearch } from "./usePlaceSearch";
 import { useTasterStats } from "./useTasterStats";
 
 type Props = { accessToken: string; displayName: string; loginProviders: string[]; onLogout: () => void };
-
-const NOTICE_TONES = { info: "info", success: "success", error: "error" } as const satisfies Record<NoticeKind, string>;
 
 export default function App(props: Props) {
   return (

@@ -5,6 +5,8 @@ import kr.matdagong.place.media.PlaceMediaUrls;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -24,6 +26,12 @@ public class SecurityConfig {
         "/media/profiles/**"
     };
 
+    /**
+     * 로그인하지 않은 사람이 공유 링크로 연 맛집 상세·맛객 프로필이 읽는 API입니다(PublicPlaceController·PublicTasterController,
+     * docs/planned-features.md 2-3). GET만 열고 공개 기록만 돌려주며, 접속 IP마다 요청 수를 제한합니다(PublicApiRateLimitFilter).
+     */
+    static final String PUBLIC_API = PublicApiRateLimitFilter.PUBLIC_API_PREFIX + "**";
+
     /** 상태 확인과 Spring 오류 응답 주소도 인증 없이 엽니다. */
     private static final String[] ALWAYS_PUBLIC = {"/actuator/health", "/actuator/info", "/error"};
 
@@ -33,8 +41,27 @@ public class SecurityConfig {
         return MatdagongJwtDecoders.create(issuer, clientId);
     }
 
+    /**
+     * 공개 API만 따로 맡는 규칙으로, 아래 기본 규칙보다 먼저 봅니다. GET만 토큰 없이 열고 다른 방법은 거부합니다. 토큰을 읽지
+     * 않으므로(resource server를 붙이지 않음) 로그인했던 브라우저가 만료된 토큰을 함께 보내도 401로 막히지 않고 같은 공개 응답을
+     * 받습니다. 공개 컨트롤러는 로그인 계정을 쓰지 않습니다.
+     */
+    @Bean
+    @Order(1)
+    SecurityFilterChain publicApiSecurity(HttpSecurity http) throws Exception {
+        http.securityMatcher(PUBLIC_API)
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, PUBLIC_API)
+                        .permitAll()
+                        .anyRequest()
+                        .denyAll());
+        return http.build();
+    }
+
     /** /api/v1/** 는 맛다공 access token이 있어야 하고, 사진·상태 확인 주소만 토큰 없이 엽니다. 그 밖의 주소는 거부합니다. */
     @Bean
+    @Order(2)
     SecurityFilterChain matdagongApiSecurity(HttpSecurity http) throws Exception {
         String[] permitted =
                 Stream.concat(Stream.of(PUBLIC_PATHS), Stream.of(ALWAYS_PUBLIC)).toArray(String[]::new);

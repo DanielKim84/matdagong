@@ -755,3 +755,11 @@
   padding: 0;
   list-style: none;
 }
+
+/* 로그인 없이 보기: 맛객 프로필 맨 아래에 가입 안내 띠를 띄우고, 마지막 줄(신고하기)이 가려지지 않게 아래 여백을 띠 높이만큼 더 둡니다. */
+.r-tasters-guest-band {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.is-guest .r-tasters-profile {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}

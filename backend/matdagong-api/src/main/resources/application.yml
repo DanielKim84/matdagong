@@ -30,6 +30,12 @@ dagong:
     client-id: ${AUTH_CLIENT_ID:matdagong-web-dev}
     # 로그인 확인 결과를 토큰별로 기억하는 시간. 길수록 인증 서버에 덜 묻지만, 다른 기기 로그인 뒤 그만큼 늦게 막습니다.
     session-check-cache: PT30S
+  public-api:
+    # 로그인 없이 여는 공개 API(/api/v1/public/**)의 접속 IP별 요청 수 제한입니다(PublicApiRateLimitFilter). 공유 링크 화면 하나가
+    # 요청 몇 개(맛집 상세 + 작성자 프로필, 맛객 프로필 + 추천 맛집)면 되므로 사람이 보는 속도로는 닿지 않게 둡니다.
+    rate-limit:
+      requests: 60
+      window: PT1M
   place:
     # 공유 개발 DB(Neon)를 .env의 PLACE_DB_*로 지정합니다(docs/home-development-setup.md). 기본값이 없어 비어 있으면 시작하지 않습니다.
     datasource:

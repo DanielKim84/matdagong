@@ -16,7 +16,10 @@ public class HiddenTasters {
         this.tasters = tasters;
     }
 
-    /** 조회하는 사람 본인은 자기 기록을 계속 볼 수 있게 뺍니다. */
+    /**
+     * 조회하는 사람 본인은 자기 기록을 계속 볼 수 있게 뺍니다. viewerId가 null이면(로그인하지 않은 공개 보기, PublicPlaceController)
+     * 뺄 본인이 없으므로 가린 맛객을 모두 담습니다.
+     */
     public String[] idsExcept(UUID viewerId) {
         return tasters.hiddenTasters().stream()
                 .filter(id -> !id.equals(viewerId))

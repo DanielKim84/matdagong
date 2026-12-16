@@ -158,7 +158,10 @@ public class PlaceBrowseService {
                 .toList();
     }
 
-    /** 그 맛객이 공개로 기록한 장소입니다(맛객 프로필·추천 맛집). 신고로 가려진 맛객이면 본인 말고는 비어 있습니다. */
+    /**
+     * 그 맛객이 공개로 기록한 장소입니다(맛객 프로필·추천 맛집). 신고로 가려진 맛객이면 본인 말고는 비어 있습니다. viewerId가
+     * null이면 로그인하지 않은 공개 보기(publicByTaster)로, 가려진 맛객은 늘 비어 있고 피하고 싶은 조건으로 거르지 않습니다.
+     */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<PlaceView> byTaster(String tasterId, UUID viewerId) {
         UUID id = PlaceIdentifiers.uuidOrNull(tasterId);
@@ -175,6 +178,15 @@ public class PlaceBrowseService {
                 id,
                 avoidedPlaces.idsFor(viewerId, hiddenIds));
         return loader.load(ids, viewerId, PlaceViewLoader.RecordScope.PUBLIC_ONLY, hiddenIds);
+    }
+
+    /**
+     * 로그인하지 않은 사람이 공유 링크로 연 맛객 프로필의 추천 맛집입니다(PublicPlaceController). 로그인한 목록(byTaster)과 같은
+     * 공개 기록만이고, 보는 사람이 없으므로 본인 예외·피하고 싶은 조건 없이 봅니다.
+     */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public List<PlaceView> publicByTaster(String tasterId) {
+        return byTaster(tasterId, null);
     }
 
     /**

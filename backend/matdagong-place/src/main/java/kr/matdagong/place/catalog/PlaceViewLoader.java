@@ -28,7 +28,10 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PlaceViewLoader {
-    /** 응답에 포함할 기록 범위입니다. 비공개 기록은 조회하는 사람 본인의 것만 포함합니다. */
+    /**
+     * 응답에 포함할 기록 범위입니다. 비공개 기록은 조회하는 사람 본인의 것만 포함합니다. 조회하는 사람이 없는 공개 보기(viewerId가
+     * null, 로그인하지 않은 사람이 공유 링크로 연 화면)는 PUBLIC_ONLY만 씁니다.
+     */
     public enum RecordScope {
         PUBLIC_ONLY,
         PUBLIC_AND_OWN,
@@ -50,6 +53,10 @@ public class PlaceViewLoader {
 
     /** 가려진 맛객 ID(HiddenTasters.idsExcept)를 이미 읽은 호출자가 커뮤니티 모듈을 한 번 더 부르지 않도록 넘겨받습니다. */
     public List<PlaceView> load(List<UUID> placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds) {
+        if (viewerId == null && scope != RecordScope.PUBLIC_ONLY) {
+            // 본인 기록을 담는 범위에 조회자가 없으면 "r.account_id = NULL"로 조용히 비게 되므로, 잘못 부른 것으로 막습니다.
+            throw new IllegalArgumentException("조회하는 사람이 없으면 공개 기록만 담을 수 있습니다.");
+        }
         if (placeIds.isEmpty()) return List.of();
         String[] placeIdArray = JdbcArrays.uuidParam(placeIds);
 

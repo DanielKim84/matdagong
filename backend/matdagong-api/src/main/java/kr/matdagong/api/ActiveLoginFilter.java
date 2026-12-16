@@ -63,11 +63,16 @@ public class ActiveLoginFilter extends OncePerRequestFilter {
         this.cacheTtl = cacheTtl;
     }
 
-    /** 토큰 없이 여는 사진 주소 등은 SecurityConfig의 규칙만 따릅니다. */
+    /**
+     * 토큰 없이 여는 사진 주소 등은 SecurityConfig의 규칙만 따릅니다. 공개 API(/api/v1/public/**)는 토큰을 읽지 않으므로 함께
+     * 보낸 토큰이 있어도 인증 서버에 묻지 않습니다(SecurityConfig.publicApiSecurity).
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
-        return !request.getRequestURI().startsWith("/api/v1/")
+        String path = request.getRequestURI();
+        return !path.startsWith("/api/v1/")
+                || path.startsWith(PublicApiRateLimitFilter.PUBLIC_API_PREFIX)
                 || authorization == null
                 || !authorization.startsWith(BEARER);
     }

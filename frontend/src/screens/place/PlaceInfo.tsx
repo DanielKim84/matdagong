@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import { useGuest } from "../../app/guestAccess";
 import HashTag from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import { AVOID_RULE_TEXT, type Place } from "../../models/place";
@@ -19,6 +20,7 @@ import PlaceReportScreen from "./PlaceReportScreen";
  */
 export default function PlaceInfo({ place, conditions }: { place: Place; conditions: string[] }) {
   const { actions, myProfile } = useAppData();
+  const guest = useGuest();
   const [isReportOpen, setIsReportOpen] = useState(false);
   const phone = place.providerPhone?.trim();
   const altAddress = [place.roadAddress, place.lotAddress].find((address) => address && address !== place.address);
@@ -108,7 +110,8 @@ export default function PlaceInfo({ place, conditions }: { place: Place; conditi
           <button
             type="button"
             className="r-button r-button--secondary r-button--block"
-            onClick={() => setIsReportOpen(true)}
+            // 로그인 없이 보기에서는 제보 대신 가입 안내 시트를 엽니다(app/GuestApp).
+            onClick={() => (guest ? guest.openJoin() : setIsReportOpen(true))}
           >
             <Icon name="alert" />
             정보 제보

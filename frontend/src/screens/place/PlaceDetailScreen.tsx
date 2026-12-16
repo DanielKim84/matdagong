@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
+import { GuestJoinBand } from "../../components/GuestJoin";
 import Icon from "../../components/Icon";
 import { EmptyState, Skeleton, TopBar, type EmptyStateAction } from "../../components/ui";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
@@ -276,6 +277,13 @@ function PlaceDetail({ place }: { place: Place }) {
         <PlaceInfo place={place} conditions={selected?.visitConditions ?? []} />
       </div>
 
+      {/* 로그인 없이 보기(공유 링크)일 때만 버튼 줄 위에 가입 안내 띠를 띄웁니다(2026-12-16 시안, 로그인한 앱에서는 그리지 않음). */}
+      <GuestJoinBand
+        name={records[0]?.tasterName ?? "맛객"}
+        tail="의 추천이에요"
+        message="가입하면 저장하고 구독할 수 있어요"
+        className="r-place-guest-band"
+      />
       {/* 보드 09-03 아래 버튼 줄: 바로가기(카카오맵 가게 화면) · 길찾기 */}
       <div className="r-action-bar r-place-actionbar">
         <a className="r-button r-button--secondary" href={kakaoPlaceUrl(place)} target="_blank" rel="noreferrer">

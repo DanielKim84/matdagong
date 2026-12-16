@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 장소 검색어가 글자 그대로 검색되는지, 신고로 가려진 맛객의 기록이 다른 사람에게 빠지는지, 내 별로였던 곳이 내 목록에만
- * 나오는지, 검색어가 없으면 보이는 지도 범위 안만 나오는지, 피하고 싶은 조건을 맛객 대부분이 고른 장소가 빠지는지 실제 스키마로 확인합니다.
+ * 나오는지, 검색어가 없으면 보이는 지도 범위 안만 나오는지, 피하고 싶은 조건을 맛객 대부분이 고른 장소가 빠지는지, 로그인 없는 공개 상세가 공개 기록만 담는지 실제 스키마로 확인합니다.
  */
 class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID VIEWER = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -137,6 +137,39 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(avoiding.search("주차집", null, other)).hasSize(4);
     }
 
+    @Test
+    void 로그인_없는_공개_상세는_공개_기록만_담고_가려진_맛객을_빼며_볼_기록이_없으면_비어_있다() {
+        PlaceQueryService hiddenAware = service(TestTasterDirectory.empty().withHidden(HIDDEN));
+        UUID other = UUID.randomUUID();
+        UUID shared = place("함께간집");
+        record(shared, other);
+        privateRecord(shared, VIEWER);
+        record(shared, HIDDEN);
+        UUID onlyPrivate = place("나만보기집");
+        privateRecord(onlyPrivate, VIEWER);
+        UUID onlyHidden = place("가려진맛객집");
+        record(onlyHidden, HIDDEN);
+        UUID onlyLiked = place("하트만한집");
+        jdbc.update("INSERT INTO user_place_likes (account_id, place_id) VALUES (?, ?)", VIEWER, onlyLiked);
+
+        assertThat(hiddenAware.findPublicById(shared.toString())).hasValueSatisfying(view -> {
+            assertThat(view.tasters()).extracting(TasterRecordView::tasterId).containsExactly(other.toString());
+            assertThat(view.tasters()).extracting(TasterRecordView::visibility).containsOnly(RecordVisibility.PUBLIC);
+            assertThat(view.recordCount()).isOne();
+        });
+        assertThat(hiddenAware.findPublicById(onlyPrivate.toString())).isEmpty();
+        assertThat(hiddenAware.findPublicById(onlyHidden.toString())).isEmpty();
+        assertThat(hiddenAware.findPublicById(onlyLiked.toString())).isEmpty();
+        assertThat(hiddenAware.findPublicById("not-a-uuid")).isEmpty();
+        assertThat(hiddenAware.findPublicById(UUID.randomUUID().toString())).isEmpty();
+        // 로그인한 상세는 그대로입니다: 내 나만 보기 기록과 기록 없는 장소도 열립니다.
+        assertThat(hiddenAware.findById(shared.toString(), VIEWER))
+                .hasValueSatisfying(view -> assertThat(view.tasters())
+                        .extracting(TasterRecordView::tasterId)
+                        .containsExactlyInAnyOrder(other.toString(), VIEWER.toString()));
+        assertThat(hiddenAware.findById(onlyLiked.toString(), VIEWER)).isPresent();
+    }
+
     private PlaceQueryService service(TestTasterDirectory directory) {
         HiddenTasters hidden = new HiddenTasters(directory);
         return new PlaceQueryService(
@@ -175,6 +208,11 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 placeId,
                 accountId);
         return recordId;
+    }
+
+    private static void privateRecord(UUID placeId, UUID accountId) {
+        jdbc.update(
+                "UPDATE restaurant_records SET visibility = 'PRIVATE' WHERE record_id = ?", record(placeId, accountId));
     }
 
     private static void condition(UUID recordId, String name) {

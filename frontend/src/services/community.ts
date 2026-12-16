@@ -14,6 +14,7 @@ import type {
 import type { Taster } from "../models/place";
 import type { TrustLevel } from "../models/trust";
 import { communityRequest as request } from "./communityRequest";
+import { API_BASE_URL, publicApiRequest } from "./http";
 
 type TasterResponse = {
   tasterId: string;
@@ -34,7 +35,25 @@ type TasterResponse = {
 
 export async function getTasters(accessToken: string): Promise<Taster[]> {
   const response = await request<TasterResponse[]>("/tasters", accessToken);
-  return response.map((taster) => ({
+  return response.map(toTaster);
+}
+
+/**
+ * 로그인 없이 보는 맛객 프로필입니다(공유 링크 둘러보기, 서버 /api/v1/public/tasters?ids=, 한 번에 20명까지). 모양은 getTasters와 같고
+ * 보는 사람 기준 값(취향 %·신뢰)은 비어 옵니다. 프로필이 없거나 가려진 맛객은 빠집니다.
+ */
+export async function getPublicTasters(tasterIds: string[]): Promise<Taster[]> {
+  if (!tasterIds.length) return [];
+  const ids = tasterIds.slice(0, 20).map(encodeURIComponent).join(",");
+  const response = await publicApiRequest<TasterResponse[]>(`${API_BASE_URL}/v1/public/tasters?ids=${ids}`, {
+    errorMessage: "맛객 정보를 불러오지 못했어요.",
+  });
+  return response.map(toTaster);
+}
+
+/** 맛객 응답을 화면용 맛객으로 바꿉니다(로그인한 목록과 공개 둘러보기가 같이 씀). */
+function toTaster(taster: TasterResponse): Taster {
+  return {
     tasterId: taster.tasterId,
     tasterName: taster.tasterName,
     avatar: taster.avatar ?? "",
@@ -51,7 +70,7 @@ export async function getTasters(accessToken: string): Promise<Taster[]> {
     matchScore: taster.matchScore,
     trustScore: taster.trustScore,
     trustLevel: taster.trustLevel,
-  }));
+  };
 }
 
 export function getTasteTags(accessToken: string): Promise<TasteTag[]> {

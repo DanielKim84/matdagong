@@ -136,6 +136,36 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 로그인_없는_맛객_추천_맛집은_공개_기록만이고_가려진_맛객은_비어_있으며_피하는_조건으로_거르지_않는다() {
+        browse = service(TestTasterDirectory.empty().withHidden(HIDDEN).withExcluded(ME, "노키즈존"));
+        UUID most = place("셋중둘노키즈", "한식", "서울 마포구 연남동 1");
+        condition(record(most, TASTER, 1), "노키즈존");
+        condition(record(most, UUID.randomUUID(), 2), "노키즈존");
+        record(most, UUID.randomUUID(), 3);
+        UUID hiddenToo = place("가린맛객도간집", "한식", "서울 마포구 연남동 2");
+        record(hiddenToo, TASTER, 2);
+        record(hiddenToo, HIDDEN, 2);
+        UUID secret = place("나만보기집", "한식", "서울 마포구 연남동 3");
+        jdbc.update(
+                "UPDATE restaurant_records SET visibility = 'PRIVATE' WHERE record_id = ?", record(secret, TASTER, 0));
+        record(place("가린맛객집", "한식", "서울 마포구 연남동 4"), HIDDEN, 1);
+
+        assertThat(browse.publicByTaster(TASTER.toString()))
+                .satisfiesExactly(first -> assertThat(first.name()).isEqualTo("셋중둘노키즈"), second -> {
+                    assertThat(second.name()).isEqualTo("가린맛객도간집");
+                    assertThat(second.tasters())
+                            .extracting(TasterRecordView::tasterId)
+                            .containsExactly(TASTER.toString());
+                });
+        assertThat(browse.publicByTaster(HIDDEN.toString())).isEmpty();
+        assertThat(browse.publicByTaster("not-a-uuid")).isEmpty();
+        // 로그인한 사람의 목록은 그대로 그 사람의 피하고 싶은 조건으로 거릅니다.
+        assertThat(browse.byTaster(TASTER.toString(), ME))
+                .extracting(PlaceView::name)
+                .containsExactly("가린맛객도간집");
+    }
+
+    @Test
     void 맛객_탭_숫자는_기록_수_카페_수_내_주변_내_지역을_센다() {
         record(place("연남카페", "카페", "서울 마포구 연남동 1"), TASTER, 1);
         record(place("연남국밥", "한식", "서울 마포구 연남동 2"), TASTER, 2);

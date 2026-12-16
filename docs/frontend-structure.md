@@ -5,7 +5,7 @@
 React 화면, 서버 API 호출, 탭·브라우저에 잠시 남기는 값을 분리합니다. 사용자 기록은 맛다공 서버(장소·커뮤니티 모듈)에 저장합니다.
 
 ```text
-index.html → src/main.tsx → app/signIn.ts (로그인·가입 확인) → app/startupView.tsx (소개·가입 또는 앱)
+index.html → src/main.tsx → app/signIn.ts (로그인·가입 확인) → app/startupView.tsx (소개·가입 또는 앱, 로그인한 적 없는 기기의 공유 링크는 둘러보기 app/GuestApp. 공유 주소 /place/<id> · /taster/<id>는 main.tsx가 맨 먼저 #place/<id> · #profile/<id>로 바꿈, app/guestAccess)
                                                            → app/App.tsx (AppData 제공) → screens/<영역>/*
 화면 → services/*.ts → services/http.ts(apiRequest) → 맛다공 서버(4845) → 장소·커뮤니티 모듈
 화면 → services/auth.ts → 공통 인증 서버(/auth-api)

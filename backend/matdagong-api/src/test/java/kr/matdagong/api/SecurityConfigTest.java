@@ -1,6 +1,7 @@
 package kr.matdagong.api;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.Filter;
@@ -21,11 +22,15 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
-/** 실제 보안 설정으로 사진 주소는 토큰 없이 열리고, API는 토큰이 있어야 하며, 허용 목록 밖 주소는 막히는지 확인합니다. */
+/**
+ * 실제 보안 설정으로 사진 주소와 공개 API(GET만)는 토큰 없이 열리고, 그 밖의 API는 토큰이 있어야 하며, 허용 목록 밖 주소는 막히는지
+ * 확인합니다.
+ */
 class SecurityConfigTest {
     private AnnotationConfigWebApplicationContext context;
     private MockMvc mvc;
@@ -68,6 +73,22 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 공개_API는_GET만_토큰_없이_열리고_함께_보낸_토큰은_읽지_않는다() throws Exception {
+        mvc.perform(get("/api/v1/public/places/11111111-1111-1111-1111-111111111111"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/public/tasters").param("ids", "11111111-1111-1111-1111-111111111111"))
+                .andExpect(status().isOk());
+        // 로그인했던 브라우저가 만료되거나 잘못된 토큰을 보내도 공개 응답은 그대로 받습니다.
+        mvc.perform(get("/api/v1/public/tasters").header("Authorization", "Bearer bad-token"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/public/tasters")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/public/tasters").header("Authorization", "Bearer good-token"))
+                .andExpect(status().isForbidden());
+        // 공개 API 밖의 장소 API는 여전히 토큰이 있어야 합니다.
+        mvc.perform(get("/api/v1/places")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void 허용_목록에_없는_주소는_토큰이_있어도_막는다() throws Exception {
         mvc.perform(get("/other").header("Authorization", "Bearer good-token")).andExpect(status().isForbidden());
     }
@@ -103,9 +124,16 @@ class SecurityConfigTest {
             "/media/place-menu-photos/{menuId}",
             "/media/profiles/{accountId}/avatar",
             "/api/v1/places",
+            "/api/v1/public/places/{id}",
+            "/api/v1/public/tasters",
             "/other"
         })
         String ok() {
+            return "ok";
+        }
+
+        @PostMapping("/api/v1/public/tasters")
+        String post() {
             return "ok";
         }
     }
