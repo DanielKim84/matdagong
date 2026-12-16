@@ -16,8 +16,7 @@ import { errorMessage } from "../utils/errorMessage";
  * - 무료: 버튼은 언제나 "무료로 구독하기"이고, 무료 구독은 한 명만이라 이미 다른 맛객을 무료로 구독 중이면 누르는 순간 확인 창으로
  *   "○○ 맛객의 무료 구독을 풀고 △△ 맛객을 무료로 구독할까요?"를 묻습니다(설명 줄·버튼 글은 바꾸지 않음).
  * - 유료: 정식 결제 전이라 0원이고 기간을 고르지 않고 1개월씩 자동 연장합니다(PRELAUNCH_PAID_TERM_MONTHS, docs/subscription-payment.md).
- *   옛 보드 시안은 "유료 구독 (준비 중)"으로 막았지만, 무료 한 명 정책 때문에 여러 맛객을 구독할 수 없어 2026-11-27에 열었고
- *   지금 보드 16-03도 "유료로 구독하기 · 지금은 무료"입니다.
+ *   무료는 한 명뿐이라 여러 맛객을 구독할 수 있게 열어 둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료").
  */
 export default function SubscriptionOfferSheet() {
   const { subscriptionTarget, subscriptions, currentFreeSubscription, actions } = useAppData();

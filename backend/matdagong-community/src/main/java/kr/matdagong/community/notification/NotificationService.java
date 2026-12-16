@@ -291,7 +291,7 @@ public class NotificationService {
                 INSERT INTO user_notifications (
                     recipient_account_id, notification_type, title, message, target_type, target_id, event_key
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (recipient_account_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
+                ON CONFLICT (recipient_account_id, event_key) DO NOTHING
                 """,
                 recipientId,
                 type.name(),

@@ -58,7 +58,13 @@ export function kakaoResultRow(
 export function useKakaoResultOpener(onOpenPlace: (place: Place) => void, mapKey?: string) {
   const app = useAppData();
   const request = useRef(0);
-  return async (result: KakaoPlaceResult) => {
+  return async (result: KakaoPlaceResult, known?: Place) => {
+    // 이미 받아 둔 내 장소(knownPlaceOf)면 묻지 않고 바로 맛다공 상세로 엽니다.
+    if (known) {
+      request.current++;
+      onOpenPlace(known);
+      return;
+    }
     const requestId = ++request.current;
     const found = await findKakaoPlace(app.accessToken, result.id).catch(() => null);
     if (requestId !== request.current) return;

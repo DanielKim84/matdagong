@@ -162,7 +162,7 @@
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 14px;
+  gap: var(--list-thumb-gap);
   border: 0;
   background: none;
   padding: 2px 0;
@@ -706,8 +706,6 @@
   flex-direction: column;
   gap: 6px;
   padding-top: 4px;
-  /* "구독할"이 "구 / 독할"로 끊기지 않게 낱말 단위로 줄을 바꿉니다. */
-  word-break: keep-all;
 }
 .r-tasters-offer__plans b {
   font-size: 22px;

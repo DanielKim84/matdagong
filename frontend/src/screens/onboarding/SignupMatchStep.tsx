@@ -147,10 +147,11 @@ export default function SignupMatchStep({
                 const tasteLabel = reason === "taste" ? `취향 ${taster.matchScore ?? 0}%` : "인기";
                 const subscriberLabel = `구독자 ${formatNumber(taster.subscriberCount ?? 0)}명`;
                 const isBySubscribers = sortKey === "subscribers";
+                // 맛객 정보 순서는 어디서나 구독자 · 기록 · 지역입니다(맛객 탭 RecommendCard · 프로필 보기 시트와 같음).
                 const meta = [
                   isBySubscribers ? tasteLabel : subscriberLabel,
-                  activityLabel(taster),
                   `기록 ${formatNumber(recordCount)}곳`,
+                  activityLabel(taster),
                 ];
                 return (
                   <div key={taster.tasterId} className={`r-signup-match__card ${isOn ? "is-on" : ""}`}>

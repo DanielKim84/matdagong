@@ -42,7 +42,7 @@ export default function RecentScreen() {
           최근 열람은 방문 사실을 뜻하지 않습니다.
         </p>
         {!app.recentPlaces.length && app.myPlacesStatus === "loading" ? (
-          <Skeleton shape="row" count={4} label="최근 본 곳을 불러오는 중…" />
+          <Skeleton shape="row" count={4} label="최근 본 곳을 불러오고 있어요…" />
         ) : !app.recentPlaces.length && app.myPlacesStatus === "failed" ? (
           <EmptyState
             tone="error"
@@ -83,7 +83,7 @@ export default function RecentScreen() {
         ) : (
           <EmptyState
             icon="clock"
-            title="최근 본 맛집이 없어요"
+            title="최근 본 곳이 없어요"
             message="맛집 상세를 열어 보면 이곳에 차례로 남아요."
             action={{ label: "맛집 둘러보기", onClick: () => go("home"), variant: "primary" }}
           />

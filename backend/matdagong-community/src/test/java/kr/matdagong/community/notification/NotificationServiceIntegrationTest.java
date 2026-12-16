@@ -91,15 +91,15 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 안내성_알림만_한꺼번에_읽음_처리하고_이동형_알림은_남긴다() {
         jdbc.update(
                 """
-                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message)
-                VALUES (?, 'SYSTEM_NOTICE', '공지', '점검 안내입니다.')
+                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, event_key)
+                VALUES (?, 'SYSTEM_NOTICE', '공지', '점검 안내입니다.', 'notice:1')
                 """,
                 TASTER);
         // 보관 기간이 지난 알림은 목록에도, 안 읽은 수에도 넣지 않습니다.
         jdbc.update(
                 """
-                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, expires_at)
-                VALUES (?, 'SYSTEM_NOTICE', '지난 공지', '지난 안내입니다.', now() - INTERVAL '1 minute')
+                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, expires_at, event_key)
+                VALUES (?, 'SYSTEM_NOTICE', '지난 공지', '지난 안내입니다.', now() - INTERVAL '1 minute', 'notice:0')
                 """,
                 TASTER);
         assertThat(service.list(TASTER).unreadCount()).isEqualTo(2);

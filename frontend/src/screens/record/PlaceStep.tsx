@@ -99,7 +99,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
         />
         {form.isSearchingPlaces && (
           <span className="r-search-field__state" role="status">
-            찾는 중
+            찾고 있어요…
           </span>
         )}
       </label>

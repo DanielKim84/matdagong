@@ -171,7 +171,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
       <section className="r-quick-screen__part" aria-labelledby="quick-nearby-title">
         <h3 id="quick-nearby-title">근처 장소</h3>
         {places.length === 0 && (nearby.isLoading || (isAllRecorded && nearby.hasMore)) ? (
-          <Skeleton count={3} label="근처 가게를 찾는 중" />
+          <Skeleton count={3} label="근처 가게를 찾고 있어요…" />
         ) : places.length === 0 && isNearbyFailed ? (
           <p className="r-muted r-quick-screen__empty">
             근처 가게를 찾지 못했어요.{" "}

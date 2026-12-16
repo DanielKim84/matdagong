@@ -100,11 +100,10 @@ public final class PlaceModels {
     }
 
     /**
-     * 피드·스토리 요청입니다(PlaceBrowseService.feed). tasterIds가 null이면 모든 맛객(전체 탭), 있으면 그 맛객들(구독 탭·스토리)만입니다.
-     * before는 앞 묶음 응답의 nextBefore, since는 스토리 기간 시작(ISO-8601)입니다.
+     * 피드 요청입니다(PlaceBrowseService.feed). tasterIds가 null이면 모든 맛객(전체 탭), 있으면 그 맛객들(구독 탭)만입니다.
+     * before는 앞 묶음 응답의 nextBefore입니다. 스토리는 StoryRequest로 따로 받습니다.
      */
-    public record FeedRequest(
-            @Size(max = 1000) List<String> tasterIds, String before, String since, @Min(1) @Max(200) int limit) {}
+    public record FeedRequest(@Size(max = 1000) List<String> tasterIds, String before, @Min(1) @Max(200) int limit) {}
 
     /** 구독한 맛객 스토리 요청입니다(PlaceBrowseService.stories). since는 새 기록으로 치는 기간의 시작(ISO-8601)입니다. */
     public record StoryRequest(@NotNull @Size(max = 1000) List<String> tasterIds, @NotBlank String since) {}

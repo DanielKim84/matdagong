@@ -1,5 +1,5 @@
-import { useMemo } from "react";
 import { useAppData } from "../../app/AppData";
+import { useMyRecordIds } from "../../app/useMyRecordIds";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceCard from "../../components/PlaceCard";
@@ -25,17 +25,17 @@ export default function DiscoverPlaceList({
   focusedId?: string | null;
   onOpen: (place: Place) => void;
 }) {
-  const { myRecords, isLoading, photoFor, actions } = useAppData();
+  const { isLoading, photoFor, actions } = useAppData();
   // 발견은 내 기록을 빼고 그린 장소라(discoverModel.discoverPlaces) place.tasters로는 내 기록을 알 수 없어 내 기록 목록으로 봅니다.
   // 하트한 곳(가볼 곳)은 발견에서 빠지므로 여기 하트는 늘 빈 하트(저장하기)입니다.
-  const myRecordIds = useMemo(() => new Set(myRecords.map((place) => place.id)), [myRecords]);
+  const myRecordIds = useMyRecordIds();
   // 지도를 옮기거나 조건을 바꿔 목록이 달라지면 처음 묶음부터 보여 줍니다.
   const page = useListPage(places, `${places.length}|${places[0]?.id ?? ""}`);
 
   return (
     <>
       {isLoading && !places.length ? (
-        <Skeleton shape="row" count={3} label="맛집을 불러오는 중" className="r-discover-rows-skeleton" />
+        <Skeleton shape="row" count={3} label="맛집을 불러오고 있어요…" className="r-discover-rows-skeleton" />
       ) : places.length ? (
         <>
           <ul className="r-place-cards">

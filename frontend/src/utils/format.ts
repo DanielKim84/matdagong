@@ -66,7 +66,7 @@ export function formatDayWithWeekday(value: string | number | Date): string {
 }
 
 /** "10월 26일". 요일이 붙는 묶음 머리(formatDayWithWeekday)에만 씁니다. 날짜 하나를 알릴 때는 formatDotDate입니다. */
-export function formatMonthDay(value?: string | number | Date | null): string {
+function formatMonthDay(value?: string | number | Date | null): string {
   const time = parseTime(value);
   return time === null ? "" : new Date(time).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
 }

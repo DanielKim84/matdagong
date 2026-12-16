@@ -121,7 +121,7 @@ type FeedPage = { items: FeedItem[]; nextBefore: string | null };
  */
 export async function getFeedPage(
   accessToken: string,
-  feedRequest: { tasterIds?: string[]; before?: string | null; since?: string; limit: number },
+  feedRequest: { tasterIds?: string[]; before?: string | null; limit: number },
   signal?: AbortSignal,
 ): Promise<FeedPage> {
   const page = await request<{ items: { place: PlaceResponse; tasterId: string }[]; nextBefore: string | null }>(

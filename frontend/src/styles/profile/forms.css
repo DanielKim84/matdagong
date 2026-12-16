@@ -226,7 +226,6 @@
   color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.55;
-  word-break: keep-all;
 }
 
 /* 15-01 가운데 큰 프로필 사진, 오른쪽 아래 흰 카메라 단추 */

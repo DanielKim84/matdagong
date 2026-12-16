@@ -62,14 +62,12 @@
   color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.6;
-  word-break: keep-all;
 }
 .r-record-help {
   margin: 0;
   color: var(--color-muted);
   font-size: 13px;
   line-height: 1.5;
-  word-break: keep-all;
 }
 /* 공용 글자 버튼을 기록 화면의 세로 칸 안에서 왼쪽 정렬·좁은 여백으로 씁니다. */
 .r-record .r-text-button {
@@ -121,7 +119,6 @@
   font-size: 15px;
   font-weight: 700;
   line-height: 1.45;
-  word-break: keep-all;
 }
 .r-record-actions__error > .icon {
   width: 20px;
@@ -173,7 +170,7 @@
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 14px;
+  gap: var(--list-thumb-gap);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -220,14 +217,6 @@
   overflow: hidden;
   font-size: 19px;
   font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.r-record-result__copy small {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--color-text-sub);
-  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1080,7 +1069,6 @@
   font-size: 17px;
   line-height: 1.5;
   text-wrap: balance;
-  word-break: keep-all;
 }
 .r-record-done__badge {
   display: inline-flex;
@@ -1227,7 +1215,6 @@
   color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.6;
-  word-break: keep-all;
 }
 .r-record-sheet__actions {
   display: grid;

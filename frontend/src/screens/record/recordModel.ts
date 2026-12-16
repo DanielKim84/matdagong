@@ -14,7 +14,7 @@ export const MENU_NAME_MAX = 30;
 /** 메뉴 가격 상한(원)입니다. 장소 모듈 PlaceRecordModels.MenuInput의 price @Max(10_000_000)와 같은 값이라 함께 바꿉니다. */
 const MENU_PRICE_MAX = 10_000_000;
 /**
- * 추천 이유 첫 줄(한 줄 추천) 길이입니다. 맛집 상세·피드에서 굵게 두 줄 안에 들어가도록 30자입니다(2026-11-30, 전에는 60자).
+ * 추천 이유 첫 줄(한 줄 추천) 길이입니다. 맛집 상세·피드에서 굵게 두 줄 안에 들어가도록 30자입니다(2026-11-30).
  * 서버도 첫 줄 길이를 봅니다(PlaceRecordContentWriter.validate). 입력 칸 maxLength로 막아 따로 검사하지 않습니다.
  */
 export const HEADLINE_MAX = 30;

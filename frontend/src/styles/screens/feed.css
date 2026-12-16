@@ -168,7 +168,6 @@
   color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.55;
-  word-break: keep-all;
 }
 /* 불러오는 중: 기록 카드 높이에 맞춥니다. */
 .r-feed-skeletons .r-skeleton {
@@ -613,8 +612,6 @@
   gap: 2px;
   font-size: 14px;
   line-height: 1.45;
-  /* "남겼어요"가 "남 / 겼어요"로 끊기지 않게 낱말 단위로 줄을 바꿉니다(긴 가게 이름은 아래 span이 끊음). */
-  word-break: keep-all;
 }
 .r-feed-noti__copy b {
   /* 읽은 알림도 굵게 두고, 읽지 않음은 오른쪽 코랄 점으로만 구분합니다(보드 07-03). */

@@ -111,6 +111,10 @@ export default function DiscoverScreen() {
   const focusedPlace = focusedId ? filtered.find((place) => place.id === focusedId) : undefined;
 
   useEffect(() => saveStoredState({ filters, sort, storeSearchQuery }), [filters, sort, storeSearchQuery]);
+  // 검색어를 바꾸거나 지우면 펼친 "맛객 기록 없는 가게"를 접습니다(같은 단어로 다시 찾아도 접힌 줄부터).
+  useEffect(() => {
+    if (storeSearchQuery && query !== storeSearchQuery) setStoreSearchQuery("");
+  }, [query, storeSearchQuery]);
 
   // 탭 저장소에 태그 사전이 바뀌기 전 이름이 남아 있으면, 사전을 받은 뒤 필터 묶음에 지금 있는 이름만 남깁니다.
   useEffect(() => {

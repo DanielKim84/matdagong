@@ -65,7 +65,7 @@ export default function QuickDraftsScreen() {
           </p>
         )}
         {isLoading && !isLoaded ? (
-          <Skeleton shape="card" count={3} label="기록할 곳을 불러오는 중…" />
+          <Skeleton shape="card" count={3} label="기록할 곳을 불러오고 있어요…" />
         ) : (
           // 기록할 곳이 없어도 기간 탭은 늘 두고, 그 아래에만 빈 안내를 둡니다(다른 목록 화면과 같음).
           <>
@@ -79,7 +79,7 @@ export default function QuickDraftsScreen() {
             {!items.length ? (
               !error && (
                 <EmptyState
-                  icon="pin"
+                  icon={MY_PLACE_CATEGORY_ICONS.visited}
                   title="기록할 곳이 없어요"
                   message="가게에 도착했을 때 내 지도의 ‘기록하기 → 빠른 저장’으로 장소만 먼저 남겨 두면 이곳에 모여요."
                   action={{ label: "기록 남기기", onClick: () => go("register") }}
@@ -109,7 +109,7 @@ export default function QuickDraftsScreen() {
                 </section>
               ))
             ) : (
-              <EmptyState icon="paw" title="이 기간에 다녀온 곳이 없어요" />
+              <EmptyState icon={MY_PLACE_CATEGORY_ICONS.visited} title="이 기간에 다녀온 곳이 없어요" />
             )}
             <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
             {shown.length > 0 && <p className="r-swipe-hint">줄을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>}

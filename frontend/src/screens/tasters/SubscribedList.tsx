@@ -28,16 +28,16 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
   if (!app.subscriptions.length) {
     return (
       <EmptyState
-        icon="user"
+        icon="people"
         title="아직 구독한 맛객이 없어요"
         message="취향이 맞는 맛객을 구독하면 새 기록을 피드에서 모아 볼 수 있어요."
-        action={{ label: "맛객 찾아보기", onClick: () => go("tasters"), variant: "primary" }}
+        action={{ label: "맛객 둘러보기", onClick: () => go("tasters"), variant: "primary" }}
       />
     );
   }
   // 칩으로 거른 종류만 없을 때도 빈 목록 대신 안내를 둡니다(내 맛집 모음의 칩과 같음).
   if (!shown.length) {
-    return <EmptyState icon="user" title={`${filter === "FREE" ? "무료" : "유료"}로 구독한 맛객이 없어요`} />;
+    return <EmptyState icon="people" title={`${filter === "FREE" ? "무료" : "유료"}로 구독한 맛객이 없어요`} />;
   }
 
   return (

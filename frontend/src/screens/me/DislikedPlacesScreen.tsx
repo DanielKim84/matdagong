@@ -100,7 +100,7 @@ export default function DislikedPlacesScreen() {
           />
         ) : (
           <EmptyState
-            icon="map"
+            icon="pin-off"
             title="아직 별로였던 곳이 없어요"
             message="다녀왔는데 별로였던 곳을 ‘별로였어요’로 남기면 이곳에 모여요. 잘못 골랐다면 여기서 되돌릴 수 있어요."
             action={{ label: "내 지도로 가기", onClick: () => go("mymap"), variant: "primary" }}

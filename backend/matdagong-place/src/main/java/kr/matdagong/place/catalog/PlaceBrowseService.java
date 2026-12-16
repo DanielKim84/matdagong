@@ -86,7 +86,6 @@ public class PlaceBrowseService {
                 WHERE r.visibility = 'PUBLIC' AND r.account_id <> ?
                   AND NOT (r.account_id = ANY(?::uuid[])) AND NOT (r.place_id = ANY(?::uuid[]))
                   AND (?::uuid[] IS NULL OR r.account_id = ANY(?::uuid[]))
-                  AND (?::timestamptz IS NULL OR r.reg_dt >= ?::timestamptz)
                   AND (?::timestamptz IS NULL OR (r.reg_dt, r.record_id) < (?::timestamptz, ?::uuid))
                 ORDER BY r.reg_dt DESC, r.record_id DESC
                 LIMIT ?
@@ -97,8 +96,6 @@ public class PlaceBrowseService {
                 avoidedIds,
                 tasterIds,
                 tasterIds,
-                timestamp(request.since()),
-                timestamp(request.since()),
                 cursor == null ? null : Timestamp.from(cursor.recordedAt()),
                 cursor == null ? null : Timestamp.from(cursor.recordedAt()),
                 cursor == null ? null : cursor.recordId(),

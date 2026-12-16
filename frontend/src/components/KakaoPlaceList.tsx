@@ -114,7 +114,7 @@ export default function KakaoPlaceList({
           onMore={onLoadMore}
           itemCount={places.length}
           isLoading={isLoadingMore}
-          loadingLabel="가게를 더 불러오는 중…"
+          loadingLabel="가게를 더 불러오고 있어요…"
         />
       ) : (
         endNote && places.length > 0 && <p className="r-kakao-places__end">{endNote}</p>

@@ -16,7 +16,6 @@
      긴 단계(가입 2·3단계)의 맨 끝에만 보입니다. clip은 가로로 넘친 것만 자르고 스크롤 틀을 만들지 않습니다(2026-12-15). */
   overflow-x: clip;
   /* 한국어는 어절 단위로 줄을 바꿉니다("추천해 / 요."처럼 끝 글자만 넘어가지 않게). 띄어쓰기 없는 긴 글은 app.css body가 끊습니다. */
-  word-break: keep-all;
 }
 /* 앱 안(설정의 앱 소개)에서도 화면 끝까지 채웁니다. 휴대폰 폭에서는 screen-content에 높이가 없어 100%가 내용 높이로
    줄어들므로 화면 높이를 쓰고, 넓은 화면에서는 높이가 정해진 앱 틀(app.css)을 채웁니다. */
@@ -823,7 +822,6 @@
   margin: 0;
   font-size: 15px;
   line-height: 1.5;
-  word-break: keep-all;
   color: var(--color-text-sub);
 }
 

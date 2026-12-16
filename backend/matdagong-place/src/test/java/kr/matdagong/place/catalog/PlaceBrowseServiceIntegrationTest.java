@@ -49,16 +49,16 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         List<String> names = new ArrayList<>();
         String before = null;
         do {
-            FeedPage page = browse.feed(ME, new FeedRequest(null, before, null, 2));
+            FeedPage page = browse.feed(ME, new FeedRequest(null, before, 2));
             page.items().forEach(item -> names.add(item.place().name()));
             before = page.nextBefore();
         } while (before != null);
 
         assertThat(names).containsExactly("가게1", "가게2", "가게3", "가게4", "가게5");
-        assertThat(browse.feed(ME, new FeedRequest(List.of(OTHER.toString()), null, null, 10))
+        assertThat(browse.feed(ME, new FeedRequest(List.of(OTHER.toString()), null, 10))
                         .items())
                 .isEmpty();
-        assertThat(browse.feed(ME, new FeedRequest(List.of(), null, null, 10)).items())
+        assertThat(browse.feed(ME, new FeedRequest(List.of(), null, 10)).items())
                 .isEmpty();
     }
 
@@ -89,7 +89,7 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         condition(record(liked, UUID.randomUUID(), 9), "노키즈존");
         jdbc.update("INSERT INTO user_place_likes (account_id, place_id) VALUES (?, ?)", ME, liked);
 
-        FeedPage page = browse.feed(ME, new FeedRequest(List.of(TASTER.toString()), null, null, 3));
+        FeedPage page = browse.feed(ME, new FeedRequest(List.of(TASTER.toString()), null, 3));
 
         assertThat(page.items()).extracting(item -> item.place().name()).containsExactly("가게1", "가게2", "가게3");
         assertThat(page.nextBefore()).isNotNull();

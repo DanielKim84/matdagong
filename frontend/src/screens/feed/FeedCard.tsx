@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
+import { useMyRecordIds } from "../../app/useMyRecordIds";
 import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import Icon, { type IconName } from "../../components/Icon";
@@ -19,17 +20,23 @@ export default function FeedCard({ record }: { record: FeedRecord }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { place, taster, author } = record;
   const isLiked = likedPlaceIds.includes(place.id);
+  // 내 기록이 있는 곳은 하트를 쓰지 않으므로 ⋯ 메뉴에서 가볼 곳 저장을 뺍니다(발견 목록의 "내 기록"과 같은 규칙).
+  const hasMyRecord = useMyRecordIds().has(place.id);
   const when = formatRelativeTime(taster.recordedAt);
   const isNew = record.time > 0 && Date.now() - record.time < NEW_BADGE_MS;
   const note = taster.note.trim();
   const headline = splitReason(note).headline;
   const menu: { icon: IconName; label: string; onPick: () => void }[] = [
     { icon: "share", label: "맛집 공유", onPick: () => void sharePlaceWithNotice(place, actions.notify) },
-    {
-      icon: "heart",
-      label: isLiked ? "가볼 곳에서 빼기" : "가볼 곳에 저장",
-      onPick: () => void actions.chooseLike(place.id),
-    },
+    ...(hasMyRecord
+      ? []
+      : [
+          {
+            icon: "heart" as const,
+            label: isLiked ? "가볼 곳에서 빼기" : "가볼 곳에 저장",
+            onPick: () => void actions.chooseLike(place.id),
+          },
+        ]),
     { icon: "user", label: `${author.name} 프로필 보기`, onPick: () => go("profile", author.id) },
   ];
 

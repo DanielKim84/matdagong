@@ -46,7 +46,7 @@ export default function IncomingList() {
       <h2 className="r-tasters-incoming-total">총 구독자 {subscriptions.length}명</h2>
       {!subscriptions.length && (
         <EmptyState
-          icon="heart"
+          icon="user-plus"
           title="아직 나를 구독한 사람이 없어요"
           message="공개 기록을 꾸준히 남기면 취향이 맞는 사람이 찾아와요."
           action={{ label: "기록 남기기", onClick: () => go("register"), variant: "primary" }}

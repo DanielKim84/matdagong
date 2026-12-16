@@ -120,7 +120,6 @@
   color: var(--color-ink);
   font-size: 30px;
   line-height: 1.25;
-  word-break: keep-all;
 }
 .r-place-title__meta {
   margin: 0;
@@ -244,7 +243,6 @@
   font-size: 19px;
   font-weight: 800;
   line-height: 1.45;
-  word-break: keep-all;
 }
 .r-place-lead__story {
   display: -webkit-box;
@@ -365,7 +363,6 @@
   font-size: 15px;
   line-height: 1.7;
   white-space: pre-line;
-  word-break: keep-all;
 }
 /* 추천 이유 아래 단락(이런 스타일이에요): 위 이야기와 옅은 선으로 나눕니다. */
 .r-place-record__part {
@@ -436,7 +433,6 @@
   color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.5;
-  word-break: keep-all;
 }
 .r-place-avoided ul {
   display: flex;

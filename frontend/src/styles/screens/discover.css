@@ -50,7 +50,6 @@
   color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.5;
-  word-break: keep-all;
 }
 .r-info-note .icon {
   width: 20px;
@@ -279,12 +278,6 @@
   padding-top: 20px;
   border-top: 1px solid var(--color-line);
 }
-.r-discover-stores__title {
-  margin: 0;
-  color: var(--color-ink);
-  font-size: 18px;
-  font-weight: 800;
-}
 .r-discover-stores__note {
   margin: 0;
   color: var(--color-text-sub);
@@ -473,7 +466,6 @@
   /* 앱에서 가장 작은 글자 역할(13px)에 맞춤 — 12px는 쓰지 않습니다 */
   font-size: 13px;
   line-height: 1.45;
-  word-break: keep-all;
 }
 
 /* ── 필터(보드 05-03, FilterScreen 전체 화면): 카드 없이 굵은 묶음 제목과 흰 칩, 맛객 관계는 세 칸 ── */
@@ -684,7 +676,6 @@
   color: var(--color-text-sub);
   font-size: 15px;
   line-height: 1.6;
-  word-break: keep-all;
 }
 .r-location-denied__note {
   display: flex;
@@ -716,7 +707,6 @@
   color: var(--color-text-sub);
   font-size: 14px;
   line-height: 1.5;
-  word-break: keep-all;
 }
 .r-location-denied__actions {
   display: flex;

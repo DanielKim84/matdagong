@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAppData } from "../../app/AppData";
+import { useMyRecordIds } from "../../app/useMyRecordIds";
 import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
@@ -39,6 +40,7 @@ export default function StoryViewer({
   onClose: () => void;
 }) {
   const { likedPlaceIds, actions } = useAppData();
+  const myRecordIds = useMyRecordIds();
   const [position, setPosition] = useState({ group: startGroup, item: 0 });
   const [isPaused, setIsPaused] = useState(false);
   // 지금 사진을 잘리지 않게 전체로 보여 줄지(shouldShowWhole). 사진을 불러온 뒤 비율로 정합니다.
@@ -90,6 +92,8 @@ export default function StoryViewer({
   if (!group || !record) return null;
   const { place, taster } = record;
   const isLiked = likedPlaceIds.includes(place.id);
+  // 내 기록이 있는 곳은 하트를 쓰지 않으므로 숨깁니다(useMyRecordIds).
+  const hasMyRecord = myRecordIds.has(place.id);
   const when = formatRelativeTime(taster.recordedAt);
   // 화면 왼쪽·오른쪽을 누르고 있는 동안에는 넘김을 멈춥니다. 오래 눌렀다 떼면 이어 보던 기록에 머뭅니다(tapTo).
   const holdToPause = {
@@ -174,15 +178,17 @@ export default function StoryViewer({
           </span>
         </button>
         <span className="r-feed-story__tools">
-          <button
-            type="button"
-            className={`r-icon-button r-feed-story__like${isLiked ? " is-on" : ""}`}
-            aria-label={isLiked ? "하트 풀기" : "가볼 곳에 저장"}
-            aria-pressed={isLiked}
-            onClick={() => void chooseLike()}
-          >
-            <Icon name="heart" filled={isLiked} />
-          </button>
+          {!hasMyRecord && (
+            <button
+              type="button"
+              className={`r-icon-button r-feed-story__like${isLiked ? " is-on" : ""}`}
+              aria-label={isLiked ? "하트 풀기" : "가볼 곳에 저장"}
+              aria-pressed={isLiked}
+              onClick={() => void chooseLike()}
+            >
+              <Icon name="heart" filled={isLiked} />
+            </button>
+          )}
           <button
             type="button"
             className="r-icon-button"

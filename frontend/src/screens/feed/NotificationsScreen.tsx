@@ -92,7 +92,7 @@ export default function NotificationsScreen() {
 
       <div className="r-feed-noti__body">
         {isNotificationLoading ? (
-          <Skeleton count={3} label="알림을 불러오는 중…" className="r-feed-noti__skeletons" />
+          <Skeleton count={3} label="알림을 불러오고 있어요…" className="r-feed-noti__skeletons" />
         ) : notificationError && items.length === 0 ? (
           // 목록이 있으면 1분마다·창으로 돌아올 때 새로 읽기가 한 번 실패해도 보던 목록을 그대로 둡니다.
           <EmptyState

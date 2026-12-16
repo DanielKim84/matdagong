@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ListMore from "../../components/ListMore";
+import { SectionHead } from "../../components/ui";
 import { usePlacePager } from "../../hooks/usePlacePager";
 import { eateryKeywordPager } from "../../services/kakao";
 import { isSameKakaoPlace, type Place } from "../../models/place";
@@ -11,7 +12,7 @@ import { kakaoResultRow, PlaceSearchList, useKakaoResultOpener } from "../mymap/
 import type { PlaceContext } from "./discoverModel";
 
 /**
- * 발견 검색 결과 아래에 이어 붙이는 "맛객 기록 없는 가게"(2026-12-15 사용자 결정)입니다. 결과 끝 "맛객 기록 없는 가게도
+ * 발견 검색 결과 아래에 이어 붙이는 "맛객 기록 없는 가게"(2026-12-16, 사용자 결정)입니다. 결과 끝 "맛객 기록 없는 가게도
  * 찾아보기"를 누르면 같은 화면에서 구분 제목 아래로 카카오 음식점·카페를 20곳씩 이어 보여 줍니다(끝에 닿으면 더 받음).
  * 줄 모양은 내 지도 "장소 검색"과 같고(placeSearchList), 위에 이미 나온 맛객 추천 가게와 맛다공 기록이 있는 가게는 빼서
  * 모두 "맛다공 기록 없음"입니다. 누르면 기록 없는 가게 상세(하트 · 가게 정보 · 길찾기)로 갑니다.
@@ -52,21 +53,19 @@ export default function DiscoverStoreResults({
     .filter((result) => !shownPlaces.some((place) => isSameKakaoPlace(place, result.id)))
     .map((result) => ({ result, known: knownPlaceOf(result, knownPlaces) }))
     .filter(({ known }) => !known?.recordCount)
-    .map(({ result, known }) =>
-      kakaoResultRow(result, known, device, () => (known ? onOpenPlace(known) : void openKakaoResult(result))),
-    );
+    .map(({ result, known }) => kakaoResultRow(result, known, device, () => void openKakaoResult(result, known)));
 
   return (
     <section className="r-discover-stores" aria-labelledby="discover-stores-title">
-      <h2 className="r-discover-stores__title" id="discover-stores-title">
-        맛객 기록 없는 가게
-      </h2>
+      <SectionHead title="맛객 기록 없는 가게" titleId="discover-stores-title" />
       {error ? (
         <p className="r-error-box" role="alert">
           {error}
         </p>
       ) : kakao.isLoading ? (
-        <p className="r-discover-stores__note">찾는 중…</p>
+        <p className="r-discover-stores__note" role="status">
+          찾고 있어요…
+        </p>
       ) : rows.length || kakao.hasMore ? (
         <>
           {/* 첫 묶음이 모두 위 결과와 겹쳐도 더 받을 곳이 있으면 ListMore가 이어 받습니다. */}

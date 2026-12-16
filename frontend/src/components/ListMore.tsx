@@ -11,7 +11,7 @@ export default function ListMore({
   itemCount,
   label = "더 보기",
   isLoading = false,
-  loadingLabel = "불러오는 중…",
+  loadingLabel = "더 불러오고 있어요…",
 }: {
   hasMore: boolean;
   onMore: () => void;

@@ -83,7 +83,7 @@ export default function MyPlacesScreen({
   const rows: PlaceSearchRow[] = isSearchResult
     ? kakao.places.map((result) => {
         const known = knownPlaceOf(result, sources.knownPlaces);
-        return kakaoResultRow(result, known, device, () => (known ? onOpenPlace(known) : void openKakaoResult(result)));
+        return kakaoResultRow(result, known, device, () => void openKakaoResult(result, known));
       })
     : entries.map((entry) => {
         const { place } = entry;
@@ -143,7 +143,7 @@ export default function MyPlacesScreen({
       <p className="r-my-places__count">
         <span>
           {isSearching
-            ? "찾는 중…"
+            ? "찾고 있어요…"
             : isSearchResult
               ? `전체 장소 결과 ${rows.length}곳${kakao.hasMore ? " 이상" : ""}`
               : `내 장소 ${rows.length}곳`}

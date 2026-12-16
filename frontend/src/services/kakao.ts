@@ -44,7 +44,7 @@ export async function eateryKeywordPager(keyword: string, center: Coordinates | 
 
 /**
  * 키워드 검색을 음식점·카페 두 분류로 나눠 엽니다. 역·은행·병원 같은 장소가 가게 목록에 섞이지 않게 하려고, 카카오 검색 하나에
- * 분류를 하나만 줄 수 있어 분류마다 따로 찾습니다(mergedPager가 번갈아 섞음). 내 지도 장소 검색과 기록하기 이름 검색이 함께 씁니다.
+ * 분류를 하나만 줄 수 있어 분류마다 따로 찾습니다(mergedPager가 번갈아 섞음). 내 지도 장소 검색 · 발견 검색 끝 "맛객 기록 없는 가게" · 기록하기 이름 검색이 함께 씁니다.
  */
 function eateryKeywordSearches(
   services: KakaoServices,

@@ -54,8 +54,8 @@ class WithdrawalServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         subscriptions.subscribe(OTHER, new SubscribeRequest(ME, SubscriptionType.PAID, 1, false));
         jdbc.update(
                 """
-                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message)
-                VALUES (?, 'SYSTEM_NOTICE', '공지', '남아야 하는 알림')
+                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, event_key)
+                VALUES (?, 'SYSTEM_NOTICE', '공지', '남아야 하는 알림', 'notice:1')
                 """,
                 OTHER);
 

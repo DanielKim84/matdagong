@@ -165,7 +165,7 @@ export default function CollectionsScreen() {
         )}
 
         {isLoadingFirst ? (
-          <Skeleton shape="row" count={4} label="내 맛집을 불러오는 중…" />
+          <Skeleton shape="row" count={4} label="내 맛집을 불러오고 있어요…" />
         ) : isLoadFailed ? (
           <EmptyState
             tone="error"

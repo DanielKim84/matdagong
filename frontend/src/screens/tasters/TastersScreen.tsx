@@ -211,9 +211,18 @@ export default function TastersScreen() {
               <EmptyState
                 icon="people"
                 title={
-                  scope === "MY_AREA" ? `${myArea}에 기록한 맛객이 아직 없어요` : "이 조건에 맞는 맛객이 아직 없어요"
+                  scope === "MY_AREA"
+                    ? `${myArea}에 기록한 맛객이 아직 없어요`
+                    : isFiltered
+                      ? "이 조건에 맞는 맛객이 아직 없어요"
+                      : "아직 둘러볼 맛객이 없어요"
                 }
-                message="위쪽 칩에서 다른 조건을 골라 보세요."
+                // 조건을 바꾸지 않았는데 비었으면(맛객이 아직 없음) 칩을 고르라고 하지 않습니다.
+                message={
+                  scope === "MY_AREA" || isFiltered
+                    ? "위쪽 칩에서 다른 조건을 골라 보세요."
+                    : "맛객이 맛집을 기록하면 여기에 보여요."
+                }
                 // 발견의 "조건 초기화"와 같은 이름으로 조건을 한 번에 되돌립니다.
                 action={isFiltered ? { label: "조건 초기화", onClick: resetFilters } : undefined}
               />

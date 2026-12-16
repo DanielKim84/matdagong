@@ -102,7 +102,7 @@ const SHOTS = {
   "05-03": { hash: "home", steps: [`await __click(".r-discover-chips__filter")`] },
   "05-04": {
     hash: "home",
-    steps: [`await __click(".r-discover__more")`, `await __click("[aria-label='정렬과 마커 안내']")`],
+    steps: [`await __click(".r-discover__more")`, `await __click("[aria-label='지도 마커 안내']")`],
   },
   "06-01": { hash: "home" },
   "06-02": { hash: "home", steps: [`await __click(".r-discover__more")`] },
