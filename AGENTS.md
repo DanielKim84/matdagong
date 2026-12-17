@@ -10,7 +10,7 @@ Claude Code, Codex 등 AI 도구는 이 저장소에서 작업하기 전에 이 
 - 모듈·DB·API 경계: [docs/api-boundaries.md](docs/api-boundaries.md), 유료 구독·포인트 규칙: [docs/subscription-payment.md](docs/subscription-payment.md), [docs/point-security.md](docs/point-security.md)
 - 서비스 방향·원칙: [docs/service-direction.md](docs/service-direction.md), 할 일 순서: [docs/roadmap.md](docs/roadmap.md), 아직 만들지 않은 기능 기획: [docs/planned-features.md](docs/planned-features.md)
 - 현재 브랜드 A의 파일·사용 기준: [브랜드 가이드](frontend/public/assets/brand/README.md). 새 UI 시안도 이 기준을 따릅니다.
-- 공통 로그인은 같은 상위 폴더의 `dagong-auth` 저장소입니다.
+- 공통 로그인은 같은 상위 폴더의 `dagong-auth` 저장소, 관리자 화면은 `dagong-admin` 저장소입니다. 맛다공 관리자 API(`/api/v1/admin/**`)를 바꾸면 `dagong-admin` 화면도 함께 맞춥니다.
 
 ## 꼭 지킬 것
 
@@ -18,7 +18,7 @@ Claude Code, Codex 등 AI 도구는 이 저장소에서 작업하기 전에 이 
 - 디자인은 밝은 분위기를 유지합니다(다크 계열 제안 금지, 요청이 있을 때만).
 - 비밀 값(.env, .env.local, 키 파일)을 출력·커밋하지 않고, `.env.example`에 실제 값을 넣지 않습니다. `.env` 수정은 사용자 허락 후에만.
 - 이미 적용된 Flyway 마이그레이션은 고치지 않고 새 버전 파일을 추가합니다. 번호는 2026-12-16 운영 전에 모두 V1(최초 구조)로 합쳐 다시 시작했고, 작은 변경(칼럼·색인·설명 추가 등)은 `V1_1__설명.sql`, `V1_2__…`처럼 소수점으로, 큰 변경(테이블 구조를 크게 바꾸거나 데이터를 옮기는 일)은 `V2__…`로 올립니다(Flyway는 `V1_1`을 1.1로 읽음).
-- 포트(API 4840·4845, 개발용 화면 5840·5845)와 `localhost` 접속 주소를 바꾸지 않습니다. 새 서버도 API는 48xx, 개발용 화면은 58xx로 둡니다(추후 포인트 4841, 관리자 4842). 사용자가 이미 띄운 서버가 있으면 같은 포트로 또 띄우지 않습니다.
+- 포트(API 4840·4845, 개발용 화면 5840·5845)와 `localhost` 접속 주소를 바꾸지 않습니다. 새 서버도 API는 48xx, 개발용 화면은 58xx로 둡니다(관리자 4842·5842, 추후 포인트 4841). 사용자가 이미 띄운 서버가 있으면 같은 포트로 또 띄우지 않습니다.
 - 커밋·푸시는 사용자가 요청할 때만 합니다.
 - 사용자에게 알리고 확인받아야 하는 화면 문제는 **지금 화면과 고칠 모습을 스샷 짝으로** 보여 줍니다(문제 칸 표시, 고칠 모습은 캡처 페이지에 CSS를 덧붙인 미리보기도 됨). 말로만 설명하지 않습니다(2026-12-16 사용자 요청).
 - 새 기능을 제안·기획할 때는 [서비스 방향](docs/service-direction.md)의 원칙과 견주고, 그 문서에서 장기 검토·보류·빼기로 한 기능은 사용자 승인 없이 개발 범위에 넣지 않습니다.

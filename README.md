@@ -9,16 +9,18 @@ React 사용자 화면과 Spring Boot API 서버 하나로 구성한 맛집 공�
 ```text
 C:\workspace\
 ├─ dagong-auth/                 # 맛다공·여다공 공통 로그인과 계정
+├─ dagong-admin/                # 다공 공통 관리자(사진·신고·이의 신청·태그·가게 제보·운영 설정)
 └─ dagong-matdagong/            # 맛다공 모노레포
    ├─ frontend/                 # React 사용자 화면
+   ├─ shared/app-rules.json     # 화면과 서버가 함께 지키는 고정 규칙(글자 수·개수 한도, 사진 형식, 거리 등)
    └─ backend/
-      ├─ matdagong-api/      # 맛다공 API 서버(실행 jar). 보안·오류 응답·로그인 확인·탈퇴
+      ├─ matdagong-api/         # 맛다공 API 서버(실행 jar). 보안·오류 응답·로그인 확인·탈퇴·관리자 API·약관
       ├─ matdagong-place/       # 장소 모듈: 맛집·맛객별 기록·지도 조회·하트·제보
-      ├─ matdagong-community/   # 커뮤니티 모듈: 맛객 프로필·취향·구독·알림·신고
-      └─ matdagong-common/      # 공통 코드(로그인 계정 읽기, 공통 오류 문구, 두 모듈이 서로 묻는 인터페이스 등)
+      ├─ matdagong-community/   # 커뮤니티 모듈: 맛객 프로필·취향·구독·알림·신고·이의 신청·운영 설정
+      └─ matdagong-common/      # 공통 코드(로그인 계정 읽기, 공통 오류 문구, 두 모듈이 서로 묻는 인터페이스, 공통 규칙 AppRules 등)
 ```
 
-맛다공 API는 `matdagong-api` 하나로 실행합니다. 장소·커뮤니티는 그 안에서 도는 기능 모듈(Gradle 모듈)이고, 서로의 코드를 직접 부르지 않고 `matdagong-common`의 `module` 인터페이스 세 개(`TasterDirectory`·`PlaceDirectory`·`RecordNotifier`)로만 주고받습니다. 모듈 안은 `profile`, `subscription` 같은 기능별 패키지로 나누고 컨트롤러가 HTTP 요청을, 서비스가 처리 규칙과 DB 작업을 맡습니다.
+맛다공 API는 `matdagong-api` 하나로 실행합니다. 장소·커뮤니티는 그 안에서 도는 기능 모듈(Gradle 모듈)이고, 서로의 코드를 직접 부르지 않고 `matdagong-common`의 `module` 인터페이스(`TasterDirectory`·`PlaceDirectory`·`RecordNotifier`·`TasteTagDirectory`·`OperationSettings`)로만 주고받습니다. 모듈 안은 `profile`, `subscription` 같은 기능별 패키지로 나누고 컨트롤러가 HTTP 요청을, 서비스가 처리 규칙과 DB 작업을 맡습니다.
 
 ## 로컬 실행
 
@@ -30,7 +32,7 @@ Java 21과 Node.js 24.22.1 이상(24 LTS 계열)을 사용합니다. 프런트 �
 .\gradlew.bat :matdagong-api:bootRun
 ```
 
-맛다공 서버는 루트 `.env`의 `PLACE_DB_*`로 장소 DB에, `COMMUNITY_DB_*`로 커뮤니티 DB에 따로 연결합니다(공유 Neon DB, 로컬 PostgreSQL·Docker 설정은 두지 않음). 스키마는 모듈마다 자기 DB에 Flyway로 적용합니다(장소 `db/migration/place`, 커뮤니티 `db/migration/community`). 공통 로그인 화면 개발 서버(5840)와 인증 API(4840)를 실행한 뒤, 맛다공 저장소 루트에서 `npm run dev`를 실행하고 `http://localhost:5845/`에 접속합니다. 로그인 테스트에는 `localhost`를 사용해야 PKCE 상태와 callback 주소가 같은 브라우저 origin으로 유지됩니다.
+맛다공 서버는 루트 `.env`의 `PLACE_DB_*`로 장소 DB에, `COMMUNITY_DB_*`로 커뮤니티 DB에 따로 연결합니다(공유 Neon DB, 로컬 PostgreSQL·Docker 설정은 두지 않음). 스키마는 모듈마다 자기 DB에 Flyway로 적용합니다(장소 `db/migration/place`, 커뮤니티 `db/migration/community`). 공통 로그인 화면 개발 서버(5840)와 인증 API(4840)를 실행한 뒤, 맛다공 저장소 루트에서 `npm run dev`를 실행하고 `http://localhost:5845/`에 접속합니다. 로그인 테스트에는 `localhost`를 사용해야 PKCE 상태와 callback 주소가 같은 브라우저 origin으로 유지됩니다. 관리자 화면까지 볼 때는 `dagong-admin`의 관리자 서버(4842)와 화면(5842)도 켭니다([dagong-admin README](https://github.com/DanielKim84/dagong-admin)).
 
 맛다공 서버는 루트 `.env`에서 다음 값도 읽습니다. 값의 형식은 `.env.example`을 참고합니다.
 
@@ -50,9 +52,10 @@ Java 21과 Node.js 24.22.1 이상(24 LTS 계열)을 사용합니다. 프런트 �
 | ------------------------------------ | --------: | --------------------------------------------------------- |
 | dagong-auth API 서버 (별도 프로젝트) |      4840 | 공통 로그인과 계정                                        |
 | dagong-point API (추후)              |      4841 | 다공 공통 포인트(맛다공·여다공이 함께 씀)                 |
-| dagong-admin API (추후)              |      4842 | 다공 공통 관리자(계정·포인트·서비스별 신고·제보 처리)     |
+| dagong-admin API (별도 프로젝트)     |      4842 | 다공 공통 관리자: 관리자 토큰 확인, 서비스 관리자 API로 전달 |
 | matdagong-api                        |      4845 | 맛다공 API 전체(장소·커뮤니티 모듈)                       |
 | dagong-auth React 화면 개발 서버     |      5840 | 공통 로그인 화면(개발용)                                  |
+| dagong-admin React 화면 개발 서버    |      5842 | 다공 관리자 화면(개발용)                                  |
 | 맛다공 React 화면 개발 서버          |      5845 | 맛다공 사용자 화면(개발용, `/api`·`/media`를 4845로 넘김) |
 
 경로·모듈 구성과 요청 크기 한도는 [백엔드](backend/README.md)에 있습니다.
@@ -66,7 +69,11 @@ Java 21과 Node.js 24.22.1 이상(24 LTS 계열)을 사용합니다. 프런트 �
 - 기록 사진과 메뉴 사진은 응답 JSON에 넣지 않고 `/media/...` 주소로 내려줍니다. 사진 주소는 공개·나만 보기 기록 모두 서명 없는 고정 주소이고, 나만 보기 기록의 사진 주소는 작성자에게 가는 응답에만 담깁니다.
 - 프로필·배경 이미지, 소개, 취향 태그(공개)와 나만 보는 피하고 싶은 조건, 구독은 커뮤니티 DB에 저장합니다. 배경 사진은 맛객마다 최대 10장까지 등록합니다. 유료 구독은 정식 결제 전이라 0원으로 받습니다([유료 구독·결제 기준](docs/subscription-payment.md)).
 - 알림은 서버가 만듭니다. 화면은 알림 만들기를 따로 요청하지 않고, 장소 모듈이 기록을 저장한 뒤 `RecordNotifier`로 알리면 커뮤니티 모듈(`RecordNotifierAdapter`)이 등록 완료 알림과(처음 공개된 기록이면) 구독자 알림을 저장합니다. 새 구독자 알림은 구독 신청 시 만들어지며, 알림은 90일 뒤 정리됩니다.
-- 맛다공 첫 진입은 공통 인증 서버에 Authorization Code + PKCE 로그인을 요청합니다. 로그인하지 않았다면 공통 로그인 화면으로 이동하고, 인증·동의가 끝나면 `/auth/callback`에서 코드를 교환한 뒤 맛다공 홈으로 돌아옵니다. 새 카카오 계정은 첫 인증 때 공통 계정으로 생성됩니다.
+- 맛다공 첫 진입은 공통 인증 서버에 Authorization Code + PKCE 로그인을 요청합니다. 로그인하지 않았다면 공통 로그인 화면으로 이동하고, 인증·동의가 끝나면 `/auth/callback`에서 코드를 교환한 뒤 맛다공 홈으로 돌아옵니다. 새 카카오·네이버 계정은 첫 인증 때 공통 계정으로 생성됩니다.
+- 공유 링크로 연 맛집 상세·맛객 프로필은 로그인 없이 볼 수 있습니다(`/api/v1/public/**`, 공개 기록만). 하트·구독·신고를 누르면 가입 안내가 뜹니다([로그인 없이 보기](docs/api-boundaries.md#로그인-없이-보기)).
+- 신고가 쌓여 가려진 맛객은 나 탭에서 안내를 보고 이의 신청을 할 수 있습니다. 신고·이의 신청·사진 가리기·태그 요청·가게 제보는 다공 관리자(`dagong-admin`)에서 처리하고, 맛다공 서버의 관리자 API(`/api/v1/admin/**`)가 관리자 토큰만 받습니다.
+- 관리자가 운영 중에 바꾸는 값(신고 기준, 피하고 싶은 조건 안내, 알림, 운영자 정보, 구독 상품, 약관, 태그 분류별 고를 수와 순서)은 DB에 두고 관리자 "운영 설정"·"태그 관리"에서 고칩니다. 앱은 공통 정보(태그 사전·안내 문장·구독 상품)를 앱을 열 때 한 번만 받고, 약관은 화면을 열 때마다 받습니다.
+- 바뀌지 않는 규칙(글자 수·개수 한도, 사진 형식, 방문 확인 거리, 카페 판정 낱말, 가려진 맛객 이름)은 `shared/app-rules.json` 한 곳에 두고 화면(`models/appRules.ts`)과 서버(빌드 때 만드는 `AppRules`)가 함께 읽습니다.
 - 포인트는 아직 없고 포인트 지갑 화면만 "준비 중"으로 남겨 두었습니다([포인트 원장 기준](docs/point-security.md)).
 
 ## 화면과 도메인 문서
