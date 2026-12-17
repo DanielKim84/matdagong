@@ -2,21 +2,11 @@ import { useState, type FormEvent } from "react";
 import { useAppData } from "../../app/AppData";
 import Sheet from "../../components/Sheet";
 import { ApiError } from "../../services/http";
-import type { TasterReportReason } from "../../models/community";
+import { TASTER_REPORT_REASONS, type TasterReportReason } from "../../models/community";
 import { errorMessage } from "../../utils/errorMessage";
 
 /** 신고 설명 최대 글자 수. 커뮤니티 모듈 ReportModels.ReportRequest, DB taster_reports.memo(VARCHAR(500))와 같습니다. */
 const MEMO_MAX = 500;
-
-const REASONS: { value: TasterReportReason; label: string }[] = [
-  { value: "ILLEGAL_PHOTO", label: "불법·음란한 사진" },
-  { value: "ADVERTISING", label: "광고·홍보" },
-  { value: "ABUSIVE", label: "욕설·불쾌한 표현" },
-  { value: "DEFAMATION", label: "비방·사실이 아닌 내용" },
-  { value: "IMPERSONATION", label: "다른 사람 사칭" },
-  { value: "SPAM", label: "같은 글 도배" },
-  { value: "OTHER", label: "기타" },
-];
 
 /**
  * 맛객 신고: 프로필이나 맛집 기록에서 엽니다. 기록에서 열었으면 placeId로 어떤 기록이었는지 함께 보냅니다.
@@ -73,7 +63,7 @@ export default function TasterReportSheet({
           <small>신고는 맛객마다 한 번만 할 수 있고, 운영팀이 확인해 처리해요.</small>
         </p>
         <div className="r-chips r-chips--wrap" role="radiogroup" aria-label="신고 이유">
-          {REASONS.map((option) => (
+          {TASTER_REPORT_REASONS.map((option) => (
             <button
               type="button"
               key={option.value}

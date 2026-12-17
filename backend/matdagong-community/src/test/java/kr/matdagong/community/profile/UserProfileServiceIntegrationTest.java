@@ -9,6 +9,7 @@ import java.util.UUID;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.common.web.ApiErrors;
+import kr.matdagong.community.tastetag.TagGroupLimits;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequest;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequestType;
 import kr.matdagong.community.tastetag.TasteTagRequestService;
@@ -37,7 +38,7 @@ class UserProfileServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         truncate("user_profiles");
         images = new ProfileImageService(jdbc);
         covers = new ProfileCoverService(jdbc, images);
-        profiles = new UserProfileService(jdbc);
+        profiles = new UserProfileService(jdbc, new TagGroupLimits(jdbc));
     }
 
     @Test

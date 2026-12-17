@@ -43,7 +43,7 @@ export function recordTagGroups(record: PlaceRecord): TagGroupSection[] {
 type AvoidedConditionCount = { condition: string; picked: number; total: number };
 
 /**
- * 내 피하고 싶은 조건 중 이 맛집에서 한 명이라도 고른 것을 많이 고른 순으로 돌려줍니다. 빼는 기준(models/place AVOID_RULE_TEXT)에
+ * 내 피하고 싶은 조건 중 이 맛집에서 한 명이라도 고른 것을 많이 고른 순으로 돌려줍니다. 빼는 기준(서버 app-settings의 avoidRuleText, 관리자 "운영 설정")에
  * 못 미쳐 목록에 남은 맛집에서 "왜 보이는지" 알리려고 씁니다. 서버 AvoidedPlaces와 같게 공개 기록만 셉니다(신고로 가린 맛객의
  * 기록은 응답에 이미 없음). 한 사람은 한 맛집에 기록이 하나뿐이라 기록 수가 곧 맛객 수입니다.
  */

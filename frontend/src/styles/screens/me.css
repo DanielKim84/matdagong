@@ -1041,3 +1041,33 @@
   color: var(--color-primary-strong);
   font-size: 14px;
 }
+/* 운영팀 답변(이의 신청을 처리한 뒤, HiddenByReportsNotice): 안내 안에 흰 칸으로 둡니다. */
+.r-me-hidden-notice__reply {
+  margin: 10px 0 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  padding: 10px 12px;
+}
+.r-me-hidden-notice__reply small {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+/* 이의 신청 버튼은 안내 오른쪽 아래에 작게 둡니다(이의 신청 시안). */
+.r-me-hidden-notice__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.r-me-hidden-notice__actions .r-button {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.r-me-hidden-notice__appeal {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+}

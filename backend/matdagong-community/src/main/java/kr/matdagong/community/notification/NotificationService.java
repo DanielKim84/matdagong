@@ -5,7 +5,10 @@ import static kr.matdagong.community.notification.NotificationModels.*;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcTimes;
+import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.module.RecordNotifier.RecordEvent;
+import kr.matdagong.common.rules.AppRules;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.text.Texts;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileQueries;
@@ -17,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 알림 스냅샷과 사용자별 읽음·삭제 상태를 관리합니다.
- * 알림은 서버 이벤트(기록 저장·공개, 구독 신청, 신고 누적 가림)에서만 만듭니다.
+ * 알림은 서버 이벤트(기록 저장·공개, 구독 신청, 신고 누적 가림·풀림, 이의 신청 답변, 태그 제안·가게 제보 처리)에서만 만듭니다.
  * 받는 사람이 끈 종류(구독 맛객 새 기록·새 구독자)는 만들지 않습니다(user_notification_settings, 행이 없으면 기본값).
  */
 @Service
@@ -44,9 +47,11 @@ public class NotificationService {
             JdbcTimes.instant(rs, "read_at"));
 
     private final JdbcTemplate jdbc;
+    private final OperationSettings settings;
 
-    public NotificationService(@CommunityDatabase JdbcTemplate jdbc) {
+    public NotificationService(@CommunityDatabase JdbcTemplate jdbc, OperationSettings settings) {
         this.jdbc = jdbc;
+        this.settings = settings;
     }
 
     /** 저장한 설정이 없으면 기본값(구독 맛객 새 기록·새 구독자 켬, 소식·이벤트 끔)을 돌려줍니다. */
@@ -166,11 +171,88 @@ public class NotificationService {
         insert(
                 recipientId,
                 NotificationType.SYSTEM_NOTICE,
-                "신고가 쌓여 내 프로필이 임시로 가려졌어요.",
-                "다른 맛객에게 내 프로필과 기록이 보이지 않고, 새 기록을 남길 수 없어요. 운영팀이 확인한 뒤 다시 알려 드릴게요.",
+                // 앱 나 탭 안내와 같은 문장(shared/app-rules.json)에 알림에서만 이의 신청 안내를 덧붙입니다.
+                AppRules.MODERATION_HIDDEN_NOTICE_TITLE,
+                AppRules.MODERATION_HIDDEN_NOTICE_MESSAGE + " 억울하면 나 탭에서 이의 신청을 할 수 있어요.",
                 null,
                 null,
                 eventKey);
+    }
+
+    /** 남은 신고가 5명 아래가 되어 가림이 풀렸다고 알립니다. 운영 안내라 알림 설정과 관계없이 보냅니다. */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void hidingLifted(UUID recipientId, String eventKey) {
+        deleteExpired();
+        insert(
+                recipientId,
+                NotificationType.SYSTEM_NOTICE,
+                "내 프로필이 다시 보여요.",
+                "운영팀이 신고를 확인했어요. 다른 맛객에게 내 프로필과 기록이 다시 보이고, 새 기록도 남길 수 있어요.",
+                null,
+                null,
+                eventKey);
+    }
+
+    /** 이의 신청 처리 결과와 관리자 답변을 알립니다. 신청마다 한 번만 만듭니다. */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void appealAnswered(UUID recipientId, UUID appealId, boolean accepted, String reply) {
+        deleteExpired();
+        insert(
+                recipientId,
+                NotificationType.SYSTEM_NOTICE,
+                accepted ? "이의 신청을 받아들였어요." : "이의 신청 결과를 알려 드려요.",
+                reply,
+                null,
+                null,
+                "appeal-answered:" + appealId);
+    }
+
+    /**
+     * 태그·매장 이용 정보 제안의 검토 결과를 알립니다. 운영 안내라 알림 설정과 관계없이 보내고, 제안마다 한 번만 만듭니다.
+     *
+     * @param note 관리자가 남긴 안내(없으면 null)입니다.
+     */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void tagRequestAnswered(UUID recipientId, UUID requestId, String tagName, boolean approved, String note) {
+        deleteExpired();
+        String title;
+        String message;
+        if (!approved) {
+            title = "제안한 태그를 넣지 않기로 했어요.";
+            message = note != null ? note : "'" + tagName + "'은 이번에는 넣지 않기로 했어요. 제안해 주셔서 고마워요.";
+        } else {
+            title = "제안한 태그가 추가됐어요.";
+            message = "이제 '" + tagName + "' 태그를 고를 수 있어요.";
+        }
+        insert(recipientId, NotificationType.SYSTEM_NOTICE, title, message, null, null, "tag-request:" + requestId);
+    }
+
+    /** 관리자 가게 제보 처리 결과입니다(관리자 화면의 고친 내용 반영 · 폐업으로 표시 · 반영 안 함, AdminPlaceReportController). */
+    public enum PlaceReportAnswer {
+        FIXED,
+        CLOSED,
+        KEPT
+    }
+
+    /** 가게 제보 처리 결과를 알립니다. 알림을 누르면 그 가게 상세가 열립니다. 제보마다 한 번만 만듭니다. */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void placeReportAnswered(
+            UUID recipientId, UUID reportId, UUID placeId, String placeName, PlaceReportAnswer answer) {
+        deleteExpired();
+        String message =
+                switch (answer) {
+                    case FIXED -> placeName + " 정보를 고쳤어요.";
+                    case CLOSED -> placeName + Texts.objectParticle(placeName) + " 폐업한 가게로 표시했어요.";
+                    case KEPT -> placeName + " 정보는 지금 그대로 두기로 했어요.";
+                };
+        insert(
+                recipientId,
+                NotificationType.SYSTEM_NOTICE,
+                answer == PlaceReportAnswer.KEPT ? "제보해 주신 정보를 확인했어요." : "제보해 주신 정보를 반영했어요.",
+                message + " 알려 주셔서 고마워요.",
+                PLACE_TARGET,
+                placeId.toString(),
+                "place-report:" + reportId);
     }
 
     /**
@@ -277,7 +359,10 @@ public class NotificationService {
                 tasterId);
     }
 
-    /** 같은 받는 사람·이벤트 키의 알림이 이미 있으면 새로 만들지 않습니다(uk_user_notifications_recipient_event). */
+    /**
+     * 같은 받는 사람·이벤트 키의 알림이 이미 있으면 새로 만들지 않습니다(uk_user_notifications_recipient_event). 보관 기간은 운영
+     * 설정(NOTIFICATION_KEEP_DAYS)이라 새로 만드는 알림부터 적용됩니다.
+     */
     private void insert(
             UUID recipientId,
             NotificationType type,
@@ -289,8 +374,8 @@ public class NotificationService {
         jdbc.update(
                 """
                 INSERT INTO user_notifications (
-                    recipient_account_id, notification_type, title, message, target_type, target_id, event_key
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    recipient_account_id, notification_type, title, message, target_type, target_id, event_key, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, now() + make_interval(days => ?))
                 ON CONFLICT (recipient_account_id, event_key) DO NOTHING
                 """,
                 recipientId,
@@ -299,6 +384,7 @@ public class NotificationService {
                 message,
                 targetType,
                 targetId,
-                eventKey);
+                eventKey,
+                settings.number(OperationSetting.NOTIFICATION_KEEP_DAYS));
     }
 }

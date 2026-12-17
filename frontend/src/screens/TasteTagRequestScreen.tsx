@@ -9,13 +9,14 @@ import type { TagRequest, TagRequestInput } from "../models/community";
 import { TASTE_TAG_GROUP_LABELS, TASTE_TAG_GROUPS, type TasteTagGroup } from "../models/tasteTags";
 import { errorMessage } from "../utils/errorMessage";
 import { formatDotDate } from "../utils/format";
+import { LIST_RULES, TAG_RULES } from "../models/appRules";
 
-// 이름 30자는 커뮤니티 모듈 TasteTagModels.TagRequest의 검증과 같은 값입니다(DB tag_name VARCHAR(30)).
+// 이름 길이는 태그 사전 이름 한도입니다(shared/app-rules.json, DB tag_name VARCHAR(30)).
 // 설명은 서버가 300자까지 받지만 보드 17-04처럼 화면에서는 100자까지 받습니다.
-const MAX_NAME_LENGTH = 30;
+const MAX_NAME_LENGTH = TAG_RULES.nameMax;
 const MAX_REASON_LENGTH = 100;
-/** 내 제안에 보여 줄 최근 제안 수. 서버(TasteTagRequestService.RECENT_REQUEST_LIMIT)도 종류별로 20건만 돌려줍니다. */
-const HISTORY_LIMIT = 20;
+/** 내 제안에 보여 줄 최근 제안 수입니다. 서버도 종류별로 이만큼만 돌려줍니다. */
+const HISTORY_LIMIT = LIST_RULES.myTagRequestsMax;
 
 const STATUS_LABELS: Record<TagRequest["status"], string> = {
   PENDING: "검토 중",

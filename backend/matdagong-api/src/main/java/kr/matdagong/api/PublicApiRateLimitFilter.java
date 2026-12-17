@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -30,6 +31,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * 요청 몇 개면 되므로 이 정도 느슨함은 받아들입니다. 기억하는 IP는 시간 칸이 끝나면 정리하므로(한 칸 길이마다 한 번) 메모리는
  * 최근 한 칸 안에 들어온 IP 수만큼만 씁니다.
  *
+ * <p>누구에게나 같은 공통 정보(태그 사전·안내 문장·구독 상품·약관, {@link #SHARED_INFO_PATHS})는 세지 않습니다. 긁어 갈 목록이 아니고
+ * 서버가 1분씩 담아 두어 부담이 작은데, 로그인한 앱도 앱을 열 때마다 받으므로 세면 같은 IP(회사·프록시)의 사용자들이 함께 막힙니다.
+ *
  * <p>IP는 request.getRemoteAddr()만 씁니다. X-Forwarded-For는 누구나 꾸며 보낼 수 있어 지금은 믿지 않습니다. 배포 뒤 로드 밸런서나
  * 프록시 뒤에 두면 모든 요청이 프록시 IP 하나로 보여 함께 막히므로, 그때는 믿을 프록시를 정해 server.forward-headers-strategy
  * (또는 Tomcat RemoteIpValve의 trusted proxies)로 getRemoteAddr()가 실제 접속 IP를 돌려주게 해야 합니다.
@@ -39,6 +43,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class PublicApiRateLimitFilter extends OncePerRequestFilter {
     /** 공개 API 경로 앞부분입니다. SecurityConfig.PUBLIC_API와 같은 범위이고, ActiveLoginFilter도 이 경로를 건너뜁니다. */
     static final String PUBLIC_API_PREFIX = "/api/v1/public/";
+    /** 세지 않는 공통 정보 주소 앞부분입니다. 새 공통 정보 API를 만들면 여기에 더합니다. */
+    static final List<String> SHARED_INFO_PATHS = List.of(
+            PUBLIC_API_PREFIX + "taste-tags",
+            PUBLIC_API_PREFIX + "app-settings",
+            PUBLIC_API_PREFIX + "subscription-plans",
+            PUBLIC_API_PREFIX + "policies/");
     /** 429 응답 문구입니다. */
     static final String TOO_MANY_REQUESTS = "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.";
     /** Spring MVC에 닿기 전에 끊으므로 ApiExceptionHandler와 같은 ProblemDetail 모양을 직접 씁니다(RequestSizeLimitFilter와 같음). */
@@ -70,7 +80,8 @@ public class PublicApiRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith(PUBLIC_API_PREFIX);
+        String path = request.getRequestURI();
+        return !path.startsWith(PUBLIC_API_PREFIX) || SHARED_INFO_PATHS.stream().anyMatch(path::startsWith);
     }
 
     @Override

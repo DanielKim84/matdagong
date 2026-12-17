@@ -11,6 +11,7 @@ import { compareByTrust } from "../../models/trust";
 import { DAY_MS, formatDotDate, parseTime, withDirectionParticle } from "../../utils/format";
 import type { Coordinates } from "../../utils/geo";
 import { profileCoverFor } from "../../utils/profileMedia";
+import { PLACE_RULES } from "../../models/appRules";
 
 /** 맛객이 남긴 기록 하나: 장소와 그 장소에 남긴 맛객의 글 */
 export type TasterRecord = { place: Place; entry: Taster };
@@ -57,7 +58,7 @@ export type BrowseSort = "SUBSCRIBERS" | "TASTE" | "RECORDS";
  * "내 주변"으로 볼 거리(m). 이 안에 공개 기록이 있는 맛객을 내 주변 맛객으로 봅니다. 서버가 세므로(장소 모듈
  * PlaceBrowseService.NEARBY_RADIUS_METERS) 바꿀 때 함께 바꿉니다. 화면은 안내 문구("5km")에만 씁니다.
  */
-const NEARBY_RADIUS_METERS = 5_000;
+const NEARBY_RADIUS_METERS = PLACE_RULES.nearbyRadiusMeters;
 export const NEARBY_RADIUS_KM = NEARBY_RADIUS_METERS / 1000;
 
 /** 시각이 없거나 읽을 수 없는 기록은 가장 오래된 것으로 칩니다. */
@@ -121,7 +122,7 @@ function isInScope(
 }
 
 /**
- * 공개 기록 가게 분류로 맛객 분야를 정합니다: 카페·디저트 가게(models/place isCafeCategory, 서버 PlaceBrowseService.CAFE_WORDS와
+ * 공개 기록 가게 분류로 맛객 분야를 정합니다: 카페·디저트 가게(models/place isCafeCategory, 서버와 같은 목록 shared/app-rules.json,
  * 같은 기준)가 절반을 넘으면 카페·디저트, 식당이 절반을 넘으면 식당, 정확히 반반이면 둘 다입니다. 공개 기록이 없으면 null이라
  * 분야를 보여 주지 않고, 맛객 탭 식당·카페 거르기에서는 빠져 "전체"에서만 보입니다.
  */
@@ -376,12 +377,12 @@ export function isEndReserved(subscription: Pick<ActiveSubscription, "subscripti
 
 /**
  * 무료 구독을 유료로 바꿀지 묻습니다(구독 관리 시트). 유료로 바꾸면 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수
- * 있습니다. 정식 결제 전이라 0원이고 1개월씩 자동 연장됩니다(PRELAUNCH_PAID_TERM_MONTHS).
+ * 있습니다. 판매 중인 가장 짧은 기간(termMonths)으로 자동 연장되고, 정식 결제 전이라 요금은 받지 않습니다.
  */
-export function confirmUpgradeToPaid(confirm: ConfirmDialog, tasterName: string): Promise<boolean> {
+export function confirmUpgradeToPaid(confirm: ConfirmDialog, tasterName: string, termMonths: number): Promise<boolean> {
   return confirm({
     title: "유료 구독으로 바꿀까요?",
-    message: `${tasterName} 맛객을 유료로 구독하면 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수 있어요. 정식 결제 전까지는 무료이고 1개월마다 자동 연장돼요.`,
+    message: `${tasterName} 맛객을 유료로 구독하면 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수 있어요. 정식 결제 전까지는 무료이고 ${termMonths}개월마다 자동 연장돼요.`,
     tone: "info",
     icon: "crown",
     confirmLabel: "유료로 바꾸기",

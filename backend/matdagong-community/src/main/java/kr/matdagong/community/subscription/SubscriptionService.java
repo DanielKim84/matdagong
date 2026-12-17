@@ -2,7 +2,6 @@ package kr.matdagong.community.subscription;
 
 import static kr.matdagong.community.subscription.SubscriptionModels.*;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -27,21 +26,22 @@ import org.springframework.web.server.ResponseStatusException;
  * 바로 끝내지 않고 "해지 예약"(auto_renew=false)으로 종료일까지 쓰게 합니다. 해지 예약 때 "끝나면 무료 구독으로 이어 가기"
  * (free_after_end)를 고르면 만료 때 무료 구독으로 바꿉니다. 무료 구독은 기간이 없어 해지하면 바로 끝납니다.
  *
- * <p>정식 결제 전(2026-11-27~)에는 유료 구독을 열어 두고 0원(PRELAUNCH_PRICE)으로 받습니다. 무료 구독은 한 명뿐이라 여러 맛객을
+ * <p>정식 결제 전(2026-11-27~)에는 유료 구독을 열어 두고 요금을 받지 않습니다. 고를 수 있는 기간과 회차에 남기는 가격은 구독
+ * 상품(SubscriptionPlanCatalog, 관리자 "운영 설정")이 정합니다. 무료 구독은 한 명뿐이라 여러 맛객을
  * 구독하려면 유료 구독을 쓰고, 무료로 구독 중인 맛객은 유료로 바꿀 수 있습니다(무료 자리가 빔). 0원 유료 구독도 같은 개월
  * 수로 0원 자동 연장합니다.
  */
 @Service
 public class SubscriptionService {
-    /** 정식 결제 전에는 유료 구독도 0원으로 받아 회차 금액을 0으로 남깁니다. 요금은 결제를 붙일 때 정합니다(SubscriptionPlans). */
-    private static final BigDecimal PRELAUNCH_PRICE = BigDecimal.ZERO;
-
     private final JdbcTemplate jdbc;
     private final NotificationService notifications;
+    private final SubscriptionPlanCatalog plans;
 
-    public SubscriptionService(@CommunityDatabase JdbcTemplate jdbc, NotificationService notifications) {
+    public SubscriptionService(
+            @CommunityDatabase JdbcTemplate jdbc, NotificationService notifications, SubscriptionPlanCatalog plans) {
         this.jdbc = jdbc;
         this.notifications = notifications;
+        this.plans = plans;
     }
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
@@ -171,7 +171,7 @@ public class SubscriptionService {
         String subscriberNickname = ProfileQueries.nickname(jdbc, subscriberId).orElseThrow(ApiErrors::profileRequired);
 
         boolean isFree = request.subscriptionType() == SubscriptionType.FREE;
-        Integer termMonths = SubscriptionPlans.validatedTerm(request);
+        Integer termMonths = plans.validatedTerm(request);
         SubscriptionType current = activeType(subscriberId, targetId);
         if (current == SubscriptionType.FREE && !isFree) {
             upgradeToPaid(subscriberId, targetId, termMonths);
@@ -349,7 +349,7 @@ public class SubscriptionService {
         return start.atZone(ZoneOffset.UTC).plusMonths(months).toInstant();
     }
 
-    /** 구독의 새 활성 회차를 엽니다. 무료 회차는 기간이 없어 termMonths·end가 null입니다. */
+    /** 구독의 새 활성 회차를 엽니다. 무료 회차는 기간이 없어 termMonths·end가 null입니다. 금액은 그때 상품 가격입니다. */
     private UUID openPeriod(
             UUID subscriptionId, SubscriptionType type, Integer termMonths, Instant start, Instant end) {
         UUID historyId = UUID.randomUUID();
@@ -364,7 +364,7 @@ public class SubscriptionService {
                 subscriptionId,
                 type.name(),
                 termMonths,
-                PRELAUNCH_PRICE,
+                plans.priceOf(termMonths),
                 start.atOffset(ZoneOffset.UTC),
                 end == null ? null : end.atOffset(ZoneOffset.UTC));
         return historyId;

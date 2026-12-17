@@ -33,9 +33,10 @@ export default function PlaceCard({
         <PlaceThumb place={place} photo={photo} fallback="icon" className="r-place-card__thumb" />
         <span className="r-place-card__copy">
           <b>{place.name}</b>
-          {meta && (
+          {(meta || place.closed) && (
             <small className="r-place-card__meta">
-              <span className="r-list-meta">{meta}</span>
+              {place.closed && <span className="r-closed-pill">폐업</span>}
+              {meta && <span className="r-list-meta">{meta}</span>}
             </small>
           )}
           {detail}

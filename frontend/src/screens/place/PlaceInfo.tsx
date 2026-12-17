@@ -3,7 +3,7 @@ import { useAppData } from "../../app/AppData";
 import { useGuest } from "../../app/guestAccess";
 import HashTag from "../../components/HashTag";
 import Icon from "../../components/Icon";
-import { AVOID_RULE_TEXT, type Place } from "../../models/place";
+import type { Place } from "../../models/place";
 import PlaceMiniMap from "./PlaceMiniMap";
 import { avoidedConditionCounts } from "./placeRecords";
 import { isKakaoOnlyPlaceId } from "./kakaoPlaceDetail";
@@ -19,7 +19,7 @@ import PlaceReportScreen from "./PlaceReportScreen";
  * 맛다공에 아직 없는 카카오 가게(kakao:…)는 서버가 제보를 받을 장소가 없어(PlaceReportService 404) 공유 버튼처럼 제보도 숨깁니다.
  */
 export default function PlaceInfo({ place, conditions }: { place: Place; conditions: string[] }) {
-  const { actions, myProfile } = useAppData();
+  const { actions, myProfile, avoidRuleText } = useAppData();
   const guest = useGuest();
   const [isReportOpen, setIsReportOpen] = useState(false);
   const phone = place.providerPhone?.trim();
@@ -99,7 +99,7 @@ export default function PlaceInfo({ place, conditions }: { place: Place; conditi
                   </li>
                 ))}
               </ul>
-              <p>{AVOID_RULE_TEXT}</p>
+              {avoidRuleText && <p>{avoidRuleText}</p>}
             </div>
           )}
         </section>

@@ -10,6 +10,8 @@ import java.util.UUID;
 import kr.matdagong.common.module.PlaceDirectory.TrustStats;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.notification.NotificationService;
+import kr.matdagong.community.setting.OperationSettingsStore;
+import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
 import kr.matdagong.community.subscription.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,12 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("user_profiles, user_subscriptions, user_notifications, taster_moderations");
-        service = new TasterService(jdbc, new SubscriptionService(jdbc, new NotificationService(jdbc)));
+        service = new TasterService(
+                jdbc,
+                new SubscriptionService(
+                        jdbc,
+                        new NotificationService(jdbc, new OperationSettingsStore(jdbc)),
+                        new SubscriptionPlanCatalog(jdbc)));
     }
 
     @Test

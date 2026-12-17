@@ -11,6 +11,7 @@ import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.HiddenTasters;
+import kr.matdagong.place.profile.TestOperationSettings;
 import kr.matdagong.place.profile.TestTasterDirectory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,10 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static PlaceBrowseService service(TestTasterDirectory directory) {
         HiddenTasters hidden = new HiddenTasters(directory);
         return new PlaceBrowseService(
-                jdbc, new PlaceViewLoader(jdbc, hidden), hidden, new AvoidedPlaces(jdbc, directory));
+                jdbc,
+                new PlaceViewLoader(jdbc, hidden),
+                hidden,
+                new AvoidedPlaces(jdbc, directory, TestOperationSettings.standard()));
     }
 
     @Test

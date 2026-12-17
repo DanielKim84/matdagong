@@ -57,6 +57,20 @@ class PublicApiRateLimitFilterTest {
         assertThat(filter.trackedAddresses()).isZero();
     }
 
+    @Test
+    void 누구에게나_같은_공통_정보는_세지_않는다() throws Exception {
+        for (int count = 0; count < 5; count++) {
+            assertThat(run("/api/v1/public/taste-tags", "10.0.0.1").getStatus()).isEqualTo(200);
+            assertThat(run("/api/v1/public/app-settings", "10.0.0.1").getStatus())
+                    .isEqualTo(200);
+            assertThat(run("/api/v1/public/subscription-plans", "10.0.0.1").getStatus())
+                    .isEqualTo(200);
+            assertThat(run("/api/v1/public/policies/terms", "10.0.0.1").getStatus())
+                    .isEqualTo(200);
+        }
+        assertThat(filter.trackedAddresses()).isZero();
+    }
+
     private MockHttpServletResponse run(String path, String remoteAddress) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.setRemoteAddr(remoteAddress);

@@ -3,7 +3,6 @@ import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
-import { HIDDEN_BY_REPORTS_NOTICE } from "../../models/community";
 import { formatNumber, WEEKDAYS } from "../../utils/format";
 import {
   MY_PLACE_CATEGORY_ICONS,
@@ -12,6 +11,7 @@ import {
   type MyPlaceCategory,
 } from "../mymap/myMapModel";
 import { dayKey, isSameMonth } from "./diary";
+import HiddenByReportsNotice from "./HiddenByReportsNotice";
 import { useMyPlaceEntries } from "./myPlaceCollection";
 import { useDiaryEntries } from "./useDiaryEntries";
 
@@ -114,12 +114,7 @@ export default function MeScreen() {
         </button>
       </header>
 
-      {app.myProfile?.hiddenByReports && (
-        <p className="r-me-hidden-notice" role="status">
-          <b>{HIDDEN_BY_REPORTS_NOTICE.title}</b>
-          {HIDDEN_BY_REPORTS_NOTICE.message}
-        </p>
-      )}
+      {app.myProfile?.hiddenByReports && <HiddenByReportsNotice />}
 
       <div className="r-me-body">
         <ul className="r-me-stats">

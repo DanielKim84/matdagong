@@ -24,7 +24,7 @@
 
 무료 구독이 한 명뿐이라 유료를 막아 두면 한 명밖에 구독할 수 없어서, 유료 구독을 열고 정식 결제 전까지 0원으로 받습니다. 처음부터 "무료 1명 + 유료" 구조로 쓰면 결제를 열 때 금액만 바뀌고, 여러 명이던 무료 구독을 줄이는 일이 생기지 않습니다.
 
-- 기간은 고르지 않고 **1개월**로 시작해 **1개월씩 0원 자동 연장**합니다(화면 `PRELAUNCH_PAID_TERM_MONTHS`, 서버 `SubscriptionService.renew`).
+- 기간·가격은 구독 상품(`subscription_plans`, 1·3·6·12개월)에서 관리자가 "운영 설정"으로 정합니다(2026-12-17 사용자 결정: 기간별로 판매를 켜고 가격을 정함). 처음엔 **1개월만 0원으로 판매**하고, 고른 기간만큼 같은 가격으로 자동 연장합니다(서버 `SubscriptionService.renew`). 앱은 판매 중인 기간만 보여 주고(2개 이상이면 구독 선택에 기간 칩), 서버도 판매 중이 아닌 기간은 받지 않습니다(`SubscriptionPlanCatalog`). 판매를 꺼도 이미 쓰는 구독은 그대로 연장됩니다. 정식 결제 전에는 실제 요금을 받지 않으므로 가격은 0원으로 둡니다.
 - 화면 표시는 결제 뒤와 같은 모양을 쓰고 "지금은 무료"만 덧붙입니다.
   - 구독 선택: 유료 줄 "무료 구독과 따로, 원하는 맛객을 모두 구독할 수 있어요. 정식 결제 전까지는 무료예요!", 버튼 "유료로 구독하기 · 지금은 무료"
   - 내가 구독한 맛객 줄: "유료 구독" 알약과 "다음 연장: 2026.12.27"(해지 예약이면 노란 "해지 예약" 알약과 "만료: 날짜". 목록은 늘 지금 구독 중인 것만이라 "활성" 알약은 두지 않음)
@@ -53,9 +53,9 @@
 
 - DB: `user_subscriptions.auto_renew`(자동 연장, FALSE면 해지 예약)·`free_after_end`(끝나면 무료로 이어 가기).
 - 서버(`SubscriptionService`):
-  - 신청 `POST /api/v1/subscriptions`: 무료로 구독 중인 맛객을 유료로 신청하면 같은 구독을 유료로 바꿉니다(`upgradeToPaid`). 유료 회차 금액은 0원(`PRELAUNCH_PRICE`)입니다.
+  - 신청 `POST /api/v1/subscriptions`: 무료로 구독 중인 맛객을 유료로 신청하면 같은 구독을 유료로 바꿉니다(`upgradeToPaid`). 유료 회차 금액은 그 기간 상품의 가격입니다(처음 0원).
   - 무료 구독 해지 `DELETE /api/v1/subscriptions/{id}`(유료는 409), 유료 해지 예약·예약 취소 `PUT /api/v1/subscriptions/{id}/renewal`(`autoRenew`, `freeAfterEnd`).
-  - 만료 처리(`expireEndedSubscriptions`): 자동 연장이면 같은 개월 수의 0원 회차를 이어 열고, 해지 예약이면 끝내거나 이어 가기를 고른 구독을 무료로 바꿉니다.
+  - 만료 처리(`expireEndedSubscriptions`): 자동 연장이면 같은 개월 수·그 상품 가격의 회차를 이어 열고, 해지 예약이면 끝내거나 이어 가기를 고른 구독을 무료로 바꿉니다.
   - 목록 응답에 지금 회차 금액(`priceAmount`)을 줍니다.
 - 화면: 구독 관리 시트(`screens/tasters/SubscriptionManageSheet.tsx`)를 내가 구독한 맛객 줄과 맛객 프로필의 "구독 중"이 같이 씁니다. 묻는 창은 `tasterData.ts`의 `askEndSubscription`·`confirmResumeSubscription`·`confirmUpgradeToPaid`입니다.
 

@@ -9,7 +9,6 @@ import static org.assertj.core.api.Assertions.within;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import kr.matdagong.common.module.TasterDirectory.AuthorProfile;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
@@ -24,6 +23,8 @@ import kr.matdagong.place.location.NearbyPlaceGuard;
 import kr.matdagong.place.media.PlacePhotoService;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
+import kr.matdagong.place.profile.TestOperationSettings;
+import kr.matdagong.place.profile.TestTasteTagDirectory;
 import kr.matdagong.place.profile.TestTasterDirectory;
 import kr.matdagong.place.visit.PlaceVisitService;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -58,7 +59,10 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
         PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
         PlaceQueryService places = new PlaceQueryService(
-                jdbc, loader, TestHiddenTasters.none(), new AvoidedPlaces(jdbc, TestTasterDirectory.empty()));
+                jdbc,
+                loader,
+                TestHiddenTasters.none(),
+                new AvoidedPlaces(jdbc, TestTasterDirectory.empty(), TestOperationSettings.standard()));
         NearbyPlaceGuard nearby = new NearbyPlaceGuard(jdbc);
         visits = new PlaceVisitService(jdbc);
         drafts = new QuickDraftService(jdbc, nearby, visits);
@@ -66,7 +70,7 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
                 jdbc,
                 places,
                 loader,
-                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc)),
+                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc), TestTasteTagDirectory.standard()),
                 drafts,
                 new PlaceLikeService(jdbc, nearby),
                 nearby,
@@ -287,7 +291,6 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
                 RecordVisibility.PUBLIC,
                 List.of(),
                 List.of(),
-                Map.of(),
                 List.of(),
                 List.of(PNG),
                 device);

@@ -12,6 +12,7 @@ import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.notification.NotificationModels.NotificationType;
 import kr.matdagong.community.notification.NotificationService;
+import kr.matdagong.community.setting.OperationSettingsStore;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,8 +35,8 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         profile(ME, "나");
         profile(FIRST_TASTER, "골목맛객");
         profile(SECOND_TASTER, "면요리맛객");
-        notifications = new NotificationService(jdbc);
-        service = new SubscriptionService(jdbc, notifications);
+        notifications = new NotificationService(jdbc, new OperationSettingsStore(jdbc));
+        service = new SubscriptionService(jdbc, notifications, new SubscriptionPlanCatalog(jdbc));
     }
 
     @Test
@@ -79,11 +80,11 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertStatus(
                 () -> service.subscribe(ME, new SubscribeRequest(FIRST_TASTER, SubscriptionType.PAID, 2, false)),
                 HttpStatus.BAD_REQUEST,
-                "정식 결제 전에는 유료 구독을 1개월씩만 받아요.");
+                "지금 고를 수 있는 구독 기간이 아니에요. 다시 골라 주세요.");
         assertStatus(
                 () -> service.subscribe(ME, new SubscribeRequest(FIRST_TASTER, SubscriptionType.PAID, 3, false)),
                 HttpStatus.BAD_REQUEST,
-                "정식 결제 전에는 유료 구독을 1개월씩만 받아요.");
+                "지금 고를 수 있는 구독 기간이 아니에요. 다시 골라 주세요.");
         assertStatus(
                 () -> service.subscribe(ME, new SubscribeRequest(FIRST_TASTER, SubscriptionType.FREE, 1, false)),
                 HttpStatus.BAD_REQUEST,

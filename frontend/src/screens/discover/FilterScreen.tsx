@@ -3,7 +3,6 @@ import GroupIcon, { tagGroupLook } from "../../components/GroupIcon";
 import { HashMark } from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import SubScreen from "../../components/SubScreen";
-import type { VisitCondition } from "../../models/place";
 import { TASTE_TAG_GROUP_LABELS, type TasteTagGroup } from "../../models/tasteTags";
 import { DEFAULT_FILTERS, SCOPE_OPTIONS, type DiscoverFilters } from "./discoverModel";
 
@@ -65,7 +64,7 @@ export default function FilterScreen({
   /** 취향 태그 묶음(여행·나들이·뷰·분위기). 태그는 지금 받은 장소들에서 많이 쓰인 순입니다. */
   tagSections: { group: TasteTagGroup; tags: string[] }[];
   /** 매장 이용 칩: 태그 사전의 찾아가는 이유가 될 수 있는 것(discoverModel filterConditionsOf) */
-  conditionOptions: VisitCondition[];
+  conditionOptions: string[];
   onApply: (filters: DiscoverFilters) => void;
   onClose: () => void;
 }) {

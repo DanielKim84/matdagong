@@ -9,8 +9,10 @@ import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.notification.NotificationModels.NotificationSettings;
 import kr.matdagong.community.notification.NotificationService;
+import kr.matdagong.community.setting.OperationSettingsStore;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscribeRequest;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscriptionType;
+import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
 import kr.matdagong.community.subscription.SubscriptionService;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequest;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequestType;
@@ -35,8 +37,8 @@ class WithdrawalServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         truncate("user_profiles, user_subscriptions, user_notifications, user_notification_settings");
         withdrawals = new WithdrawalService(jdbc);
         covers = new ProfileCoverService(jdbc, new ProfileImageService(jdbc));
-        notifications = new NotificationService(jdbc);
-        subscriptions = new SubscriptionService(jdbc, notifications);
+        notifications = new NotificationService(jdbc, new OperationSettingsStore(jdbc));
+        subscriptions = new SubscriptionService(jdbc, notifications, new SubscriptionPlanCatalog(jdbc));
         profile(ME, "탈퇴맛객");
         profile(OTHER, "남는맛객");
     }
@@ -54,8 +56,8 @@ class WithdrawalServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         subscriptions.subscribe(OTHER, new SubscribeRequest(ME, SubscriptionType.PAID, 1, false));
         jdbc.update(
                 """
-                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, event_key)
-                VALUES (?, 'SYSTEM_NOTICE', '공지', '남아야 하는 알림', 'notice:1')
+                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, expires_at, event_key)
+                VALUES (?, 'SYSTEM_NOTICE', '공지', '남아야 하는 알림', now() + INTERVAL '90 days', 'notice:1')
                 """,
                 OTHER);
 

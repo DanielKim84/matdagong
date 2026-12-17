@@ -340,7 +340,6 @@ function placeRecordBody(place: NewPlace) {
     visibility: place.visibility === "public" ? "PUBLIC" : "PRIVATE",
     menus: place.menus,
     tags: place.tags,
-    tagGroups: place.tagGroups,
     visitConditions: place.visitConditions,
     photos: place.photos,
     deviceLocation: place.deviceLocation ?? null,

@@ -11,13 +11,13 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
-/** 공통 인증 서버가 맛다공 client에 발급한 access token만 받는 JwtDecoder를 만듭니다. */
+/** 공통 인증 서버가 지정한 client(맛다공 앱·다공 관리자)에 발급한 access token만 받는 JwtDecoder를 만듭니다. */
 public final class MatdagongJwtDecoders {
-    static final String WRONG_AUDIENCE = "맛다공 앱용으로 발급된 토큰이 아닙니다.";
+    static final String WRONG_AUDIENCE = "이 서비스용으로 발급된 토큰이 아닙니다.";
 
     private MatdagongJwtDecoders() {}
 
-    /** RS256 서명, 발급자, audience(맛다공 client ID)를 모두 확인합니다. 공개 키는 첫 검증 때 인증 서버에서 가져옵니다. */
+    /** RS256 서명, 발급자, audience(client ID)를 모두 확인합니다. 공개 키는 첫 검증 때 인증 서버에서 가져옵니다. */
     public static JwtDecoder create(String issuer, String clientId) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(issuer + "/oauth2/jwks")
                 .jwsAlgorithm(SignatureAlgorithm.RS256)

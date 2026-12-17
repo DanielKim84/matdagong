@@ -1,35 +1,34 @@
 import type { FoodKind } from "../../models/tasteTags";
 import { isCafeCategory, placeNeighborhood, type Taster } from "../../models/place";
 import { formatNumber, shortCategory } from "../../utils/format";
+import { RECORD_RULES } from "../../models/appRules";
 
 /** 기록하기(RecordFlow) 단계·입력 한도와 입력 값 변환입니다. 단계 컴포넌트와 입력 훅이 함께 씁니다. */
 
-// 사진·메뉴 수, 메뉴 이름·추천 이유 길이는 장소 모듈 PlaceRecordModels(CreatePlaceRecordRequest·MenuInput)의 검증과
-// 같은 값입니다. 사진·메뉴 수는 입력 보관(services/registerDraft.ts)도 맞춥니다. 함께 바꿉니다.
-export const MAX_PHOTOS = 10;
-export const MAX_MENUS = 5;
-/** 매장 이용 정보는 한 기록에 이만큼까지 고릅니다(보드 11-03 "1 / 5", 서버 PlaceRecordModels도 5). 프로필의 피하고 싶은 조건 한도(10)와는 따로입니다. */
-export const MAX_VISIT_CONDITIONS = 5;
-export const MENU_NAME_MAX = 30;
-/** 메뉴 가격 상한(원)입니다. 장소 모듈 PlaceRecordModels.MenuInput의 price @Max(10_000_000)와 같은 값이라 함께 바꿉니다. */
-const MENU_PRICE_MAX = 10_000_000;
+// 사진·메뉴 수, 메뉴 이름·가격·추천 이유 길이는 서버 검증과 같은 값을 shared/app-rules.json에서 읽습니다(입력 보관
+// services/registerDraft.ts도 같은 값).
+export const MAX_PHOTOS = RECORD_RULES.photosMax;
+export const MAX_MENUS = RECORD_RULES.menusMax;
+export const MENU_NAME_MAX = RECORD_RULES.menuNameMax;
+/** 메뉴 가격 상한(원)입니다. */
+const MENU_PRICE_MAX = RECORD_RULES.menuPriceMax;
 /**
  * 추천 이유 첫 줄(한 줄 추천) 길이입니다. 맛집 상세·피드에서 굵게 두 줄 안에 들어가도록 30자입니다(2026-11-30).
  * 서버도 첫 줄 길이를 봅니다(PlaceRecordContentWriter.validate). 입력 칸 maxLength로 막아 따로 검사하지 않습니다.
  */
-export const HEADLINE_MAX = 30;
+export const HEADLINE_MAX = RECORD_RULES.headlineMax;
 /**
  * 자세한 이야기 길이입니다(보드 300자). 한 줄 추천과 따로 세어 한 줄 추천을 써도 줄지 않습니다. 저장하는 추천 이유 전체는
  * 30 + 줄바꿈 + 300 = 331자로, 서버 CreatePlaceRecordRequest.reason @Size(max = 331) · DB restaurant_records.reason
  * VARCHAR(331)(V30)과 같습니다.
  */
-export const DETAIL_MAX = 300;
+export const DETAIL_MAX = RECORD_RULES.detailMax;
 /**
  * 한 줄 추천의 최소 길이입니다. 한 줄 추천은 꼭 남깁니다(목록 카드 · 피드 · 맛집 상세가 한 줄 추천을 따옴표로 보여 주고,
  * 비워 두면 이야기 첫 줄이 한 줄 추천으로 읽히기 때문, 2026-12-11 사용자 결정). 서버 CreatePlaceRecordRequest.reason
  * @Size(min = 5)와 같은 값이고, 서버는 첫 줄 길이(HEADLINE_MAX)도 따로 봅니다(PlaceRecordService).
  */
-export const HEADLINE_MIN = 5;
+export const HEADLINE_MIN = RECORD_RULES.headlineMin;
 
 export type RecordStep = "place" | "media" | "taste" | "story" | "review";
 export type MenuRow = { name: string; price: string; photo?: string };

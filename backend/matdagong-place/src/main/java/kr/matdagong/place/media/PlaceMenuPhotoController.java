@@ -2,13 +2,12 @@ package kr.matdagong.place.media;
 
 import java.util.UUID;
 import kr.matdagong.common.media.ImageResponses;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.context.request.WebRequest;
 
 /**
  * 메뉴 사진을 기록 JSON과 분리해 브라우저가 필요할 때 가져오도록 제공합니다. 기록 사진(PlaceRecordPhotoController)과 같이
@@ -24,9 +23,13 @@ public class PlaceMenuPhotoController {
     }
 
     @GetMapping("/{menuId}")
-    public ResponseEntity<byte[]> photo(@PathVariable UUID menuId) {
-        return photos.findMenuPhoto(menuId)
-                .map(photo -> ImageResponses.image(photo.bytes(), photo.mimeType()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "메뉴 사진을 찾을 수 없어요."));
+    public ResponseEntity<byte[]> photo(@PathVariable UUID menuId, WebRequest request) {
+        return ImageResponses.photo(
+                request,
+                menuId,
+                photos.isMenuPhotoBlocked(menuId),
+                () -> photos.findMenuPhoto(menuId)
+                        .map(photo -> new ImageResponses.ImageData(photo.bytes(), photo.mimeType())),
+                "메뉴 사진을 찾을 수 없어요.");
     }
 }

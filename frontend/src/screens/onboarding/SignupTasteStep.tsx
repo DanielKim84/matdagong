@@ -3,7 +3,7 @@ import StepProgress from "../../components/StepProgress";
 import { EmptyState } from "../../components/ui";
 import { useFitZoom } from "../../hooks/useFitZoom";
 import type { TasteTag } from "../../models/community";
-import { PROFILE_TASTE_GROUPS, type TasteTagGroup } from "../../models/tasteTags";
+import { PROFILE_TASTE_GROUPS, tagLimitOf, type TagLimits, type TasteTagGroup } from "../../models/tasteTags";
 import type { LoadState } from "./loadRecommendations";
 
 /**
@@ -16,6 +16,8 @@ const MORE_GROUPS = PROFILE_TASTE_GROUPS.filter((group) => !FIRST_GROUPS.include
 
 type Props = {
   tasteTags: TasteTag[];
+  /** 분류별 고를 수 있는 수(태그 사전과 함께 받음, app/usePublicInfo). */
+  tagLimits: TagLimits;
   tagsState: LoadState;
   value: string[];
   onChange: (tags: string[]) => void;
@@ -36,6 +38,7 @@ type Props = {
  */
 export default function SignupTasteStep({
   tasteTags,
+  tagLimits,
   tagsState,
   value,
   onChange,
@@ -48,6 +51,7 @@ export default function SignupTasteStep({
   const fitZoom = useFitZoom();
   // 태그 목록을 못 받으면 다시 불러오거나, 취향 없이 가입을 마치고 설정에서 고르게 합니다.
   const hasNoTags = tagsState === "error" || (tagsState === "ready" && !tasteTags.length);
+  const limitOf = (group: TasteTagGroup) => tagLimitOf(tagLimits, group, "profile");
   return (
     <main className="r-screen r-onboarding r-onboarding-signup r-signup-step" style={fitZoom}>
       <StepProgress step={2} total={3} label="가입 진행" onBack={onBack} className="r-onboarding-progress" />
@@ -74,6 +78,7 @@ export default function SignupTasteStep({
                 value={value}
                 onChange={onChange}
                 groups={FIRST_GROUPS}
+                limitOf={limitOf}
                 inline
                 hasIcon
               />
@@ -82,7 +87,13 @@ export default function SignupTasteStep({
               <h2 id="signup-more-title" className="r-onboarding-subhead">
                 더 고르기 <small>선택 · 나중에 골라도 돼요</small>
               </h2>
-              <TasteTagPicker options={tasteTags} value={value} onChange={onChange} groups={MORE_GROUPS} />
+              <TasteTagPicker
+                options={tasteTags}
+                value={value}
+                onChange={onChange}
+                groups={MORE_GROUPS}
+                limitOf={limitOf}
+              />
             </section>
           </>
         )}

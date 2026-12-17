@@ -5,6 +5,7 @@ import static kr.matdagong.community.profile.ProfileModels.*;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.community.CommunityDatabase;
 import org.springframework.http.HttpStatus;
@@ -17,8 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 /** 맛객 프로필의 배경 사진 갤러리(최대 10장)를 순서와 함께 저장·삭제합니다. 순번(sort_no)은 늘 0부터 빈틈없이 둡니다. */
 @Service
 public class ProfileCoverService {
-    /** 배경 사진 최대 장수입니다. 화면 utils/profileImages.ts의 MAX_COVER_COUNT와 맞춥니다. */
-    private static final int MAX_COVER_PHOTOS = 10;
+    /** 배경 사진 최대 장수입니다. 화면과 같은 값입니다(shared/app-rules.json). */
+    private static final int MAX_COVER_PHOTOS = AppRules.PROFILE_COVER_PHOTOS_MAX;
 
     private static final int MAX_TOTAL_MEGABYTES = 30;
     private static final long MAX_TOTAL_BYTES = MAX_TOTAL_MEGABYTES * 1024L * 1024;

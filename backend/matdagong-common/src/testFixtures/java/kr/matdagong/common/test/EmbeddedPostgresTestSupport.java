@@ -5,7 +5,13 @@ import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.sql.Connection;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -89,10 +95,12 @@ public abstract class EmbeddedPostgresTestSupport {
             externalDataSource = pool;
             dataSource = pool;
             jdbc = new JdbcTemplate(pool);
-            seedTables = schemaTables(schema).stream()
-                    .filter(table -> Boolean.TRUE.equals(
-                            jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + table + ")", Boolean.class)))
-                    .toList();
+            seedTables = referencedFirst(
+                    schema,
+                    schemaTables(schema).stream()
+                            .filter(table -> Boolean.TRUE.equals(
+                                    jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + table + ")", Boolean.class)))
+                            .toList());
             seedTables.forEach(table -> jdbc.execute("CREATE TABLE " + seed + "." + table + " AS TABLE " + table));
             return;
         }
@@ -105,7 +113,42 @@ public abstract class EmbeddedPostgresTestSupport {
         resetSequences(schema);
     }
 
-    /** 스키마의 테이블을 만든 순서로 돌려줍니다(Flyway 기록 제외). 되돌릴 때 참조되는 테이블이 먼저 채워집니다. */
+    /**
+     * 외래 키로 가리켜지는 테이블이 먼저 오도록 순서를 다시 매깁니다(만든 순서는 그대로 두고 앞 테이블을 가리키는 것만 뒤로). 나중
+     * 마이그레이션이 만든 표를 앞선 표가 가리킬 수 있어(예: V2 taste_tag_groups를 V1 taste_tags가 가리킴) 만든 순서만으로는 되돌릴 때
+     * 외래 키에 걸립니다.
+     */
+    private static List<String> referencedFirst(String schema, List<String> tables) {
+        Map<String, Set<String>> references = new HashMap<>();
+        jdbc.query(
+                """
+                SELECT child.relname AS child, parent.relname AS parent FROM pg_constraint fk
+                JOIN pg_class child ON child.oid = fk.conrelid
+                JOIN pg_class parent ON parent.oid = fk.confrelid
+                JOIN pg_namespace n ON n.oid = child.relnamespace
+                WHERE fk.contype = 'f' AND n.nspname = ? AND child.oid <> parent.oid
+                """,
+                rs -> {
+                    references
+                            .computeIfAbsent(rs.getString("child"), key -> new HashSet<>())
+                            .add(rs.getString("parent"));
+                },
+                schema);
+        List<String> ordered = new ArrayList<>();
+        Set<String> pending = new LinkedHashSet<>(tables);
+        while (!pending.isEmpty()) {
+            String next = pending.stream()
+                    .filter(table -> references.getOrDefault(table, Set.of()).stream()
+                            .noneMatch(parent -> pending.contains(parent)))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("기본 데이터 테이블의 외래 키가 돌고 있어요: " + pending));
+            ordered.add(next);
+            pending.remove(next);
+        }
+        return ordered;
+    }
+
+    /** 스키마의 테이블을 만든 순서로 돌려줍니다(Flyway 기록 제외). */
     private static List<String> schemaTables(String schema) {
         return jdbc.queryForList(
                 """

@@ -12,9 +12,11 @@ import type {
   TasteTag,
   TasterReportReason,
   UserNotification,
+  SubscriptionPlan,
 } from "../models/community";
 import type { IconName } from "../components/Icon";
 import type { NewPlace, Place, RecordVisibility, Taster } from "../models/place";
+import type { TagLimits } from "../models/tasteTags";
 import type { MapArea } from "../services/places";
 import type { MarkedAt, MyPlacesStatus } from "./useMyPlaces";
 import type { TasterStatsMap, TasterStatsStatus } from "./useTasterStats";
@@ -101,7 +103,14 @@ export type AppData = {
   tasterStatsStatus: TasterStatsStatus;
   /** 취향 점수나 신뢰 등급이 있고 아직 구독하지 않은 맛객(models/trust compareByTrust 순) */
   recommendedTasters: Taster[];
+  /** 태그 사전(공통 정보, 앱을 연 동안 한 번만 받음, app/usePublicInfo). */
   tasteTags: TasteTag[];
+  /** 분류별 고를 수 있는 수(관리자가 정함, models/tasteTags tagLimitOf). */
+  tagLimits: TagLimits;
+  /** 피하고 싶은 조건으로 맛집을 빼는 기준 안내(서버가 운영 설정 값으로 만듦). 못 받았으면 빈 글자라 안내를 그리지 않습니다. */
+  avoidRuleText: string;
+  /** 판매 중인 유료 구독 상품(기간 순). 구독 선택 화면이 여기서만 고릅니다. */
+  subscriptionPlans: SubscriptionPlan[];
   /** 구독 시트를 열어 둔 맛객. 없으면 null */
   subscriptionTarget: Taster | null;
 
@@ -153,11 +162,15 @@ export type AppData = {
     saveWishPlace: (place: KakaoPlaceResult) => Promise<{ place: Place; isOwnRecord: boolean }>;
     openSubscription: (tasterId: string) => void;
     closeSubscription: () => void;
-    /** 맛객을 구독하고 새 구독 목록을 반영한 뒤 돌아옵니다(구독 선택 시트). 실패하면 오류를 던집니다. */
+    /**
+     * 맛객을 구독하고 새 구독 목록을 반영한 뒤 돌아옵니다(구독 선택 시트). 유료는 고른 상품의 기간(termMonths), 무료는 null입니다.
+     * 실패하면 오류를 던집니다.
+     */
     subscribe: (
       targetAccountId: string,
       type: "FREE" | "PAID",
       isFreeReplacementConfirmed: boolean,
+      termMonths: number | null,
     ) => Promise<SubscribeResult>;
     /** 구독 목록만 다시 받아 반영하고 돌려줍니다. 실패하면 오류를 던집니다. */
     reloadSubscriptions: () => Promise<ActiveSubscription[]>;
@@ -168,8 +181,11 @@ export type AppData = {
     endSubscription: (subscription: ActiveSubscription, freeAfterEnd: boolean) => Promise<boolean>;
     /** 유료 구독의 해지 예약을 취소합니다(자동 연장 다시 켬). */
     resumeSubscription: (subscription: ActiveSubscription) => Promise<boolean>;
-    /** 무료로 구독 중인 맛객을 유료로 바꿉니다(무료 자리가 빔, 정식 결제 전 0원). 묻는 창은 tasterData의 confirmUpgradeToPaid입니다. */
-    upgradeToPaid: (subscription: ActiveSubscription) => Promise<boolean>;
+    /**
+     * 무료로 구독 중인 맛객을 termMonths 기간의 유료 구독으로 바꿉니다(무료 자리가 빔, 정식 결제 전이라 받지 않음). 묻는 창은 tasterData의
+     * confirmUpgradeToPaid입니다.
+     */
+    upgradeToPaid: (subscription: ActiveSubscription, termMonths: number) => Promise<boolean>;
     /** 맛객을 신고합니다. 기록에서 신고했으면 placeId를 넘깁니다. 실패하면 오류를 던집니다. */
     reportTaster: (tasterId: string, reason: TasterReportReason, memo: string, placeId?: string) => Promise<void>;
     /** 저장된 장소를 돌려줍니다. 새 기록은 부른 화면이 완료 화면을 그리고, 수정은 저장 뒤 상세로 옮깁니다. */

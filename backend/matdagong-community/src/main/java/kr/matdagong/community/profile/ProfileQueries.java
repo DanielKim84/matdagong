@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcArrays;
+import kr.matdagong.common.rules.AppRules;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -52,9 +53,9 @@ public final class ProfileQueries {
 
     /**
      * 신고로 가려진 맛객을 이름 대신 부르는 말입니다. 화면은 응답의 hiddenByReports로 이름을 바꾸지만, 알림처럼 글로 저장하는 곳은
-     * 서버가 이 말을 씁니다. 화면 models/community.ts의 HIDDEN_TASTER_NAME과 같아야 합니다.
+     * 서버가 이 말을 씁니다. 화면과 같은 말입니다(shared/app-rules.json).
      */
-    public static final String HIDDEN_TASTER_NAME = "임시로 가려진 맛객";
+    public static final String HIDDEN_TASTER_NAME = AppRules.MODERATION_HIDDEN_TASTER_NAME;
 
     private ProfileQueries() {}
 

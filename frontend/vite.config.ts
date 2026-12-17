@@ -55,6 +55,8 @@ export default defineConfig(({ mode }) => {
       // 맛다공 화면은 5845에서 제공하며 API 경로를 맛다공 서버(4845)·인증 서버(4840)로 전달합니다.
       port: 5845,
       strictPort: true,
+      // 화면·서버가 함께 읽는 고정 규칙(../shared/app-rules.json, models/appRules.ts)을 개발 서버가 내줄 수 있게 엽니다.
+      fs: { allow: [".", "../shared"] },
       proxy: {
         // 화면 API와 사진은 맛다공 서버 하나가 받습니다(운영에서는 같은 주소에서 제공).
         "/api": "http://localhost:4845",

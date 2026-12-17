@@ -1,7 +1,9 @@
 package kr.matdagong.place.profile;
 
 import java.util.UUID;
+import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.module.TasterDirectory;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.place.PlaceDatabase;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -13,24 +15,24 @@ import org.springframework.stereotype.Component;
  * 문자열 배열로 돌려줍니다(HiddenTasters와 같은 모양).
  *
  * <p>한 사람의 경험만으로 가게가 계속 숨겨지지 않게(숨겨지면 아무도 안 가서 새 기록도 안 쌓임), 공개 기록을 남긴 맛객이
- * {@link #MIN_TASTERS}명 이상이고 그중 3분의 2 이상이 같은 조건을 고른 장소만 뺍니다(2026-12-15 사용자 결정). 한 사람은 한 장소에
- * 기록을 하나만 남기므로(uk_restaurant_records_owner_place) 기록 수가 곧 맛객 수입니다. 기준에 못 미쳐 남은 장소는 맛집 상세가
- * "맛객 N명 중 M명이 골랐어요"로 알려 줍니다. 기준을 바꾸면 화면 안내 문장(models/place.ts AVOID_RULE_TEXT)도 함께 고칩니다.
+ * 기준 인원(AVOID_MIN_TASTERS, 처음 3명) 이상이고 그중 기준 비율(AVOID_SHARE_NUMERATOR / AVOID_SHARE_DENOMINATOR, 처음 3분의 2) 이상이
+ * 같은 조건을 고른 장소만 뺍니다(2026-12-15 사용자 결정, 2026-12-17부터 관리자 "운영 설정"에서 정함). 한 사람은 한 장소에 기록을 하나만
+ * 남기므로(uk_restaurant_records_owner_place) 기록 수가 곧 맛객 수입니다. 기준에 못 미쳐 남은 장소는 맛집 상세가 "맛객 N명 중 M명이
+ * 골랐어요"로 알려 줍니다. 화면 안내 문장도 같은 설정 값으로 만듭니다(공개 API /public/app-settings).
  *
  * <p>신고로 가려진 맛객의 기록은 보이지 않으므로 세지 않고, 내가 직접 기록한 곳과 하트·다녀온 곳은 조건과 상관없이 남깁니다(내
  * 다이어리·내 지도에 있는데 사라지지 않게). 내 지도(PlaceBrowseService.marked)·상세·최근 본 곳은 거르지 않습니다.
  */
 @Component
 public class AvoidedPlaces {
-    /** 이만큼 이상의 맛객이 공개 기록을 남긴 장소부터 뺄지 따집니다. 그보다 적으면 아직 판단할 만큼 모이지 않은 것으로 봅니다. */
-    static final int MIN_TASTERS = 3;
-
     private final JdbcTemplate jdbc;
     private final TasterDirectory tasters;
+    private final OperationSettings settings;
 
-    public AvoidedPlaces(@PlaceDatabase JdbcTemplate jdbc, TasterDirectory tasters) {
+    public AvoidedPlaces(@PlaceDatabase JdbcTemplate jdbc, TasterDirectory tasters, OperationSettings settings) {
         this.jdbc = jdbc;
         this.tasters = tasters;
+        this.settings = settings;
     }
 
     /**
@@ -41,9 +43,13 @@ public class AvoidedPlaces {
         if (viewerId == null) return new String[0];
         String[] conditions = tasters.excludedConditions(viewerId).toArray(String[]::new);
         if (conditions.length == 0) return new String[0];
-        // picked: 장소·조건마다 그 조건을 고른 맛객 수입니다. 기준을 넘으려면 적어도 2명은 골라야 하므로(3명 중 2명) 그 아래는
-        // 먼저 걸러, 맛객 수(total)는 조건이 걸린 장소에서만 셉니다(모든 장소의 기록을 세지 않게).
-        // picked * 3 >= total * 2는 "3분의 2 이상"을 정수로 비교한 것입니다.
+        int minTasters = settings.number(OperationSetting.AVOID_MIN_TASTERS);
+        int numerator = settings.number(OperationSetting.AVOID_SHARE_NUMERATOR);
+        int denominator = settings.number(OperationSetting.AVOID_SHARE_DENOMINATOR);
+        // 기준 인원이 모두 기록했을 때 기준 비율을 넘으려면 고른 사람이 적어도 이만큼은 있어야 합니다(3명 중 3분의 2면 2명, 올림).
+        int minPicked = Math.max(1, (minTasters * numerator + denominator - 1) / denominator);
+        // picked: 장소·조건마다 그 조건을 고른 맛객 수입니다. minPicked 아래는 먼저 걸러, 맛객 수(total)는 조건이 걸린 장소에서만
+        // 셉니다(모든 장소의 기록을 세지 않게). picked * 분모 >= total * 분자는 "분자/분모 이상"을 정수로 비교한 것입니다.
         return jdbc.queryForList(
                         """
                         WITH picked AS (
@@ -52,7 +58,7 @@ public class AvoidedPlaces {
                             WHERE r.visibility = 'PUBLIC' AND NOT (r.account_id = ANY(?::uuid[]))
                               AND c.condition_name = ANY(?::text[])
                             GROUP BY r.place_id, c.condition_name
-                            HAVING COUNT(*) >= 2
+                            HAVING COUNT(*) >= ?
                         )
                         SELECT DISTINCT p.place_id::text FROM picked p
                         CROSS JOIN LATERAL (
@@ -60,7 +66,7 @@ public class AvoidedPlaces {
                             WHERE t.place_id = p.place_id AND t.visibility = 'PUBLIC'
                               AND NOT (t.account_id = ANY(?::uuid[]))
                         ) counted
-                        WHERE counted.total >= ? AND p.picked * 3 >= counted.total * 2
+                        WHERE counted.total >= ? AND p.picked * ? >= counted.total * ?
                           AND NOT EXISTS (SELECT 1 FROM restaurant_records mine
                                           WHERE mine.place_id = p.place_id AND mine.account_id = ?)
                           AND NOT EXISTS (SELECT 1 FROM user_place_likes l
@@ -71,8 +77,11 @@ public class AvoidedPlaces {
                         String.class,
                         hiddenIds,
                         conditions,
+                        minPicked,
                         hiddenIds,
-                        MIN_TASTERS,
+                        minTasters,
+                        denominator,
+                        numerator,
                         viewerId,
                         viewerId,
                         viewerId)

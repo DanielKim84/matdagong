@@ -14,9 +14,16 @@ public final class SubscriptionModels {
     }
 
     /**
+     * 유료 구독 상품 하나입니다(subscription_plans). 앱 구독 고르기 화면은 판매 중인 상품(onSale)만 받아 기간·가격을 그립니다.
+     *
+     * @param priceAmt 한 기간의 가격(원)입니다. 정식 결제 전이라 지금은 받지 않습니다.
+     */
+    public record SubscriptionPlan(int termMonths, long priceAmt, boolean onSale) {}
+
+    /**
      * 구독 신청입니다.
      *
-     * @param termMonths 유료 구독 기간(개월)입니다. 무료 구독은 비워 둡니다.
+     * @param termMonths 유료 구독 기간(개월)입니다. 판매 중인 상품의 기간만 받고(SubscriptionPlanCatalog), 무료 구독은 비워 둡니다.
      * @param confirmFreeReplacement 이미 다른 맛객을 무료 구독 중일 때, 그 구독을 끝내고 바꾸는 데 동의했는지입니다.
      */
     public record SubscribeRequest(

@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.UUID;
 import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.community.setting.OperationSettingsStore;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscribeRequest;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscriptionType;
+import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
 import kr.matdagong.community.subscription.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,8 +27,8 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         jdbc.update("INSERT INTO user_profiles (account_id, nickname, avatar_variant) VALUES (?, '골목맛객', 1)", TASTER);
         jdbc.update(
                 "INSERT INTO user_profiles (account_id, nickname, avatar_variant) VALUES (?, '구독자', 1)", SUBSCRIBER);
-        service = new NotificationService(jdbc);
-        new SubscriptionService(jdbc, service)
+        service = new NotificationService(jdbc, new OperationSettingsStore(jdbc));
+        new SubscriptionService(jdbc, service, new SubscriptionPlanCatalog(jdbc))
                 .subscribe(SUBSCRIBER, new SubscribeRequest(TASTER, SubscriptionType.FREE, null, false));
     }
 
@@ -91,8 +93,8 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 안내성_알림만_한꺼번에_읽음_처리하고_이동형_알림은_남긴다() {
         jdbc.update(
                 """
-                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, event_key)
-                VALUES (?, 'SYSTEM_NOTICE', '공지', '점검 안내입니다.', 'notice:1')
+                INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, expires_at, event_key)
+                VALUES (?, 'SYSTEM_NOTICE', '공지', '점검 안내입니다.', now() + INTERVAL '90 days', 'notice:1')
                 """,
                 TASTER);
         // 보관 기간이 지난 알림은 목록에도, 안 읽은 수에도 넣지 않습니다.

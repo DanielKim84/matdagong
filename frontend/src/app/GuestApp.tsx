@@ -22,6 +22,7 @@ import {
   type PlaceDetailStatus,
 } from "./AppData";
 import { enrichPlaces } from "./enrichPlaces";
+import { usePublicInfo } from "./usePublicInfo";
 import { GUEST_SCREENS, GuestContext, type GuestAccess } from "./guestAccess";
 import { setNavigationGuard, useRoute } from "./navigation";
 import { SCREEN_VIEWS } from "./screenViews";
@@ -55,6 +56,8 @@ function GuestContent() {
   const [tasters, setTasters] = useState<Taster[]>([]);
   const [tasterState, setTasterState] = useState<{ id: string; status: CommunityStatus } | null>(null);
   const [tasterRound, setTasterRound] = useState(0);
+  /** 태그 사전·안내 문장(공통 정보). 맛객 프로필의 취향 태그를 분류별로 묶고(못 받으면 "기타" 한 묶음), 맛집 상세 안내에 씁니다. */
+  const publicInfo = usePublicInfo();
 
   const openJoin = useCallback(() => setIsJoinOpen(true), []);
   const guest = useMemo<GuestAccess>(() => ({ openJoin }), [openJoin]);
@@ -198,7 +201,10 @@ function GuestContent() {
     tasterStats: new Map(),
     tasterStatsStatus: "loaded",
     recommendedTasters: [],
-    tasteTags: [],
+    tasteTags: publicInfo.tasteTags,
+    tagLimits: publicInfo.tagLimits,
+    avoidRuleText: publicInfo.avoidRuleText,
+    subscriptionPlans: publicInfo.subscriptionPlans,
     subscriptionTarget: null,
     notificationFeed: { items: [], unreadCount: 0 },
     isNotificationLoading: false,

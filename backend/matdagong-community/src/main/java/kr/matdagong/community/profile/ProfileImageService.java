@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ProfileImageService {
     /**
-     * 사진 한 장 최대 크기입니다. 소셜 사진 가져오기(SocialAvatarDownloader)도 같은 한도를 씁니다. 화면 utils/profileImages.ts의 MAX_IMAGE_MB, application.yml의
+     * 사진 한 장 최대 크기입니다. 소셜 사진 가져오기(SocialAvatarDownloader)도 같은 한도를 씁니다. 화면은 원본을 더 크게 받아 줄인 뒤 올리고(services/photos), application.yml의
      * spring.servlet.multipart.max-file-size와 맞춥니다.
      */
     private static final int MAX_IMAGE_MEGABYTES = 5;
@@ -51,6 +51,32 @@ public class ProfileImageService {
                         WHERE p.account_id = ? AND p.profile_img_id = ?
                         """,
                         (rs, row) -> new ProfileImage(rs.getBytes(1), rs.getString(2)),
+                        accountId,
+                        photoId)
+                .stream()
+                .findFirst();
+    }
+
+    /** 프로필 사진이 관리자에게 가려졌는지입니다. 주소의 사진 번호가 지금 사진이 아니면 비어 있습니다(findAvatar와 같은 조건). */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<Boolean> isAvatarBlocked(UUID accountId, UUID photoId) {
+        return jdbc
+                .query(
+                        "SELECT profile_img_blocked_at IS NOT NULL FROM user_profiles WHERE account_id = ? AND profile_img_id = ?",
+                        (rs, row) -> rs.getBoolean(1),
+                        accountId,
+                        photoId)
+                .stream()
+                .findFirst();
+    }
+
+    /** 배경 사진이 관리자에게 가려졌는지입니다. 주소의 계정이 사진 주인이 아니면 비어 있습니다(findCoverPhoto와 같은 조건). */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<Boolean> isCoverPhotoBlocked(UUID accountId, UUID photoId) {
+        return jdbc
+                .query(
+                        "SELECT blocked_at IS NOT NULL FROM user_profile_cover_photos WHERE account_id = ? AND photo_id = ?",
+                        (rs, row) -> rs.getBoolean(1),
                         accountId,
                         photoId)
                 .stream()
@@ -91,7 +117,8 @@ public class ProfileImageService {
         int updated = jdbc.update(
                 """
                 UPDATE user_profiles
-                SET profile_img_id = ?, profile_img_data = ?, profile_img_mime_type = ?, upd_dt = now()
+                SET profile_img_id = ?, profile_img_data = ?, profile_img_mime_type = ?, profile_img_reg_dt = now(),
+                    upd_dt = now()
                 WHERE account_id = ? AND profile_img_data IS NULL
                 """,
                 UUID.randomUUID(),
@@ -122,12 +149,16 @@ public class ProfileImageService {
         int updated = jdbc.update(
                 """
                 UPDATE user_profiles
-                SET profile_img_id = ?, profile_img_data = ?, profile_img_mime_type = ?, upd_dt = now()
+                SET profile_img_id = ?, profile_img_data = ?, profile_img_mime_type = ?,
+                    profile_img_reg_dt = CASE WHEN ?::uuid IS NULL THEN NULL ELSE now() END,
+                    profile_img_blocked_at = NULL, profile_img_blocked_by = NULL,
+                    profile_img_block_reason = NULL, profile_img_block_memo = NULL, upd_dt = now()
                 WHERE account_id = ?
                 """,
                 photoId,
                 data,
                 mimeType,
+                photoId,
                 accountId);
         if (updated == 0) throw ApiErrors.profileRequired();
     }

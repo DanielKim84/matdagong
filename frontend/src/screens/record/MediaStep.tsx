@@ -4,8 +4,9 @@ import PaginationDots from "../../components/PaginationDots";
 import { MAX_MENUS, MAX_PHOTOS, MENU_NAME_MAX, formatPriceInput, isMenuStarted } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
+import { PHOTO_RULES } from "../../models/appRules";
 
-const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+const PHOTO_ACCEPT = PHOTO_RULES.imageTypes.join(",");
 
 /**
  * 2단계 · 사진과 메뉴(보드 11-02): 위쪽 큰 사진 넘기기(첫 장에 코랄 "대표 사진", 나머지 장은 오른쪽 아래 "대표로 지정"),

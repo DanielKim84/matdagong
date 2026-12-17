@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import kr.matdagong.common.module.TasterDirectory.AuthorProfile;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
@@ -21,6 +20,8 @@ import kr.matdagong.place.location.NearbyPlaceGuard;
 import kr.matdagong.place.media.PlacePhotoService;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
+import kr.matdagong.place.profile.TestOperationSettings;
+import kr.matdagong.place.profile.TestTasteTagDirectory;
 import kr.matdagong.place.profile.TestTasterDirectory;
 import kr.matdagong.place.visit.PlaceVisitService;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +50,10 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
         PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
         places = new PlaceQueryService(
-                jdbc, loader, TestHiddenTasters.none(), new AvoidedPlaces(jdbc, TestTasterDirectory.empty()));
+                jdbc,
+                loader,
+                TestHiddenTasters.none(),
+                new AvoidedPlaces(jdbc, TestTasterDirectory.empty(), TestOperationSettings.standard()));
         NearbyPlaceGuard nearby = new NearbyPlaceGuard(jdbc);
         likes = new PlaceLikeService(jdbc, nearby);
         PlaceVisitService visits = new PlaceVisitService(jdbc);
@@ -58,7 +62,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 jdbc,
                 places,
                 loader,
-                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc)),
+                new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc), TestTasteTagDirectory.standard()),
                 drafts,
                 likes,
                 nearby,
@@ -290,16 +294,16 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 태그_분류가_없거나_매장_이용이면_기록을_저장하지_않는다() {
-        for (Map<String, String> tagGroups : List.of(Map.<String, String>of(), Map.of("국물이 진한", "VISIT"))) {
+    void 사전에_없는_태그나_매장_이용_태그는_기록_태그로_저장하지_않는다() {
+        for (String tag : List.of("없는 태그", "주차 편리")) {
             assertThatThrownBy(() -> service.createRecord(
                             FIRST,
                             FIRST_AUTHOR,
                             unverified("국밥집"),
-                            request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG), tagGroups)))
+                            request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG), List.of(tag))))
                     .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-                        assertThat(exception.getReason()).isEqualTo("태그 분류를 확인해 주세요.");
+                        assertThat(exception.getReason()).isEqualTo("고를 수 없는 태그가 있어요. 다시 골라 주세요.");
                     });
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_records", Integer.class))
@@ -374,7 +378,47 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 정해진_매장_이용_조건이_아닌_이름이_있으면_기록을_저장하지_않는다() {
+    void 하나만_고르는_매장_이용_조건을_둘_고르면_기록을_저장하지_않는다() {
+        CreatePlaceRecordRequest request = withVisitConditions(
+                request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)), List.of("주차 편리", "주차 어려움"));
+
+        assertThatThrownBy(() -> service.createRecord(FIRST, FIRST_AUTHOR, unverified("국밥집"), request))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(exception.getReason()).isEqualTo("'주차 편리'와 '주차 어려움'은 함께 고를 수 없어요.");
+                });
+    }
+
+    @Test
+    void 분류마다_정한_수보다_많은_태그는_저장하지_않는다() {
+        PlaceRecordService limited = new PlaceRecordService(
+                jdbc,
+                places,
+                new PlaceViewLoader(jdbc, TestHiddenTasters.none()),
+                new PlaceRecordContentWriter(
+                        jdbc,
+                        new PlacePhotoService(jdbc),
+                        TestTasteTagDirectory.standard().withRecordMax(1)),
+                drafts,
+                likes,
+                new NearbyPlaceGuard(jdbc),
+                new PlaceVisitService(jdbc));
+
+        assertThatThrownBy(() -> limited.createRecord(
+                        FIRST,
+                        FIRST_AUTHOR,
+                        unverified("국밥집"),
+                        request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG), List.of("국물이 진한", "담백한"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(exception.getReason()).isEqualTo("'맛·특징'에서는 최대 1개까지 고를 수 있어요.");
+                });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_records", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void 태그_사전에_없는_매장_이용_조건이_있으면_기록을_저장하지_않는다() {
         CreatePlaceRecordRequest request = withVisitConditions(
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)), List.of("주차 편리", "뷰 좋은 곳"));
 
@@ -479,7 +523,6 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 request.visibility(),
                 request.menus(),
                 request.tags(),
-                request.tagGroups(),
                 visitConditions,
                 request.photos(),
                 request.deviceLocation());
@@ -502,7 +545,6 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 request.visibility(),
                 request.menus(),
                 request.tags(),
-                request.tagGroups(),
                 request.visitConditions(),
                 request.photos(),
                 request.deviceLocation());
@@ -527,15 +569,11 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
     private static CreatePlaceRecordRequest request(
             String name, RecordVisibility visibility, List<MenuInput> menus, List<String> photos) {
-        return request(name, visibility, menus, photos, Map.of("국물이 진한", "TASTE"));
+        return request(name, visibility, menus, photos, List.of("국물이 진한"));
     }
 
     private static CreatePlaceRecordRequest request(
-            String name,
-            RecordVisibility visibility,
-            List<MenuInput> menus,
-            List<String> photos,
-            Map<String, String> tagGroups) {
+            String name, RecordVisibility visibility, List<MenuInput> menus, List<String> photos, List<String> tags) {
         return new CreatePlaceRecordRequest(
                 "KAKAO",
                 "1001",
@@ -551,8 +589,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 "국물이 진하고 맛있어요.",
                 visibility,
                 menus,
-                List.of("국물이 진한"),
-                tagGroups,
+                tags,
                 List.of("주차 편리"),
                 photos,
                 NEAR);

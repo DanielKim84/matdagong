@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import type { RegisterDraftForm } from "../../services/registerDraft";
-import {
-  VISIT_CONDITION_GROUPS,
-  isVisitCondition,
-  type Place,
-  type Taster,
-  type VisitCondition,
-} from "../../models/place";
+import type { Place, Taster } from "../../models/place";
 import { filterTagsForFoodKind, groupsForFoodKind, type FoodKind } from "../../models/tasteTags";
 import { initialFoodKind } from "./recordModel";
 
@@ -35,9 +29,17 @@ export function useRecordTaste({
     const saved = draft ? draft.tags : (editRecord?.tags ?? []);
     return tasteTags.length ? filterTagsForFoodKind(saved, foodKind, tasteTags) : saved;
   });
-  const [visitConditions, setVisitConditions] = useState<VisitCondition[]>(() =>
-    (draft ? draft.visitConditions : (editRecord?.visitConditions ?? [])).filter(isVisitCondition),
-  );
+  // 매장 이용도 태그 사전의 매장 이용 태그만 남깁니다. 사전을 아직 못 받았으면 위 태그처럼 그대로 둡니다(서버가 저장할 때 다시 확인).
+  const [visitConditions, setVisitConditions] = useState<string[]>(() => {
+    const saved = draft ? draft.visitConditions : (editRecord?.visitConditions ?? []);
+    return tasteTags.length
+      ? saved.filter((name) => tasteTags.some((tag) => tag.tagGroup === "VISIT" && tag.name === name))
+      : saved;
+  });
+  // 기록하기 매장 이용 칩: 사전 순서대로, 관리자가 숨긴 태그는 이미 고른 것만 보입니다(TasteTagPicker와 같은 기준).
+  const visitTags = tasteTags
+    .filter((tag) => tag.tagGroup === "VISIT" && (!tag.hidden || visitConditions.includes(tag.name)))
+    .map((tag) => tag.name);
 
   const visibleTasteTags = tasteTags.filter((item) => groupsForFoodKind(foodKind).includes(item.tagGroup));
   // 가게를 바꿔 가게 종류가 달라지면 보이지 않게 된 분류의 태그는 고른 목록에서도 뺍니다. 처음 그릴 때(태그 사전을 아직 못 받았을 수 있음)는
@@ -49,12 +51,16 @@ export function useRecordTaste({
     setTags((current) => filterTagsForFoodKind(current, foodKind, tasteTags));
   }, [foodKind]);
 
-  function toggleVisitCondition(condition: VisitCondition) {
-    const group = VISIT_CONDITION_GROUPS.find((item) => item.conditions.includes(condition));
+  /** 하나만 고르기 짝(TasteTag.pickOneKey가 같은 태그)을 이미 골랐으면 그것을 빼고 새로 고른 것을 남깁니다(장소 모듈도 같은 규칙으로 확인). */
+  function toggleVisitCondition(condition: string) {
+    const pickOneKey = tasteTags.find((tag) => tag.tagGroup === "VISIT" && tag.name === condition)?.pickOneKey;
     setVisitConditions((current) => {
       if (current.includes(condition)) return current.filter((item) => item !== condition);
-      const withoutSiblingChoice = group?.isExclusive
-        ? current.filter((item) => !group.conditions.includes(item))
+      const withoutSiblingChoice = pickOneKey
+        ? current.filter(
+            (item) =>
+              !tasteTags.some((tag) => tag.name === item && tag.tagGroup === "VISIT" && tag.pickOneKey === pickOneKey),
+          )
         : current;
       return [...withoutSiblingChoice, condition];
     });
@@ -66,5 +72,5 @@ export function useRecordTaste({
     setVisitConditions([]);
   }
 
-  return { foodKind, tags, setTags, visibleTasteTags, visitConditions, toggleVisitCondition, resetTaste };
+  return { foodKind, tags, setTags, visibleTasteTags, visitTags, visitConditions, toggleVisitCondition, resetTaste };
 }

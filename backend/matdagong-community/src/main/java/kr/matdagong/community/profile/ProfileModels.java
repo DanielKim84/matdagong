@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.text.Texts;
 
@@ -16,18 +17,14 @@ import kr.matdagong.common.text.Texts;
 public final class ProfileModels {
 
     /**
-     * 닉네임 최대 글자 수입니다. 화면 models/community.ts의 MAX_NICKNAME_LENGTH와 맞춥니다. 처음 만들 때 겹쳐서 붙이는
+     * 닉네임 최대 글자 수입니다. 화면과 같은 값입니다(shared/app-rules.json). 처음 만들 때 겹쳐서 붙이는
      * 접미사도 이 안에 들어가게 자르고(NicknameCandidates), 미리 확인(isNicknameAvailable)도 이 한도를 넘으면 쓸 수 없다고
      * 답합니다. DB 칼럼(VARCHAR(30))은 저장 상한일 뿐입니다.
      */
-    static final int MAX_NICKNAME_LENGTH = 12;
+    static final int MAX_NICKNAME_LENGTH = AppRules.PROFILE_NICKNAME_MAX;
 
     private static final String NICKNAME_REQUIRED = "맛객 닉네임을 입력해 주세요.";
     private static final String NICKNAME_TOO_LONG = "닉네임은 " + MAX_NICKNAME_LENGTH + "자 이하로 입력해 주세요.";
-    /** VISIT을 뺀 분류별 한도의 합(5+5+5+10+10+10)입니다. 애너테이션 값이라 상수로 둡니다. */
-    static final int MAX_NON_VISIT_TAGS = 45;
-    /** 피하고 싶은 조건 최대 개수입니다. TasteTagGroup.VISIT.maxSelections와 같고, 애너테이션 값이라 상수로 둡니다. */
-    static final int MAX_EXCLUDED_TAGS = 10;
 
     private ProfileModels() {}
 
@@ -55,9 +52,9 @@ public final class ProfileModels {
 
     /**
      * 활동 지역은 최대 3곳입니다(프로필 편집 보드 15-01). DB 제약 ck_user_profiles_activity_regions와 화면의
-     * MAX_ACTIVITY_REGIONS(frontend models/community.ts)와 같은 값입니다.
+     * 화면과 같은 값입니다(shared/app-rules.json, DB 제약도 같은 수).
      */
-    public static final int MAX_ACTIVITY_REGIONS = 3;
+    public static final int MAX_ACTIVITY_REGIONS = AppRules.PROFILE_ACTIVITY_AREAS_MAX;
 
     /** 활동 지역 목록의 앞뒤 공백을 지우고, 빈 칸과 같은 지역을 빼고 고른 순서를 지킵니다. 없으면 빈 목록입니다. */
     static List<String> cleanRegions(List<String> regions) {
@@ -72,20 +69,20 @@ public final class ProfileModels {
     /**
      * 프로필 수정 요청입니다. 화면은 활동 방식을 늘 보냅니다. 취향 태그(profileTags)는 맛객 프로필에 보이고 맛객 취향 %에도
      * 쓰이며, 피하고 싶은 조건(excludedTags)만 나만 보는 설정입니다. 닉네임·소개·활동 지역의 앞뒤 공백은 검증 전에
-     * 지웁니다(소개·활동 지역이 공백뿐이면 비움). 소개 300자는 화면 useProfileForm의 MAX_INTRO_LENGTH와 맞춥니다. 태그 목록
-     * 길이는 형식만 막고, 분류별 한도(TasteTagGroup.maxSelections)와 사전에 있는 태그인지·취향 태그가 PROFILE_TAG_GROUPS인지·
+     * 지웁니다(소개·활동 지역이 공백뿐이면 비움). 소개 길이는 화면과 같은 값(shared/app-rules.json)과 맞춥니다. 태그 목록
+     * 수는 여기서 막지 않고, 분류별 한도(관리자가 정하는 taste_tag_groups.profile_max, TagGroupLimits)와 사전에 있는 태그인지·취향 태그가 PROFILE_TAG_GROUPS인지·
      * 피할 수 있는 조건(visit_role AVOID·BOTH)인지는 UserProfileService가 확인합니다.
      */
     public record UpdateProfileRequest(
             @NotBlank(message = NICKNAME_REQUIRED) @Size(max = MAX_NICKNAME_LENGTH, message = NICKNAME_TOO_LONG)
                     String nickname,
-            @Size(max = 300, message = "소개는 300자 이하로 입력해 주세요.") String intro,
+            @Size(max = AppRules.PROFILE_INTRO_MAX, message = "소개는 " + AppRules.PROFILE_INTRO_MAX + "자 이하로 입력해 주세요.")
+                    String intro,
             @NotNull(message = "활동 방식을 선택해 주세요.") ActivityScope activityScope,
-            @Size(max = MAX_ACTIVITY_REGIONS, message = "활동 지역은 최대 3곳까지 고를 수 있어요.")
+            @Size(max = MAX_ACTIVITY_REGIONS, message = "활동 지역은 최대 " + MAX_ACTIVITY_REGIONS + "곳까지 고를 수 있어요.")
                     List<@Size(max = 50, message = "활동 지역은 50자 이하로 입력해 주세요.") String> activityRegions,
-            @Size(max = MAX_NON_VISIT_TAGS) List<@NotBlank @Size(max = 30) String> profileTags,
-            @Size(max = MAX_EXCLUDED_TAGS, message = "피하고 싶은 조건은 최대 " + MAX_EXCLUDED_TAGS + "개까지 선택할 수 있어요.")
-                    List<@NotBlank @Size(max = 30) String> excludedTags) {
+            List<@NotBlank @Size(max = AppRules.TAG_NAME_MAX) String> profileTags,
+            List<@NotBlank @Size(max = AppRules.TAG_NAME_MAX) String> excludedTags) {
         public UpdateProfileRequest {
             nickname = nickname == null ? null : nickname.trim();
             intro = Texts.blankToNull(intro);

@@ -28,6 +28,8 @@ dagong:
     # 토큰 서명을 확인하고(SecurityConfig), 그 토큰이 아직 로그인 중인지 묻는(ActiveLoginFilter) 공통 인증 서버입니다.
     issuer: ${AUTH_ISSUER:http://localhost:4840}
     client-id: ${AUTH_CLIENT_ID:matdagong-web-dev}
+    # 다공 관리자 화면(dagong-admin) client. 관리자 API(/api/v1/admin/**)는 이 client에 발급된 ADMIN 토큰만 받습니다.
+    admin-client-id: ${AUTH_ADMIN_CLIENT_ID:dagong-admin-web}
     # 로그인 확인 결과를 토큰별로 기억하는 시간. 길수록 인증 서버에 덜 묻지만, 다른 기기 로그인 뒤 그만큼 늦게 막습니다.
     session-check-cache: PT30S
   public-api:

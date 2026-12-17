@@ -11,9 +11,11 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-/** 맛다공 API는 공통 인증 서버가 발급한 맛다공 client용 access token만 받고, 허용 목록 밖의 주소는 막습니다. */
+/** 맛다공 API는 공통 인증 서버가 발급한 맛다공 client용 access token만, 관리자 API는 관리자 client용 ADMIN 토큰만 받고, 허용 목록 밖의 주소는 막습니다. */
 @Configuration
 public class SecurityConfig {
     /**
@@ -32,6 +34,9 @@ public class SecurityConfig {
      */
     static final String PUBLIC_API = PublicApiRateLimitFilter.PUBLIC_API_PREFIX + "**";
 
+    /** 관리자 API 주소입니다(adminApiSecurity). 로그인 확인은 ActiveLoginFilter가 관리자용 주소로 묻습니다. */
+    static final String ADMIN_API = ActiveLoginFilter.ADMIN_API_PREFIX + "**";
+
     /** 상태 확인과 Spring 오류 응답 주소도 인증 없이 엽니다. */
     private static final String[] ALWAYS_PUBLIC = {"/actuator/health", "/actuator/info", "/error"};
 
@@ -39,6 +44,32 @@ public class SecurityConfig {
     JwtDecoder matdagongJwtDecoder(
             @Value("${dagong.auth.issuer}") String issuer, @Value("${dagong.auth.client-id}") String clientId) {
         return MatdagongJwtDecoders.create(issuer, clientId);
+    }
+
+    /**
+     * 다공 관리자 서버(dagong-admin)가 부르는 관리자 API입니다. 관리자 화면 client에 발급되고 roles 클레임에 ADMIN이 있는 토큰만
+     * 받습니다. audience가 달라 맛다공 앱 토큰은 여기서 401이고, 관리자 토큰은 아래 기본 규칙에서 401이라 앱 주소를 부르지 못합니다.
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain adminApiSecurity(
+            HttpSecurity http,
+            @Value("${dagong.auth.issuer}") String issuer,
+            @Value("${dagong.auth.admin-client-id}") String adminClientId)
+            throws Exception {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName("roles");
+        roles.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(roles);
+        http.securityMatcher(ADMIN_API)
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("ADMIN"))
+                .oauth2ResourceServer(resourceServer ->
+                        resourceServer.jwt(jwt -> jwt.decoder(MatdagongJwtDecoders.create(issuer, adminClientId))
+                                .jwtAuthenticationConverter(converter)));
+        return http.build();
     }
 
     /**

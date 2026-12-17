@@ -59,6 +59,20 @@ class ActiveLoginFilterTest {
     }
 
     @Test
+    void 관리자_API는_관리자용_확인_주소로_묻는다() throws Exception {
+        authServer
+                .expect(once(), requestTo("http://auth/api/v1/admin/session"))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/admin/summary");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer admin-token");
+
+        MockHttpServletResponse response = run(request);
+
+        assertThat(response.getStatus()).isEqualTo(401);
+        authServer.verify();
+    }
+
+    @Test
     void 토큰_없는_사진_주소는_묻지_않고_넘긴다() throws Exception {
         run(new MockHttpServletRequest("GET", "/media/profiles/a/avatar"));
 

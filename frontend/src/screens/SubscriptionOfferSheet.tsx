@@ -5,7 +5,7 @@ import { useNotificationDialog } from "../components/NotificationDialog";
 import SubScreen from "../components/SubScreen";
 import { ApiError } from "../services/http";
 import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/tasterData";
-import { withDirectionParticle } from "../utils/format";
+import { formatNumber, withDirectionParticle } from "../utils/format";
 import type { ActiveSubscription } from "../models/community";
 import { errorMessage } from "../utils/errorMessage";
 
@@ -15,14 +15,18 @@ import { errorMessage } from "../utils/errorMessage";
  * "유료로 구독하기 · 지금은 무료"입니다. 구독할 맛객은 useAppData().subscriptionTarget입니다.
  * - 무료: 버튼은 언제나 "무료로 구독하기"이고, 무료 구독은 한 명만이라 이미 다른 맛객을 무료로 구독 중이면 누르는 순간 확인 창으로
  *   "○○ 맛객의 무료 구독을 풀고 △△ 맛객을 무료로 구독할까요?"를 묻습니다(설명 줄·버튼 글은 바꾸지 않음).
- * - 유료: 정식 결제 전이라 0원이고 기간을 고르지 않고 1개월씩 자동 연장합니다(PRELAUNCH_PAID_TERM_MONTHS, docs/subscription-payment.md).
- *   무료는 한 명뿐이라 여러 맛객을 구독할 수 있게 열어 둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료").
+ * - 유료: 판매 중인 상품(관리자 "운영 설정", useAppData().subscriptionPlans)의 기간으로 자동 연장합니다. 상품이 하나면 고르는 칸 없이
+ *   그 기간으로, 둘 이상이면 유료 구독 설명 아래 "N개월 · 가격" 칩에서 고릅니다(보드에 없는 칩, 2026-12-17 구독 상품 표). 정식 결제
+ *   전이라 가격과 상관없이 지금은 받지 않습니다(docs/subscription-payment.md). 무료는 한 명뿐이라 여러 맛객을 구독할 수 있게 열어
+ *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 상품을 못 받았으면 유료 버튼을 막습니다.
  */
 export default function SubscriptionOfferSheet() {
-  const { subscriptionTarget, subscriptions, currentFreeSubscription, actions } = useAppData();
+  const { subscriptionTarget, subscriptions, currentFreeSubscription, subscriptionPlans, actions } = useAppData();
   const { confirm } = useNotificationDialog();
   const [submitting, setSubmitting] = useState<"FREE" | "PAID" | null>(null);
   const [error, setError] = useState("");
+  const [pickedTerm, setPickedTerm] = useState<number | null>(null);
+  const plan = subscriptionPlans.find((item) => item.termMonths === pickedTerm) ?? subscriptionPlans[0];
 
   if (!subscriptionTarget) return null;
   const taster = subscriptionTarget;
@@ -77,14 +81,19 @@ export default function SubscriptionOfferSheet() {
     setError("");
     try {
       // 새 구독 목록을 반영한 뒤 돌아오므로, 시트가 닫힌 뒤 같은 맛객을 바로 또 구독하지 않습니다(useCommunity.subscribe).
-      const result = await actions.subscribe(taster.tasterId, type, isReplacementConfirmed);
+      const result = await actions.subscribe(
+        taster.tasterId,
+        type,
+        isReplacementConfirmed,
+        type === "PAID" ? (plan?.termMonths ?? null) : null,
+      );
       actions.closeSubscription();
       actions.notify(
         type === "PAID"
           ? {
               kind: "success",
               title: "유료 구독을 시작했어요",
-              message: "정식 결제 전까지는 무료예요. 1개월마다 자동 연장돼요.",
+              message: `정식 결제 전까지는 무료예요. ${plan?.termMonths ?? 1}개월마다 자동 연장돼요.`,
             }
           : {
               kind: "success",
@@ -133,7 +142,7 @@ export default function SubscriptionOfferSheet() {
           <button
             type="button"
             className="r-button r-button--secondary r-button--block"
-            disabled={submitting !== null}
+            disabled={submitting !== null || !plan}
             onClick={() => void subscribe("PAID")}
           >
             {submitting === "PAID" ? "구독하는 중…" : "유료로 구독하기 · 지금은 무료"}
@@ -168,6 +177,24 @@ export default function SubscriptionOfferSheet() {
               <br />
               정식 결제 전까지는 무료예요!
             </small>
+            {subscriptionPlans.length > 1 && (
+              <span className="r-chips r-chips--wrap r-tasters-offer__terms" role="group" aria-label="유료 구독 기간">
+                {subscriptionPlans.map((item) => {
+                  const isOn = item.termMonths === plan?.termMonths;
+                  return (
+                    <button
+                      key={item.termMonths}
+                      type="button"
+                      className={`r-chip ${isOn ? "is-on" : ""}`}
+                      aria-pressed={isOn}
+                      onClick={() => setPickedTerm(item.termMonths)}
+                    >
+                      {item.termMonths}개월 · {formatNumber(item.priceAmt)}원
+                    </button>
+                  );
+                })}
+              </span>
+            )}
           </span>
         </li>
       </ul>

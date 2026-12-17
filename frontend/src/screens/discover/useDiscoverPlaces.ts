@@ -42,8 +42,9 @@ export function useDiscoverPlaces({
     [allPlaces, filters, ctx],
   );
   // 음식 종류는 취향 설정·기록하기와 같은 사전 순서를 씁니다. 장소 제공처의 세부 분류는 필터로 노출하지 않습니다.
+  // 관리자가 숨긴 태그(TasteTag.hidden)는 새로 고를 수 없는 태그라 필터에도 두지 않습니다(TasteTagPicker와 같은 기준).
   const cuisineOptions = useMemo(
-    () => tasteTags.filter((tag) => tag.tagGroup === "CUISINE").map((tag) => tag.name),
+    () => tasteTags.filter((tag) => tag.tagGroup === "CUISINE" && !tag.hidden).map((tag) => tag.name),
     [tasteTags],
   );
   // 필터의 나머지 태그 묶음(여행·나들이·뷰·분위기)은 지금 받은 장소들(검색 중이면 검색 결과)에서 많이 쓰인 순으로 보여 줍니다.
@@ -52,7 +53,7 @@ export function useDiscoverPlaces({
       FILTER_TAG_GROUPS.map((group) => ({
         group,
         tags: sortByUsage(
-          tasteTags.filter((tag) => tag.tagGroup === group).map((tag) => tag.name),
+          tasteTags.filter((tag) => tag.tagGroup === group && !tag.hidden).map((tag) => tag.name),
           allPlaces,
         ),
       })).filter((section) => section.tags.length > 0),

@@ -1,15 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { RETRY_LATER_MESSAGE } from "../../app/AppData";
+import { usePublicInfo } from "../../app/usePublicInfo";
 import { NICKNAME_TAKEN_MESSAGE } from "../../components/NicknameCheckNote";
 import { useAvatarDraft } from "../../hooks/useAvatarDraft";
 import { useHistoryStep } from "../../hooks/useHistoryStep";
 import { registerMembership } from "../../services/auth";
-import { getTasteTags } from "../../services/community";
 import { ApiError } from "../../services/http";
 import { ensureMyProfile, importSocialAvatar, updateMyProfile, uploadProfileImage } from "../../services/profile";
-import { MAX_NICKNAME_LENGTH, type TasteTag } from "../../models/community";
+import { MAX_NICKNAME_LENGTH } from "../../models/community";
 import { errorMessage } from "../../utils/errorMessage";
-import type { LoadState } from "./loadRecommendations";
 import SignupMatchStep from "./SignupMatchStep";
 import SignupNameStep from "./SignupNameStep";
 import SignupPhotoField from "./SignupPhotoField";
@@ -57,32 +56,12 @@ export default function SignupScreen({
   const step = STEPS[stepIndex];
   const avatarDraft = useAvatarDraft(setError);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [tasteTags, setTasteTags] = useState<TasteTag[]>([]);
-  const [tagsState, setTagsState] = useState<LoadState>("loading");
   // 고른 취향 태그입니다. 나중에 프로필 편집의 취향 태그에서 바꿀 수 있습니다.
   const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [isMembershipComplete, setIsMembershipComplete] = useState(false);
-  // 취향 목록을 못 받았을 때 2단계의 "다시 불러오기"가 올립니다.
+  // 취향 목록을 못 받았을 때 2단계의 "다시 불러오기"가 올립니다. 태그 사전은 앱을 연 동안 한 번만 받습니다(usePublicInfo).
   const [tagsRetry, setTagsRetry] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setTagsState("loading");
-    getTasteTags(accessToken)
-      .then((tags) => {
-        if (!active) return;
-        setTasteTags(tags);
-        setTagsState("ready");
-      })
-      .catch(() => {
-        if (!active) return;
-        setTasteTags([]);
-        setTagsState("error");
-      });
-    return () => {
-      active = false;
-    };
-  }, [accessToken, tagsRetry]);
+  const { tasteTags, tagLimits, tagsState } = usePublicInfo(tagsRetry);
 
   /** 회원 가입 → 맛객 프로필 만들기 → 취향 저장 → 프로필 사진(고른 파일 올리기 또는 소셜 사진 가져오기) 순서입니다. 실패하면 같은 단계에서 다시 시도하고, 끝난 회원 가입은 건너뜁니다. */
   async function finishSignup(tags: string[]): Promise<boolean> {
@@ -180,6 +159,7 @@ export default function SignupScreen({
     return (
       <SignupTasteStep
         tasteTags={tasteTags}
+        tagLimits={tagLimits}
         tagsState={tagsState}
         value={pickedTags}
         onChange={setPickedTags}

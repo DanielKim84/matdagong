@@ -7,7 +7,7 @@ import { HashMark } from "./HashTag";
 import Icon from "./Icon";
 import Sheet from "./Sheet";
 
-type PickerSection = TasteTagGroupInfo & { names: string[] };
+type PickerSection = TasteTagGroupInfo & { names: string[]; limit: number };
 
 /**
  * 취향 태그 고르기의 공통 모양입니다(가입 취향 단계, 프로필 편집, 기록하기).
@@ -21,6 +21,7 @@ export default function TasteTagPicker({
   value,
   onChange,
   groups,
+  limitOf,
   inline = false,
   hasIcon = false,
 }: {
@@ -32,6 +33,11 @@ export default function TasteTagPicker({
    * 피하고 싶은 조건은 ["VISIT"]입니다.
    */
   groups: readonly TasteTagGroup[];
+  /**
+   * 분류마다 고를 수 있는 수입니다. 관리자가 정해 서버가 주는 값(useAppData().tagLimits, models/tasteTags tagLimitOf)으로, 프로필은
+   * "profile", 기록하기는 "record" 한도를 넘깁니다.
+   */
+  limitOf: (group: TasteTagGroup) => number;
   /** 분류를 줄+시트로 접지 않고 모두 펼칩니다. */
   inline?: boolean;
   /** inline 제목 앞에 "더 고르기" 분류 줄과 같은 색 원 안 분류 아이콘(GroupIcon)을 둘지(가입 2단계, 프로필 편집, 기록하기) */
@@ -39,7 +45,14 @@ export default function TasteTagPicker({
 }) {
   const [openGroup, setOpenGroup] = useState<TasteTagGroup | null>(null);
   const sections: PickerSection[] = TASTE_TAG_GROUPS.filter((group) => groups.includes(group.id))
-    .map((group) => ({ ...group, names: options.filter((tag) => tag.tagGroup === group.id).map((tag) => tag.name) }))
+    .map((group) => ({
+      ...group,
+      limit: limitOf(group.id),
+      // 관리자가 숨긴 태그는 새로 고를 수 없고, 이미 고른 사람에게만 그대로 보입니다(빼면 저장할 때 사라지므로).
+      names: options
+        .filter((tag) => tag.tagGroup === group.id && (!tag.hidden || value.includes(tag.name)))
+        .map((tag) => tag.name),
+    }))
     .filter((group) => group.names.length > 0);
   const opened = sections.find((section) => section.id === openGroup);
 

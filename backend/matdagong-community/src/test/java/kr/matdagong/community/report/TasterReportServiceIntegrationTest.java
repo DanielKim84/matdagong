@@ -11,8 +11,11 @@ import java.util.stream.IntStream;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.profile.UserProfileService;
+import kr.matdagong.community.setting.OperationSettingsStore;
+import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
 import kr.matdagong.community.subscription.SubscriptionService;
 import kr.matdagong.community.taster.TasterService;
+import kr.matdagong.community.tastetag.TagGroupLimits;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,8 +36,9 @@ class TasterReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("user_profiles, user_notifications");
-        notifications = new NotificationService(jdbc);
-        reports = new TasterReportService(jdbc, notifications);
+        notifications = new NotificationService(jdbc, new OperationSettingsStore(jdbc));
+        reports = new TasterReportService(
+                jdbc, new ReportThresholds(jdbc, notifications, new OperationSettingsStore(jdbc)));
         profile(TARGET, "신고대상");
         for (int index = 0; index < REPORTERS.size(); index++) profile(REPORTERS.get(index), "신고자" + index);
     }
@@ -82,8 +86,9 @@ class TasterReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 가려진_맛객은_목록과_사진에서_빠지고_본인_프로필에_표시된다() {
         reportBy(5);
 
-        UserProfileService profiles = new UserProfileService(jdbc);
-        TasterService tasters = new TasterService(jdbc, new SubscriptionService(jdbc, notifications));
+        UserProfileService profiles = new UserProfileService(jdbc, new TagGroupLimits(jdbc));
+        TasterService tasters = new TasterService(
+                jdbc, new SubscriptionService(jdbc, notifications, new SubscriptionPlanCatalog(jdbc)));
         assertThat(tasters.tasters(REPORTERS.get(0), Map.of()))
                 .extracting(taster -> taster.tasterId())
                 .doesNotContain(TARGET.toString());

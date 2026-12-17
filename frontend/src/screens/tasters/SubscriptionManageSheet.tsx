@@ -52,9 +52,12 @@ export default function SubscriptionManageSheet({
     }
   }
 
+  /** 판매 중인 가장 짧은 기간으로 바꿉니다(상품을 못 받았으면 버튼이 막혀 있음). */
   async function upgrade() {
-    if (await confirmUpgradeToPaid(confirm, taster.tasterName)) {
-      await whileBusy(() => app.actions.upgradeToPaid(subscription));
+    const plan = app.subscriptionPlans[0];
+    if (!plan) return;
+    if (await confirmUpgradeToPaid(confirm, taster.tasterName, plan.termMonths)) {
+      await whileBusy(() => app.actions.upgradeToPaid(subscription, plan.termMonths));
     }
   }
 
@@ -96,7 +99,7 @@ export default function SubscriptionManageSheet({
           <button
             type="button"
             className="r-button r-button--primary r-button--block"
-            disabled={isBusy}
+            disabled={isBusy || !app.subscriptionPlans.length}
             onClick={() => void upgrade()}
           >
             유료 구독으로 바꾸기

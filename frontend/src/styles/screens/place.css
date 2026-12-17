@@ -170,6 +170,11 @@
   background: var(--brand-50);
   color: var(--brand-700);
 }
+/* 폐업한 가게: 관계 뱃지와 섞이지 않게 진한 회색 글자에 회색 바탕입니다(목록 카드 .r-closed-pill과 같은 색). */
+.r-place-pill.is-closed {
+  background: var(--neutral-100);
+  color: var(--color-text);
+}
 .r-place-pill .icon {
   width: 13px;
   height: 13px;

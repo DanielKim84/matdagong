@@ -6,7 +6,9 @@ import java.util.UUID;
 import kr.matdagong.common.module.TasterDirectory.AuthorProfile;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.notification.NotificationService;
+import kr.matdagong.community.report.ReportThresholds;
 import kr.matdagong.community.report.TasterReportService;
+import kr.matdagong.community.setting.OperationSettingsStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +22,14 @@ class TasterDirectoryAdapterIntegrationTest extends EmbeddedPostgresTestSupport 
     @BeforeEach
     void setUp() {
         truncate("user_profiles");
-        directory = new TasterDirectoryAdapter(jdbc, new TasterReportService(jdbc, new NotificationService(jdbc)));
+        directory = new TasterDirectoryAdapter(
+                jdbc,
+                new TasterReportService(
+                        jdbc,
+                        new ReportThresholds(
+                                jdbc,
+                                new NotificationService(jdbc, new OperationSettingsStore(jdbc)),
+                                new OperationSettingsStore(jdbc))));
         profile(TASTER, "골목맛객");
         profile(HIDDEN, "가려진맛객");
         jdbc.update("INSERT INTO taster_moderations (account_id, hidden_at) VALUES (?, now())", HIDDEN);

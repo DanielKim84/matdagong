@@ -35,6 +35,7 @@ export function placeStatuses(state: {
 
 /**
  * 맛집 이름과 "분류 · 거리 · 동네" 한 줄, 나와의 관계 뱃지(statuses, placeStatuses로 만듦)입니다(보드 09-01).
+ * 관리자가 폐업으로 표시한 가게는 뱃지 앞에 "폐업한 가게예요"를 붙입니다(Place.closed).
  * 거리는 위치 권한이 있을 때만 보입니다. 주소·전화는 아래 "위치"(PlaceInfo)에, 길찾기는 고정 버튼 줄에, 하트는 위쪽 바에 둡니다.
  */
 export default function PlaceOverview({
@@ -53,8 +54,9 @@ export default function PlaceOverview({
     <header className="r-place-title">
       <h1 className="r-display">{place.name}</h1>
       {meta.length > 0 && <p className="r-place-title__meta">{meta.join(" · ")}</p>}
-      {statuses.length > 0 && (
+      {(statuses.length > 0 || place.closed) && (
         <div className="r-place-pills">
+          {place.closed && <span className="r-place-pill is-closed">폐업한 가게예요</span>}
           {statuses.map((status) => (
             <span key={status} className={`r-place-pill is-${status}`}>
               {STATUS_LOOKS[status].icon && <Icon name={STATUS_LOOKS[status].icon} />}

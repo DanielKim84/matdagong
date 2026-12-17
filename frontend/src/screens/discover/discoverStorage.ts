@@ -1,4 +1,3 @@
-import { isVisitCondition, type VisitCondition } from "../../models/place";
 import { isRecord, readStorageJson, STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
 import { DEFAULT_FILTERS, SCOPE_OPTIONS, type DiscoverFilters, type SortOrder } from "./discoverModel";
 
@@ -8,7 +7,10 @@ import { DEFAULT_FILTERS, SCOPE_OPTIONS, type DiscoverFilters, type SortOrder } 
  */
 type StoredState = { filters: DiscoverFilters; sort: SortOrder; storeSearchQuery: string };
 
-/** 고른 조건과 정렬을 되살립니다. 저장된 값은 알려진 값만 골라 씁니다. */
+/**
+ * 고른 조건과 정렬을 되살립니다. 저장된 값은 알려진 값만 골라 씁니다. 태그·매장 이용 이름은 태그 사전을 받은 뒤
+ * normalizeDiscoverFilters가 사전에 있는 것만 남깁니다.
+ */
 export function loadStoredState(): StoredState {
   const stored = readStorageJson(STORAGE_KEYS.discoverState, "session");
   if (!isRecord(stored)) return { filters: DEFAULT_FILTERS, sort: "priority", storeSearchQuery: "" };
@@ -19,9 +21,7 @@ export function loadStoredState(): StoredState {
       cuisine: typeof filters.cuisine === "string" ? filters.cuisine : "",
       tags: Array.isArray(filters.tags) ? filters.tags.filter((tag): tag is string => typeof tag === "string") : [],
       conditions: Array.isArray(filters.conditions)
-        ? filters.conditions.filter(
-            (condition): condition is VisitCondition => typeof condition === "string" && isVisitCondition(condition),
-          )
+        ? filters.conditions.filter((condition): condition is string => typeof condition === "string")
         : [],
     },
     sort: stored.sort === "distance" ? "distance" : "priority",

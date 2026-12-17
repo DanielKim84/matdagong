@@ -42,7 +42,7 @@ public class PlaceQueryService {
      * 범위(area) 안만 보냅니다(AREA_LIMIT). 둘 다 없으면 비어 있습니다(모든 장소를 한 번에 보내면 장소가 늘수록 응답이 커지므로).
      * 공개 기록이 있거나 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소이고, 목록에는 공개 기록만 담고 신고로 가려진 맛객의
      * 기록은 뺍니다(loader의 PUBLIC_ONLY·hiddenIds). 내 비공개 기록은 상세·내 기록 조회에서만 보여줍니다. 내가 고른 피하고 싶은
-     * 조건을 맛객 대부분이 고른 장소는 LIMIT 전에 뺍니다(AvoidedPlaces).
+     * 조건을 맛객 대부분이 고른 장소는 LIMIT 전에 뺍니다(AvoidedPlaces). 관리자가 폐업으로 표시한 가게도 뺍니다(closed_at).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<PlaceView> search(String query, MapArea area, UUID viewerId) {
@@ -63,6 +63,7 @@ public class PlaceQueryService {
                        OR EXISTS (SELECT 1 FROM user_place_likes l WHERE l.account_id = ? AND l.place_id = p.place_id)
                        OR EXISTS (SELECT 1 FROM user_place_visits v WHERE v.account_id = ? AND v.place_id = p.place_id)
                        OR EXISTS (SELECT 1 FROM user_place_dislikes d WHERE d.account_id = ? AND d.place_id = p.place_id))
+                  AND p.closed_at IS NULL
                   AND NOT (p.place_id = ANY(?::uuid[]))
                   AND NOT EXISTS (SELECT 1 FROM unnest(?::text[]) AS w(pattern)
                                   WHERE NOT (p.place_name ILIKE w.pattern ESCAPE '\\'

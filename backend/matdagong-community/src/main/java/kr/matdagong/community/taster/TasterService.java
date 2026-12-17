@@ -15,6 +15,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.module.PlaceDirectory.TrustStats;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileModels.ActivityScope;
@@ -34,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TasterService {
     /** 공개 보기에서 한 번에 물을 수 있는 맛객 수입니다. 넘으면 PublicTasterController가 400으로 막습니다. */
-    public static final int MAX_PUBLIC_IDS = 20;
+    public static final int MAX_PUBLIC_IDS = AppRules.LIST_PUBLIC_TASTERS_MAX;
 
     private final JdbcTemplate jdbc;
     private final SubscriptionService subscriptions;

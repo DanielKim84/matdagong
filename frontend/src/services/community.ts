@@ -3,18 +3,19 @@ import type {
   ActiveSubscription,
   ActivityScope,
   IncomingSubscription,
+  ModerationStatus,
   NotificationFeed,
   NotificationSettings,
   SubscribeResult,
   TagRequest,
   TagRequestInput,
-  TasteTag,
   TasterReportReason,
 } from "../models/community";
 import type { Taster } from "../models/place";
 import type { TrustLevel } from "../models/trust";
 import { communityRequest as request } from "./communityRequest";
 import { API_BASE_URL, publicApiRequest } from "./http";
+import { LIST_RULES } from "../models/appRules";
 
 type TasterResponse = {
   tasterId: string;
@@ -39,16 +40,25 @@ export async function getTasters(accessToken: string): Promise<Taster[]> {
 }
 
 /**
- * 로그인 없이 보는 맛객 프로필입니다(공유 링크 둘러보기, 서버 /api/v1/public/tasters?ids=, 한 번에 20명까지). 모양은 getTasters와 같고
- * 보는 사람 기준 값(취향 %·신뢰)은 비어 옵니다. 프로필이 없거나 가려진 맛객은 빠집니다.
+ * 로그인 없이 보는 맛객 프로필입니다(공유 링크 둘러보기, 서버 /api/v1/public/tasters?ids=). 서버는 한 번에 정해 둔 수까지만 받으므로
+ * (shared/app-rules.json) 그만큼씩 나눠 묻습니다. 기록한 맛객이 많은 맛집도 작성자 사진이 모두 보이게 하려는 것입니다. 모양은
+ * getTasters와 같고 보는 사람 기준 값(취향 %·신뢰)은 비어 옵니다. 프로필이 없거나 가려진 맛객은 빠집니다.
  */
 export async function getPublicTasters(tasterIds: string[]): Promise<Taster[]> {
-  if (!tasterIds.length) return [];
-  const ids = tasterIds.slice(0, 20).map(encodeURIComponent).join(",");
-  const response = await publicApiRequest<TasterResponse[]>(`${API_BASE_URL}/v1/public/tasters?ids=${ids}`, {
-    errorMessage: "맛객 정보를 불러오지 못했어요.",
-  });
-  return response.map(toTaster);
+  const unique = [...new Set(tasterIds)];
+  const chunks: string[][] = [];
+  for (let start = 0; start < unique.length; start += LIST_RULES.publicTastersMax) {
+    chunks.push(unique.slice(start, start + LIST_RULES.publicTastersMax));
+  }
+  const responses = await Promise.all(
+    chunks.map((chunk) =>
+      publicApiRequest<TasterResponse[]>(
+        `${API_BASE_URL}/v1/public/tasters?ids=${chunk.map(encodeURIComponent).join(",")}`,
+        { errorMessage: "맛객 정보를 불러오지 못했어요." },
+      ),
+    ),
+  );
+  return responses.flat().map(toTaster);
 }
 
 /** 맛객 응답을 화면용 맛객으로 바꿉니다(로그인한 목록과 공개 둘러보기가 같이 씀). */
@@ -73,10 +83,6 @@ function toTaster(taster: TasterResponse): Taster {
   };
 }
 
-export function getTasteTags(accessToken: string): Promise<TasteTag[]> {
-  return request("/taste-tags", accessToken);
-}
-
 /** 그 종류의 내 제안 최근 20건(최신순)입니다. 서버가 종류별로 셉니다(TasteTagRequestService.mine). */
 export function getMyTagRequests(accessToken: string, requestType: TagRequest["requestType"]): Promise<TagRequest[]> {
   return request(`/taste-tags/requests/mine?type=${requestType}`, accessToken);
@@ -87,11 +93,6 @@ export function createTagRequest(accessToken: string, input: TagRequestInput): P
     method: "POST",
     body: JSON.stringify(input),
   });
-}
-
-/** 맛다공 탈퇴: 서버가 장소 기록과 프로필·구독·알림 등 맛다공 데이터를 모두 지웁니다(다시 불러도 괜찮음). */
-export function deleteMyMatdagongData(accessToken: string): Promise<void> {
-  return request("/users/me", accessToken, { method: "DELETE", errorMessage: "맛다공 데이터를 지우지 못했어요." });
 }
 
 export function getSubscriptions(accessToken: string): Promise<ActiveSubscription[]> {
@@ -207,4 +208,18 @@ export async function reportTaster(
 /** 내가 신고했고 아직 확인 전인 맛객 ID입니다. 이 맛객의 신고 버튼은 막습니다. */
 export function getMyReportedTasters(accessToken: string): Promise<string[]> {
   return request("/users/me/taster-reports", accessToken, { errorMessage: "신고 내역을 불러오지 못했어요." });
+}
+
+/** 신고로 가려진 내 상태(받은 신고 요약·이의 신청)입니다. 나 탭이 내 프로필이 가려졌을 때만 부릅니다. */
+export function getMyModeration(accessToken: string): Promise<ModerationStatus> {
+  return request("/users/me/moderation", accessToken, { errorMessage: "가려진 상태를 불러오지 못했어요." });
+}
+
+/** 이의 신청을 보냅니다. 이미 확인 중이거나 다시 신청할 때가 아니면 409(ApiError)로 답합니다. */
+export async function sendAppeal(accessToken: string, message: string): Promise<void> {
+  await request<void>("/users/me/appeals", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ message: message.trim() }),
+    errorMessage: "이의 신청을 보내지 못했어요.",
+  });
 }

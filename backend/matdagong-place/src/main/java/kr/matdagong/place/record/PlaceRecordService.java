@@ -4,10 +4,12 @@ import static kr.matdagong.place.catalog.PlaceModels.*;
 import static kr.matdagong.place.record.PlaceRecordModels.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.module.TasterDirectory.AuthorProfile;
+import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
 import kr.matdagong.place.catalog.PlaceQueryService;
@@ -105,7 +107,7 @@ public class PlaceRecordService {
             PlaceInfo placeInfo,
             CreatePlaceRecordRequest request,
             boolean editing) {
-        contents.validate(request);
+        Map<String, TasteTagGroup> tagGroups = contents.validate(request);
         if (!hasVisited(accountId, request)) {
             nearby.requireNearby(
                     request.deviceLocation(),
@@ -119,7 +121,7 @@ public class PlaceRecordService {
         UUID recordId = editing
                 ? updateRecordRow(placeId, accountId, author, request)
                 : insertRecordRow(placeId, accountId, author, request);
-        contents.replaceContents(recordId, request);
+        contents.replaceContents(recordId, request, tagGroups);
         drafts.deleteDraft(accountId, request.providerCode(), request.providerPlaceId());
         likes.removeLike(accountId, placeId);
         likes.removeDislike(accountId, placeId);

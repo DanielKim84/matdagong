@@ -25,6 +25,7 @@ import { useRoute } from "./navigation";
 import { recordActions } from "./recordActions";
 import { SCREEN_VIEWS } from "./screenViews";
 import { useCommunity } from "./useCommunity";
+import { usePublicInfo } from "./usePublicInfo";
 import { useLikeChoice } from "./useLikeChoice";
 import { useMyPlaces } from "./useMyPlaces";
 import { useNotifications } from "./useNotifications";
@@ -64,6 +65,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const notifications = useNotifications(accessToken, route.screen, notify);
   useSignedInDeviceCheck(accessToken);
   const community = useCommunity(accessToken, displayName, notify);
+  const publicInfo = usePublicInfo();
   const { myProfile, refreshCommunity, reloadTasters } = community;
   const search = usePlaceSearch(accessToken, route.screen, myProfile?.excludedTags.join(",") ?? "");
   const { setPlaces } = search;
@@ -237,7 +239,10 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     tasterStats: tasterStats.stats,
     tasterStatsStatus: tasterStats.status,
     recommendedTasters: views.recommendedTasters,
-    tasteTags: community.tasteTags,
+    tasteTags: publicInfo.tasteTags,
+    tagLimits: publicInfo.tagLimits,
+    avoidRuleText: publicInfo.avoidRuleText,
+    subscriptionPlans: publicInfo.subscriptionPlans,
     subscriptionTarget,
     notificationFeed: notifications.feed,
     isNotificationLoading: notifications.isLoading,

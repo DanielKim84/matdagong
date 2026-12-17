@@ -1,0 +1,41 @@
+{
+  "_설명": "앱 화면과 서버가 함께 지키는 고정 규칙입니다(2026-12-17 점검 B4·B6~B12). 화면은 이 파일을 그대로 읽고(frontend/src/models/appRules.ts), 서버는 빌드할 때 이 파일로 상수 클래스 kr.matdagong.common.rules.AppRules를 만듭니다(matdagong-common build.gradle). 값을 바꾸면 화면·서버가 함께 바뀌므로 다른 곳에 숫자를 따로 적지 않습니다. DB 칼럼 길이·CHECK는 마이그레이션에 따로 있으니 함께 확인합니다. 관리자가 운영 중에 바꾸는 값은 여기가 아니라 '운영 설정'(DB)에 둡니다.",
+  "profile": {
+    "nicknameMax": 12,
+    "activityAreasMax": 3,
+    "introMax": 300,
+    "coverPhotosMax": 10
+  },
+  "record": {
+    "photosMax": 10,
+    "menusMax": 5,
+    "menuNameMax": 30,
+    "menuPriceMax": 10000000,
+    "headlineMin": 5,
+    "headlineMax": 30,
+    "detailMax": 300
+  },
+  "tag": {
+    "nameMax": 30
+  },
+  "photo": {
+    "imageTypes": ["image/jpeg", "image/png", "image/webp"]
+  },
+  "place": {
+    "cafeCategoryWords": ["카페", "디저트", "베이커리", "간식", "제과"],
+    "visitDistanceMeters": 1000,
+    "nearbyRadiusMeters": 5000
+  },
+  "story": {
+    "latestPerTaster": 3
+  },
+  "list": {
+    "publicTastersMax": 20,
+    "myTagRequestsMax": 20
+  },
+  "moderation": {
+    "hiddenTasterName": "임시로 가려진 맛객",
+    "hiddenNoticeTitle": "신고가 쌓여 내 프로필이 임시로 가려졌어요.",
+    "hiddenNoticeMessage": "다른 맛객에게 내 프로필과 기록이 보이지 않고, 새 기록을 남길 수 없어요. 맛집 보기 · 하트 · 구독 같은 다른 기능은 그대로 쓸 수 있어요."
+  }
+}

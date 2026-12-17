@@ -41,6 +41,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class ActiveLoginFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(ActiveLoginFilter.class);
     private static final String BEARER = "Bearer ";
+    /** 관리자 API(SecurityConfig.adminApiSecurity)는 관리자 토큰을 받으므로 인증 서버의 관리자용 확인 주소로 묻습니다. */
+    static final String ADMIN_API_PREFIX = "/api/v1/admin/";
     /** 기억해 둔 답이 이만큼 쌓이면 만료된 것을 정리합니다. */
     private static final int CLEANUP_SIZE = 10_000;
     // 인증 서버가 늦으면 요청 전체가 붙잡히지 않도록 연결·응답 모두 짧게 기다립니다.
@@ -80,14 +82,17 @@ public class ActiveLoginFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (isActive(request.getHeader(HttpHeaders.AUTHORIZATION))) {
+        String sessionPath = request.getRequestURI().startsWith(ADMIN_API_PREFIX)
+                ? "/api/v1/admin/session"
+                : "/api/v1/matdagong/session";
+        if (isActive(request.getHeader(HttpHeaders.AUTHORIZATION), sessionPath)) {
             chain.doFilter(request, response);
             return;
         }
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
     }
 
-    private boolean isActive(String authorization) {
+    private boolean isActive(String authorization, String sessionPath) {
         long now = System.currentTimeMillis();
         String key = tokenKey(authorization);
         CachedCheck cached = checks.get(key);
@@ -98,7 +103,7 @@ public class ActiveLoginFilter extends OncePerRequestFilter {
         try {
             authServer
                     .get()
-                    .uri("/api/v1/matdagong/session")
+                    .uri(sessionPath)
                     .header(HttpHeaders.AUTHORIZATION, authorization)
                     .retrieve()
                     .toBodilessEntity();

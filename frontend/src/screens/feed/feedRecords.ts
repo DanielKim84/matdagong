@@ -5,6 +5,7 @@ import type { TrustTaster } from "../../models/trust";
 import { DAY_MS, parseTime } from "../../utils/format";
 import { avatarSource } from "../../utils/profileMedia";
 import { isRecord, readStorageJson, STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
+import { STORY_RULES } from "../../models/appRules";
 
 /** 피드에 보일 기록 한 건(장소 + 기록한 맛객). */
 export type FeedRecord = {
@@ -36,7 +37,7 @@ const STORY_WINDOW_MS = STORY_WINDOW_DAYS * DAY_MS;
 /** 한 맛객분 스토리에 담는 최대 기록 수 */
 const STORY_LIMIT = 10;
 /** 안 본 새 기록이 없을 때(회색 링) 보여 줄 가장 최근 기록 수 */
-const LATEST_LIMIT = 3;
+const LATEST_LIMIT = STORY_RULES.latestPerTaster;
 /** 맛객마다 기억해 두는 본 기록 수. 오래된 것부터 버려 저장 값이 끝없이 늘지 않게 합니다. */
 const SEEN_KEEP_LIMIT = 50;
 /** 카드에 "새 기록" 표시를 붙이는 기간 */

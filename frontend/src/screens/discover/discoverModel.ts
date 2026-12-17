@@ -1,11 +1,4 @@
-import {
-  isMyTaster,
-  isVisitCondition,
-  placeNeighborhood,
-  type Place,
-  type Taster,
-  type VisitCondition,
-} from "../../models/place";
+import { isMyTaster, placeNeighborhood, type Place, type Taster } from "../../models/place";
 import { isSeekableVisitTag, type TasteTagGroup } from "../../models/tasteTags";
 import type { TasteTag } from "../../models/community";
 import { compareByTrust, isTrustedTaster } from "../../models/trust";
@@ -30,8 +23,8 @@ export type DiscoverFilters = {
   cuisine: string;
   /** 맛객 기록의 탐색 태그(여행·나들이·뷰·분위기). 모두 맞아야 보입니다. */
   tags: string[];
-  /** 방문해 확인한 매장 정보. 모두 맞아야 보입니다. */
-  conditions: VisitCondition[];
+  /** 방문해 확인한 매장 정보(태그 사전의 매장 이용 태그 이름). 모두 맞아야 보입니다. */
+  conditions: string[];
 };
 
 export const DEFAULT_FILTERS: DiscoverFilters = { scope: "all", cuisine: "", tags: [], conditions: [] };
@@ -46,24 +39,24 @@ export const SCOPE_OPTIONS: { value: Scope; label: string; sheetLabel: string }[
 /**
  * 필터로 고를 만한 매장 이용 정보입니다. 태그 사전에서 찾아가는 이유가 될 수 있는 것(visitRole SEEK·BOTH)만 사전 순서로 두고,
  * 피하는 이유(주차 어려움·노키즈존·불친절 등)는 거르기 조건으로 쓰지 않습니다(그건 프로필 편집의 "피하고 싶은 조건"이 맡음).
+ * 관리자가 숨긴 태그도 두지 않습니다.
  */
-export function filterConditionsOf(tasteTags: TasteTag[]): VisitCondition[] {
-  return tasteTags
-    .filter(isSeekableVisitTag)
-    .map((tag) => tag.name)
-    .filter(isVisitCondition);
+export function filterConditionsOf(tasteTags: TasteTag[]): string[] {
+  return tasteTags.filter((tag) => isSeekableVisitTag(tag) && !tag.hidden).map((tag) => tag.name);
 }
 
 /** 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와·언제는 기록·프로필에서만 씀). */
 export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD"];
 
-/** 이전 필터 이름이 세션에 남아 있으면 현재 취향 사전에 있는 선택만 살립니다. */
+/**
+ * 이전 필터 이름이 세션에 남아 있으면 현재 취향 사전에 있는 선택만 살립니다. 관리자가 숨긴 태그도 필터 칩에 없어(useDiscoverPlaces)
+ * 끌 수 없으므로 함께 뺍니다.
+ */
 export function normalizeDiscoverFilters(filters: DiscoverFilters, tasteTags: TasteTag[]): DiscoverFilters {
   if (!tasteTags.length) return filters;
-  const cuisineNames = new Set(tasteTags.filter((tag) => tag.tagGroup === "CUISINE").map((tag) => tag.name));
-  const exploreNames = new Set(
-    tasteTags.filter((tag) => FILTER_TAG_GROUPS.includes(tag.tagGroup)).map((tag) => tag.name),
-  );
+  const shown = tasteTags.filter((tag) => !tag.hidden);
+  const cuisineNames = new Set(shown.filter((tag) => tag.tagGroup === "CUISINE").map((tag) => tag.name));
+  const exploreNames = new Set(shown.filter((tag) => FILTER_TAG_GROUPS.includes(tag.tagGroup)).map((tag) => tag.name));
   const conditionNames = new Set<string>(filterConditionsOf(tasteTags));
   const cuisine = cuisineNames.has(filters.cuisine) ? filters.cuisine : "";
   const tags = filters.tags.filter((tag) => exploreNames.has(tag));
@@ -144,7 +137,7 @@ function placeTags(place: Place): string[] {
 }
 
 /** 매장 이용 조건은 기록마다 있으므로, 범위로 거른 장소(scopedPlace)의 기록에서만 모읍니다. */
-function placeConditions(place: Place): VisitCondition[] {
+function placeConditions(place: Place): string[] {
   return [...new Set(place.tasters.flatMap((taster) => taster.visitConditions ?? []))];
 }
 

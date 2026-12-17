@@ -7,23 +7,20 @@ import {
   getMyReportedTasters,
   getMyTagRequests,
   getSubscriptions,
-  getTasteTags,
   getTasters,
   reportTaster,
   updateSubscriptionRenewal,
 } from "../services/community";
 import { ApiError } from "../services/http";
 import { ensureMyProfile, saveMyProfile } from "../services/profile";
-import {
-  PRELAUNCH_PAID_TERM_MONTHS,
-  type ActiveSubscription,
-  type IncomingSubscription,
-  type MyProfile,
-  type ProfileChanges,
-  type TagRequest,
-  type TagRequestInput,
-  type TasteTag,
-  type TasterReportReason,
+import type {
+  ActiveSubscription,
+  IncomingSubscription,
+  MyProfile,
+  ProfileChanges,
+  TagRequest,
+  TagRequestInput,
+  TasterReportReason,
 } from "../models/community";
 import type { Taster } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
@@ -31,13 +28,13 @@ import { formatDotDate } from "../utils/format";
 import { RETRY_LATER_MESSAGE, type AppNotice, type CommunityStatus } from "./AppData";
 
 /**
- * 커뮤니티 상태(내 프로필, 맛객, 취향 태그, 구독, 내가 신고한 맛객)와 그 동작입니다.
- * 처음 그릴 때 한 번 불러오고, 프로필 저장·구독 바꾸기 뒤 다시 맞춥니다.
+ * 커뮤니티 상태(내 프로필, 맛객, 구독, 내가 신고한 맛객)와 그 동작입니다.
+ * 처음 그릴 때 한 번 불러오고, 프로필 저장·구독 바꾸기 뒤 다시 맞춥니다. 태그 사전처럼 누구에게나 같은 공통 정보는 여기서 다시 받지
+ * 않고 앱을 연 동안 한 번만 받습니다(usePublicInfo).
  */
 export function useCommunity(accessToken: string, displayName: string, notify: (notice: AppNotice) => void) {
   const [communityTasters, setCommunityTasters] = useState<Taster[]>([]);
   const [myProfile, setMyProfile] = useState<MyProfile | null>(null);
-  const [tasteTags, setTasteTags] = useState<TasteTag[]>([]);
   const [subscriptions, setSubscriptions] = useState<ActiveSubscription[]>([]);
   const [incomingSubscriptions, setIncomingSubscriptions] = useState<IncomingSubscription[]>([]);
   const [reportedTasterIds, setReportedTasterIds] = useState<string[]>([]);
@@ -58,23 +55,21 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
       const profile = await ensureMyProfile(accessToken, displayName);
       if (!isLatest()) return;
       setMyProfile(profile);
-      // 맛객 목록만 꼭 있어야 하고, 나머지(구독·태그·신고 내역)는 하나가 실패해도 받은 것은 반영합니다.
+      // 맛객 목록만 꼭 있어야 하고, 나머지(구독·신고 내역)는 하나가 실패해도 받은 것은 반영합니다.
       // 실패한 값은 빈 목록으로 지우지 않고 전에 받은 값을 둡니다 — 구독 목록이 비면 구독 중인 맛객에 "구독하기"가 뜨고 이미 신고한 맛객을 또 신고하게 됩니다.
       const results = await Promise.allSettled([
         getTasters(accessToken),
         getSubscriptions(accessToken),
-        getTasteTags(accessToken),
         getIncomingSubscriptions(accessToken),
         getMyReportedTasters(accessToken),
       ]);
       if (!isLatest()) return;
-      const [tastersResult, subscriptionsResult, tasteTagsResult, incomingResult, reportedResult] = results;
+      const [tastersResult, subscriptionsResult, incomingResult, reportedResult] = results;
       if (tastersResult.status === "rejected") throw tastersResult.reason;
       if (tastersNo === seq.tasters) setCommunityTasters(tastersResult.value);
       if (subscriptionsResult.status === "fulfilled" && subscriptionsNo === seq.subscriptions) {
         setSubscriptions(subscriptionsResult.value);
       }
-      if (tasteTagsResult.status === "fulfilled") setTasteTags(tasteTagsResult.value);
       if (incomingResult.status === "fulfilled") setIncomingSubscriptions(incomingResult.value);
       if (reportedResult.status === "fulfilled") setReportedTasterIds(reportedResult.value);
       setCommunityStatus("loaded");
@@ -148,15 +143,20 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
   );
 
   /**
-   * 맛객을 구독합니다(구독 선택 시트). 정식 결제 전 유료 구독은 0원이고 기간을 고르지 않습니다(PRELAUNCH_PAID_TERM_MONTHS).
+   * 맛객을 구독합니다(구독 선택 시트). 유료 구독은 고른 상품의 기간으로 자동 연장되고, 정식 결제 전이라 요금은 받지 않습니다.
    * 시트를 닫기 전에 새 구독 목록을 먼저 반영해, 닫히자마자 같은 맛객의 "구독하기"를 또 누르지 않게 합니다.
    * 구독자 수·나를 구독한 사람은 기다리지 않고 뒤에서 맞춥니다. 실패하면 오류를 던집니다.
    */
-  async function subscribe(targetAccountId: string, type: "FREE" | "PAID", isFreeReplacementConfirmed: boolean) {
+  async function subscribe(
+    targetAccountId: string,
+    type: "FREE" | "PAID",
+    isFreeReplacementConfirmed: boolean,
+    termMonths: number | null,
+  ) {
     const result =
       type === "FREE"
         ? await createSubscription(accessToken, targetAccountId, "FREE", null, isFreeReplacementConfirmed)
-        : await createSubscription(accessToken, targetAccountId, "PAID", PRELAUNCH_PAID_TERM_MONTHS);
+        : await createSubscription(accessToken, targetAccountId, "PAID", termMonths);
     await reloadSubscriptions().catch(() => undefined);
     void syncCommunity();
     return result;
@@ -190,10 +190,10 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
     return true;
   }
 
-  /** 무료로 구독 중인 맛객을 유료로 바꿉니다(서버가 같은 구독을 유료로 바꿈, 무료 자리가 빔). 정식 결제 전이라 0원입니다. */
-  async function upgradeToPaid(subscription: ActiveSubscription): Promise<boolean> {
+  /** 무료로 구독 중인 맛객을 유료로 바꿉니다(서버가 같은 구독을 유료로 바꿈, 무료 자리가 빔). 정식 결제 전이라 요금은 받지 않습니다. */
+  async function upgradeToPaid(subscription: ActiveSubscription, termMonths: number): Promise<boolean> {
     try {
-      await createSubscription(accessToken, subscription.targetAccountId, "PAID", PRELAUNCH_PAID_TERM_MONTHS);
+      await createSubscription(accessToken, subscription.targetAccountId, "PAID", termMonths);
     } catch (cause) {
       notify({
         kind: "error",
@@ -264,7 +264,6 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
   return {
     communityTasters,
     myProfile,
-    tasteTags,
     subscriptions,
     incomingSubscriptions,
     reportedTasterIds,

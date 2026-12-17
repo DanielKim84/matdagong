@@ -3,6 +3,7 @@
  * 재로그인 뒤 등록 화면으로 돌아오면 한 번 복원하고 지웁니다.
  */
 import { STORAGE_KEYS, readStorage, removeStorage, stringList, writeStorage } from "../utils/storage";
+import { RECORD_RULES } from "../models/appRules";
 
 const REGISTER_DRAFT_KEY = STORAGE_KEYS.registerDraft;
 const REGISTER_DRAFT_VERSION = 1;
@@ -11,9 +12,9 @@ const REGISTER_DRAFT_TTL_MS = 6 * 60 * 60 * 1000;
 // 재로그인에 필요한 state/verifier/토큰을 쓸 공간을 남겨 두지 못하면 사진 없이 저장합니다.
 const STORAGE_HEADROOM_PROBE_KEY = STORAGE_KEYS.registerDraftProbe;
 const STORAGE_HEADROOM_BYTES = 16 * 1024;
-// 복원할 때 받는 최대 개수입니다. 기록 화면(screens/record/recordModel.ts)의 MAX_MENUS·MAX_PHOTOS와 같은 값입니다.
-const MAX_RESTORED_MENUS = 5;
-const MAX_RESTORED_PHOTOS = 10;
+// 복원할 때 받는 최대 개수입니다. 기록 화면과 같은 규칙입니다(shared/app-rules.json).
+const MAX_RESTORED_MENUS = RECORD_RULES.menusMax;
+const MAX_RESTORED_PHOTOS = RECORD_RULES.photosMax;
 
 type RegisterDraftMenu = { name: string; price: string; photo?: string };
 

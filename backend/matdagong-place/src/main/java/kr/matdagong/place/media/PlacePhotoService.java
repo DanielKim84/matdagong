@@ -8,7 +8,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import kr.matdagong.common.media.ImageFiles;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.place.PlaceDatabase;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +25,11 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class PlacePhotoService {
-    private static final Pattern DATA_URL = Pattern.compile("^data:(image/(?:jpeg|png|webp));base64,(.+)$");
+    /** 받는 사진 형식은 화면과 같은 목록(shared/app-rules.json)이고, 형식마다 머리 바이트 검사는 common ImageFiles에 있습니다. */
+    private static final Pattern DATA_URL = Pattern.compile("^data:("
+            + AppRules.PHOTO_IMAGE_TYPES.stream().map(Pattern::quote).collect(Collectors.joining("|"))
+            + ");base64,(.+)$");
+
     private static final Pattern RECORD_PHOTO_REFERENCE = photoReference(PlaceMediaUrls.RECORD_PHOTO);
     private static final Pattern MENU_PHOTO_REFERENCE = photoReference(PlaceMediaUrls.MENU_PHOTO);
     private static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -37,8 +43,35 @@ public class PlacePhotoService {
     }
 
     /**
-     * 사진 주소(PlaceMediaUrls)의 기록 사진입니다. 공개 여부·가려진 맛객과 관계없이 돌려줍니다(누가 볼지는 주소를 준 장소 응답이 정함).
-     * 운영팀이 불법 사진을 막는 기능은 관리자 기능과 함께 여기에 더합니다(docs/roadmap.md).
+     * 기록 사진이 관리자에게 가려졌는지입니다. 사진이 없으면 비어 있습니다. 사진 주소는 이 값으로 원본과 "가려진 사진"을 고르고,
+     * 바이트를 읽기 전에 브라우저가 가진 사진이 그대로인지 확인합니다(ImageResponses.photo).
+     */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<Boolean> isPhotoBlocked(UUID photoId) {
+        return jdbc
+                .query(
+                        "SELECT blocked_at IS NOT NULL FROM restaurant_record_photos WHERE photo_id = ?",
+                        (rs, row) -> rs.getBoolean(1),
+                        photoId)
+                .stream()
+                .findFirst();
+    }
+
+    /** 메뉴 사진이 관리자에게 가려졌는지입니다. 기록 사진(isPhotoBlocked)과 같은 규칙입니다. */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<Boolean> isMenuPhotoBlocked(UUID menuId) {
+        return jdbc
+                .query(
+                        "SELECT photo_blocked_at IS NOT NULL FROM restaurant_record_menus WHERE menu_id = ?",
+                        (rs, row) -> rs.getBoolean(1),
+                        menuId)
+                .stream()
+                .findFirst();
+    }
+
+    /**
+     * 사진 주소(PlaceMediaUrls)의 기록 사진 원본입니다. 공개 여부·가려진 맛객과 관계없이 돌려줍니다(누가 볼지는 주소를 준 장소 응답이 정함).
+     * 관리자가 가린 사진인지는 부르는 쪽이 isPhotoBlocked로 먼저 봅니다.
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public Optional<Photo> findPhoto(UUID photoId) {
@@ -48,7 +81,7 @@ public class PlacePhotoService {
                 photoId));
     }
 
-    /** 사진 주소의 메뉴 사진입니다. 기록 사진(findPhoto)과 같이 공개 여부와 관계없이 돌려줍니다. */
+    /** 사진 주소의 메뉴 사진 원본입니다. 기록 사진(findPhoto)과 같이 공개 여부와 관계없이 돌려줍니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public Optional<Photo> findMenuPhoto(UUID menuId) {
         return first(jdbc.query(

@@ -1,4 +1,4 @@
-import type { TasteTag } from "./community";
+import type { TagGroupLimit, TasteTag } from "./community";
 
 /** 취향 태그 분류(음식 종류·맛·특징·카페·디저트·여행·나들이·뷰·분위기·"누구와·언제"·매장 이용)입니다. */
 export type TasteTagGroup = TasteTag["tagGroup"];
@@ -13,35 +13,38 @@ export const TASTE_TAG_GROUP_LABELS: Record<TasteTagGroup, string> = {
   VISIT: "매장 이용",
 };
 
-export type TasteTagGroupInfo = { id: TasteTagGroup; label: string; hint: string; limit: number };
+export type TasteTagGroupInfo = { id: TasteTagGroup; label: string; hint: string };
 
 /**
- * 피하고 싶은 조건(매장 이용 VISIT 분류) 한도입니다(불편한 것은 원하는 만큼). 아래 VISIT 분류 한도이자 프로필 편집 AvoidTagsTab의 한도입니다.
- * 기록 한 건의 매장 이용은 record/recordModel.ts MAX_VISIT_CONDITIONS(5)로 따로 막습니다.
- */
-export const MAX_AVOID_TAGS = 10;
-
-/**
- * 분류의 표시 순서·이름·안내·한 분류에서 고를 수 있는 수입니다. 한도는 서버 공통 모듈(matdagong-common)의
- * TasteTagGroup.maxSelections와 같게 둡니다(커뮤니티 모듈이 프로필 저장 때 같은 값으로 다시 검사하고, 장소 모듈은 기록
- * 태그의 전체 수만 봄). 음식 종류·맛·카페처럼 뚜렷한 분류는 5개, 한 가게에 여러 개가 함께 맞기 쉬운 분위기 분류
- * (여행·뷰·"누구와·언제")는 10개입니다.
- * 가입 취향 단계·프로필 편집·기록하기가 모두 이 값을 써서 가입 때 고른 태그가 설정 화면에서도 그대로 이어집니다.
+ * 분류의 표시 순서·이름·안내입니다. 한 분류에서 고를 수 있는 수는 관리자가 정해 서버가 태그 사전과 함께 줍니다(TagLimits,
+ * app/usePublicInfo). 가입 취향 단계·프로필 편집·기록하기가 모두 이 순서를 써서 가입 때 고른 태그가 설정 화면에서도 그대로 이어집니다.
  */
 export const TASTE_TAG_GROUPS: readonly TasteTagGroupInfo[] = [
-  { id: "CUISINE", label: TASTE_TAG_GROUP_LABELS.CUISINE, hint: "즐겨 찾는 음식을 골라요.", limit: 5 },
-  { id: "TASTE", label: TASTE_TAG_GROUP_LABELS.TASTE, hint: "좋아하는 맛과 특징을 골라요.", limit: 5 },
-  { id: "CAFE", label: TASTE_TAG_GROUP_LABELS.CAFE, hint: "자주 가는 카페와 좋아하는 디저트를 골라요.", limit: 5 },
-  { id: "TRAVEL", label: TASTE_TAG_GROUP_LABELS.TRAVEL, hint: "여행·나들이 때 찾는 맛집을 골라요.", limit: 10 },
-  { id: "MOOD", label: TASTE_TAG_GROUP_LABELS.MOOD, hint: "좋아하는 풍경과 분위기를 골라요.", limit: 10 },
-  { id: "OCCASION", label: TASTE_TAG_GROUP_LABELS.OCCASION, hint: "누구와, 어떤 때 가는지 골라요.", limit: 10 },
-  {
-    id: "VISIT",
-    label: TASTE_TAG_GROUP_LABELS.VISIT,
-    hint: "가게를 이용할 때의 조건을 골라요.",
-    limit: MAX_AVOID_TAGS,
-  },
+  { id: "CUISINE", label: TASTE_TAG_GROUP_LABELS.CUISINE, hint: "즐겨 찾는 음식을 골라요." },
+  { id: "TASTE", label: TASTE_TAG_GROUP_LABELS.TASTE, hint: "좋아하는 맛과 특징을 골라요." },
+  { id: "CAFE", label: TASTE_TAG_GROUP_LABELS.CAFE, hint: "자주 가는 카페와 좋아하는 디저트를 골라요." },
+  { id: "TRAVEL", label: TASTE_TAG_GROUP_LABELS.TRAVEL, hint: "여행·나들이 때 찾는 맛집을 골라요." },
+  { id: "MOOD", label: TASTE_TAG_GROUP_LABELS.MOOD, hint: "좋아하는 풍경과 분위기를 골라요." },
+  { id: "OCCASION", label: TASTE_TAG_GROUP_LABELS.OCCASION, hint: "누구와, 어떤 때 가는지 골라요." },
+  { id: "VISIT", label: TASTE_TAG_GROUP_LABELS.VISIT, hint: "가게를 이용할 때의 조건을 골라요." },
 ];
+
+/**
+ * 분류별 고를 수 있는 수입니다(서버 TagGroupLimit). 아직 못 받은 분류는 없습니다(그때는 태그 사전도 없어 고를 칩이 없음).
+ * profile은 프로필 취향 태그(매장 이용은 피하고 싶은 조건), record는 기록 한 건입니다.
+ */
+export type TagLimits = Partial<Record<TasteTagGroup, TagGroupLimit>>;
+
+export function limitsByGroup(groups: TagGroupLimit[]): TagLimits {
+  return Object.fromEntries(groups.map((group) => [group.tagGroup, group]));
+}
+
+/** 이 분류에서 고를 수 있는 수입니다. 아직 못 받았으면 0입니다. */
+export function tagLimitOf(limits: TagLimits, group: TasteTagGroup, use: "profile" | "record"): number {
+  const limit = limits[group];
+  if (!limit) return 0;
+  return use === "profile" ? limit.profileMax : limit.recordMax;
+}
 
 export function isTasteTagGroup(value: unknown): value is TasteTagGroup {
   return TASTE_TAG_GROUPS.some((group) => group.id === value);

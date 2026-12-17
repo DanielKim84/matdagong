@@ -5,6 +5,7 @@ import static kr.matdagong.community.tastetag.TasteTagModels.*;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcTimes;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.community.CommunityDatabase;
@@ -20,7 +21,9 @@ import org.springframework.web.server.ResponseStatusException;
 /** 태그와 매장 이용 정보 제안을 DB 검토 대기열에 저장하고 사용자별 처리 이력을 제공합니다. */
 @Service
 public class TasteTagRequestService {
-    private static final int RECENT_REQUEST_LIMIT = 20;
+    /** 내 제안 최근 기록 수입니다. 화면 태그 제안 화면도 같은 값을 씁니다(shared/app-rules.json). */
+    private static final int RECENT_REQUEST_LIMIT = AppRules.LIST_MY_TAG_REQUESTS_MAX;
+
     private static final RowMapper<TagRequestView> REQUEST_MAPPER = (rs, row) -> new TagRequestView(
             rs.getObject("request_id", UUID.class),
             TagRequestType.valueOf(rs.getString("request_type")),

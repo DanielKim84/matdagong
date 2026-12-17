@@ -591,11 +591,20 @@ const TAG_GROUPS: [string, string[]][] = [
 ];
 const AVOID = ["주차 어려움", "웨이팅 있는 곳", "브레이크타임 있음", "노키즈존", "불친절 경험"];
 const BOTH = ["예약 권장", "반려동물 동반"];
+/** 하나만 고르기 짝(커뮤니티 V1_4 taste_tags.pick_one_key와 같은 처음 값) */
+const PICK_ONE: Record<string, string> = {
+  "주차 편리": "PARKING",
+  "주차 어려움": "PARKING",
+  "친절 경험": "SERVICE",
+  "불친절 경험": "SERVICE",
+};
 const TAGS = TAG_GROUPS.flatMap(([tagGroup, names]) =>
   names.map((name) => ({
     name,
     tagGroup,
     visitRole: tagGroup !== "VISIT" ? null : AVOID.includes(name) ? "AVOID" : BOTH.includes(name) ? "BOTH" : "SEEK",
+    pickOneKey: PICK_ONE[name] ?? null,
+    hidden: false,
   })),
 );
 
@@ -610,7 +619,35 @@ const PROFILE = {
   intro: "퇴근길에 들르기 좋은 동네 밥집을 기록해요.",
   profileTags: ["한식", "담백한", "혼자 가기 좋은", "디저트·케이크"],
   excludedTags: ["노키즈존"],
-  hiddenByReports: false,
+  hiddenByReports: params.has("hidden"),
+};
+
+/**
+ * ?hidden=open|pending|rejected면 내 프로필이 신고로 가려진 상태(나 탭 안내 · 이의 신청)를 그립니다(커뮤니티 TasterAppealService).
+ * open은 이의 신청 전, pending은 확인 중, rejected는 받아들이지 않은 뒤 15일이 지나기 전입니다.
+ */
+const HIDDEN_STATE = params.get("hidden");
+const MODERATION = {
+  hidden: true,
+  hiddenAt: new Date(NOW - 6 * DAY).toISOString(),
+  reports: [
+    { reason: "ADVERTISING", count: 4 },
+    { reason: "OTHER", count: 1 },
+  ],
+  appeal:
+    HIDDEN_STATE === "pending"
+      ? { status: "PENDING", requestedAt: new Date(NOW - 3 * 3600_000).toISOString(), reply: null, handledAt: null }
+      : HIDDEN_STATE === "rejected"
+        ? {
+            status: "REJECTED",
+            requestedAt: new Date(NOW - 3 * DAY).toISOString(),
+            reply:
+              "기록마다 같은 가게 할인 안내가 있어 광고 신고를 그대로 두었어요. 홍보 문구를 지우고 15일 뒤 다시 신청해 주세요.",
+            handledAt: new Date(NOW - 2 * DAY).toISOString(),
+          }
+        : null,
+  canAppeal: HIDDEN_STATE === "open",
+  nextAppealAt: HIDDEN_STATE === "rejected" ? new Date(NOW + 13 * DAY).toISOString() : null,
 };
 
 const SUBSCRIPTIONS = [
@@ -767,7 +804,51 @@ function meters(lat1: number, lng1: number, lat2: number, lng2: number) {
 const MARKED_IDS = ["p8", "p5", "p3", "p9", "p1", "p4", "p6", "p2", "p10", "p11", "p12", "p7"];
 
 /** 로그인 없이 보기의 공개 주소 예시 응답입니다(서버 공개 컨트롤러와 같은 규칙: 공개 기록만, 개인 값 없음). */
+/** 분류별 고를 수 있는 수입니다(커뮤니티 V2__operation_settings.sql의 처음 값과 같음). */
+const TAG_LIMITS = [
+  { tagGroup: "CUISINE", profileMax: 5, recordMax: 5 },
+  { tagGroup: "TASTE", profileMax: 5, recordMax: 5 },
+  { tagGroup: "CAFE", profileMax: 5, recordMax: 5 },
+  { tagGroup: "TRAVEL", profileMax: 10, recordMax: 10 },
+  { tagGroup: "MOOD", profileMax: 10, recordMax: 10 },
+  { tagGroup: "OCCASION", profileMax: 10, recordMax: 10 },
+  { tagGroup: "VISIT", profileMax: 10, recordMax: 5 },
+];
+
+/** 약관 보드(17-03)용 앞부분입니다. 실제 본문은 커뮤니티 DB policy_documents에 있습니다. */
+const POLICY_BODY = [
+  "## 제1조 (목적)",
+  '이 약관은 (준비 중)(이하 "운영자")가 제공하는 맛다공 서비스를 이용할 때 운영자와 이용자의 권리, 의무, 책임을 정합니다.',
+  "## 제2조 (용어)",
+  "- 맛다공: 직접 다녀온 맛집을 기록하고, 입맛이 맞는 맛객의 기록을 구독해 보는 서비스예요.",
+  "- 맛객: 맛다공에 가입해 맛집을 기록하는 이용자예요.",
+  "## 제3조 (약관의 효력과 변경)",
+  "이 약관은 앱에 게시하면 효력이 생겨요. 약관을 바꿀 때는 시행 7일 전부터 앱에 알려요.",
+].join("\n");
+
 function respondPublic(api: string, query: URLSearchParams): unknown {
+  if (api === "/taste-tags") return { groups: TAG_LIMITS, tags: TAGS };
+  if (api === "/app-settings") {
+    return {
+      avoidRuleText: "맛객 3명 이상이 기록한 맛집에서 3분의 2 이상이 같은 조건을 고르면 지도와 목록에서 빼 드려요.",
+    };
+  }
+  if (api === "/subscription-plans") return [{ termMonths: 1, priceAmt: 0 }];
+  const policyMatch = api.match(/^\/policies\/(terms|privacy)$/);
+  if (policyMatch) {
+    const isTerms = policyMatch[1] === "terms";
+    return {
+      docType: isTerms ? "TERMS" : "PRIVACY",
+      versionNo: 1,
+      title: isTerms ? "이용약관" : "개인정보 처리방침",
+      summary: isTerms
+        ? "맛다공을 쓰는 동안 서로 지킬 약속이에요."
+        : "맛다공이 어떤 정보를 왜 모으고, 언제 지우는지 알려 드려요.",
+      body: POLICY_BODY,
+      effectiveLabel: "정식 출시일",
+      draft: true,
+    };
+  }
   const onlyPublic = (p: (typeof PLACES)[number]) => ({
     ...p,
     tasters: p.tasters.filter((t) => t.visibility === "PUBLIC"),
@@ -947,7 +1028,6 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
     const placeMatch = api.match(/^\/places\/(p\d+)$/);
     if (placeMatch) return PLACES.find((p) => p.id === placeMatch[1]);
     if (api === "/tasters") return TASTERS;
-    if (api === "/taste-tags") return TAGS;
     // 서버처럼 고른 종류(?type=TAG|PLACE_INFO)의 제안만 돌려줍니다(TasteTagRequestService.mine).
     if (api === "/taste-tags/requests/mine") {
       return TAG_REQUESTS.filter((request) => request.requestType === query.get("type"));
@@ -958,6 +1038,7 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
     if (api === "/notifications/unread-count") return { unreadCount: NOTIFICATIONS.unreadCount };
     if (api === "/notifications/settings") return { tasterNewPlace: true, newSubscriber: true, serviceNews: false };
     if (api === "/users/me/taster-reports") return [];
+    if (api === "/users/me/moderation") return MODERATION;
     if (api.startsWith("/users/me/profile/nickname-availability")) return { available: true };
     if (api === "/users/me/profile") return PROFILE;
   }

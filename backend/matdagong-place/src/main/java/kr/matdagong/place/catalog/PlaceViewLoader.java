@@ -64,7 +64,7 @@ public class PlaceViewLoader {
         jdbc.query(
                 """
                 SELECT p.place_id, p.provider_code, p.provider_place_id, p.place_name, p.category, p.address,
-                       p.latitude, p.longitude, p.provider_phone, p.provider_url, p.road_address, p.lot_address,
+                       p.latitude, p.longitude, p.provider_phone, p.provider_url, p.road_address, p.lot_address, p.closed_at,
                        (SELECT count(*) FROM restaurant_records r
                         WHERE r.place_id = p.place_id AND %s AND NOT (r.account_id = ANY(?::uuid[]))) AS record_count
                 FROM restaurant_places p WHERE p.place_id = ANY(?::uuid[])
@@ -87,6 +87,7 @@ public class PlaceViewLoader {
                                     rs.getString("provider_url"),
                                     rs.getString("road_address"),
                                     rs.getString("lot_address"),
+                                    rs.getObject("closed_at") != null,
                                     rs.getInt("record_count")));
                 },
                 placeArgs(placeIdArray, viewerId, scope, hiddenIds));
@@ -111,7 +112,8 @@ public class PlaceViewLoader {
                     place.phone(),
                     place.url(),
                     place.roadAddress(),
-                    place.lotAddress()));
+                    place.lotAddress(),
+                    place.closed()));
         }
         return result;
     }
@@ -251,5 +253,6 @@ public class PlaceViewLoader {
             String url,
             String roadAddress,
             String lotAddress,
+            boolean closed,
             int recordCount) {}
 }

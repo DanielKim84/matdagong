@@ -18,6 +18,7 @@ import {
 import { isAvoidableVisitTag } from "../../models/tasteTags";
 import { errorMessage } from "../../utils/errorMessage";
 import { useCoverDraft } from "./useCoverDraft";
+import { PROFILE_RULES } from "../../models/appRules";
 
 /**
  * 프로필 편집의 네 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03) · 피하고 싶은 조건(15-04).
@@ -26,8 +27,8 @@ import { useCoverDraft } from "./useCoverDraft";
  */
 export type ProfileView = "profile" | "cover" | "taste" | "avoid";
 
-/** 소개 최대 글자 수. 커뮤니티 모듈 ProfileModels.UpdateProfileRequest의 intro 검증과 같습니다. */
-export const MAX_INTRO_LENGTH = 300;
+/** 소개 최대 글자 수입니다(서버 검증과 같은 값, shared/app-rules.json). */
+export const MAX_INTRO_LENGTH = PROFILE_RULES.introMax;
 
 /** 프로필 편집 화면의 입력 상태와 저장 동작입니다. 네 화면(ProfileView)이 한 폼을 함께 저장합니다. */
 export function useProfileForm({

@@ -4,12 +4,17 @@ import static kr.matdagong.place.record.PlaceRecordModels.*;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcArrays;
+import kr.matdagong.common.module.TasteTagDirectory;
+import kr.matdagong.common.module.TasteTagDirectory.DirectoryTag;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.media.MediaModels.Photo;
@@ -30,36 +35,39 @@ class PlaceRecordContentWriter {
     /** 유지할 메뉴·사진을 새 순서로 다시 매기기 전에 잠시 옮겨 두는 순번입니다. (record_id, sort_no) 고유 제약과 겹치지 않게 합니다. */
     private static final int TEMPORARY_SORT_OFFSET = 1000;
 
-    private static final int HEADLINE_MIN = 5;
-    private static final int HEADLINE_MAX = 30;
+    private static final int HEADLINE_MIN = AppRules.RECORD_HEADLINE_MIN;
+    private static final int HEADLINE_MAX = AppRules.RECORD_HEADLINE_MAX;
 
     private final JdbcTemplate jdbc;
     private final PlacePhotoService photos;
+    private final TasteTagDirectory tasteTags;
 
-    PlaceRecordContentWriter(@PlaceDatabase JdbcTemplate jdbc, PlacePhotoService photos) {
+    PlaceRecordContentWriter(@PlaceDatabase JdbcTemplate jdbc, PlacePhotoService photos, TasteTagDirectory tasteTags) {
         this.jdbc = jdbc;
         this.photos = photos;
+        this.tasteTags = tasteTags;
     }
 
     /**
-     * DB에 쓰기 전에 요청을 확인합니다. 추천 이유 첫 줄(한 줄 추천)이 5~30자인지, 태그마다 분류가 있는지, 매장 이용 조건이 정해진 이름인지, 새로 올린 사진(기존 사진 주소
-     * 제외)의 전체 용량과 형식을 봅니다.
+     * DB에 쓰기 전에 요청을 확인합니다. 추천 이유 첫 줄(한 줄 추천)이 5~30자인지, 태그와 매장 이용 조건이 태그 사전에 있고 분류마다 고를
+     * 수 있는 수(관리자가 정하는 record_max) 이하인지, 하나만 고르는 묶음에서 둘을 고르지 않았는지, 새로 올린 사진(기존 사진 주소
+     * 제외)의 전체 용량과 형식을 봅니다. 태그마다 사전에서 찾은 분류를 돌려주고 replaceContents가 그 분류로 저장합니다.
      */
-    void validate(CreatePlaceRecordRequest request) {
+    Map<String, TasteTagGroup> validate(CreatePlaceRecordRequest request) {
         // 한 줄 추천은 꼭 남깁니다(2026-12-11 사용자 결정). 화면은 한 줄 추천과 이야기를 줄바꿈으로 이어 보내므로 첫 줄을 봅니다.
-        // 길이는 화면 recordModel.ts HEADLINE_MIN · HEADLINE_MAX와 같습니다.
+        // 길이는 화면과 같은 값입니다(shared/app-rules.json).
         int headlineLength = request.reason().strip().split("\n", 2)[0].strip().length();
         if (headlineLength < HEADLINE_MIN || headlineLength > HEADLINE_MAX) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "한 줄 추천은 5자 이상 30자까지 입력해 주세요.");
         }
-        for (String tag : safe(request.tags())) {
-            if (!tag.isBlank()) tagGroupOf(tag, request.tagGroups());
+        Map<String, DirectoryTag> dictionary = new HashMap<>();
+        List<String> tags = names(request.tags());
+        List<String> conditions = names(request.visitConditions());
+        if (!tags.isEmpty() || !conditions.isEmpty()) {
+            for (DirectoryTag tag : tasteTags.tags()) dictionary.put(tag.name(), tag);
         }
-        for (String condition : safe(request.visitConditions())) {
-            if (!condition.isBlank() && !VISIT_CONDITIONS.contains(condition.trim())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "매장 이용 정보를 확인해 주세요.");
-            }
-        }
+        Map<String, TasteTagGroup> tagGroups = tagGroupsOf(tags, dictionary);
+        validateVisitConditions(conditions, dictionary);
         long photoBytes = 0;
         for (String image : safe(request.photos())) {
             if (photos.recordPhotoId(image) == null) {
@@ -74,12 +82,14 @@ class PlaceRecordContentWriter {
         if (photoBytes > MAX_TOTAL_PHOTO_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진 전체 용량은 20MB 이하로 등록해 주세요.");
         }
+        return tagGroups;
     }
 
-    void replaceContents(UUID recordId, CreatePlaceRecordRequest request) {
+    /** tagGroups는 validate가 돌려준 태그 → 분류입니다. */
+    void replaceContents(UUID recordId, CreatePlaceRecordRequest request, Map<String, TasteTagGroup> tagGroups) {
         replaceMenus(recordId, safe(request.menus()));
-        replaceTags(recordId, safe(request.tags()), request.tagGroups());
-        replaceVisitConditions(recordId, safe(request.visitConditions()));
+        replaceTags(recordId, tagGroups);
+        replaceVisitConditions(recordId, names(request.visitConditions()));
         replacePhotos(recordId, safe(request.photos()));
     }
 
@@ -177,33 +187,19 @@ class PlaceRecordContentWriter {
         return name.trim() + "\u0000" + price;
     }
 
-    /**
-     * 태그 분류는 validate에서 이미 확인했습니다. 공백만 다른 같은 태그가 두 번 오면 한 행만 남고 나중 분류를 씁니다.
-     */
-    private void replaceTags(UUID recordId, List<String> tags, Map<String, String> tagGroups) {
+    /** 태그와 분류는 validate가 태그 사전에서 찾아 두었습니다(같은 이름은 한 번만). */
+    private void replaceTags(UUID recordId, Map<String, TasteTagGroup> tagGroups) {
         jdbc.update("DELETE FROM restaurant_record_tags WHERE record_id = ?", recordId);
         List<Object[]> rows = new ArrayList<>();
-        for (String tag : tags) {
-            if (tag.isBlank()) continue;
-            rows.add(new Object[] {
-                recordId, tag.trim(), tagGroupOf(tag, tagGroups).name()
-            });
-        }
-        batch(
-                """
-                INSERT INTO restaurant_record_tags(record_id, tag_name, tag_group) VALUES (?, ?, ?)
-                ON CONFLICT (record_id, tag_name) DO UPDATE SET tag_group = EXCLUDED.tag_group
-                """,
-                rows);
+        tagGroups.forEach((tag, group) -> rows.add(new Object[] {recordId, tag, group.name()}));
+        batch("INSERT INTO restaurant_record_tags(record_id, tag_name, tag_group) VALUES (?, ?, ?)", rows);
     }
 
-    /** 매장 이용 조건 이름은 validate에서 정해진 목록(VISIT_CONDITIONS)인지 이미 확인했습니다. */
+    /** 매장 이용 조건 이름은 validate에서 태그 사전의 매장 이용 태그인지 이미 확인했습니다. */
     private void replaceVisitConditions(UUID recordId, List<String> conditions) {
         jdbc.update("DELETE FROM restaurant_record_visit_conditions WHERE record_id = ?", recordId);
         List<Object[]> rows = new ArrayList<>();
-        for (String condition : conditions) {
-            if (!condition.isBlank()) rows.add(new Object[] {recordId, condition.trim()});
-        }
+        for (String condition : conditions) rows.add(new Object[] {recordId, condition});
         batch(
                 "INSERT INTO restaurant_record_visit_conditions(record_id, condition_name) VALUES (?, ?) ON CONFLICT DO NOTHING",
                 rows);
@@ -266,15 +262,63 @@ class PlaceRecordContentWriter {
     }
 
     /**
-     * 태그의 분류(tagGroups)입니다. 분류가 없거나 모르는 값, 매장 이용(VISIT)이면 400입니다. 분류마다 뜻이 달라(예: 카페·디저트와
-     * 맛·특징) 서버가 짐작해 채우면 잘못 묶이고, 매장 이용은 visitConditions로 따로 받기 때문입니다.
+     * 매장 이용 조건은 커뮤니티 태그 사전의 매장 이용 태그 이름만 받고(서버 AvoidedPlaces와 맛집 상세가 "피하고 싶은 조건"과 이름으로
+     * 비교하므로), 하나만 고르는 묶음(pickOneKey, 예: 주차 편리·주차 어려움)에서는 하나만 받습니다. 화면 useRecordTaste도 같은 묶음으로 막습니다.
+     * 관리자가 숨긴 태그도 받습니다(이미 고른 기록을 고쳐 저장할 때 막지 않게, 프로필과 같음).
      */
-    private static TasteTagGroup tagGroupOf(String tag, Map<String, String> tagGroups) {
-        TasteTagGroup group = TasteTagGroup.fromName(tagGroups == null ? null : tagGroups.get(tag));
-        if (group == null || group == TasteTagGroup.VISIT) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "태그 분류를 확인해 주세요.");
+    private void validateVisitConditions(List<String> conditions, Map<String, DirectoryTag> dictionary) {
+        if (conditions.isEmpty()) return;
+        int max = tasteTags.recordMax(TasteTagGroup.VISIT);
+        if (conditions.size() > max) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "매장 이용 정보는 최대 " + max + "개까지 고를 수 있어요.");
         }
-        return group;
+        Map<String, String> pickedByKey = new HashMap<>();
+        for (String condition : conditions) {
+            DirectoryTag tag = dictionary.get(condition);
+            if (tag == null || tag.group() != TasteTagGroup.VISIT) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "매장 이용 정보를 확인해 주세요.");
+            }
+            if (tag.pickOneKey() == null) continue;
+            String other = pickedByKey.putIfAbsent(tag.pickOneKey(), tag.name());
+            if (other != null && !other.equals(tag.name())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "'" + other + "'와 '" + tag.name() + "'은 함께 고를 수 없어요.");
+            }
+        }
+    }
+
+    /**
+     * 태그마다 분류를 태그 사전에서 찾습니다(화면이 보낸 분류를 믿지 않음: 관리자가 분류를 옮긴 직후에도 맞게 저장되도록). 사전에 없는
+     * 태그나 매장 이용 태그(visitConditions로 따로 받음)는 400이고, 분류마다 고를 수 있는 수(record_max)를 넘어도 400입니다.
+     */
+    private Map<String, TasteTagGroup> tagGroupsOf(List<String> tags, Map<String, DirectoryTag> dictionary) {
+        Map<String, TasteTagGroup> tagGroups = new LinkedHashMap<>();
+        Map<TasteTagGroup, Integer> counts = new EnumMap<>(TasteTagGroup.class);
+        for (String name : tags) {
+            DirectoryTag tag = dictionary.get(name);
+            if (tag == null || tag.group() == TasteTagGroup.VISIT) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "고를 수 없는 태그가 있어요. 다시 골라 주세요.");
+            }
+            tagGroups.put(name, tag.group());
+            counts.merge(tag.group(), 1, Integer::sum);
+        }
+        counts.forEach((group, count) -> {
+            int max = tasteTags.recordMax(group);
+            if (count > max) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "'" + group.label() + "'에서는 최대 " + max + "개까지 고를 수 있어요.");
+            }
+        });
+        return tagGroups;
+    }
+
+    /** 앞뒤 공백을 지우고 빈 값과 겹친 이름을 뺀 목록입니다(태그·매장 이용 조건). */
+    private static List<String> names(List<String> values) {
+        return safe(values).stream()
+                .map(String::trim)
+                .filter(name -> !name.isEmpty())
+                .distinct()
+                .toList();
     }
 
     private static <T> List<T> safe(List<T> values) {

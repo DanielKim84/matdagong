@@ -23,7 +23,7 @@ public class WithdrawalService {
     public void withdraw(UUID accountId) {
         deleteSubscriptions(accountId);
         // 다른 사람에게 간 새 구독자 알림도 target_id로 이 계정을 가리키므로 함께 지웁니다.
-        // 내가 구독자에게 보낸 새 기록 알림(TASTER_NEW_PLACE)은 이미 간 소식이라 그대로 두고 알림 보관 기간(90일)에 지워집니다.
+        // 내가 구독자에게 보낸 새 기록 알림(TASTER_NEW_PLACE)은 이미 간 소식이라 그대로 두고 알림 보관 기간(운영 설정 NOTIFICATION_KEEP_DAYS)이 지나면 지워집니다.
         // 눌러도 맛집 상세로만 가고, 처리방침 5장에 그렇게 적었습니다(2026-12-11 사용자 결정).
         jdbc.update(
                 """

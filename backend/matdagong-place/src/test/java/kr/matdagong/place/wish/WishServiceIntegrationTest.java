@@ -13,6 +13,7 @@ import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.NearbyPlaceGuard;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
+import kr.matdagong.place.profile.TestOperationSettings;
 import kr.matdagong.place.profile.TestTasterDirectory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,10 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits");
         PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
         places = new PlaceQueryService(
-                jdbc, loader, TestHiddenTasters.none(), new AvoidedPlaces(jdbc, TestTasterDirectory.empty()));
+                jdbc,
+                loader,
+                TestHiddenTasters.none(),
+                new AvoidedPlaces(jdbc, TestTasterDirectory.empty(), TestOperationSettings.standard()));
         likes = new PlaceLikeService(jdbc, new NearbyPlaceGuard(jdbc));
         wishes = new WishService(jdbc, places, likes);
     }

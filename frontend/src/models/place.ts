@@ -1,6 +1,7 @@
 /** 지도·목록·상세가 함께 쓰는 장소와 맛객 기록 자료형, 그리고 화면 주소(#화면) 목록입니다. */
 import type { ActivityScope } from "./community";
 import type { TrustLevel } from "./trust";
+import { PLACE_RULES } from "./appRules";
 
 /** 장소 정보 제공처 코드입니다. 지금은 카카오 장소만 고릅니다. 장소 모듈 PlaceIdentifiers.KAKAO와 같은 값입니다. */
 export const KAKAO_PROVIDER_CODE = "KAKAO";
@@ -28,6 +29,11 @@ export type Place = {
   recordCount: number;
   /** 맛객별 기록(최신순). 첫 기록이 카드의 대표 한마디입니다. */
   tasters: Taster[];
+  /**
+   * 관리자가 가게 제보로 폐업 표시한 가게(장소 모듈 PlaceView.closed). 발견 지도·검색에는 오지 않고, 상세(PlaceOverview)와
+   * 목록 카드(PlaceCard)에 "폐업"을 붙입니다. 카카오 검색 결과로 만든 장소에는 없습니다.
+   */
+  closed?: boolean;
 };
 
 /** 동네(읍·면·동·가)입니다. "종로3가"·"천호2동"처럼 숫자가 붙은 것도 받고, 숫자로 시작하는 아파트 "101동"은 뺍니다. */
@@ -62,55 +68,6 @@ export function kakaoNeighborhood(result: Pick<KakaoPlaceResult, "address_name" 
   });
 }
 
-/**
- * 맛객이 직접 다녀와 확인한 매장 이용 정보입니다. 커뮤니티 DB의 VISIT 태그 이름(V49)과 반드시 같아야 합니다.
- * 서버(장소 모듈 AvoidedPlaces)가 내 "피하고 싶은 조건"(VISIT 태그)과 기록의 매장 이용 정보를 이름으로 비교하기 때문입니다.
- * 기록하기에서 하나만 고르는 묶음을 나누려고 화면에도 이름을 둡니다. 장소 모듈 PlaceRecordModels.VISIT_CONDITIONS와
- * 함께 고칩니다.
- */
-const VISIT_CONDITIONS = [
-  "주차 편리",
-  "주차 어려움",
-  "예약 권장",
-  "웨이팅 있는 곳",
-  "브레이크타임 있음",
-  "늦게까지 영업",
-  "반려동물 동반",
-  "노키즈존",
-  "아이 의자 있음",
-  "단체석·룸",
-  "테라스·야외석",
-  "포장 가능",
-  "친절 경험",
-  "불친절 경험",
-] as const;
-export type VisitCondition = (typeof VISIT_CONDITIONS)[number];
-
-/** 매장 이용 정보는 주제별로 묶고, 서로 반대되는 상태만 한 항목 안에서 하나 고릅니다. */
-export const VISIT_CONDITION_GROUPS: {
-  title: string;
-  isExclusive: boolean;
-  conditions: VisitCondition[];
-}[] = [
-  { title: "주차", isExclusive: true, conditions: ["주차 편리", "주차 어려움"] },
-  { title: "응대 경험", isExclusive: true, conditions: ["친절 경험", "불친절 경험"] },
-  {
-    title: "이용 안내",
-    isExclusive: false,
-    conditions: ["예약 권장", "웨이팅 있는 곳", "브레이크타임 있음", "늦게까지 영업", "포장 가능"],
-  },
-  {
-    title: "함께 가기",
-    isExclusive: false,
-    conditions: ["반려동물 동반", "노키즈존", "아이 의자 있음", "단체석·룸", "테라스·야외석"],
-  },
-];
-
-/** 저장해 둔 입력 등 외부 값에서 알려진 매장 이용 정보만 골라낼 때 씁니다. */
-export function isVisitCondition(name: string): name is VisitCondition {
-  return VISIT_CONDITIONS.some((condition) => condition === name);
-}
-
 export type Taster = {
   tasterId: string;
   tasterName: string;
@@ -125,7 +82,8 @@ export type Taster = {
   photos?: string[];
   tags?: string[];
   tagGroups?: Record<string, string>;
-  visitConditions?: VisitCondition[];
+  /** 직접 다녀와 확인한 매장 이용 정보. 커뮤니티 태그 사전의 매장 이용(VISIT) 태그 이름입니다(장소 모듈이 저장할 때 확인). */
+  visitConditions?: string[];
   /** 커뮤니티 프로필의 배경 사진 주소(올린 순서). 장소 응답의 기록에는 없습니다. */
   profileCoverUrls?: string[];
   activityScope?: ActivityScope;
@@ -146,14 +104,6 @@ export type Taster = {
   visibility?: RecordVisibility;
 };
 
-/**
- * 피하고 싶은 조건으로 맛집을 빼는 기준을 사람에게 알리는 문장입니다(2026-12-15 사용자 결정). 실제로 빼는 일은 서버(장소 모듈
- * AvoidedPlaces: 공개 기록을 남긴 맛객 MIN_TASTERS=3명 이상, 그중 3분의 2 이상)가 하므로 기준을 바꾸면 이 문장도 함께 고칩니다.
- * 프로필 편집 › 피하고 싶은 조건 안내(AvoidTagsTab)와 맛집 상세 이용 정보 안내(PlaceInfo)가 같이 씁니다.
- */
-export const AVOID_RULE_TEXT =
-  "맛객 3명 이상이 기록한 맛집에서 3분의 2 이상이 같은 조건을 고르면 지도와 목록에서 빼 드려요.";
-
 /** 기록의 공개 범위(서버 RecordVisibility): 공개 추천 · 나만 보기 */
 export type RecordVisibility = "PUBLIC" | "PRIVATE";
 
@@ -166,9 +116,9 @@ export const MY_TASTER_ID = "me";
 /**
  * 직접 다녀온 곳만 기록·빠른 저장하도록 허용하는 현재 위치와 가게 사이 거리(m)입니다. 장소 모듈
  * NearbyPlaceGuard.MAX_VISIT_DISTANCE_METERS와 같은 값으로 함께 바꿉니다.
- * 안내 문구(약관 포함)는 VISIT_RADIUS_LABEL을 써서 숫자를 바꿀 때 문구가 따로 남지 않게 합니다.
+ * 안내 문구는 VISIT_RADIUS_LABEL을 써서 숫자를 바꿀 때 문구가 따로 남지 않게 합니다(약관은 서버가 NearbyPlaceGuard 값으로 채움).
  */
-export const VISIT_RADIUS_METERS = 1000;
+export const VISIT_RADIUS_METERS = PLACE_RULES.visitDistanceMeters;
 export const VISIT_RADIUS_LABEL = `${VISIT_RADIUS_METERS / 1000}km`;
 
 /** 맛다공 장소가 카카오 검색에서 고른 가게(카카오 장소 ID)와 같은 곳인지 확인합니다. */
@@ -189,7 +139,8 @@ export function isMyTaster(taster: Pick<Taster, "tasterId">): boolean {
  * (record/recordModel initialFoodKind)과 맛객 분야 표시·거르기(tasters/tasterData tasterKindOf)를 정하는 데 씁니다.
  */
 export function isCafeCategory(category?: string | null): boolean {
-  return /카페|디저트|베이커리|간식|제과/.test(category ?? "");
+  const text = category ?? "";
+  return PLACE_RULES.cafeCategoryWords.some((word) => text.includes(word));
 }
 
 /**
@@ -214,9 +165,9 @@ export type NewPlace = {
   longitude: number;
   reason: string;
   menus: RecommendedMenu[];
+  /** 고른 태그 이름입니다. 분류는 보내지 않고 장소 모듈이 태그 사전에서 찾습니다(PlaceRecordContentWriter). */
   tags: string[];
-  tagGroups: Record<string, string>;
-  visitConditions: VisitCondition[];
+  visitConditions: string[];
   photos: string[];
   visibility: "private" | "public";
   /** 저장할 때의 기기 위치. 새 기록이면 장소 모듈이 가게와 VISIT_RADIUS_METERS 안인지 다시 확인합니다(브라우저에 보관하지 않음). */

@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.HiddenTasters;
@@ -34,16 +35,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlaceBrowseService {
     /** 피드 한 묶음 최대 수(화면 FEED_PAGE_SIZE보다 넉넉히). 스토리는 기간 안의 기록을 이만큼까지 한 번에 받습니다. */
     static final int MAX_FEED_LIMIT = 200;
-    /** 스토리: 안 본 새 기록이 없을 때 보여 줄 맛객별 최근 기록 수. 화면 feedRecords LATEST_LIMIT와 같게 둡니다. */
-    static final int STORY_LATEST_PER_TASTER = 3;
+    /** 스토리: 안 본 새 기록이 없을 때 보여 줄 맛객별 최근 기록 수. 화면과 같은 값입니다(shared/app-rules.json). */
+    static final int STORY_LATEST_PER_TASTER = AppRules.STORY_LATEST_PER_TASTER;
     /** 스토리: 기간 안 기록을 맛객별로 이만큼까지 보냅니다(화면은 안 본 것 중 STORY_LIMIT 10개만 넘겨 봄, 본 기록 기억은 50개). */
     static final int STORY_MAX_PER_TASTER = 30;
-    /** 맛객 탭 "내 주변" 거리(m). 화면 tasterData NEARBY_RADIUS_METERS와 같게 둡니다. */
-    static final int NEARBY_RADIUS_METERS = 5_000;
+    /** 맛객 탭 "내 주변" 거리(m). 화면 안내 문구와 같은 값입니다(shared/app-rules.json). */
+    static final int NEARBY_RADIUS_METERS = AppRules.PLACE_NEARBY_RADIUS_METERS;
     /** 위·경도 1도 거리 계산에 쓰는 지구 반지름(m). 화면 utils/geo distanceMeters와 같은 하버사인 식입니다. */
     private static final double EARTH_RADIUS_METERS = 6_371_000;
-    /** 카페·디저트 가게 분류 글자. 화면 models/place isCafeCategory와 같은 기준입니다. */
-    private static final List<String> CAFE_WORDS = List.of("카페", "디저트", "베이커리", "간식", "제과");
+    /** 카페·디저트 가게 분류 글자. 화면 models/place isCafeCategory와 같은 목록입니다(shared/app-rules.json). */
+    private static final List<String> CAFE_WORDS = AppRules.PLACE_CAFE_CATEGORY_WORDS;
 
     private final JdbcTemplate jdbc;
     private final PlaceViewLoader loader;

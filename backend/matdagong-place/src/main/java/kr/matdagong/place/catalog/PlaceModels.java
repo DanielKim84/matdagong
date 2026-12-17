@@ -29,6 +29,8 @@ public final class PlaceModels {
      *
      * @param recordCount 보이는 기록 수입니다. 내 기록함(OWN_ONLY)에서도 다른 맛객의 공개 기록까지 셉니다.
      * @param providerCode 지도 제공자(KAKAO 등)입니다.
+     * @param closed 관리자가 폐업으로 표시한 가게면 true입니다. 발견 지도·검색에는 나오지 않고, 상세·내 기록에서 "폐업한 가게예요"로
+     *     보여 줍니다(restaurant_places.closed_at).
      */
     public record PlaceView(
             String id,
@@ -44,7 +46,8 @@ public final class PlaceModels {
             String providerPhone,
             String providerUrl,
             String roadAddress,
-            String lotAddress) {}
+            String lotAddress,
+            boolean closed) {}
 
     /**
      * 맛객 한 명이 이 장소에 남긴 기록입니다. 작성자 사진·캐릭터는 담지 않고 화면이 커뮤니티 프로필에서 채웁니다.

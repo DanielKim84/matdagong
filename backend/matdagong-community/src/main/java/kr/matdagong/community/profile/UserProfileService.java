@@ -14,6 +14,7 @@ import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.community.CommunityDatabase;
+import kr.matdagong.community.tastetag.TagGroupLimits;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,9 +31,11 @@ public class UserProfileService {
     private static final int AVATAR_VARIANT_COUNT = 10;
 
     private final JdbcTemplate jdbc;
+    private final TagGroupLimits limits;
 
-    public UserProfileService(@CommunityDatabase JdbcTemplate jdbc) {
+    public UserProfileService(@CommunityDatabase JdbcTemplate jdbc, TagGroupLimits limits) {
         this.jdbc = jdbc;
+        this.limits = limits;
     }
 
     /**
@@ -139,6 +142,21 @@ public class UserProfileService {
     private void replaceProfileTags(UUID accountId, List<String> requestedTags) {
         List<String> tagNames = cleanTagNames(requestedTags);
         validateTagNames(tagNames, PROFILE_TAG_GROUPS);
+        // 관리자가 숨긴 태그는 이미 고른 사람만 그대로 둘 수 있고 새로 고를 수 없습니다(taste_tags.hidden_at).
+        Boolean picksHidden = jdbc.queryForObject(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM taste_tags tag
+                    WHERE tag.tag_name = ANY(?::text[]) AND tag.hidden_at IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM user_profile_tags mine
+                                      WHERE mine.account_id = ? AND mine.tag_id = tag.tag_id))
+                """,
+                Boolean.class,
+                tagNames.toArray(String[]::new),
+                accountId);
+        if (Boolean.TRUE.equals(picksHidden)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지금은 고를 수 없는 태그가 있어요. 다시 골라 주세요.");
+        }
 
         jdbc.update("DELETE FROM user_profile_tags WHERE account_id = ?", accountId);
         jdbc.update(
@@ -187,7 +205,10 @@ public class UserProfileService {
                         .toList()));
     }
 
-    /** 모든 태그가 태그 사전에 있고 허용된 분류이며, 분류마다 그 분류의 한도(maxSelections) 이하인지 확인합니다. */
+    /**
+     * 모든 태그가 태그 사전에 있고 허용된 분류이며, 분류마다 그 분류의 한도(관리자가 정하는 profile_max, 매장 이용은 피하고 싶은 조건 수)
+     * 이하인지 확인합니다.
+     */
     private void validateTagNames(List<String> tagNames, Set<TasteTagGroup> allowedGroups) {
         if (tagNames.isEmpty()) return;
         List<TasteTagGroup> groups = jdbc.query(
@@ -201,10 +222,13 @@ public class UserProfileService {
         Map<TasteTagGroup, Integer> counts = new EnumMap<>(TasteTagGroup.class);
         groups.forEach(group -> counts.merge(group, 1, Integer::sum));
         counts.forEach((group, count) -> {
-            if (count > group.maxSelections()) {
+            int max = limits.profileMax(group);
+            if (count > max) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
-                        "'" + group.label() + "'에서는 최대 " + group.maxSelections() + "개까지 선택할 수 있어요.");
+                        group == TasteTagGroup.VISIT
+                                ? "피하고 싶은 조건은 최대 " + max + "개까지 선택할 수 있어요."
+                                : "'" + group.label() + "'에서는 최대 " + max + "개까지 선택할 수 있어요.");
             }
         });
     }

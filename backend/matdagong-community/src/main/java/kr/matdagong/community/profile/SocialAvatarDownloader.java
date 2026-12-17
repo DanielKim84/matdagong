@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import kr.matdagong.common.media.ImageFiles;
+import kr.matdagong.common.rules.AppRules;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,7 +28,7 @@ public class SocialAvatarDownloader {
     /** 카카오(k.kakaocdn.net 등)와 네이버(phinf.pstatic.net 등) 사진 서버의 도메인입니다. dagong-auth가 주는 주소와 맞춥니다. */
     private static final List<String> ALLOWED_DOMAINS = List.of("kakaocdn.net", "pstatic.net");
 
-    private static final List<String> IMAGE_TYPES = List.of("image/jpeg", "image/png", "image/webp");
+    private static final List<String> IMAGE_TYPES = AppRules.PHOTO_IMAGE_TYPES;
     private static final String INVALID_URL = "가져올 수 없는 사진 주소예요.";
     private static final String DOWNLOAD_FAILED = "소셜 프로필 사진을 가져오지 못했어요.";
 

@@ -8,7 +8,7 @@ import { useNotificationDialog } from "../../components/NotificationDialog";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState, Skeleton, TopBar } from "../../components/ui";
 import { cancelMembership } from "../../services/auth";
-import { deleteMyMatdagongData } from "../../services/community";
+import { deleteMyMatdagongData } from "../../services/account";
 import type { NotificationSettings } from "../../models/community";
 import { LOGIN_PROVIDERS } from "../../models/loginProviders";
 import { accountIdFromAccessToken } from "../../utils/accessToken";

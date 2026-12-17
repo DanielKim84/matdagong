@@ -9,6 +9,7 @@ import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.media.PlacePhotoService;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.HiddenTasters;
+import kr.matdagong.place.profile.TestOperationSettings;
 import kr.matdagong.place.profile.TestTasterDirectory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -173,7 +174,10 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private PlaceQueryService service(TestTasterDirectory directory) {
         HiddenTasters hidden = new HiddenTasters(directory);
         return new PlaceQueryService(
-                jdbc, new PlaceViewLoader(jdbc, hidden), hidden, new AvoidedPlaces(jdbc, directory));
+                jdbc,
+                new PlaceViewLoader(jdbc, hidden),
+                hidden,
+                new AvoidedPlaces(jdbc, directory, TestOperationSettings.standard()));
     }
 
     private List<String> names(String query) {
