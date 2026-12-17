@@ -12,7 +12,8 @@
 
 ```text
 C:\workspace\
-├─ dagong-auth\        공통 로그인·계정 (Spring Boot 4840 + 로그인 화면 5840)
+├─ dagong-auth\        공통 로그인·계정 (인증 API 4840 + 로그인 화면 5840)
+├─ dagong-admin\       다공 관리자 (관리자 API 4842 + 관리자 화면 5842)
 └─ dagong-matdagong\   맛다공 (API 서버 4845 + 앱 화면 5845)
 ```
 
@@ -22,8 +23,10 @@ C:\workspace\
 | 2 | 로그인 화면 | 5840 | `C:\workspace\dagong-auth` | `npm.cmd run dev` |
 | 3 | 맛다공 API 서버(장소·커뮤니티 모듈) | 4845 | `C:\workspace\dagong-matdagong` | `.\gradlew.bat :matdagong-api:bootRun` |
 | 4 | 맛다공 앱 화면 | 5845 | `C:\workspace\dagong-matdagong` | `npm.cmd run dev` |
+| 5 | 관리자 API 서버(관리자 화면을 볼 때만) | 4842 | `C:\workspace\dagong-admin` | `.\gradlew.bat :backend:bootRun` |
+| 6 | 관리자 화면(관리자 화면을 볼 때만) | 5842 | `C:\workspace\dagong-admin` | `npm.cmd run dev` |
 
-브라우저에서 **`http://localhost:5845`** 로 접속합니다. (`127.0.0.1`이나 PC IP로 접속하면 로그인이 실패합니다.)
+브라우저에서 **`http://localhost:5845`** 로 접속합니다. (`127.0.0.1`이나 PC IP로 접속하면 로그인이 실패합니다.) 관리자 화면은 **`http://localhost:5842`** 이고, 공통 계정 DB `account_roles`에 ADMIN 권한이 있는 계정만 들어갈 수 있습니다. 관리자 서버는 DB와 `.env`가 필요 없고, 처음 한 번 `dagong-admin\frontend`에서 `npm.cmd ci`만 합니다.
 
 | DB (Neon 프로젝트 `dagong`, 싱가포르) | 쓰는 서버 | DB 사용자 |
 |---|---|---|
@@ -180,7 +183,7 @@ cd C:\workspace\dagong-matdagong\frontend; npm.cmd ci
 
 ## 7. 실행
 
-PowerShell 창 4개를 열고 1장 표의 순서대로 실행합니다. Java 서버 창에서는 먼저 2장의 `JAVA_HOME` 설정을 합니다.
+PowerShell 창 4개를 열고 1장 표의 순서대로 실행합니다(관리자 화면까지 보려면 창 2개를 더 엽니다). Java 서버 창에서는 먼저 2장의 `JAVA_HOME` 설정을 합니다.
 
 ```powershell
 # 창 1 — 인증 API (4840)
@@ -197,6 +200,14 @@ cd C:\workspace\dagong-matdagong
 
 # 창 4 — 맛다공 앱 화면 (5845)
 cd C:\workspace\dagong-matdagong
+npm.cmd run dev
+
+# (관리자 화면을 볼 때만) 창 5 — 관리자 API (4842)
+cd C:\workspace\dagong-admin
+.\gradlew.bat :backend:bootRun
+
+# (관리자 화면을 볼 때만) 창 6 — 관리자 화면 (5842)
+cd C:\workspace\dagong-admin
 npm.cmd run dev
 ```
 
@@ -239,7 +250,7 @@ npm.cmd run dev
 
 > `C:\workspace\dagong-matdagong\docs\home-development-setup.md` 를 읽고 그대로 이 PC의 개발 환경을 맞춰 줘. 아래는 정해진 사항이니 바꾸지 마.
 > - DB는 Neon 공유 개발 DB만 쓴다. 로컬 PostgreSQL·Docker를 띄우거나 DB 사용자를 새로 만들지 않는다.
-> - 포트(API 4840·4845, 개발용 화면 5840·5845)와 접속 주소(`localhost`)를 바꾸지 않는다.
+> - 포트(API 4840·4842·4845, 개발용 화면 5840·5842·5845)와 접속 주소(`localhost`)를 바꾸지 않는다.
 > - 이미 적용된 Flyway 마이그레이션 파일을 고치거나, 설정을 위해 새 마이그레이션을 만들지 않는다.
 > - `.env.example`에 실제 값을 넣지 않는다. 비밀 값은 채팅에 묻거나 출력하지 말고, 내가 `.env`·`.env.local`에 직접 입력하게 안내한다.
 > - 코드나 설정 파일 구조를 고치지 말고, 오류가 나면 문서 9장의 표부터 확인한다. 표에 없는 오류면 원인을 설명하고 고치기 전에 나에게 묻는다.
