@@ -60,12 +60,14 @@ public final class ProfileQueries {
     private ProfileQueries() {}
 
     /**
-     * 신고가 쌓여 자동으로 가려졌는지 보는 조건입니다. accountColumn은 계정 ID 칼럼(예: p.account_id)으로, 코드의 고정 이름만
-     * 넘깁니다.
+     * 다른 사람에게 가려진 맛객인지 보는 조건입니다. 신고가 쌓여 자동으로 가려졌거나(hidden_at) 관리자가 사용자 관리에서 막은
+     * 맛객(blocked_at)입니다. 막은 맛객은 로그인하지 못하므로 화면의 "가려진 맛객" 표시(hiddenByReports)를 그대로 씁니다.
+     * 장소 모듈이 기록을 뺄 때 쓰는 TasterReportService.hiddenTasters와 같은 조건입니다. accountColumn은 계정 ID 칼럼(예:
+     * p.account_id)으로, 코드의 고정 이름만 넘깁니다.
      */
-    public static String hiddenByReports(String accountColumn) {
+    public static String hiddenFromOthers(String accountColumn) {
         return "EXISTS (SELECT 1 FROM taster_moderations m WHERE m.account_id = " + accountColumn
-                + " AND m.hidden_at IS NOT NULL)";
+                + " AND (m.hidden_at IS NOT NULL OR m.blocked_at IS NOT NULL))";
     }
 
     /** {@link #COVER_PHOTO_IDS} 칼럼을 같은 순서의 배경 사진 주소로 읽습니다. */
@@ -80,11 +82,11 @@ public final class ProfileQueries {
     }
 
     /**
-     * 신고가 쌓여 자동으로 가려진 계정인지 봅니다({@link #hiddenByReports}와 같은 조건). 가려진 맛객은 맛객 목록(TasterService)에서
+     * 다른 사람에게 가려진 계정인지 봅니다({@link #hiddenFromOthers}와 같은 조건). 가려진 맛객은 맛객 목록(TasterService)에서
      * 빠지므로 새 구독도 받지 않습니다(SubscriptionService.subscribe).
      */
-    public static boolean isHiddenByReports(JdbcTemplate jdbc, UUID accountId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT " + hiddenByReports("?"), Boolean.class, accountId));
+    public static boolean isHiddenFromOthers(JdbcTemplate jdbc, UUID accountId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT " + hiddenFromOthers("?"), Boolean.class, accountId));
     }
 
     public static boolean exists(JdbcTemplate jdbc, UUID accountId) {

@@ -87,7 +87,7 @@ public class UserProfileService {
                                         ProfileQueries.COVER_PHOTO_IDS,
                                         ProfileQueries.PROFILE_TAG_NAMES,
                                         ProfileQueries.EXCLUDED_TAG_NAMES,
-                                        ProfileQueries.hiddenByReports("p.account_id")),
+                                        ProfileQueries.hiddenFromOthers("p.account_id")),
                         (rs, row) -> {
                             List<String> coverUrls = ProfileQueries.coverUrls(rs, accountId);
                             return new ProfileView(

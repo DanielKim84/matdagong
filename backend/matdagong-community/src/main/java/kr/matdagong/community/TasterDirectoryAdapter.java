@@ -26,7 +26,7 @@ class TasterDirectoryAdapter implements TasterDirectory {
         return jdbc
                 .query(
                         "SELECT p.nickname, %s AS hidden_by_reports FROM user_profiles p WHERE p.account_id = ?"
-                                .formatted(ProfileQueries.hiddenByReports("p.account_id")),
+                                .formatted(ProfileQueries.hiddenFromOthers("p.account_id")),
                         (rs, row) -> new AuthorProfile(rs.getString("nickname"), rs.getBoolean("hidden_by_reports")),
                         accountId)
                 .stream()

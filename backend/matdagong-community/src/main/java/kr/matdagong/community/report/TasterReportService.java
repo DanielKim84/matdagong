@@ -67,10 +67,14 @@ public class TasterReportService {
                 reporterId);
     }
 
-    /** 지금 자동으로 가려진 맛객 ID입니다. 장소 모듈이 이 맛객의 기록·사진을 빼고 보여 줍니다(TasterDirectory). */
+    /**
+     * 지금 다른 사람에게 가려진 맛객 ID입니다(신고로 자동 가림 + 관리자가 막음, ProfileQueries.hiddenFromOthers와 같은 조건). 장소
+     * 모듈이 이 맛객의 기록·사진을 빼고 보여 줍니다(TasterDirectory).
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public Set<UUID> hiddenTasters() {
-        return Set.copyOf(
-                jdbc.queryForList("SELECT account_id FROM taster_moderations WHERE hidden_at IS NOT NULL", UUID.class));
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT account_id FROM taster_moderations WHERE hidden_at IS NOT NULL OR blocked_at IS NOT NULL",
+                UUID.class));
     }
 }

@@ -59,7 +59,7 @@ public class SubscriptionService {
                 WHERE s.subscriber_id = ? AND s.subscription_st = 'ACTIVE'
                 ORDER BY s.started_dt DESC
                 """
-                        .formatted(ProfileQueries.hiddenByReports("s.target_account_id")),
+                        .formatted(ProfileQueries.hiddenFromOthers("s.target_account_id")),
                 (rs, row) -> new SubscriptionView(
                         rs.getObject("subscription_id", UUID.class),
                         rs.getObject("target_account_id", UUID.class),
@@ -90,7 +90,7 @@ public class SubscriptionService {
                 WHERE s.target_account_id = ? AND s.subscription_st = 'ACTIVE'
                 ORDER BY s.started_dt DESC
                 """
-                        .formatted(ProfileQueries.AVATAR_ID, ProfileQueries.hiddenByReports("s.subscriber_id")),
+                        .formatted(ProfileQueries.AVATAR_ID, ProfileQueries.hiddenFromOthers("s.subscriber_id")),
                 (rs, row) -> {
                     UUID subscriberId = rs.getObject("subscriber_id", UUID.class);
                     // 가려진 구독자는 다른 사람에게 보이지 않아야 하므로 닉네임 · 사진을 보내지 않습니다.
@@ -162,7 +162,7 @@ public class SubscriptionService {
         }
         // 신고가 쌓여 가려진 맛객은 맛객 목록에서 빠지므로, 화면에 남은 링크로 들어와도 없는 맛객처럼 구독을 받지 않습니다.
         // 이미 구독 중인 관계는 그대로 둡니다(가림은 운영팀 확인 전 임시 조치라 구독자의 구독을 끊지 않음).
-        if (!ProfileQueries.exists(jdbc, targetId) || ProfileQueries.isHiddenByReports(jdbc, targetId)) {
+        if (!ProfileQueries.exists(jdbc, targetId) || ProfileQueries.isHiddenFromOthers(jdbc, targetId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독할 맛객을 찾을 수 없어요.");
         }
         // 한 구독자의 신청을 하나씩 처리해 무료 자리가 둘 생기거나, 두 번 누른 유료 신청이 동시에 열리지 않게 합니다(뒤 요청은 409).
@@ -189,7 +189,7 @@ public class SubscriptionService {
         UUID historyId = openPeriod(subscriptionId, request.subscriptionType(), termMonths, start, end);
 
         // 구독자가 신고로 가려진 동안에는 받는 사람의 구독자 목록처럼 알림 글에도 닉네임을 쓰지 않습니다.
-        String subscriberName = ProfileQueries.isHiddenByReports(jdbc, subscriberId)
+        String subscriberName = ProfileQueries.isHiddenFromOthers(jdbc, subscriberId)
                 ? ProfileQueries.HIDDEN_TASTER_NAME
                 : subscriberNickname + "님";
         notifications.newSubscriber(targetId, subscriberId, subscriberName, historyId);

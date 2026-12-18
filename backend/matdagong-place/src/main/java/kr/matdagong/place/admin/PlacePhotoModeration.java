@@ -137,6 +137,17 @@ public class PlacePhotoModeration {
                 limit);
     }
 
+    /** 이 맛객의 가린 사진(최근 가린 순서)입니다. 관리자 "사용자 관리" 처리 내역에 씁니다(AdminUserController). */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public List<ModeratedPhoto> blockedPhotosOf(UUID accountId, int limit) {
+        return jdbc.query(
+                "SELECT * FROM (" + PHOTOS
+                        + ") x WHERE account_id = ? AND blocked_at IS NOT NULL ORDER BY blocked_at DESC, kind, id LIMIT ?",
+                PHOTO_MAPPER,
+                accountId,
+                limit);
+    }
+
     /** 사진을 가립니다. 이미 가린 사진이면 409입니다. 가린 일은 처리 기록에도 남깁니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public void block(PhotoKind kind, UUID id, PhotoBlockReason reason, String memo, UUID adminId) {

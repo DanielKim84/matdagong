@@ -114,7 +114,7 @@ public class TasterService {
                                 ProfileQueries.COVER_PHOTO_IDS,
                                 ProfileQueries.PROFILE_TAG_NAMES,
                                 condition,
-                                ProfileQueries.hiddenByReports("p.account_id")),
+                                ProfileQueries.hiddenFromOthers("p.account_id")),
                 (rs, row) -> {
                     UUID accountId = rs.getObject("account_id", UUID.class);
                     List<String> profileTags = JdbcArrays.strings(rs, "profile_tags");
