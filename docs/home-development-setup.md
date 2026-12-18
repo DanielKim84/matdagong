@@ -1,6 +1,6 @@
 # 다른 PC(집 PC)에서 개발 환경 똑같이 만들기
 
-맛다공(`dagong-matdagong`)과 공통 인증(`dagong-auth`)을 다른 PC에서 회사 PC와 같은 상태로 실행하기 위한 **유일한 기준 문서**입니다. 이 문서와 다른 안내가 있으면 이 문서를 따릅니다.
+맛다공(`dagong-matdagong`), 공통 인증(`dagong-auth`), 다공 관리자(`dagong-admin`)를 다른 PC에서 회사 PC와 같은 상태로 실행하기 위한 **유일한 기준 문서**입니다. 이 문서와 다른 안내가 있으면 이 문서를 따릅니다.
 
 - 기준: API 서버 48xx·개발용 화면 58xx 포트(끝자리가 같으면 같은 서비스)
 - 두 PC는 **같은 Neon 개발 DB**를 함께 씁니다. 로컬 PostgreSQL이나 Docker는 쓰지 않습니다.
@@ -44,7 +44,7 @@ C:\workspace\
 |---|---|---|
 | Git | 최신 | |
 | JDK | **21** | 회사 PC는 IntelliJ가 내려받은 Microsoft OpenJDK 21(`%USERPROFILE%\.jdks\ms-21.0.12.1`). Temurin 21도 됩니다. |
-| Node.js | **24.22.1 이상, 25 미만** | 정확한 버전은 각 저장소 `frontend\.nvmrc`(24.22.1) |
+| Node.js | **24.22.1 이상, 25 미만** | 정확한 버전은 세 저장소 `frontend\.nvmrc`(24.22.1) |
 | IntelliJ IDEA | 최신 | 선택. 터미널만으로도 실행 가능 |
 
 Gradle은 설치하지 않습니다. 저장소의 `gradlew.bat`(Gradle 8.14.6)이 자동으로 받습니다.
@@ -63,15 +63,17 @@ java -version   # 21.x 가 나와야 함
 
 ## 3. 코드 받기
 
-처음이면 clone, 이미 있으면 **두 저장소 모두** 최신으로 받습니다. 두 PC가 같은 DB를 쓰므로, 오래된 코드로 서버를 띄우면 DB 구조와 맞지 않아 오류가 납니다.
+처음이면 clone, 이미 있으면 **세 저장소 모두** 최신으로 받습니다. 두 PC가 같은 DB를 쓰므로, 오래된 코드로 서버를 띄우면 DB 구조와 맞지 않아 오류가 납니다.
 
 ```powershell
 cd C:\workspace
 git clone https://github.com/DanielKim84/dagong-auth.git dagong-auth      # 처음 한 번
 git clone https://github.com/DanielKim84/matdagong.git dagong-matdagong   # 처음 한 번 (폴더 이름 주의)
+git clone https://github.com/DanielKim84/dagong-admin.git dagong-admin    # 처음 한 번
 
 git -C C:\workspace\dagong-auth pull
 git -C C:\workspace\dagong-matdagong pull
+git -C C:\workspace\dagong-admin pull
 ```
 
 ---
@@ -177,6 +179,7 @@ VITE_AUTH_REDIRECT_URI=http://localhost:5845/auth/callback
 ```powershell
 cd C:\workspace\dagong-auth\frontend;      npm.cmd ci
 cd C:\workspace\dagong-matdagong\frontend; npm.cmd ci
+cd C:\workspace\dagong-admin\frontend;     npm.cmd ci   # 관리자 화면을 볼 때만
 ```
 
 ---
@@ -213,13 +216,13 @@ npm.cmd run dev
 
 - 창 1의 `-x buildFrontend`는 로그인 화면을 JAR에 넣는 빌드를 건너뛰는 옵션입니다. 개발 중에는 창 2의 개발 서버가 로그인 화면을 보여 주므로 필요 없습니다.
 - Gradle 서버는 로그가 `Started ...Application` 이후 `EXECUTING`에서 멈춰 있는 것이 정상입니다(실행 중이라는 뜻).
-- **IntelliJ로 실행할 때**: 각 저장소 루트를 Gradle 프로젝트로 열면 공유 실행 구성(`.run` 폴더)이 보입니다. `Dagong Auth`, `Matdagong API`를 실행하고, 화면 두 개는 터미널에서 `npm.cmd run dev`로 띄웁니다(로그인 화면은 `Dagong Auth React` 실행 구성으로 띄워도 됩니다). Project SDK는 21로 맞춥니다.
+- **IntelliJ로 실행할 때**: 각 저장소 루트를 Gradle 프로젝트로 열면 공유 실행 구성(`.run` 폴더)이 보입니다. `Dagong Auth`, `Matdagong API`를 실행하고, 화면 두 개는 터미널에서 `npm.cmd run dev`로 띄웁니다(로그인 화면은 `Dagong Auth React` 실행 구성으로 띄워도 됩니다). 관리자 저장소에는 공유 실행 구성이 없어 창 5·6처럼 터미널에서 띄웁니다. Project SDK는 21로 맞춥니다.
 
 ---
 
 ## 8. 정상 확인
 
-1. `http://localhost:5845` 접속 → 로그인 화면(5840)으로 이동 → **카카오로 시작하기** → 카카오 로그인 → 맛다공 발견(지도) 화면으로 돌아오면 성공.
+1. `http://localhost:5845` 접속 → 로그인 화면(5840)으로 이동 → **카카오로 로그인** → 카카오 로그인 → 맛다공 발견(지도) 화면으로 돌아오면 성공.
 2. 지도가 보이고 하단 탭(발견·피드·가운데 내 지도·맛객·나)이 있으면 화면과 API 연결 정상.
 3. 회사 PC에서 만든 기록·구독이 그대로 보이면 공유 DB 연결 정상.
 
@@ -233,7 +236,7 @@ npm.cmd run dev
 | `npm : ... 스크립트를 실행할 수 없습니다` | PowerShell 실행 정책 | `npm` 대신 `npm.cmd` |
 | `password authentication failed for user ...` | `.env` DB 비밀번호 틀림(또는 Neon에서 재설정됨) | 4장 방법으로 비밀번호 다시 확인 |
 | `permission denied for table/schema ...` | 표와 다른 DB 사용자를 씀 | 1장 표의 사용자로 맞추기. 새 사용자 만들지 않기 |
-| `Validate failed: Migration checksum mismatch` | 이미 적용된 마이그레이션 SQL이 바뀐 코드 | 두 저장소 `git pull`. 마이그레이션 파일을 직접 고치지 않기 |
+| `Validate failed: Migration checksum mismatch` | 이미 적용된 마이그레이션 SQL이 바뀐 코드 | 세 저장소 `git pull`. 마이그레이션 파일을 직접 고치지 않기 |
 | 인증 서버 시작 시 keystore 오류 | 서명 키 파일 없음 또는 비밀번호 불일치 | 5-2를 `.env`의 `AUTH_KEYSTORE_PASSWORD`로 다시 실행(기존 파일 삭제 후) |
 | 로그인 후 다시 로그인 화면으로 돌아감, `state` 오류 | `localhost`가 아닌 주소로 접속 | 반드시 `http://localhost:5845` |
 | 카카오 로그인에서 `KOE006` 등 Redirect URI 오류 | 카카오 앱 설정 누락 | 4장 마지막의 Redirect URI가 등록돼 있는지 확인 |
@@ -246,7 +249,7 @@ npm.cmd run dev
 
 ## 10. AI(Claude·Codex)에게 설정을 맡길 때
 
-두 저장소 루트의 `AGENTS.md`(Claude Code는 `CLAUDE.md`를 통해 같은 파일)를 AI 도구가 자동으로 읽어 한국어 응답, 코딩 스타일([coding-style.md](coding-style.md)), 비밀 값 규칙을 따릅니다. 환경 설정을 맡길 때는 아래 문장을 추가로 붙여 넣습니다.
+세 저장소 루트의 `AGENTS.md`(Claude Code는 `CLAUDE.md`를 통해 같은 파일)를 AI 도구가 자동으로 읽어 한국어 응답, 코딩 스타일([coding-style.md](coding-style.md)), 비밀 값 규칙을 따릅니다. 환경 설정을 맡길 때는 아래 문장을 추가로 붙여 넣습니다.
 
 > `C:\workspace\dagong-matdagong\docs\home-development-setup.md` 를 읽고 그대로 이 PC의 개발 환경을 맞춰 줘. 아래는 정해진 사항이니 바꾸지 마.
 > - DB는 Neon 공유 개발 DB만 쓴다. 로컬 PostgreSQL·Docker를 띄우거나 DB 사용자를 새로 만들지 않는다.

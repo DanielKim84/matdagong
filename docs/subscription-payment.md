@@ -10,7 +10,7 @@
 
 ## 유료 구독
 
-- **기간**: 1·3·6·12개월 중에서 고릅니다(정식 결제 전에는 1개월로 고정).
+- **기간**: 1·3·6·12개월 중 관리자가 "운영 설정"에서 판매를 켠 기간에서 고릅니다(처음엔 1개월만 판매).
 - **자동 연장**: 기간이 끝나면 처음 고른 개월 수로 다시 결제합니다. 결제 3일 전에 "○월 ○일에 ○○원이 결제돼요" 알림을 보냅니다.
 - **미리 연장하지 않음**: 남은 기간 위에 기간을 더 쌓는 "기간 연장"은 두지 않습니다(자동 연장으로 충분하고, 환불이 없어 미리 낸 기간이 쌓이면 다툼만 늘어남).
 - **결제 수단**: 결제할 때 포인트가 구독료 **전액 이상**이면 포인트로만 냅니다. 조금이라도 모자라면 포인트는 쓰지 않고 카드로 전액 결제합니다. 포인트와 카드를 섞어 내지 않습니다.
@@ -51,16 +51,17 @@
 
 ## 지금 구현된 것
 
-- DB: `user_subscriptions.auto_renew`(자동 연장, FALSE면 해지 예약)·`free_after_end`(끝나면 무료로 이어 가기).
+- DB: `user_subscriptions.auto_renew`(자동 연장, FALSE면 해지 예약)·`free_after_end`(끝나면 무료로 이어 가기), 구독 상품 `subscription_plans`(기간별 가격·판매 여부, 회차 `user_subscription_history.term_months`가 가리킴).
 - 서버(`SubscriptionService`):
   - 신청 `POST /api/v1/subscriptions`: 무료로 구독 중인 맛객을 유료로 신청하면 같은 구독을 유료로 바꿉니다(`upgradeToPaid`). 유료 회차 금액은 그 기간 상품의 가격입니다(처음 0원).
   - 무료 구독 해지 `DELETE /api/v1/subscriptions/{id}`(유료는 409), 유료 해지 예약·예약 취소 `PUT /api/v1/subscriptions/{id}/renewal`(`autoRenew`, `freeAfterEnd`).
   - 만료 처리(`expireEndedSubscriptions`): 자동 연장이면 같은 개월 수·그 상품 가격의 회차를 이어 열고, 해지 예약이면 끝내거나 이어 가기를 고른 구독을 무료로 바꿉니다.
   - 목록 응답에 지금 회차 금액(`priceAmount`)을 줍니다.
-- 화면: 구독 관리 시트(`screens/tasters/SubscriptionManageSheet.tsx`)를 내가 구독한 맛객 줄과 맛객 프로필의 "구독 중"이 같이 씁니다. 묻는 창은 `tasterData.ts`의 `askEndSubscription`·`confirmResumeSubscription`·`confirmUpgradeToPaid`입니다.
+  - 구독 상품 `GET /api/v1/public/subscription-plans`(판매 중인 것만, 앱을 열 때 한 번 받음), 관리자 `PUT /api/v1/admin/subscription-plans/{termMonths}`(다공 관리자 "운영 설정").
+- 화면: 구독 선택(`screens/SubscriptionOfferSheet.tsx`, 판매 중인 기간이 둘 이상이면 기간 칩), 구독 관리 시트(`screens/tasters/SubscriptionManageSheet.tsx`)를 내가 구독한 맛객 줄과 맛객 프로필의 "구독 중"이 같이 씁니다. 묻는 창은 `tasterData.ts`의 `askEndSubscription`·`confirmResumeSubscription`·`confirmUpgradeToPaid`입니다.
 
 ## 결제를 붙일 때 할 일
 
-- 결제 대행(PG) 또는 앱 마켓 결제 연결, 요금표, 기간 고르기(1·3·6·12개월), 결제 3일 전 알림
+- 결제 대행(PG) 또는 앱 마켓 결제 연결, 실제 가격 정하기("운영 설정"의 구독 상품), 결제 3일 전 알림
 - `expireEndedSubscriptions`의 자동 연장(`renew`)을 실제 결제로 바꾸기(포인트 전액 → 아니면 카드), 실패하면 끝내기, 0원 구독은 위 "결제를 열 때"대로
 - 결제 화면의 "환불되지 않아요" 안내와 약관(제10조 구독과 포인트) 보완, 위 법 확인

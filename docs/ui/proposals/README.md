@@ -11,7 +11,7 @@
 - [화면별 설명 목록](screens.json): 73개 화면/상태의 ID·목적·주요 동작·동작 기준·주소·코드 위치. 보드 제목·이름표도 여기서 읽습니다
 - `boards/`: 보드 PNG. 기획서나 디자인 문서에 그대로 넣을 수 있습니다
 - [앱 소개 기준 그림 · H안 수정본](intro/H-flow-applied.png)([설명](intro/README.md)): 앱 서비스 소개(IntroScreen)의 기준(2026-11-24)
-- [기능 단계에서 화면과 다르게 둔 곳](board-gaps.md), 프로필 편집 태그 사전 기준 [taste-tag-catalog-v2.md](taste-tag-catalog-v2.md)
+- [기능 단계에서 화면과 다르게 둔 곳](board-gaps.md), 2026-11-26 태그 정리 기록 [taste-tag-catalog-v2.md](taste-tag-catalog-v2.md)(지금 태그 목록은 DB에 있고 관리자 "태그 관리"에서 고침)
 - [현재 브랜드 원본과 사용 기준](../../../frontend/public/assets/brand/README.md): 아이콘·로고·배너·브랜드 사용 보드·캐릭터 소개판
 
 ## 보는 순서

@@ -1,27 +1,29 @@
 # 모듈과 데이터 경계
 
-브라우저는 맛다공 서버(`matdagong-api`, 4845) 하나를 호출합니다. 서버 안의 장소·커뮤니티 모듈은 각자 자기 DB만 읽고 쓰고, 계정 연결은 공통 계정 UUID로 하며 DB에 걸친 외래 키는 만들지 않습니다. 다른 모듈의 데이터가 필요하면 DB가 아니라 모듈 인터페이스(`matdagong-common`의 `TasterDirectory`·`PlaceDirectory`·`RecordNotifier` 세 개)로 주고받습니다.
+브라우저는 맛다공 서버(`matdagong-api`, 4845) 하나를 호출합니다. 서버 안의 장소·커뮤니티 모듈은 각자 자기 DB만 읽고 쓰고, 계정 연결은 공통 계정 UUID로 하며 DB에 걸친 외래 키는 만들지 않습니다. 다른 모듈의 데이터가 필요하면 DB가 아니라 모듈 인터페이스(`matdagong-common` `module` 패키지의 `TasterDirectory`·`PlaceDirectory`·`RecordNotifier`·`TasteTagDirectory`·`OperationSettings` 다섯 개)로 주고받습니다.
 
 | 도메인                | 모듈(서버)                         | 데이터 책임                                                                                                                |
 | --------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | 공통 계정·소셜 로그인 | `dagong-auth`                      | 공통 사용자 ID, 소셜 계정 연결, 차단·탈퇴 상태                                                                             |
-| 맛객·커뮤니티         | `matdagong-community`              | 서비스 프로필·취향·배경 사진, 구독·구독 회차 이력, 태그 사전·제안, 알림함·알림 설정, 맛객 신고                             |
+| 맛객·커뮤니티         | `matdagong-community`              | 서비스 프로필·취향·배경 사진, 구독·구독 회차 이력, 태그 사전·제안, 알림함·알림 설정, 맛객 신고·이의 신청, 운영 설정·구독 상품·약관, 관리자 처리 기록 |
 | 장소·지도             | `matdagong-place`                  | 가게 기본정보, 맛객별 기록·메뉴·사진, 하트(가볼 곳)·다녀온 곳·별로였던 곳, 최근 본 장소, 빠른 저장, 가게 정보 제보         |
-| API 서버              | `matdagong-api`                    | 두 모듈을 한 서버로 실행, 로그인 중인 토큰인지 확인(`ActiveLoginFilter`), 두 모듈에 걸친 탈퇴. 자기 데이터는 저장하지 않음 |
+| API 서버              | `matdagong-api`                    | 두 모듈을 한 서버로 실행, 로그인 중인 토큰인지 확인(`ActiveLoginFilter`), 두 모듈에 걸친 탈퇴·약관(`PolicyController`), 다공 관리자 API(`api.admin`), 공개 API 요청 수 제한. 자기 데이터는 저장하지 않음 |
 | 포인트                | (없음, 추후 다공 공통 포인트 서버) | 적립·사용 원장. 맛다공·여다공이 함께 쓰도록 따로 만듦([포인트 원장 기준](point-security.md))                               |
 
 ## 현재 흐름
 
 공통 로그인은 `dagong-auth`가 처리합니다. 맛다공은 로그인 토큰의 공통 계정 UUID로 커뮤니티 API를 호출해 프로필·취향·구독 상태를 읽고, 지도와 장소 정보는 같은 서버의 장소 API에서 가져옵니다. 장소 기록·하트·다녀온 곳·별로였던 곳·최근 본 장소는 계정별로 장소 DB에 저장되어 기기 간에 공유됩니다(화면은 이 값들을 브라우저에 따로 두지 않습니다).
 
-모듈끼리 묻고 알리는 것은 여섯 가지이고, 모두 같은 서버 안의 함수 호출입니다(예전 서비스 간 HTTP 호출 대신).
+모듈끼리 묻고 알리는 것은 여덟 가지이고, 모두 같은 서버 안의 함수 호출입니다(예전 서비스 간 HTTP 호출 대신).
 
 - 장소 → 커뮤니티 `TasterDirectory.authorProfile`: 기록을 저장할 때 로그인한 계정의 작성자 닉네임과 신고로 가려졌는지(`hiddenByReports`)를 읽습니다(`AuthorProfiles`). 요청 본문의 작성자 정보는 받지 않고, 작성자 캐릭터·사진은 화면이 커뮤니티 프로필에서 채웁니다.
 - 장소 → 커뮤니티 `RecordNotifier`: 기록을 저장한 뒤(장소 DB 트랜잭션이 끝난 뒤, `PlaceRecordController`) 알립니다. 새 기록이면 본인에게 등록 완료 알림(`recordCreated`), 기록이 처음 공개되면(공개로 새로 남김 · 나만 보기에서 공개로 바꿈) 구독자에게 새 기록 알림(`recordPublished`)을 만듭니다. 처음 공개인지는 `restaurant_records.first_published_at`으로 정해 기록마다 한 번만 알리고, 글·사진만 고치거나 다시 공개해도 또 알리지 않습니다. 알림을 만들지 못해도 기록 저장은 성공입니다. 화면은 알림을 따로 만들지 않습니다.
 - 커뮤니티 → 장소 `PlaceDirectory.ownRecord`: 신고할 때 고른 장소에 그 맛객의 공개 기록이 있는지 확인합니다(`TasterReportController`).
 - 커뮤니티 → 장소 `PlaceDirectory.trustStats`: 맛객 목록을 만들 때 같은 맛집 경험 신뢰 재료(인정·엇갈림·태그 일치)를 읽습니다. 장소 DB를 읽지 못하면 신뢰는 비워 두고 목록은 취향 %만으로 보여 줍니다. 화면은 `GET /tasters`의 `trustScore`·`trustLevel`만 읽습니다.
+- 장소 → 커뮤니티 `TasteTagDirectory.tags`·`recordMax`: 기록을 저장할 때 태그 이름으로 분류를 찾고, 사전에 없는 이름과 분류마다 정한 수를 넘는 것을 거릅니다(`PlaceRecordContentWriter`).
+- 장소 → 커뮤니티 `OperationSettings`: 피하고 싶은 조건으로 장소를 빼는 기준(인원·비율)을 운영 설정에서 읽습니다(`AvoidedPlaces`).
 - 장소 → 커뮤니티 `TasterDirectory.hiddenTasters`: 장소를 보여 줄 때마다 신고로 가린 맛객 목록을 읽습니다(아래 [신고로 가린 맛객](#커뮤니티-db의-주요-테이블) 설명).
-- 장소 → 커뮤니티 `TasterDirectory.excludedConditions`: 발견 지도·피드·스토리·맛객 프로필 목록을 보낼 때 조회하는 사람의 피하고 싶은 조건을 읽어, 공개 기록을 남긴 맛객이 3명 이상이고 그중 3분의 2 이상이 그 조건을 고른 장소를 빼고 보냅니다(`profile/AvoidedPlaces`, 2026-12-15, 한 사람의 경험만으로 가게가 계속 숨겨지지 않게). 기준에 못 미쳐 남은 장소는 맛집 상세가 "맛객 N명 중 M명이 골랐어요"로 알립니다(화면 `PlaceInfo`, 기준 문구 `AVOID_RULE_TEXT`). 내가 기록한 곳과 하트·다녀온 곳은 남기고, 신고로 가린 맛객의 기록은 세지 않습니다. 내 지도·맛집 상세·최근 본 곳은 거르지 않습니다.
+- 장소 → 커뮤니티 `TasterDirectory.excludedConditions`: 발견 지도·피드·스토리·맛객 프로필 목록을 보낼 때 조회하는 사람의 피하고 싶은 조건을 읽어, 공개 기록을 남긴 맛객이 운영 설정 기준(처음 3명 이상, 그중 3분의 2 이상) 이상 그 조건을 고른 장소를 빼고 보냅니다(`profile/AvoidedPlaces`, 2026-12-15, 한 사람의 경험만으로 가게가 계속 숨겨지지 않게). 기준에 못 미쳐 남은 장소는 맛집 상세가 "맛객 N명 중 M명이 골랐어요"로 알립니다(화면 `PlaceInfo`, 기준 문장은 서버가 운영 설정 값으로 만들어 `GET /public/app-settings`의 `avoidRuleText`로 줌). 내가 기록한 곳과 하트·다녀온 곳은 남기고, 신고로 가린 맛객의 기록은 세지 않습니다. 내 지도·맛집 상세·최근 본 곳은 거르지 않습니다.
 
 ### 직접 다녀온 곳 확인
 
@@ -43,7 +45,7 @@
 
 구독 관계(`user_subscriptions`, 현재 상태)와 회차별 이력(무료·유료 유형, 기간, 금액, 이용 기간)은 따로 둡니다. 규칙과 구현 상태는 [유료 구독·결제 기준](subscription-payment.md)에 한 곳으로 모아 둡니다.
 
-태그 사전은 `tag_group` 하나를 분류 기준으로 사용합니다(7개 분류·69개 태그, 정리 기준은 [태그 정리안](ui/proposals/taste-tag-catalog-v2.md)). `CUISINE`(음식 종류)·`TASTE`(맛·특징)·`CAFE`(카페·디저트)·`TRAVEL`(여행·나들이)·`MOOD`(뷰·분위기)·`OCCASION`(누구와·언제)은 취향 태그로 모두 고르고(기록하기는 가게 분류로 식당이면 `CAFE`를, 카페·디저트 가게면 `CUISINE`·`TASTE`를 뺌), `VISIT`(매장 이용)은 기록의 매장 이용 조건과 피하고 싶은 조건에만 씁니다. 분류마다 고를 수 있는 수(맛객 프로필·기록 한 건)는 커뮤니티 `taste_tag_groups`에 두고 관리자 "태그 관리"에서 고칩니다(`TagGroupLimits`, 2026-12-17, 아래 [운영 설정](#운영-설정)). 매장 이용 태그 이름은 장소 모듈 `restaurant_record_visit_conditions`의 조건 이름과 같아야 합니다(장소 모듈 `AvoidedPlaces`가 이름으로 비교). 태그 사전 API(`GET /public/taste-tags`, 누구에게나 같은 공통 정보라 로그인 없이 읽음 — 공유 링크로 연 맛객 프로필도 취향 태그를 분류별로 묶어야 해서, 2026-12-17)는 `{ groups, tags }`로 분류마다 고를 수(`profileMax`·`recordMax`)와 태그마다 이름 · `tagGroup` · 숨김(`hidden`) · (매장 이용 태그만) `visitRole`·`pickOneKey`를 돌려주고(태그 제안 응답은 상태 · 제안 이유 · 검토 메모 · 제안·검토 시각을 더함), 매장 이용 태그인지는 `tagGroup`이 `VISIT`인지로 구분합니다(따로 저장·응답하는 상위 분류는 없음).
+태그 사전은 `tag_group` 하나를 분류 기준으로 사용합니다(7개 분류, 처음 69개 태그이고 그 뒤로는 관리자 "태그 관리"에서 더함. 처음 정리 기록은 [태그 정리안](ui/proposals/taste-tag-catalog-v2.md)). `CUISINE`(음식 종류)·`TASTE`(맛·특징)·`CAFE`(카페·디저트)·`TRAVEL`(여행·나들이)·`MOOD`(뷰·분위기)·`OCCASION`(누구와·언제)은 취향 태그로 모두 고르고(기록하기는 가게 분류로 식당이면 `CAFE`를, 카페·디저트 가게면 `CUISINE`·`TASTE`를 뺌), `VISIT`(매장 이용)은 기록의 매장 이용 조건과 피하고 싶은 조건에만 씁니다. 분류마다 고를 수 있는 수(맛객 프로필·기록 한 건)는 커뮤니티 `taste_tag_groups`에 두고 관리자 "태그 관리"에서 고칩니다(`TagGroupLimits`, 2026-12-17, 아래 [운영 설정](#운영-설정)). 매장 이용 태그 이름은 장소 모듈 `restaurant_record_visit_conditions`의 조건 이름과 같아야 합니다(장소 모듈 `AvoidedPlaces`가 이름으로 비교). 태그 사전 API(`GET /public/taste-tags`, 누구에게나 같은 공통 정보라 로그인 없이 읽음 — 공유 링크로 연 맛객 프로필도 취향 태그를 분류별로 묶어야 해서, 2026-12-17)는 `{ groups, tags }`로 분류마다 고를 수(`profileMax`·`recordMax`)와 태그마다 이름 · `tagGroup` · 숨김(`hidden`) · (매장 이용 태그만) `visitRole`·`pickOneKey`를 돌려주고(태그 제안 응답은 상태 · 제안 이유 · 검토 메모 · 제안·검토 시각을 더함), 매장 이용 태그인지는 `tagGroup`이 `VISIT`인지로 구분합니다(따로 저장·응답하는 상위 분류는 없음).
 
 ## 커뮤니티 DB의 주요 테이블
 
@@ -53,17 +55,17 @@
 | `user_profile_cover_photos`  | 맛객 프로필 배경 사진(최대 10장)과 표시 순서. 관리자가 가린 표시(`blocked_*`)                                                                                                                                  |
 | `taste_tags`                 | 취향 태그·피하고 싶은 조건이 함께 쓰는 태그 사전(7개 분류 `tag_group`). 장소 모듈 기록 태그·매장 이용 조건은 이 이름과 같게 저장. 관리자 "태그 관리"에서 숨긴 태그(`hidden_at`)는 새로 고를 수 없고 이미 고른 사람에게만 남음. 매장 이용 태그는 쓰는 곳(`visit_role`)·하나만 고르기 묶음(`pick_one_key`)도 둠                                                                               |
 | `user_profile_tags`          | 취향 태그(프로필에 공개하고 취향 % 계산에도 씀, 공개 스타일과 추천 취향을 하나로 합침)                                                                                                                         |
-| `user_excluded_tags`         | 나만 보는 피하고 싶은 조건(매장 이용 태그만, 프로필 편집 `#profile-edit/avoid`). 맛객 3명 이상 중 3분의 2 이상이 이 조건을 고른 맛집은 장소 모듈이 내 발견 지도·피드·스토리·맛객 프로필 목록에서 빼고 보냅니다 |
+| `user_excluded_tags`         | 나만 보는 피하고 싶은 조건(매장 이용 태그만, 프로필 편집 `#profile-edit/avoid`). 운영 설정 기준(처음 맛객 3명 이상 중 3분의 2 이상) 이상이 이 조건을 고른 맛집은 장소 모듈이 내 발견 지도·피드·스토리·맛객 프로필 목록에서 빼고 보냅니다 |
 | `taste_tag_requests`         | 사용자가 제안한 취향 태그(`TAG`)·매장 이용 조건(`PLACE_INFO`, 분류는 VISIT)과 관리자 검토 결과(처리한 관리자·때·거절 사유). 승인하면 `tag_group`을 관리자가 고른 분류로 덮어씀. 이미 사전에 있는 이름이면 두 종류 모두 409                                                                     |
 | `user_subscriptions`         | 사용자와 맛객 사이의 현재 구독 관계. 유료 구독의 자동 연장(`auto_renew`, FALSE면 해지 예약)과 끝나면 무료로 이어 가기(`free_after_end`, 구독자당 한 건)                                                        |
 | `user_subscription_history`  | 구독 회차별 유형·기간·금액 이력                                                                                                                                                                                |
 | `user_notifications`         | 사용자별 알림 스냅샷과 읽음 상태. 운영 설정 "알림 보관"(처음 90일)만큼 보관, 사용자가 지울 수 있고 탈퇴하면 받은 알림과 그 계정을 가리키는 새 구독자 알림을 지움                                                                               |
 | `user_notification_settings` | 알림 종류별 받기 설정. 행이 없으면 새 기록·새 구독자 켬, 서비스 소식 끔. 끈 종류의 알림은 서버가 만들지 않음                                                                                                   |
 | `taster_reports` | 맛객 신고(이유·설명·신고한 기록의 장소). 설명은 모든 이유에서 꼭 받고 DB도 빈 설명을 막습니다. 기록에서 신고해도 올린 맛객에게 쌓고, 확인 전(PENDING) 신고는 신고한 사람·맛객마다 한 건. 관리자가 처리하면 신고 맞음(ACTIONED, 계속 셈)·지움(DISMISSED)과 처리한 때·관리자, 이의 신청으로 처리했으면 그 신청(`appeal_id`) |
-| `taster_moderations` | 신고 누적 처리 상태. 남은 신고(확인 전 + 신고 맞음)를 낸 사람이 3명 이상(불법·음란 사진은 1건)이고 확인 전 신고가 있으면 `review_requested_at`(관리자 확인 목록), 5명 이상이면 `hidden_at`(자동 가림). 5명 아래가 되면 가림이 저절로 풀림(`ReportThresholds`) |
-| `taster_appeals` | 신고로 가려진 맛객의 이의 신청(300자)과 관리자 답변. 확인 전 신청은 맛객마다 한 건, 처리된 뒤 15일이 지나야 다시 신청. 고른 신고를 지웠으면 ACCEPTED와 지운 수, 아니면 REJECTED |
+| `taster_moderations` | 신고 누적 처리 상태. 남은 신고(확인 전 + 신고 맞음)를 낸 사람이 관리자 확인 인원(운영 설정, 처음 3명, 불법·음란 사진은 1건) 이상이고 확인 전 신고가 있으면 `review_requested_at`(관리자 확인 목록), 자동 가림 인원(처음 5명) 이상이면 `hidden_at`(자동 가림). 그 아래가 되면 가림이 저절로 풀림(`ReportThresholds`) |
+| `taster_appeals` | 신고로 가려진 맛객의 이의 신청(300자)과 관리자 답변. 확인 전 신청은 맛객마다 한 건, 처리된 뒤 운영 설정 "이의 다시 신청"(처음 15일)이 지나야 다시 신청. 고른 신고를 지웠으면 ACCEPTED와 지운 수, 아니면 REJECTED |
 | `admin_review_marks`         | 다공 관리자 "여기까지 다 봤어요" 위치(지금은 사진 목록 `PHOTOS` 하나, 관리자 모두 같이 씀). 이 위치 뒤의 사진만 새 사진으로 셉니다                                                                             |
-| `admin_action_logs`          | 관리자 처리 기록(가림·되돌림·다 봤어요·맛객 신고 처리·이의 신청 처리·태그 요청 처리·태그 관리, 처리한 관리자 계정 UUID·이유·메모). 대상 ID(`target_id`)는 글자(UUID 또는 태그 번호). 장소 DB에도 같은 모양의 표가 있습니다                                                                                              |
+| `admin_action_logs`          | 관리자 처리 기록(가림·되돌림·다 봤어요·맛객 신고 처리·이의 신청 처리·태그 요청 처리·태그 관리·운영 설정·구독 상품·약관·분류별 고를 수 바꾸기, 처리한 관리자 계정 UUID·이유·메모). 대상 ID(`target_id`)는 글자(UUID, 태그 번호, 설정 열쇠·개월 수·문서 종류·분류 코드). 장소 DB에도 같은 모양의 표가 있습니다                                                                                              |
 
 프로필의 공통 계정 UUID는 인증 DB가 소유하므로 이 DB에서 외래 키를 걸지 않습니다.
 
@@ -99,7 +101,7 @@
 
 ## 주요 API
 
-화면은 맛다공 서버(`/api`, 개발 때는 Vite(5845)가 4845로 넘김)를 부릅니다. 화면 쪽 호출 함수는 `frontend/src/services/places.ts`, `community.ts`, `profile.ts`(인증 서버는 `auth.ts`)에 있습니다.
+화면은 맛다공 서버(`/api`, 개발 때는 Vite(5845)가 4845로 넘김)를 부릅니다. 화면 쪽 호출 함수는 `frontend/src/services/places.ts`, `community.ts`, `profile.ts`, 탈퇴는 `account.ts`, 로그인 없이 받는 공통 정보는 `publicInfo.ts`(인증 서버는 `auth.ts`)에 있습니다.
 
 | 모듈     | 경로(`/api/v1` 아래)                                                                                                                                                                        | 하는 일                                                                                                                                                                                                                                                 |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,7 +127,8 @@
 | 관리자 | `GET /admin/taster-reports?status=OPEN\|DONE&cursor=&q=`, `GET /admin/taster-reports/{accountId}`, `POST /admin/taster-reports/{accountId}/decision`(`{ decision: KEEP\|CLEAR }`), `GET /admin/appeals?status=OPEN\|DONE&cursor=&q=`, `GET /admin/appeals/{appealId}`, `POST /admin/appeals/{appealId}/decision`(`{ removeReportIds, reply }`) | 맛객 신고·이의 신청 20줄씩(응답 `pageSize`, 사진은 40장. 화면은 숫자를 따로 적지 않고 이 값으로 "20건씩 불러와요"를 씀. 확인할 것은 먼저 온 순서, 처리 끝은 최근 순서·닉네임 찾기), 오른쪽 칸(받은 신고·공개 기록 수·맛객 사진), 처리 |
 | 관리자 | `GET /admin/tag-requests?status=PENDING\|APPROVED\|REJECTED&cursor=&q=`, `POST /admin/tag-requests/{groupId}/decision`(`{ approve, tagGroup, note }`), `GET`·`POST /admin/taste-tags`, `PATCH /admin/taste-tags/{tagId}`(`{ name \| tagGroup \| hidden \| visitRole }`), `PUT /admin/taste-tags/{tagId}/pick-one`(`{ partnerTagId }`, null이면 짝 풀기), `PUT /admin/taste-tags/order`(`{ tagGroup, tagIds }`), `DELETE /admin/taste-tags/{tagId}`, `GET /admin/place-reports?status=RECEIVED\|APPLIED\|REJECTED&cursor=&q=`, `GET /admin/place-reports/{placeId}`, `POST /admin/place-reports/{placeId}/decision`(`{ action: APPLY\|CLOSE\|REJECT, name, address, phone }`), `POST /admin/place-reports/{placeId}/reopen` | 태그 요청(같은 이름 묶음)·가게 제보(가게별 묶음) 20줄씩과 처리, 태그 사전 전체(맛객 프로필·기록 수)와 고치기 |
 | 관리자 | `GET`·`PUT /admin/settings`(`{ values }`), `PUT /admin/subscription-plans/{termMonths}`(`{ priceAmt, onSale }`), `PUT /admin/taste-tag-groups/{group}`(`{ profileMax, recordMax }`), `GET`·`POST /admin/policies/{terms\|privacy}` | 운영 설정 값과 구독 상품, 분류마다 고를 수, 약관 판 보기·새 판 저장(위 [운영 설정](#운영-설정)) |
-| 커뮤니티 | `GET /public/app-settings`, `GET /public/subscription-plans`, `GET /public/policies/{terms\|privacy}` (토큰 없이) | 피하고 싶은 조건 기준 문장, 판매 중인 구독 상품, 운영 설정 값을 채운 최신 약관 |
+| 커뮤니티 | `GET /public/app-settings`, `GET /public/subscription-plans` (토큰 없이) | 피하고 싶은 조건 기준 문장, 판매 중인 구독 상품 |
+| 서버 | `GET /public/policies/{terms\|privacy}` (토큰 없이, `PolicyController`) | 운영 설정 값과 방문 확인 거리(장소 모듈 값)를 채운 최신 약관. 데이터는 커뮤니티 DB |
 | 장소     | `GET /public/places/{id}`, `GET /public/places/tasters/{tasterId}` (토큰 없이)                                                                                                              | 로그인 없이 보는 맛집 상세·맛객 추천 맛집(아래 [로그인 없이 보기](#로그인-없이-보기)). 응답은 `GET /places/{id}`·`/places/tasters/{tasterId}`와 같은 모양, 공개 기록만. 볼 공개 기록이 없는 상세는 404                                                  |
 | 커뮤니티 | `GET /public/tasters?ids=<계정UUID>,…` (토큰 없이, 최대 20개)                                                                                                                               | 로그인 없이 보는 맛객 프로필·기록 작성자 이름·사진. `GET /tasters`와 같은 `TasterView`, 보는 사람과 견주는 값은 `null`. 비었거나 형식이 틀리거나 20개를 넘으면 400                                                                                      |
 
@@ -135,12 +138,12 @@
 
 | 테이블               | 담는 값                                                                                                                                                                                                    | 쓰는 곳                                                                                                                             |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `operation_settings` | 신고 기준(관리자 확인 3명·자동 가림 5명·이의 신청 다시 15일), 피하고 싶은 조건 기준(맛객 3명 중 3분의 2), 알림 보관 90일, 운영자 정보(상호·연락 메일·개인정보 보호책임자). 괄호는 처음 값, 열쇠·범위는 공통 `setting/OperationSetting` | `ReportThresholds`·`TasterAppealService`·`NotificationService`, 장소 모듈 `AvoidedPlaces`(공통 `OperationSettings`로 읽음), 약관 |
+| `operation_settings` | 신고 기준(관리자 확인 3명·자동 가림 5명·이의 신청 다시 15일), 피하고 싶은 조건 기준(맛객 3명 중 3분의 2), 알림 보관 90일, 운영자 정보(상호·연락 메일·개인정보 보호책임자). 괄호는 처음 값, 열쇠·범위는 공통 `setting/OperationSetting` | `ReportThresholds`·`TasterAppealService`·`NotificationService`, 장소 모듈 `AvoidedPlaces`(공통 `OperationSettings`로 읽음), 앱 안내 문장(`AppSettingsController`), 약관 |
 | `taste_tag_groups`   | 분류마다 고를 수(맛객 프로필·기록 한 건, 1~30). 매장 이용은 프로필 칸이 피하고 싶은 조건 수                                                                                                                 | 프로필 저장(`UserProfileService`), 기록 저장(`PlaceRecordContentWriter`), 앱 태그 고르기                                            |
 | `subscription_plans` | 유료 구독 기간(1·3·6·12개월)마다 판매 여부·가격. 처음엔 1개월만 0원으로 판매                                                                                                                                | 구독 신청(판매 중인 기간만 받음, `SubscriptionPlanCatalog`), 앱 구독 선택                                                           |
 | `policy_documents`   | 이용약관·개인정보 처리방침의 판. 저장하면 새 판이 되고 앱은 가장 높은 판을 봄                                                                                                                              | 앱 `#policy/terms\|privacy`                                                                                                        |
 
-약관 본문의 `{{이름}}` 자리는 앱에 보낼 때 운영 설정 값으로 채웁니다(`PolicyDocuments`, 예: `{{자동 가림}}` → "5명", 방문 확인 거리는 장소 모듈 값). 그래서 신고 기준 같은 숫자를 바꾸면 약관도 함께 바뀝니다. 비운 운영자 정보는 "(준비 중)", 시행일이 없으면 "정식 출시일"로 보입니다. 본문은 줄 앞 `## `가 조항 제목, `- `가 목록입니다. 앱이 로그인 없이 읽는 공개 값은 `GET /public/app-settings`(피하고 싶은 조건 기준 문장), `GET /public/subscription-plans`(판매 중인 상품), `GET /public/policies/{terms|privacy}`이고, 화면은 태그 사전과 함께 한 번만 받습니다(`services/publicInfo.ts`).
+약관 본문의 `{{이름}}` 자리는 앱에 보낼 때 운영 설정 값으로 채웁니다(`PolicyDocuments`, 예: `{{자동 가림 인원}}` → "5"(단위 "명"은 본문에 씀), 방문 확인 거리는 장소 모듈 값). 그래서 신고 기준 같은 숫자를 바꾸면 약관도 함께 바뀝니다. 비운 운영자 정보는 "(준비 중)", 시행일이 없으면 "정식 출시일"로 보입니다. 본문은 줄 앞 `## `가 조항 제목, `- `가 목록입니다. 앱이 로그인 없이 읽는 공개 값은 `GET /public/app-settings`(피하고 싶은 조건 기준 문장), `GET /public/subscription-plans`(판매 중인 상품), `GET /public/policies/{terms|privacy}`입니다. 화면은 태그 사전·안내 문장·구독 상품을 앱을 연 동안 한 번만 받고, 약관은 관리자가 고친 판이 바로 보이도록 열 때마다 받습니다(`services/publicInfo.ts`).
 
 ### 로그인 없이 보기
 
@@ -158,10 +161,10 @@
 
 1. 맛다공 서버 `DELETE /api/v1/users/me`(`WithdrawalController`): 서버가 두 모듈 데이터를 차례로 지웁니다. DB가 둘이라 한 트랜잭션은 아니지만 모듈마다 한 트랜잭션입니다.
    - 장소(`AccountDataService`): 기록(메뉴·태그·방문 조건·사진 포함), 하트, 별로였던 곳, 다녀온 곳, 최근 본 장소, 빠른 저장, 제보. 여러 맛객이 함께 쓰는 가게 행은 남깁니다.
-   - 커뮤니티(`WithdrawalService`): 프로필·취향·배경 사진, 내가 한·받은 구독과 회차 이력, 알림·알림 설정, 태그 제안, 내가 낸 신고·나를 향한 신고와 처리 상태.
+   - 커뮤니티(`WithdrawalService`): 프로필·취향·배경 사진, 내가 한·받은 구독과 회차 이력, 알림·알림 설정, 태그 제안, 내가 낸 신고·나를 향한 신고와 처리 상태, 내 이의 신청.
 2. `dagong-auth` `DELETE /api/v1/matdagong/membership`: 맛다공 가입을 `WITHDRAWN`으로 바꾸고, 이 계정이 맛다공 client로 받은 로그인 기록 `oauth2_authorization`을 지웁니다. 브라우저 공개 client라 refresh token이 없어 새 토큰을 더 받을 수 없습니다. 이미 받은 access token은 서명으로는 만료(기본 30분)까지 유효하지만, 맛다공 서버의 `ActiveLoginFilter`가 로그인 기록이 지워진 토큰을 늦어도 30초 안에 401로 막습니다. 이 브라우저의 토큰은 화면이 로그아웃하며 지웁니다.
 
-공통 계정·소셜 연결은 다른 다공 서비스가 함께 쓰므로 남기고, 다시 로그인하면 맛다공 가입 절차부터 시작합니다. 구독자들이 받은 "새 기록" 알림 문구처럼 내 계정 ID 없이 저장된 스냅샷은 90일 보관 뒤 정리됩니다.
+공통 계정·소셜 연결은 다른 다공 서비스가 함께 쓰므로 남기고, 다시 로그인하면 맛다공 가입 절차부터 시작합니다. 구독자들이 받은 "새 기록" 알림 문구처럼 내 계정 ID 없이 저장된 스냅샷은 운영 설정 "알림 보관"(처음 90일) 뒤 정리됩니다.
 
 ## 변경 원칙
 

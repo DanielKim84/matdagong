@@ -1,5 +1,7 @@
 # 취향 태그 정리안 (v2, 적용됨)
 
+> 2026-11-26 정리 당시 기록입니다. 지금 태그 목록·분류 순서·고를 수는 커뮤니티 DB(`taste_tags`, `taste_tag_groups`)에 있고 다공 관리자 "태그 관리"에서 고칩니다(2026-12-17). 아래 목록과 숫자는 처음 넣은 값입니다.
+
 옛 태그 사전(8개 분류·107개)은 빵 종류처럼 너무 잘게 나뉘어 고르기 힘들고, 분류마다 고를 수 있는 수(5개·10개)가 들쭉날쭉합니다.
 누구나 아는 넓은 이름으로 줄였습니다. 2026-11-26에 적용했습니다.
 
@@ -31,4 +33,5 @@
 ## 이후 바뀐 점
 
 - 2026-11-26에 공개 스타일 태그와 추천 취향을 하나의 "취향 태그"(`user_profile_tags`, 분야 `taster_focus`)로 합쳤습니다. 프로필에 공개하고 맛객 취향 %에도 씁니다. 추천 취향 표 `user_preference_tags`는 피하고 싶은 조건만 남겨 `user_excluded_tags`로 이름을 바꿨고(`preference_type`·`preference_focus`는 지움), 위 "바꾼 곳"의 `user_preference_tags`는 태그 정리 당시 이름입니다.
+- 2026-12-17에 분류별 고를 수와 분류 순서를 `taste_tag_groups`로, 분류 CHECK를 그 표를 가리키는 외래 키로 옮겼습니다. 서버 `TasteTagGroup`에는 분류 코드·이름만 남았고(위 "바꾼 곳"의 "분류·한도"는 그 전 모습), 태그는 관리자 "태그 관리"에서 더하고 고칩니다.
 - 2026-12-11에 맛객이 스스로 고르던 분야(`taster_focus`)를 지웠습니다. 취향 태그는 매장 이용(VISIT)을 뺀 모든 분류에서 고르고(서버 `ProfileModels.PROFILE_TAG_GROUPS`, 화면 `PROFILE_TASTE_GROUPS`, 위 "바꾼 곳"의 `FoodFocus.allowedGroups`는 그 전 이름), 기록하기는 가게 분류로 정한 가게 종류(`groupsForFoodKind`)로 분류를 나눕니다.

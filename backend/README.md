@@ -11,7 +11,7 @@
 
 - **모듈 경계**: 장소·커뮤니티 모듈은 서로의 코드를 직접 부르지 않습니다(Gradle 의존도 없음). 장소 모듈이 맛객 정보를 물을 때는 `TasterDirectory`(커뮤니티가 구현), 커뮤니티 모듈이 기록 정보를 물을 때는 `PlaceDirectory`(장소가 구현)를 씁니다. 장소 모듈이 태그 사전·운영 설정을 읽을 때는 `TasteTagDirectory`·`OperationSettings`(커뮤니티가 구현)를 씁니다. 두 모듈에 걸친 것(탈퇴처럼 둘 다 지워야 하는 것)만 `matdagong-api`에 둡니다.
 - **로그인 확인**: `ActiveLoginFilter`가 `/api/v1/**` 요청마다(공개 API `/api/v1/public/**` 제외) 그 토큰이 아직 로그인 중인지 공통 인증 서버에 물어(토큰별 30초 기억), 다른 기기 로그인·로그아웃·탈퇴로 끝난 토큰을 401로 막습니다. 토큰 서명은 `SecurityConfig`가 확인합니다.
-- **관리자 API**: `/api/v1/admin/**`(`api.admin`)는 다공 관리자 서버(`dagong-admin`)가 부릅니다. `SecurityConfig.adminApiSecurity`가 관리자 화면 client(`dagong-admin-web`)에 발급되고 `roles`에 `ADMIN`이 있는 토큰만 받고, `ActiveLoginFilter`가 공통 인증 서버의 `/api/v1/admin/session`으로 아직 로그인 중인지 묻습니다. 누가 언제 무엇을 처리했는지는 처리한 일과 함께 각 모듈 DB에 남깁니다. 목록은 `AdminPage`(20줄, 사진은 40장)로 나눠 줍니다.
+- **관리자 API**: `/api/v1/admin/**`(`api.admin`)는 다공 관리자 서버(`dagong-admin`)가 부릅니다. `SecurityConfig.adminApiSecurity`가 관리자 화면 client(`dagong-admin-web`)에 발급되고 `roles`에 `ADMIN`이 있는 토큰만 받고, `ActiveLoginFilter`가 공통 인증 서버의 `/api/v1/admin/session`으로 아직 로그인 중인지 묻습니다. 누가 언제 무엇을 처리했는지는 처리한 일과 함께 각 모듈 DB에 남깁니다. 목록은 `AdminPage`(20줄)로, 사진은 `AdminPhotoController`가 40장씩 나눠 줍니다.
 - **로그인 없이 보기**: 공유 링크로 연 맛집 상세·맛객 프로필이 읽는 `GET /api/v1/public/**`(장소 `PublicPlaceController`, 커뮤니티 `PublicTasterController`)와 누구에게나 같은 공통 정보(태그 사전, 안내 문장 `app-settings`, 구독 상품, 약관)만 토큰 없이 엽니다. `SecurityConfig.publicApiSecurity`가 GET만 열고 토큰은 읽지 않으며, 공개 기록만 돌려줍니다. `PublicApiRateLimitFilter`가 접속 IP마다 1분 60번(`dagong.public-api.rate-limit`)을 넘으면 429로 막습니다. 공통 정보는 세지 않습니다(로그인한 앱도 앱을 열 때 받으므로, 세면 같은 IP 사용자들이 함께 막힘). 프록시 뒤에 배포하면 `X-Forwarded-For`를 믿을지 정해야 합니다(지금은 믿지 않음). 규칙은 [로그인 없이 보기](../docs/api-boundaries.md#로그인-없이-보기)에 있습니다.
 - **요청 크기**: 사진 올리기(multipart, 프로필·배경)는 `spring.servlet.multipart` 55MB, 장소 API(`/api/v1/places/**`, base64 사진이 담긴 기록 JSON)는 `RequestSizeLimitFilter` 30MB까지 받습니다.
 - 2026-11-25 이전에는 게이트웨이·커뮤니티·장소 서버 세 개(옛 포트 5843·5844·5845)였습니다. 두 서비스가 늘 서로를 불러 장애 격리의 의미가 없어 한 서버로 합쳤고, 서비스 사이 HTTP 호출(`/internal/v1/hidden-tasters`, 신뢰 재료 `/api/v1/places/trust-stats` 등)은 모듈 인터페이스 호출로 바뀌었습니다.
@@ -19,33 +19,34 @@
 ```text
 관리자 서버 :4842 ─/api/v1/admin/**─→ matdagong-api   (사진 가리기·신고·이의 신청·태그·가게 제보·운영 설정)
 브라우저 ─/api/v1/**, /media/**─→ matdagong-api :4845
-                                  ├─ 장소 모듈  (/api/v1/places/**, /media/place-record-photos/**, /media/place-menu-photos/**) → 장소 DB
-                                  ├─ 커뮤니티 모듈 (/api/v1/{users,tasters,taste-tags,subscriptions,notifications}/**, /media/profiles/**) → 커뮤니티 DB
+                                  ├─ 장소 모듈  (/api/v1/places/**, /api/v1/public/places/**, /media/place-record-photos/**, /media/place-menu-photos/**) → 장소 DB
+                                  ├─ 커뮤니티 모듈 (/api/v1/{users,tasters,taste-tags/requests,subscriptions,notifications}/**, /api/v1/public/{taste-tags,tasters,app-settings,subscription-plans}, /media/profiles/**) → 커뮤니티 DB
+                                  ├─ 약관 /api/v1/public/policies/** (matdagong-api, 데이터는 커뮤니티 DB)
                                   └─ 탈퇴 DELETE /api/v1/users/me → 장소 데이터 → 커뮤니티 데이터 순서로 지움
 
-장소 모듈 ──TasterDirectory──→ 커뮤니티 모듈   (기록 작성자 프로필, 신고로 가려진 맛객)
+장소 모듈 ──TasterDirectory──→ 커뮤니티 모듈   (기록 작성자 프로필, 신고로 가려진 맛객, 보는 사람의 피하고 싶은 조건)
 장소 모듈 ──RecordNotifier───→ 커뮤니티 모듈   (기록 저장 뒤 등록 완료·새 기록 알림)
 장소 모듈 ──TasteTagDirectory·OperationSettings──→ 커뮤니티 모듈   (태그 사전·분류별 고를 수, 운영 설정)
 커뮤니티 모듈 ──PlaceDirectory──→ 장소 모듈     (신고한 장소의 공개 기록 확인, 맛객 신뢰 재료)
 ```
 
-호출마다 하는 일은 [도메인 및 API 경계](../docs/api-boundaries.md#현재-흐름)에 있습니다. 다른 모듈 DB를 읽는 호출은 자기 DB 트랜잭션에 들어가기 전에 컨트롤러에서 먼저 끝냅니다.
+호출마다 하는 일은 [도메인 및 API 경계](../docs/api-boundaries.md#현재-흐름)에 있습니다. 작성자 프로필·신고 장소 확인처럼 쓰기 전에 필요한 다른 모듈 값은 컨트롤러에서 먼저 읽습니다. 가린 맛객·피하고 싶은 조건·태그 사전·운영 설정은 장소 서비스 안(장소 DB 트랜잭션 안)에서 바로 읽습니다.
 
 ## 데이터베이스
 
 - 장소 모듈은 장소 DB(`PLACE_DB_*`), 커뮤니티 모듈은 커뮤니티 DB(`COMMUNITY_DB_*`)를 따로 씁니다. 다른 모듈 DB의 테이블은 직접 조회하지 않고 모듈 인터페이스로 묻습니다. 개발 PC는 루트 `.env`에 설정한 공유 Neon DB를 사용합니다([개발 환경 설정](../docs/home-development-setup.md)).
 - DB가 둘이라 Spring Boot의 단일 DB 자동 설정은 끄고(`application.yml`), 모듈마다 연결·트랜잭션·Flyway를 직접 만듭니다(`PlaceDatabaseConfig`·`CommunityDatabaseConfig`). 모듈 코드는 `@PlaceDatabase`·`@CommunityDatabase`가 붙은 `JdbcTemplate`만 주입받고, 트랜잭션도 `@Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)`처럼 자기 DB 것을 엽니다.
 - 사용자의 공통 로그인 ID와 계정 상태는 `dagong-auth`가 소유하고, 맛다공은 공통 계정 UUID를 값으로만 저장합니다(인증 DB와 외래 키 없음).
-- 스키마는 Flyway SQL이 관리합니다: 장소 `backend/matdagong-place/src/main/resources/db/migration/place`, 커뮤니티 `backend/matdagong-community/src/main/resources/db/migration/community`. 한 서버에서 두 폴더가 섞이지 않게 나눠 두었습니다. 2026-12-16 운영 전에 그동안의 마이그레이션(장소 V1~V34, 커뮤니티 V1~V59)을 모듈마다 `V1__initial_*_schema.sql` 하나로 합쳤고(옛 구조와 같은지 테스트 DB에서 비교함), 개발 DB는 데이터를 그대로 두고 적용 기록만 V1로 바꿨습니다. 적용된 마이그레이션은 개발 DB의 체크섬과 맞아야 하므로 고치지 않고, 작은 변경은 `V1_1`·`V1_2`…, 큰 변경은 `V2`로 새 파일을 둡니다. 지금은 관리자 처리 기록(장소·커뮤니티 `V1_x`), 운영 설정·구독 상품·약관(커뮤니티 `V2`), 태그 분류 순서(커뮤니티 `V2_1`)까지 있습니다.
+- 스키마는 Flyway SQL이 관리합니다: 장소 `backend/matdagong-place/src/main/resources/db/migration/place`, 커뮤니티 `backend/matdagong-community/src/main/resources/db/migration/community`. 한 서버에서 두 폴더가 섞이지 않게 나눠 두었습니다. 2026-12-16 운영 전에 그동안의 마이그레이션(장소 V1~V34, 커뮤니티 V1~V59)을 모듈마다 `V1__initial_*_schema.sql` 하나로 합쳤고(옛 구조와 같은지 테스트 DB에서 비교함), 개발 DB는 데이터를 그대로 두고 적용 기록만 V1로 바꿨습니다. 적용된 마이그레이션은 개발 DB의 체크섬과 맞아야 하므로 고치지 않고, 작은 변경은 `V1_1`·`V1_2`…, 큰 변경은 `V2`로 새 파일을 둡니다. 지금은 관리자 기능(사진 가림·맛객 신고·이의 신청·태그 요청·가게 제보, 커뮤니티 `V1_1`~`V1_3`·장소 `V1_1`~`V1_2`), 매장 이용 하나만 고르기(커뮤니티 `V1_4`), 운영 설정·구독 상품·약관(커뮤니티 `V2`), 태그 분류 순서(커뮤니티 `V2_1`)까지 있습니다.
 - 테이블별 역할은 [커뮤니티 DB의 주요 테이블](../docs/api-boundaries.md#커뮤니티-db의-주요-테이블), [장소 DB의 주요 테이블](../docs/api-boundaries.md#장소-db의-주요-테이블)에 한 곳으로 모아 둡니다.
-- 화면 개발용 더미 계정·샘플 장소는 커뮤니티 V40·장소 V15에서 모두 지웠고 시드 SQL도 두지 않습니다. 시험용 데이터가 필요하면 실제 사용자처럼 기존 테이블에 넣습니다.
-- 포인트 테이블은 없습니다(커뮤니티 V46에서 지움, [포인트 원장 기준](../docs/point-security.md)).
+- 화면 개발용 더미 계정·샘플 장소는 V1로 합치기 전에 모두 지웠고 시드 SQL도 두지 않습니다. 시험용 데이터가 필요하면 실제 사용자처럼 기존 테이블에 넣습니다.
+- 포인트 테이블은 없습니다(V1로 합치기 전에 지움, [포인트 원장 기준](../docs/point-security.md)).
 
 ## 모듈이 제공하는 것
 
 - **장소 모듈**: 인증된 검색·상세, 내 기록(작성·수정·공개 범위·지우기), 하트(가볼 곳)·다녀온 곳·별로였던 곳, 최근 본 장소, 빠른 저장, 가볼 곳 저장(카카오 가게), 가게 정보 제보, 관리자 처리(기록·메뉴 사진 가리기, 제보 처리), 탈퇴 때 장소 데이터 삭제, 커뮤니티 모듈에 주는 본인 기록·경험 신뢰 재료(`PlaceDirectoryAdapter`).
   - 기록 사진은 data URL로 받아 DB에 저장하고, 응답에는 사진 주소만 담습니다. 사진 주소는 공개·나만 보기 기록 모두 무작위 ID의 고정 주소(`PlaceMediaUrls`)입니다.
-- **커뮤니티 모듈**: 프로필·이미지·취향·맛객 목록·구독·알림·태그 제안·맛객 신고·이의 신청, 운영 설정·구독 상품·약관(관리자가 고치고 앱은 공개 API로 읽음), 관리자 처리, 탈퇴 때 커뮤니티 데이터 삭제, 장소 모듈에 주는 작성자 프로필·가려진 맛객(`TasterDirectoryAdapter`), 장소 모듈이 알리는 기록 소식으로 알림 만들기(`RecordNotifierAdapter`).
+- **커뮤니티 모듈**: 프로필·이미지·취향·맛객 목록·구독·알림·태그 제안·맛객 신고·이의 신청, 운영 설정·구독 상품·약관(관리자가 고치고 앱은 공개 API로 읽음), 관리자 처리, 탈퇴 때 커뮤니티 데이터 삭제, 장소 모듈에 주는 작성자 프로필·가려진 맛객·피하고 싶은 조건(`TasterDirectoryAdapter`), 태그 사전·분류별 고를 수(`TasteTagDirectoryAdapter`), 운영 설정(`OperationSettingsStore`), 장소 모듈이 알리는 기록 소식으로 알림 만들기(`RecordNotifierAdapter`).
 
 **구독**: 무료 1명 + 유료(정식 결제 전 0원, 자동 연장·해지 예약)입니다. 규칙·API·구현 상태는 [유료 구독·결제 기준](../docs/subscription-payment.md)에 한 곳으로 모아 둡니다.
 
@@ -109,7 +110,7 @@ kr.matdagong.place/                # (matdagong-place)
 ├─ account/         # 탈퇴 때 내 장소 데이터 지우기(AccountDataService)
 ├─ media/           # 기록·메뉴 사진 응답·주소(PlaceMediaUrls), 사진 해석
 ├─ kakao/           # 카카오 Local API 가게 정보 확인, 가게를 담아 오는 요청의 공통 칸(SubmittedPlaceRequest)
-├─ profile/         # 작성자 프로필 확인(AuthorProfiles), 가린 맛객 ID(HiddenTasters) — 둘 다 TasterDirectory로 읽음
+├─ profile/         # 작성자 프로필 확인(AuthorProfiles), 가린 맛객 ID(HiddenTasters), 피하고 싶은 조건으로 뺄 장소(AvoidedPlaces, 운영 설정 기준) — 맛객 정보는 TasterDirectory로 읽음
 └─ security/        # 장소 API 요청 본문 크기 제한(RequestSizeLimitFilter)
 ```
 
