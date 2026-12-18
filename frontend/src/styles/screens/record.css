@@ -251,10 +251,6 @@
   background: none;
   color: var(--color-primary);
 }
-.r-record .r-badge-icon.is-quiet {
-  background: var(--neutral-100);
-  color: var(--color-muted);
-}
 .r-record-empty {
   padding: 24px 12px;
 }

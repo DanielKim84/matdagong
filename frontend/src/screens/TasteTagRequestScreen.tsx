@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
-import { RETRY_LATER_MESSAGE } from "../app/AppData";
+import { RETRY_LATER_MESSAGE, useAppData } from "../app/AppData";
 import GroupIcon, { tagGroupLook } from "../components/GroupIcon";
 import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
 import SubScreen from "../components/SubScreen";
 import { EmptyState } from "../components/ui";
-import type { TagRequest, TagRequestInput } from "../models/community";
-import { TASTE_TAG_GROUP_LABELS, TASTE_TAG_GROUPS, type TasteTagGroup } from "../models/tasteTags";
-import { errorMessage } from "../utils/errorMessage";
-import { formatDotDate } from "../utils/format";
 import { LIST_RULES, TAG_RULES } from "../models/appRules";
+import type { TagRequest, TagRequestInput } from "../models/community";
+import {
+  PROFILE_TASTE_GROUPS,
+  sortGroupsByCatalog,
+  TASTE_TAG_GROUP_LABELS,
+  type TasteTagGroup,
+} from "../models/tasteTags";
+import { errorMessage, retryLaterMessage } from "../utils/errorMessage";
+import { formatDotDate } from "../utils/format";
 
 // 이름 길이는 태그 사전 이름 한도입니다(shared/app-rules.json, DB tag_name VARCHAR(30)).
 // 설명은 서버가 300자까지 받지만 보드 17-04처럼 화면에서는 100자까지 받습니다.
@@ -29,9 +34,6 @@ const STATUS_NOTES: Record<TagRequest["status"], string> = {
   APPROVED: "태그 목록에 추가됐어요. 이제 태그 고르기에서 고를 수 있어요.",
   REJECTED: "이번에는 태그 목록에 넣지 않기로 했어요.",
 };
-/** 취향 태그 제안에서 고르는 분류입니다. 매장 이용(VISIT)은 매장 이용 조건 제안(PLACE_INFO)으로 따로 받습니다. */
-const GROUPS = TASTE_TAG_GROUPS.map((group) => group.id).filter((group) => group !== "VISIT");
-
 /** 제안 종류: 취향 태그(프로필 편집의 취향 태그에서 엶) · 매장 이용 조건(피하고 싶은 조건에서 엶) */
 export type TagRequestKind = TagRequestInput["requestType"];
 
@@ -98,7 +100,10 @@ export default function TasteTagRequestScreen({
   onLoad: (requestType: TagRequestKind) => Promise<TagRequest[]>;
 }) {
   const [name, setName] = useState("");
-  const [tagGroup, setTagGroup] = useState<TasteTagGroup>(GROUPS[0]);
+  // 취향 태그 제안에서 고르는 분류(취향 태그 분류, 서버 분류 순서)입니다. 매장 이용(VISIT)은 매장 이용 조건 제안(PLACE_INFO)으로 따로 받습니다.
+  const { tagLimits } = useAppData();
+  const groups = sortGroupsByCatalog(PROFILE_TASTE_GROUPS, tagLimits);
+  const [tagGroup, setTagGroup] = useState<TasteTagGroup>(groups[0]);
   const [reason, setReason] = useState("");
   const [requests, setRequests] = useState<TagRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -160,7 +165,7 @@ export default function TasteTagRequestScreen({
       setName("");
       setReason("");
     } catch (cause) {
-      setError(errorMessage(cause, "요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요."));
+      setError(errorMessage(cause, retryLaterMessage("요청을 보내지 못했어요.")));
     } finally {
       setIsSending(false);
     }
@@ -187,7 +192,7 @@ export default function TasteTagRequestScreen({
       <div className="r-tag-request__row">
         <span className="r-tag-request__label">분류</span>
         <div className="r-chips" role="radiogroup" aria-label="태그 분류">
-          {(isPlaceInfo ? (["VISIT"] as const) : GROUPS).map((group) => (
+          {(isPlaceInfo ? (["VISIT"] as const) : groups).map((group) => (
             <button
               key={group}
               type="button"

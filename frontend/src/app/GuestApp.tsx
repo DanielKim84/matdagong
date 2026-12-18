@@ -9,10 +9,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GuestJoinSheet } from "../components/GuestJoin";
 import { NotificationDialogProvider, useNotificationDialog } from "../components/NotificationDialog";
+import { EMPTY_INCOMING_SUBSCRIPTIONS, EMPTY_NOTIFICATION_FEED } from "../models/community";
 import type { Place, Taster } from "../models/place";
 import { getPublicTasters } from "../services/community";
 import { ApiError } from "../services/http";
-import { getPublicPlace } from "../services/places";
+import { getPublicPlace, getPublicPlaceRecord, withFullRecord } from "../services/places";
 import {
   AppDataContext,
   NOTICE_TONES,
@@ -192,7 +193,8 @@ function GuestContent() {
     editablePlace: () => undefined,
     subscriptions: [],
     subscriptionIds: [],
-    incomingSubscriptions: [],
+    incomingSubscriptions: EMPTY_INCOMING_SUBSCRIPTIONS,
+    isIncomingLoadingMore: false,
     reportedTasterIds: [],
     communityStatus,
     tasters: views.tasters,
@@ -206,8 +208,9 @@ function GuestContent() {
     avoidRuleText: publicInfo.avoidRuleText,
     subscriptionPlans: publicInfo.subscriptionPlans,
     subscriptionTarget: null,
-    notificationFeed: { items: [], unreadCount: 0 },
+    notificationFeed: EMPTY_NOTIFICATION_FEED,
     isNotificationLoading: false,
+    isNotificationLoadingMore: false,
     notificationError: "",
     hasUnread: false,
     myPlacesStatus: "loaded",
@@ -223,6 +226,12 @@ function GuestContent() {
     actions: {
       retry: () => undefined,
       retryPlaceDetail: () => setDetailRound((round) => round + 1),
+      loadPlaceRecord: async (placeId, tasterId) => {
+        const record = await getPublicPlaceRecord(placeId, tasterId);
+        setDetail((current) =>
+          current?.place ? { ...current, place: withFullRecord(current.place, placeId, record) } : current,
+        );
+      },
       reloadMyPlaces: () => undefined,
       reloadTasterStats: () => undefined,
       notify,
@@ -246,6 +255,8 @@ function GuestContent() {
       deleteOwnRecord: askJoin,
       refreshCommunity: async () => setTasterRound((round) => round + 1),
       refreshNotifications: async () => null,
+      loadMoreNotifications: async () => undefined,
+      loadMoreIncomingSubscriptions: async () => undefined,
       markNotificationRead: () => undefined,
       markAllNotificationsRead: () => undefined,
       deleteNotification: () => undefined,

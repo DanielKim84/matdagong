@@ -1,7 +1,9 @@
 /** 지도·목록·상세가 함께 쓰는 장소와 맛객 기록 자료형, 그리고 화면 주소(#화면) 목록입니다. */
+import { formatDistance, mainCategory } from "../utils/format";
+import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
+import { PLACE_RULES } from "./appRules";
 import type { ActivityScope } from "./community";
 import type { TrustLevel } from "./trust";
-import { PLACE_RULES } from "./appRules";
 
 /** 장소 정보 제공처 코드입니다. 지금은 카카오 장소만 고릅니다. 장소 모듈 PlaceIdentifiers.KAKAO와 같은 값입니다. */
 export const KAKAO_PROVIDER_CODE = "KAKAO";
@@ -68,6 +70,38 @@ export function kakaoNeighborhood(result: Pick<KakaoPlaceResult, "address_name" 
   });
 }
 
+/**
+ * 가게 줄·맛집 상세의 "분류 첫 단계 · 거리 · 동네"(보드 05-01·06-01·09-01·13·14, "한식 · 350m · 연남동")입니다. 거리를 모르면(null)
+ * 빼고 잇습니다. 모든 목록이 같은 순서를 쓰도록 이 함수 하나로 만듭니다(placeRowMeta · kakaoRowMeta · 맛집 상세 PlaceOverview).
+ */
+export function rowMetaLine(
+  category: string | null | undefined,
+  distance: number | null,
+  neighborhood: string,
+): string {
+  return [mainCategory(category), formatDistance(distance), neighborhood].filter(Boolean).join(" · ");
+}
+
+/**
+ * 맛다공 장소(또는 좌표·주소가 있는 빠른 저장) 줄의 "분류 · 거리 · 동네"입니다. 거리는 지금 위치(position)를 알 때만 넣습니다.
+ * 발견·내 지도 카드, 나 탭 목록, 기록 달력, 맛객 추천 맛집, 장소 검색, 맛객 미리 보기가 함께 씁니다.
+ */
+export function placeRowMeta(
+  place: Pick<Place, "lotAddress" | "address" | "latitude" | "longitude"> & { category: string | null },
+  position?: Coordinates | null,
+): string {
+  return rowMetaLine(place.category, position ? distanceMeters(position, place) : null, placeNeighborhood(place));
+}
+
+/** 카카오 검색 결과 줄의 "분류 · 거리 · 동네"입니다(기록하기·빠른 저장 가게 목록, 장소 검색, 발견 검색 끝 카카오 가게). */
+export function kakaoRowMeta(result: KakaoPlaceResult, position?: Coordinates | null): string {
+  return rowMetaLine(
+    result.category_name,
+    position ? distanceMeters(position, kakaoPlaceCoordinates(result)) : null,
+    kakaoNeighborhood(result),
+  );
+}
+
 export type Taster = {
   tasterId: string;
   tasterName: string;
@@ -102,6 +136,11 @@ export type Taster = {
   trustScore?: number | null;
   trustLevel?: TrustLevel | null;
   visibility?: RecordVisibility;
+  /**
+   * 맛집 상세에서 맛객이 많아 대표 메뉴·취향 태그를 빼고 받은 기록이면 true입니다(서버 TasterRecordView.partial,
+   * PlaceViewLoader.DETAIL_FULL_RECORDS). 상세에서 그 맛객을 고르면 actions.loadPlaceRecord로 전체 기록을 받아 채웁니다.
+   */
+  partial?: boolean;
 };
 
 /** 기록의 공개 범위(서버 RecordVisibility): 공개 추천 · 나만 보기 */
@@ -144,8 +183,9 @@ export function isCafeCategory(category?: string | null): boolean {
 }
 
 /**
- * 맛객이 직접 추천한 메뉴명과 가격입니다. 가격은 꼭 있습니다(장소 V30부터 NOT NULL, 0원 이상). 사진이 없으면 서버는 null을 보내고
- * 기록하기에서 만든 메뉴는 값이 없으므로(undefined) 읽는 쪽은 값이 있는지만 봅니다(=== undefined로 비교하지 않음).
+ * 맛객이 직접 추천한 메뉴명 · 가격 · 사진입니다. 셋 다 꼭 있습니다(장소 DB restaurant_record_menus.price_amt · photo_data NOT NULL,
+ * 가격은 0원 이상). 서버(PlaceViewLoader)는 메뉴마다 사진 주소를 늘 보내고, 기록하기는 세 칸을 모두 채운 줄만 저장합니다
+ * (recordValidation menuStepError, 서버 MenuInput).
  * checkedAt은 서버가 정하는 "맛객이 이름·가격을 적은 시각"(MenuView.checkedAt)이라 저장할 때는 보내지 않습니다.
  */
 export type RecommendedMenu = { name: string; price: number; photo: string; checkedAt?: string };
@@ -169,7 +209,7 @@ export type NewPlace = {
   tags: string[];
   visitConditions: string[];
   photos: string[];
-  visibility: "private" | "public";
+  visibility: RecordVisibility;
   /** 저장할 때의 기기 위치. 새 기록이면 장소 모듈이 가게와 VISIT_RADIUS_METERS 안인지 다시 확인합니다(브라우저에 보관하지 않음). */
   deviceLocation?: { latitude: number; longitude: number } | null;
 };

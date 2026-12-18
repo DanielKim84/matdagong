@@ -5,9 +5,12 @@ import static kr.matdagong.community.subscription.SubscriptionModels.*;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.jdbc.JdbcTimes;
+import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.notification.NotificationService;
@@ -28,8 +31,8 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>정식 결제 전(2026-11-27~)에는 유료 구독을 열어 두고 요금을 받지 않습니다. 고를 수 있는 기간과 회차에 남기는 가격은 구독
  * 상품(SubscriptionPlanCatalog, 관리자 "운영 설정")이 정합니다. 무료 구독은 한 명뿐이라 여러 맛객을
- * 구독하려면 유료 구독을 쓰고, 무료로 구독 중인 맛객은 유료로 바꿀 수 있습니다(무료 자리가 빔). 0원 유료 구독도 같은 개월
- * 수로 0원 자동 연장합니다.
+ * 구독하려면 유료 구독을 쓰고, 무료로 구독 중인 맛객은 유료로 바꿀 수 있습니다(무료 자리가 빔). 유료 구독은 같은 개월 수로
+ * 자동 연장하고, 회차마다 그때 상품 가격을 남깁니다(결제는 아직 하지 않음).
  */
 @Service
 public class SubscriptionService {
@@ -75,11 +78,27 @@ public class SubscriptionService {
                 subscriberId);
     }
 
-    /** 내 맛객 프로필을 지금 이용 중인 회차로 구독 중인 사용자를 반환합니다. 화면이 구독 시작일과 해지 예약 여부를 보여 줍니다. */
+    /**
+     * 내 맛객 프로필을 지금 이용 중인 회차로 구독 중인 사람 한 묶음(ListSlice.APP_PAGE_SIZE명)입니다(나를 구독한 사람, 보드 16-02).
+     * 유료 구독자를 먼저(수익과 바로 이어지므로), 그 안에서는 최근에 구독한 사람부터 줍니다. 순서는 (subscription_type,
+     * started_dt, subscription_id) 내림차순이고, 'PAID'가 'FREE'보다 뒤 글자라 내림차순이면 유료가 앞입니다(값은
+     * ck_user_subscriptions_type의 둘뿐). 색인 idx_user_subscriptions_target_paging(V2_4)이 같은 순서입니다. 화면의 "유료 구독자
+     * N명"·"무료 구독자 N명"·"총 구독자 N명"은 받은 묶음이 아니라 함께 주는 전체 수(paidCount·freeCount)로 그립니다.
+     *
+     * @param cursor 앞 묶음의 nextCursor(SubscriberCursor). 비었으면 첫 묶음입니다.
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
-    public List<IncomingSubscriptionView> subscribers(UUID targetAccountId) {
+    public SubscriberPage subscribers(UUID targetAccountId, String cursor) {
         expireEndedSubscriptions();
-        return jdbc.query(
+        SubscriberCursor after = SubscriberCursor.parseOrNull(cursor);
+        List<Object> args = new ArrayList<>(List.of(targetAccountId));
+        if (after != null) {
+            args.add(after.type().name());
+            args.add(after.position().atUtc());
+            args.add(after.position().id());
+        }
+        args.add(ListSlice.APP_PAGE_SIZE + 1);
+        List<IncomingSubscriptionView> rows = jdbc.query(
                 """
                 SELECT s.subscription_id, s.subscriber_id, p.nickname, p.avatar_variant, %s, s.subscription_type,
                        s.started_dt, s.auto_renew, %s AS hidden_by_reports
@@ -87,10 +106,16 @@ public class SubscriptionService {
                 JOIN user_profiles p ON p.account_id = s.subscriber_id
                 JOIN user_subscription_history period
                   ON period.subscription_id = s.subscription_id AND period.period_st = 'ACTIVE'
-                WHERE s.target_account_id = ? AND s.subscription_st = 'ACTIVE'
-                ORDER BY s.started_dt DESC
+                WHERE s.target_account_id = ? AND s.subscription_st = 'ACTIVE'%s
+                ORDER BY s.subscription_type DESC, s.started_dt DESC, s.subscription_id DESC
+                LIMIT ?
                 """
-                        .formatted(ProfileQueries.AVATAR_ID, ProfileQueries.hiddenFromOthers("s.subscriber_id")),
+                        .formatted(
+                                ProfileQueries.AVATAR_ID,
+                                ProfileQueries.hiddenFromOthers("s.subscriber_id"),
+                                after == null
+                                        ? ""
+                                        : " AND (s.subscription_type, s.started_dt, s.subscription_id) < (?, ?, ?)"),
                 (rs, row) -> {
                     UUID subscriberId = rs.getObject("subscriber_id", UUID.class);
                     // 가려진 구독자는 다른 사람에게 보이지 않아야 하므로 닉네임 · 사진을 보내지 않습니다.
@@ -106,7 +131,23 @@ public class SubscriptionService {
                             rs.getBoolean("auto_renew"),
                             hidden);
                 },
+                args.toArray());
+        ListSlice<IncomingSubscriptionView> slice = ListSlice.of(
+                rows, ListSlice.APP_PAGE_SIZE, item -> SubscriberCursor.of(item).encode());
+        // 목록과 같은 조건(프로필이 있고 이용 중인 회차가 있는 구독)으로 셉니다.
+        int[] counts = jdbc.queryForObject(
+                """
+                SELECT count(*) FILTER (WHERE s.subscription_type = 'PAID') AS paid,
+                       count(*) FILTER (WHERE s.subscription_type = 'FREE') AS free
+                FROM user_subscriptions s
+                JOIN user_profiles p ON p.account_id = s.subscriber_id
+                JOIN user_subscription_history period
+                  ON period.subscription_id = s.subscription_id AND period.period_st = 'ACTIVE'
+                WHERE s.target_account_id = ? AND s.subscription_st = 'ACTIVE'
+                """,
+                (rs, row) -> new int[] {rs.getInt("paid"), rs.getInt("free")},
                 targetAccountId);
+        return new SubscriberPage(slice.items(), slice.nextCursor(), counts[0], counts[1]);
     }
 
     /**
@@ -183,7 +224,7 @@ public class SubscriptionService {
 
         String replacedNickname = isFree ? replaceFreeSubscription(subscriberId, request) : null;
         Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        // 정식 결제 전 유료 구독은 고른 이용 기간만 기록하고 실제 청구는 하지 않습니다(0원).
+        // 정식 결제 전이라 유료 구독은 고른 이용 기간과 그때 상품 가격만 회차에 남기고 실제로 결제하지는 않습니다(openPeriod).
         Instant end = isFree ? null : plusMonths(start, termMonths);
         UUID subscriptionId = activate(subscriberId, targetId, request.subscriptionType());
         UUID historyId = openPeriod(subscriptionId, request.subscriptionType(), termMonths, start, end);
@@ -202,7 +243,8 @@ public class SubscriptionService {
      * 둘을 함께 바꿈), 이번에 끝난 회차의 구독만 바꿉니다. 목록을 열 때마다 불리므로 활성 구독 전체를 훑지 않고 끝난 회차만
      * 찾습니다(idx_subscription_history_active_end).
      *
-     * <p>자동 연장(auto_renew)이 켜진 유료 구독은 같은 개월 수의 다음 회차를 엽니다. 정식 결제 전이라 지금은 0원으로 엽니다.
+     * <p>자동 연장(auto_renew)이 켜진 유료 구독은 같은 개월 수의 다음 회차를 엽니다. 정식 결제 전이라 결제는 하지 않고 그 상품의
+     * 지금 가격만 회차에 남깁니다.
      * 결제를 붙이면 여기서 다시 결제하고(포인트가 구독료 전액 이상이면 포인트, 아니면 카드), 0원으로 쓰던 구독은 결제 수단이
      * 없으므로 연장하지 않고 끝냅니다(docs/subscription-payment.md).
      */
@@ -229,16 +271,21 @@ public class SubscriptionService {
                         rs.getBoolean("free_after_end"),
                         rs.getObject("term_months", Integer.class),
                         JdbcTimes.instant(rs, "end_dt")));
+        // 그냥 끝나는 구독은 한 번에 끝내고, 다음 회차를 열거나 무료로 바꾸는 구독만 하나씩 처리합니다.
+        List<UUID> finished = new ArrayList<>();
         for (EndedSubscription subscription : ended) {
             if (subscription.autoRenew() && subscription.termMonths() != null) {
                 renew(subscription);
             } else if (subscription.freeAfterEnd()) {
                 continueAsFree(subscription);
             } else {
-                jdbc.update(
-                        "UPDATE user_subscriptions SET subscription_st = 'INACTIVE', upd_dt = now() WHERE subscription_id = ?",
-                        subscription.subscriptionId());
+                finished.add(subscription.subscriptionId());
             }
+        }
+        if (!finished.isEmpty()) {
+            jdbc.update(
+                    "UPDATE user_subscriptions SET subscription_st = 'INACTIVE', upd_dt = now() WHERE subscription_id = ANY(?::uuid[])",
+                    (Object) JdbcArrays.uuidParam(finished));
         }
     }
 
@@ -303,7 +350,7 @@ public class SubscriptionService {
     }
 
     /**
-     * 자동 연장: 끝난 회차와 같은 개월 수로 다음 회차를 0원으로 엽니다(정식 결제 전). 끝난 날부터 이어 붙이되, 만료 정리는
+     * 자동 연장: 끝난 회차와 같은 개월 수로 다음 회차를 엽니다(정식 결제 전이라 결제 없이 그 상품 가격만 남김). 끝난 날부터 이어 붙이되, 만료 정리는
      * 따로 돌지 않고 목록·구독 요청 때만 불리므로 오랫동안 아무도 목록을 열지 않아 그 회차도 이미 지났다면 지금부터 엽니다.
      */
     private void renew(EndedSubscription subscription) {

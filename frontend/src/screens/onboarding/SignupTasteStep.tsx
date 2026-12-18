@@ -3,13 +3,20 @@ import StepProgress from "../../components/StepProgress";
 import { EmptyState } from "../../components/ui";
 import { useFitZoom } from "../../hooks/useFitZoom";
 import type { TasteTag } from "../../models/community";
-import { PROFILE_TASTE_GROUPS, tagLimitOf, type TagLimits, type TasteTagGroup } from "../../models/tasteTags";
+import {
+  PROFILE_TASTE_GROUPS,
+  sortGroupsByCatalog,
+  tagLimitOf,
+  type TagLimits,
+  type TasteTagGroup,
+} from "../../models/tasteTags";
 import type { LoadState } from "./loadRecommendations";
 
 /**
  * 가입 때 칩을 바로 펼쳐 보여 주는 분류입니다(보드 04-03: 음식 종류 · 맛·특징 · 카페·디저트).
  * 여행·분위기·"누구와·언제"는 나중에 골라도 되는 덤이라 프로필 편집처럼 분류 줄만 두고 누르면 시트에서 고릅니다.
  * 취향 %는 내가 고른 분류만 세므로(TasteMatch) 덤을 안 골라도 추천이 되고, 하나도 안 골라도 인기 맛객을 추천합니다(loadRecommendations).
+ * 관리자가 바꾸는 값이 아니라 화면 구성(보드 04-03) 규칙이고, 두 묶음 안의 순서만 서버 분류 순서(sortGroupsByCatalog)를 따릅니다.
  */
 const FIRST_GROUPS: readonly TasteTagGroup[] = ["CUISINE", "TASTE", "CAFE"];
 const MORE_GROUPS = PROFILE_TASTE_GROUPS.filter((group) => !FIRST_GROUPS.includes(group));
@@ -77,7 +84,7 @@ export default function SignupTasteStep({
                 options={tasteTags}
                 value={value}
                 onChange={onChange}
-                groups={FIRST_GROUPS}
+                groups={sortGroupsByCatalog(FIRST_GROUPS, tagLimits)}
                 limitOf={limitOf}
                 inline
                 hasIcon
@@ -91,7 +98,7 @@ export default function SignupTasteStep({
                 options={tasteTags}
                 value={value}
                 onChange={onChange}
-                groups={MORE_GROUPS}
+                groups={sortGroupsByCatalog(MORE_GROUPS, tagLimits)}
                 limitOf={limitOf}
               />
             </section>

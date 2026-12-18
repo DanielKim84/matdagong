@@ -29,9 +29,10 @@ import org.springframework.web.server.ResponseStatusException;
  * 다공 관리자 "이의 신청" 화면입니다. 확인할 것은 먼저 온 신청부터, 처리 끝은 최근 처리한 것부터 보여 줍니다. 처리는 두 가지이고
  * 둘 다 관리자 답변을 받아 앱 알림으로 보냅니다(2026-12-16 사용자 결정).
  * <ul>
- *   <li>고른 신고 지우기: 해명된 신고만 지우고(DISMISSED) 나머지 확인 전 신고는 신고 맞음(ACTIONED)으로 남깁니다. 남은 신고가 5명
- *       아래면 가림이 저절로 풀립니다(ReportThresholds).
- *   <li>받아들이지 않음: 신고를 지우지 않고 확인 전 신고는 신고 맞음으로 남깁니다. 15일 뒤 다시 신청할 수 있습니다.
+ *   <li>고른 신고 지우기: 해명된 신고만 지우고(DISMISSED) 나머지 확인 전 신고는 신고 맞음(ACTIONED)으로 남깁니다. 남은 신고가
+ *       운영 설정의 자동 가림 인원(REPORT_HIDE_REPORTERS) 아래면 가림이 저절로 풀립니다(ReportThresholds).
+ *   <li>받아들이지 않음: 신고를 지우지 않고 확인 전 신고는 신고 맞음으로 남깁니다. 운영 설정의 기간(APPEAL_RETRY_DAYS)이 지나면
+ *       다시 신청할 수 있습니다(TasterAppealService).
  * </ul>
  */
 @Service
@@ -40,7 +41,6 @@ public class TasterAppealModeration {
         UUID accountId = rs.getObject("account_id", UUID.class);
         return new AppealRow(
                 rs.getObject("appeal_id", UUID.class),
-                accountId,
                 rs.getString("nickname"),
                 ProfileQueries.avatarUrl(rs, accountId),
                 rs.getObject("hidden_at") != null,
@@ -58,14 +58,15 @@ public class TasterAppealModeration {
             SELECT a.appeal_id, a.account_id, a.appeal_st, a.removed_reports, a.handled_by, a.handled_at, a.reg_dt,
                    p.nickname, p.profile_img_id, m.hidden_at,
                    (SELECT count(DISTINCT r.reporter_account_id) FROM taster_reports r
-                    WHERE r.target_account_id = a.account_id AND r.status IN ('PENDING', 'ACTIONED')) AS reporters,
+                    WHERE r.target_account_id = a.account_id AND %s) AS reporters,
                    EXISTS (SELECT 1 FROM taster_reports r
                            WHERE r.target_account_id = a.account_id AND r.status = 'ACTIONED' AND r.appeal_id IS NULL
                              AND r.handled_at < a.reg_dt) AS after_keep
             FROM taster_appeals a
             JOIN user_profiles p ON p.account_id = a.account_id
             LEFT JOIN taster_moderations m ON m.account_id = a.account_id
-            """;
+            """
+                    .formatted(ReportThresholds.remainingReports("r"));
 
     private final JdbcTemplate jdbc;
     private final ReportThresholds thresholds;
@@ -89,7 +90,7 @@ public class TasterAppealModeration {
                 limit);
     }
 
-    /** 확인할 신청 수입니다. 왼쪽 메뉴 수(CommunityAdminQueue.appeals)와 같은 조건입니다. */
+    /** 확인할 신청 수입니다. 왼쪽 메뉴 수(AdminSummaryController)도 이 값을 씁니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public int countOpen() {
         return jdbc.queryForObject("SELECT count(*) FROM taster_appeals WHERE appeal_st = 'PENDING'", Integer.class);
@@ -97,7 +98,7 @@ public class TasterAppealModeration {
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<AppealRow> handledAppeals(ListCursor before, String query, int limit) {
-        String pattern = query == null || query.isBlank() ? null : LikePatterns.contains(query.strip());
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.query(
                 ROWS + " WHERE a.handled_at IS NOT NULL AND (a.handled_at, a.appeal_id) < (?, ?)"
                         + " AND (?::text IS NULL OR p.nickname ILIKE ? ESCAPE '\\')"
@@ -112,7 +113,7 @@ public class TasterAppealModeration {
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public int countHandled(String query) {
-        String pattern = query == null || query.isBlank() ? null : LikePatterns.contains(query.strip());
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.queryForObject(
                 """
                 SELECT count(*) FROM taster_appeals a JOIN user_profiles p ON p.account_id = a.account_id
@@ -125,10 +126,10 @@ public class TasterAppealModeration {
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public AppealDetail detail(UUID appealId) {
-        AppealDetail appeal = jdbc
+        StoredAppeal stored = jdbc
                 .query(
                         """
-                        SELECT a.*, p.nickname, p.profile_img_id, m.hidden_at,
+                        SELECT a.account_id, a.message, a.reg_dt, a.appeal_st, p.nickname, p.profile_img_id, m.hidden_at,
                                (SELECT count(*) FROM taster_appeals earlier
                                 WHERE earlier.account_id = a.account_id AND earlier.reg_dt <= a.reg_dt
                                   AND earlier.reg_dt >= COALESCE(m.hidden_at, '-infinity')) AS ordinal
@@ -139,32 +140,33 @@ public class TasterAppealModeration {
                         """,
                         (rs, row) -> {
                             UUID accountId = rs.getObject("account_id", UUID.class);
-                            return new AppealDetail(
-                                    appealId,
+                            return new StoredAppeal(
+                                    new AppealDetail(
+                                            appealId,
+                                            rs.getString("nickname"),
+                                            ProfileQueries.avatarUrl(rs, accountId),
+                                            rs.getString("message"),
+                                            JdbcTimes.instant(rs, "reg_dt"),
+                                            rs.getInt("ordinal"),
+                                            JdbcTimes.instant(rs, "hidden_at"),
+                                            null,
+                                            List.of()),
                                     accountId,
-                                    rs.getString("nickname"),
-                                    ProfileQueries.avatarUrl(rs, accountId),
-                                    rs.getString("message"),
-                                    JdbcTimes.instant(rs, "reg_dt"),
-                                    AppealStatus.valueOf(rs.getString("appeal_st")),
-                                    rs.getString("reply"),
-                                    (Integer) rs.getObject("removed_reports"),
-                                    rs.getObject("handled_by", UUID.class),
-                                    JdbcTimes.instant(rs, "handled_at"),
-                                    rs.getInt("ordinal"),
-                                    JdbcTimes.instant(rs, "hidden_at"),
-                                    null,
-                                    List.of());
+                                    AppealStatus.valueOf(rs.getString("appeal_st")) == AppealStatus.PENDING);
                         },
                         appealId)
                 .stream()
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "이의 신청을 찾을 수 없어요."));
-        List<ReportItem> reports = appeal.status() == AppealStatus.PENDING
-                ? TasterReportModeration.validReports(jdbc, appeal.accountId())
+        AppealDetail appeal = stored.detail();
+        List<ReportItem> reports = stored.isPending()
+                ? TasterReportModeration.validReports(jdbc, stored.accountId())
                 : TasterReportModeration.reports(jdbc, "r.appeal_id = ?", appealId);
-        return appeal.with(lastDecision(appeal.accountId(), appeal.requestedAt()), reports);
+        return appeal.with(lastDecision(stored.accountId(), appeal.requestedAt()), reports);
     }
+
+    /** 응답(AppealDetail)에는 넣지 않지만 신고 목록을 고르는 데 쓰는 맛객 ID와 확인 전인지입니다. */
+    private record StoredAppeal(AppealDetail detail, UUID accountId, boolean isPending) {}
 
     /**
      * 신청을 처리합니다. removeReportIds가 비었으면 받아들이지 않음입니다. 이미 처리한 신청이면 409, 지울 신고가 이 맛객의 남은
@@ -195,8 +197,9 @@ public class TasterAppealModeration {
             Integer owned = jdbc.queryForObject(
                     """
                     SELECT count(*) FROM taster_reports
-                    WHERE target_account_id = ? AND status IN ('PENDING', 'ACTIONED') AND report_id = ANY(?::uuid[])
-                    """,
+                    WHERE target_account_id = ? AND %s AND report_id = ANY(?::uuid[])
+                    """
+                            .formatted(ReportThresholds.remainingReports("taster_reports")),
                     Integer.class,
                     accountId,
                     JdbcArrays.uuidParam(removing));

@@ -168,7 +168,7 @@ const SHOTS = {
        host.innerHTML = '<div class="app-view"><div class="screen-content"></div></div>';
        document.body.appendChild(host);
        createRoot(host.querySelector(".screen-content")).render(React.createElement(RecordDone, {
-         info: { placeId: "p", name: "연남 들기름국수", meta: "한식 · 국수 · 연남동", photo: "/assets/content/intro/ramen-hd.jpg", visibility: "public" },
+         info: { placeId: "p", name: "연남 들기름국수", meta: "한식 · 국수 · 연남동", photo: "/assets/content/intro/ramen-hd.jpg", visibility: "PUBLIC" },
          onMore: () => {},
        }));
        await __wait(800);`,

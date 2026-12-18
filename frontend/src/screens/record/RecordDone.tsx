@@ -1,6 +1,7 @@
 import { go } from "../../app/navigation";
 import { BrandMark } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
+import type { RecordVisibility } from "../../models/place";
 
 export type RecordDoneInfo = {
   /** 새 기록의 장소 ID(저장 응답의 장소, useRecordForm.submit). */
@@ -9,7 +10,7 @@ export type RecordDoneInfo = {
   /** "분류 · 동네" 한 줄 */
   meta: string;
   photo?: string;
-  visibility: "private" | "public";
+  visibility: RecordVisibility;
 };
 
 /**
@@ -19,7 +20,7 @@ export type RecordDoneInfo = {
  * 맨 아래 완료 버튼입니다.
  */
 export default function RecordDone({ info, onMore }: { info: RecordDoneInfo; onMore: () => void }) {
-  const isPublic = info.visibility === "public";
+  const isPublic = info.visibility === "PUBLIC";
   const visibilityLabel = isPublic ? "공개" : "나만 보기";
   const openPlace = () => go("place", info.placeId, true);
   return (

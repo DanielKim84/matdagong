@@ -13,11 +13,13 @@ export default function ActivityRegionField({
   regions,
   value,
   hasCatalogError,
+  onRetryCatalog,
   onChange,
 }: {
   regions: RegionData[];
   value: RegionSelection;
   hasCatalogError: boolean;
+  onRetryCatalog: () => void;
   onChange: (selection: RegionSelection) => void;
 }) {
   return (
@@ -50,11 +52,17 @@ export default function ActivityRegionField({
           onChange={(dong) => onChange({ ...value, dong })}
         />
       </div>
-      <small>
-        {hasCatalogError
-          ? "지역 목록을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요."
-          : "행정안전부 법정동 기준으로 지역을 선택해 주세요."}
-      </small>
+      {/* 목록을 못 받으면 지역 선택 화면(RegionScreen)처럼 "다시 불러오기" 글자 버튼으로 다시 받습니다. */}
+      {hasCatalogError ? (
+        <small role="alert">
+          지역 목록을 불러오지 못했어요.{" "}
+          <button type="button" className="r-text-button" onClick={onRetryCatalog}>
+            다시 불러오기
+          </button>
+        </small>
+      ) : (
+        <small>행정안전부 법정동 기준으로 지역을 선택해 주세요.</small>
+      )}
     </fieldset>
   );
 }

@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { useAppData } from "../app/AppData";
-import { isSameKakaoPlace, kakaoNeighborhood, placePhoto } from "../models/place";
-import { formatDistance, mainCategory } from "../utils/format";
-import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
+import { isSameKakaoPlace, kakaoRowMeta, placePhoto } from "../models/place";
 import type { MyPlaceCategory } from "../screens/mymap/myMapModel";
+import type { Coordinates } from "../utils/geo";
 import Icon from "./Icon";
-import PlaceThumb from "./PlaceThumb";
 import ListMore from "./ListMore";
+import PlaceThumb from "./PlaceThumb";
 import SearchHighlight from "./SearchHighlight";
 
 /**
@@ -96,16 +95,8 @@ export default function KakaoPlaceList({
                     <em className="r-record-result__badge is-visited">다녀온 곳</em>
                   )}
                 </span>
-                <small className="r-list-meta">
-                  {[
-                    // 다른 목록 카드와 같은 "분류 첫 단계 · 거리 · 동네"(보드 11-01 "한식 · 350m · 연남동")
-                    mainCategory(result.category_name),
-                    location ? formatDistance(distanceMeters(location, kakaoPlaceCoordinates(result))) : "",
-                    kakaoNeighborhood(result),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </small>
+                {/* 다른 목록 카드와 같은 "분류 첫 단계 · 거리 · 동네"(보드 11-01 "한식 · 350m · 연남동") */}
+                <small className="r-list-meta">{kakaoRowMeta(result, location)}</small>
               </span>
               {trailing}
             </button>

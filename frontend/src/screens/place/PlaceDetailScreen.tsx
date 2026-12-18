@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { GuestJoinBand } from "../../components/GuestJoin";
@@ -14,6 +14,7 @@ import PlaceInfo from "./PlaceInfo";
 import PlaceMenus from "./PlaceMenus";
 import PlaceOverview, { placeStatuses } from "./PlaceOverview";
 import PlaceRecordMenu from "./PlaceRecordMenu";
+import PlaceTasterListSheet from "./PlaceTasterListSheet";
 import PlaceTasterLead from "./PlaceTasterLead";
 import PlaceTasterRecord from "./PlaceTasterRecord";
 import PlaceTasterSwitcher from "./PlaceTasterSwitcher";
@@ -30,7 +31,7 @@ import { usePlaceDistance } from "./usePlaceDistance";
 
 /**
  * 맛집 상세(#place/<id>, 보드 09). 위쪽 흰 바(뒤로 · 하트 · 공유) 아래 큰 사진과 점, 이름 · "분류 · 거리 · 동네", 대표 맛객 한마디(09-01),
- * 맛객의 추천 이유(‹ 맛객 › · 한 줄 추천 · 이야기 · 이런 스타일이에요, 09-02), 대표 메뉴 · 맛집 사진(09-03),
+ * 맛객의 추천 이유(‹ 맛객 › · 맛객 N명 모두 보기 · 한 줄 추천 · 이야기 · 이런 스타일이에요, 09-02), 대표 메뉴 · 맛집 사진(09-03),
  * 위치 · 맛객이 남긴 이용 정보 · 정보 제보(09-04), 아래 고정 버튼 줄(바로가기 · 길찾기) 순서입니다.
  * 가게 기본 정보(이름·주소·전화)는 모든 맛객이 함께 쓰고,
  * 큰 사진·추천 이유·메뉴·태그·매장 이용 정보는 고른 맛객 한 명의 것만 보여 줍니다(맛객끼리 섞지 않음). "맛집 사진"만 모든 맛객의 사진입니다.
@@ -41,7 +42,7 @@ export default function PlaceDetailScreen() {
   if (!place) {
     // 지도 목록에 없는 곳은 상세 요청(placeDetailStatus)을 기다립니다. 없는 맛집(404)과 네트워크 등 실패를 나눠 알립니다.
     const status = app.placeDetailStatus;
-    const home: EmptyStateAction = { label: "발견으로 돌아가기", onClick: () => go("home"), variant: "primary" };
+    const home: EmptyStateAction = { label: "발견으로 돌아가기", onClick: () => go("home") };
     return (
       <main className="r-screen r-place-missing">
         <TopBar title="맛집 상세" fallback="home" />
@@ -54,7 +55,7 @@ export default function PlaceDetailScreen() {
             message={RETRY_LATER_MESSAGE}
             action={{ label: "다시 불러오기", onClick: app.actions.retryPlaceDetail }}
             // 다시 불러오기가 주 버튼이라 돌아가기는 글자 버튼으로 둡니다(코랄 버튼이 둘이면 무엇을 누를지 흐려짐).
-            secondaryAction={{ label: home.label, onClick: home.onClick }}
+            secondaryAction={home}
           />
         ) : (
           <EmptyState
@@ -83,6 +84,25 @@ function PlaceDetail({ place }: { place: Place }) {
     records.findIndex((record) => record.tasterId === selectedId),
   );
   const selected = records[selectedIndex];
+  const [isTasterListOpen, setIsTasterListOpen] = useState(false);
+  // 맛객이 많아 메뉴·태그를 빼고 받은(partial) 맛객을 고르면 그 기록만 다시 받습니다(서버 PlaceViewLoader.DETAIL_FULL_RECORDS).
+  // 받는 동안 이야기·사진은 그대로 보이고 "이런 스타일이에요"·대표 메뉴 자리만 기다립니다. failedRecordId는 받지 못한 맛객입니다.
+  const [failedRecordId, setFailedRecordId] = useState<string | null>(null);
+  const [recordRetry, setRecordRetry] = useState(0);
+  const partialId = selected?.partial ? selected.tasterId : null;
+  useEffect(() => {
+    if (!partialId) return;
+    let active = true;
+    setFailedRecordId(null);
+    app.actions.loadPlaceRecord(place.id, partialId).catch(() => {
+      if (active) setFailedRecordId(partialId);
+    });
+    return () => {
+      active = false;
+    };
+    // actions는 그릴 때마다 새로 만들어져 넣지 않습니다(같은 맛객을 다시 받지 않게).
+  }, [place.id, partialId, recordRetry]);
+  const recordLoad = partialId ? (failedRecordId === partialId ? "failed" : "loading") : undefined;
   // 큰 사진(과 거기서 연 사진 보기)에는 대표 사진만 보여 주고, 대표 사진이 없을 때만 메뉴 사진을 대신 씁니다.
   // 대표 메뉴에서 연 사진 보기는 대표 사진 다음에 메뉴 사진이 이어지는 순서(photos)입니다.
   const photos = selected ? collectPhotos(selected) : [];
@@ -194,7 +214,20 @@ function PlaceDetail({ place }: { place: Place }) {
           {selected ? (
             <>
               <PlaceTasterSwitcher records={records} selectedIndex={selectedIndex} onSelect={selectTaster} />
-              <PlaceTasterRecord key={selected.tasterId} record={selected} panelId={panelId} />
+              {/* ‹ ›로 한 명씩 넘기지 않고 누가 기록했는지 한눈에 보고 고르게 합니다(2026-12-18 사용자 결정, 리뉴얼 전 목록 시트를 되살림). */}
+              {records.length > 1 && (
+                <button type="button" className="r-place-all-tasters" onClick={() => setIsTasterListOpen(true)}>
+                  이 맛집을 기록한 맛객 {records.length}명 모두 보기
+                  <Icon name="chevron" />
+                </button>
+              )}
+              <PlaceTasterRecord
+                key={selected.tasterId}
+                record={selected}
+                panelId={panelId}
+                loadState={recordLoad}
+                onRetry={() => setRecordRetry((round) => round + 1)}
+              />
             </>
           ) : (
             // 볼 수 있는 기록이 없는 곳(별로였던 곳 · 기록 없이 다녀온 곳 · 가볼 곳 · 맛다공에 없는 카카오 가게 · 기록했던 맛객이 기록을 내린 곳)도
@@ -317,6 +350,14 @@ function PlaceDetail({ place }: { place: Place }) {
         </button>
       </div>
 
+      {isTasterListOpen && (
+        <PlaceTasterListSheet
+          records={records}
+          selectedId={selectedId}
+          onSelect={selectTaster}
+          onClose={() => setIsTasterListOpen(false)}
+        />
+      )}
       {viewer && (
         <PhotoViewer
           photos={viewer.photos}

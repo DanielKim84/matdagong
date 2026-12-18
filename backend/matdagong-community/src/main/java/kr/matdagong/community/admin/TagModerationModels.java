@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.tag.TasteTagGroup;
-import kr.matdagong.community.tastetag.TasteTagModels.TagRequestStatus;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequestType;
 import kr.matdagong.community.tastetag.TasteTagModels.VisitRole;
 
@@ -37,7 +36,6 @@ public final class TagModerationModels {
             List<String> reasons,
             Instant requestedAt,
             boolean exists,
-            TagRequestStatus status,
             String reviewNote,
             UUID reviewerId,
             Instant reviewedAt) {}

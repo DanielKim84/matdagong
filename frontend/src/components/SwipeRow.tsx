@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useSwipe } from "../hooks/useSwipe";
 import Icon, { type IconName } from "./Icon";
 
@@ -47,6 +47,14 @@ export default function SwipeRow({
     if (press.current) window.clearTimeout(press.current.timer);
     press.current = null;
   }
+
+  // 누르는 중에 목록이 바뀌어 줄이 사라지면 꾹 누르기 타이머를 지웁니다(사라진 줄에 onOpenChange(true)가 불리지 않게).
+  useEffect(
+    () => () => {
+      if (press.current) window.clearTimeout(press.current.timer);
+    },
+    [],
+  );
 
   return (
     <li

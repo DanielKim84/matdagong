@@ -48,7 +48,7 @@ export function useProfileForm({
   /** 로그인 만료로 보관해 둔 입력을 되살렸을 때 알립니다. */
   onRestored: () => void;
 }) {
-  const { regions, hasCatalogError } = useRegionCatalog();
+  const { regions, hasCatalogError, retry: retryRegions } = useRegionCatalog();
   const avatar = useAvatarDraft(onError);
   const cover = useCoverDraft(profile, onError);
   // 매장 이용(VISIT)을 뺀 분류는 취향 태그로 고릅니다. 피하고 싶은 조건은 매장 이용 태그 중 피하는 이유가 될 수 있는 것만
@@ -181,6 +181,7 @@ export function useProfileForm({
     profile,
     regions,
     hasCatalogError,
+    retryRegions,
     avatar,
     cover,
     positiveOptions,

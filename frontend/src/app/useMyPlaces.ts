@@ -112,7 +112,7 @@ export function useMyPlaces({ accessToken, screen, notify, refreshCommunity }: O
       if (failure && loadRound === 0)
         notify({
           kind: "error",
-          title: "내 맛집 기록을 불러오지 못했어요",
+          title: "내 장소를 불러오지 못했어요",
           message: errorMessage(failure.reason, RETRY_LATER_MESSAGE),
         });
     });

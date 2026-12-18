@@ -33,6 +33,16 @@ public class ReportThresholds {
     }
 
     /**
+     * "남은 신고"(확인 전 PENDING + 신고 맞음 ACTIONED) SQL 조건입니다. 셈법을 이 클래스 하나로 두므로 신고 수·목록을 읽는 다른 SQL(맛객
+     * 신고·이의 신청·사용자 관리 화면, 나 탭 안내)도 이 조각을 씁니다.
+     *
+     * @param table taster_reports의 별칭(별칭이 없으면 표 이름)입니다. 코드에 고정한 글자만 넘깁니다.
+     */
+    public static String remainingReports(String table) {
+        return table + ".status IN ('PENDING', 'ACTIONED')";
+    }
+
+    /**
      * 확인 목록·가림을 다시 맞춥니다. 처음 가려지면 본인에게 알리고, 가림이 풀리면 notifyLift일 때만 알립니다(이의 신청을 받아들여
      * 풀렸으면 관리자 답변 알림이 따로 가므로 겹치지 않게).
      */
@@ -43,8 +53,9 @@ public class ReportThresholds {
                        count(*) FILTER (WHERE status = 'PENDING') AS pending,
                        COALESCE(bool_or(status = 'PENDING' AND reason = 'ILLEGAL_PHOTO'), FALSE) AS pending_illegal_photo
                 FROM taster_reports
-                WHERE target_account_id = ? AND status IN ('PENDING', 'ACTIONED')
-                """,
+                WHERE target_account_id = ? AND %s
+                """
+                        .formatted(remainingReports("taster_reports")),
                 (rs, row) -> new Counts(
                         rs.getInt("reporters"), rs.getInt("pending"), rs.getBoolean("pending_illegal_photo")),
                 targetId);

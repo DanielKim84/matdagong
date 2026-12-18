@@ -10,6 +10,7 @@ import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.tastetag.TasteTagModels.VisitRole;
+import kr.matdagong.community.tastetag.TasteTagNames;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -69,7 +70,7 @@ public class TasteTagDictionary {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public void add(String name, TasteTagGroup group, UUID adminId) {
         String cleaned = cleanName(name);
-        if (exists(cleaned)) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 있는 태그예요.");
+        if (TasteTagNames.exists(jdbc, cleaned)) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 있는 태그예요.");
         int tagId = insert(cleaned, group);
         AdminActionLogs.write(jdbc, adminId, "TAG_ADD", "TAG", String.valueOf(tagId), group.name(), cleaned);
     }
@@ -77,7 +78,7 @@ public class TasteTagDictionary {
     /** 태그 요청 승인(TagRequestModeration)에서 씁니다. 이미 있는 이름(대소문자 무시)이면 그대로 둡니다. */
     void addIfMissing(String name, TasteTagGroup group) {
         String cleaned = cleanName(name);
-        if (!exists(cleaned)) insert(cleaned, group);
+        if (!TasteTagNames.exists(jdbc, cleaned)) insert(cleaned, group);
     }
 
     /** 이름을 바꿉니다. 같은 이름이면 아무것도 하지 않고 null을 돌려줍니다. */
@@ -86,7 +87,7 @@ public class TasteTagDictionary {
         StoredTag tag = lockEditable(tagId);
         String cleaned = cleanName(name);
         if (cleaned.equals(tag.name())) return null;
-        if (!cleaned.equalsIgnoreCase(tag.name()) && exists(cleaned)) {
+        if (!cleaned.equalsIgnoreCase(tag.name()) && TasteTagNames.exists(jdbc, cleaned)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 있는 태그 이름이에요.");
         }
         jdbc.update("UPDATE taste_tags SET tag_name = ? WHERE tag_id = ?", cleaned, tagId);
@@ -131,10 +132,15 @@ public class TasteTagDictionary {
         if (tagIds.size() != current.size() || !new HashSet<>(tagIds).equals(new HashSet<>(current))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "태그 목록이 바뀌었어요. 화면을 새로 고친 뒤 다시 옮겨 주세요.");
         }
-        int base = sortBase(group);
-        for (int index = 0; index < tagIds.size(); index++) {
-            jdbc.update("UPDATE taste_tags SET sort_order = ? WHERE tag_id = ?", base + index + 1, tagIds.get(index));
-        }
+        // 보낸 순서(배열 위치)대로 한 번의 UPDATE로 매깁니다. 태그 순번에는 유일 제약이 없어 한꺼번에 바꿔도 겹침 오류가 없습니다.
+        jdbc.update(
+                """
+                UPDATE taste_tags t SET sort_order = ? + ordered.position
+                FROM unnest(?::int[]) WITH ORDINALITY AS ordered(tag_id, position)
+                WHERE t.tag_id = ordered.tag_id
+                """,
+                sortBase(group),
+                (Object) tagIds.toArray(Integer[]::new));
         AdminActionLogs.write(jdbc, adminId, "TAG_REORDER", "TAG", group.name(), group.name(), null);
     }
 
@@ -316,17 +322,12 @@ public class TasteTagDictionary {
         return tag;
     }
 
-    private boolean exists(String name) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM taste_tags WHERE lower(tag_name) = lower(?))", Boolean.class, name));
-    }
-
-    /** 앞뒤·연속 공백을 정리합니다(앱 태그 제안 TagRequest와 같은 규칙). */
+    /** 앞뒤·연속 공백을 정리하고(앱 태그 제안과 같은 TasteTagNames.clean) 비었거나 길면 400입니다. */
     private static String cleanName(String name) {
-        String cleaned = name == null ? "" : name.strip().replaceAll("\\s+", " ");
+        String cleaned = name == null ? "" : TasteTagNames.clean(name);
         if (cleaned.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "태그 이름을 적어 주세요.");
         if (cleaned.length() > MAX_NAME_LENGTH) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "태그 이름은 30자까지 쓸 수 있어요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "태그 이름은 " + MAX_NAME_LENGTH + "자까지 쓸 수 있어요.");
         }
         return cleaned;
     }

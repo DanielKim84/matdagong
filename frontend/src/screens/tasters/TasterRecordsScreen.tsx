@@ -7,7 +7,7 @@ import SubScreen from "../../components/SubScreen";
 import VisibilityPill from "../../components/VisibilityPill";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
-import { placeRowMeta } from "../me/placeQuote";
+import { placeRowMeta } from "../../models/place";
 import { splitReason } from "../record/recordModel";
 import type { TasterRecord } from "./tasterData";
 

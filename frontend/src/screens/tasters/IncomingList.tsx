@@ -2,8 +2,7 @@ import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import ListMore from "../../components/ListMore";
 import { EmptyState } from "../../components/ui";
-import { useListPage } from "../../hooks/useListPage";
-import { HIDDEN_TASTER_NAME } from "../../models/community";
+import { HIDDEN_TASTER_NAME, incomingTotalOf } from "../../models/community";
 import { formatDotDate } from "../../utils/format";
 import SubscriptionPlan from "./SubscriptionPlan";
 import TasterCard from "./TasterCard";
@@ -14,16 +13,14 @@ import { cardStatsOf } from "./tasterData";
  * 공통 사람 카드(TasterCard: 닉네임 · 점수 / 구독자·기록 / 활동 지역)에 마지막 줄로 "유료 구독/무료 구독" 알약(해지 예약한 유료면
  * 노란 "해지 예약"도)과 "N부터 구독"을 둡니다. 유료 구독은 수익과 바로 이어지므로 위에 모읍니다.
  * 맛객 프로필이 있는 사람만 눌러서 프로필로 갑니다. 구독자가 없어도 두 상자(0명)와 "총 구독자 0명"은 그대로 두고, 그 아래에만
- * 빈 목록 안내를 둡니다(보드 16-02 모양이 늘 보이게).
+ * 빈 목록 안내를 둡니다(보드 16-02 모양이 늘 보이게). 서버가 유료 구독자부터 20명씩 나눠 주므로(SubscriptionService.subscribers)
+ * 목록 끝(ListMore)에 닿으면 다음 묶음을 받아 붙이고, 위 수는 받은 만큼이 아니라 서버가 센 전체 수입니다.
  */
 export default function IncomingList() {
   const app = useAppData();
-  const subscriptions = [...app.incomingSubscriptions].sort(
-    (left, right) => Number(right.subscriptionType === "PAID") - Number(left.subscriptionType === "PAID"),
-  );
-  const page = useListPage(subscriptions);
+  const { items: subscriptions, nextCursor, paidCount, freeCount } = app.incomingSubscriptions;
+  const total = incomingTotalOf(app.incomingSubscriptions);
   const stats = app.tasterStats;
-  const paidCount = subscriptions.filter((item) => item.subscriptionType === "PAID").length;
 
   return (
     <>
@@ -38,23 +35,23 @@ export default function IncomingList() {
         <div className="r-tasters-incoming-summary__free">
           <small>무료 구독자</small>
           <b>
-            {subscriptions.length - paidCount}
+            {freeCount}
             <small>명</small>
           </b>
         </div>
       </section>
-      <h2 className="r-tasters-incoming-total">총 구독자 {subscriptions.length}명</h2>
-      {!subscriptions.length && (
+      <h2 className="r-tasters-incoming-total">총 구독자 {total}명</h2>
+      {!subscriptions.length && !nextCursor && (
         <EmptyState
           icon="user-plus"
           title="아직 나를 구독한 사람이 없어요"
           message="공개 기록을 꾸준히 남기면 취향이 맞는 사람이 찾아와요."
-          action={{ label: "기록 남기기", onClick: () => go("register"), variant: "primary" }}
+          action={{ label: "기록 남기기", onClick: () => go("register") }}
         />
       )}
 
       <ul className="r-tasters-list">
-        {page.shown.map((subscription) => {
+        {subscriptions.map((subscription) => {
           const known = app.tasterById.get(subscription.subscriberAccountId);
           return (
             <li key={subscription.subscriptionId}>
@@ -83,7 +80,12 @@ export default function IncomingList() {
           );
         })}
       </ul>
-      <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
+      <ListMore
+        hasMore={!!nextCursor}
+        onMore={() => void app.actions.loadMoreIncomingSubscriptions()}
+        itemCount={subscriptions.length}
+        isLoading={app.isIncomingLoadingMore}
+      />
     </>
   );
 }

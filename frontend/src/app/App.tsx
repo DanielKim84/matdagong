@@ -8,7 +8,14 @@ import TabBar, { tabForScreen } from "../components/TabBar";
 import SubscriptionOfferSheet from "../screens/SubscriptionOfferSheet";
 import { isKakaoOnlyPlaceId, kakaoPlaceForRoute } from "../screens/place/kakaoPlaceDetail";
 import { ApiError, isSessionExpiring } from "../services/http";
-import { getPlace, getVisitedPlaces, rememberRecentPlace, saveWishPlace as requestWishPlace } from "../services/places";
+import {
+  getPlace,
+  getPlaceRecord,
+  getVisitedPlaces,
+  rememberRecentPlace,
+  saveWishPlace as requestWishPlace,
+  withFullRecord,
+} from "../services/places";
 import { MY_TASTER_ID, type Place, type Taster } from "../models/place";
 import { accountIdFromAccessToken } from "../utils/accessToken";
 import {
@@ -129,7 +136,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     routeId: route.id,
     communityTasters: community.communityTasters,
     subscriptions: community.subscriptions,
-    incomingSubscriptions: community.incomingSubscriptions,
+    incomingSubscriptions: community.incomingSubscriptions.items,
     myProfile,
     displayName,
     query: search.query,
@@ -231,6 +238,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     subscriptionIds: views.subscriptionIds,
     currentFreeSubscription: community.subscriptions.find((subscription) => subscription.subscriptionType === "FREE"),
     incomingSubscriptions: community.incomingSubscriptions,
+    isIncomingLoadingMore: community.isIncomingLoadingMore,
     reportedTasterIds: community.reportedTasterIds,
     communityStatus: community.communityStatus,
     tasters: views.tasters,
@@ -246,6 +254,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     subscriptionTarget,
     notificationFeed: notifications.feed,
     isNotificationLoading: notifications.isLoading,
+    isNotificationLoadingMore: notifications.isLoadingMore,
     notificationError: notifications.error,
     hasUnread: notifications.feed.unreadCount > 0,
     myPlacesStatus: myPlaces.status,
@@ -261,6 +270,10 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     actions: {
       retry: search.retry,
       retryPlaceDetail: () => setDetailRetryCount((count) => count + 1),
+      loadPlaceRecord: async (placeId, tasterId) => {
+        const record = await getPlaceRecord(accessToken, placeId, tasterId);
+        setDetail((current) => (current ? withFullRecord(current, placeId, record) : current));
+      },
       reloadMyPlaces: myPlaces.reload,
       reloadTasterStats: tasterStats.reload,
       notify,
@@ -281,6 +294,8 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
       deleteOwnRecord: records.deleteOwnRecord,
       refreshCommunity,
       refreshNotifications: notifications.refresh,
+      loadMoreNotifications: notifications.loadMore,
+      loadMoreIncomingSubscriptions: community.loadMoreIncoming,
       markNotificationRead: notifications.markRead,
       markAllNotificationsRead: notifications.markAllRead,
       deleteNotification: notifications.remove,

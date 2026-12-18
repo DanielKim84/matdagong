@@ -14,6 +14,7 @@ import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.text.Texts;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.notification.NotificationService;
+import kr.matdagong.community.notification.NotificationService.Recipient;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequestStatus;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequestType;
 import org.springframework.http.HttpStatus;
@@ -46,7 +47,6 @@ public class TagRequestModeration {
                 JdbcArrays.strings(rs, "reasons"),
                 JdbcTimes.instant(rs, "requested_at"),
                 rs.getBoolean("tag_exists"),
-                TagRequestStatus.PENDING,
                 null,
                 null,
                 null);
@@ -62,7 +62,6 @@ public class TagRequestModeration {
             JdbcArrays.strings(rs, "reasons"),
             JdbcTimes.instant(rs, "requested_at"),
             false,
-            TagRequestStatus.valueOf(rs.getString("request_st")),
             rs.getString("review_note"),
             rs.getObject("reviewer_id", UUID.class),
             JdbcTimes.instant(rs, "review_dt"));
@@ -89,10 +88,10 @@ public class TagRequestModeration {
                    (array_agg(tag_name ORDER BY reg_dt, request_id))[1] AS tag_name, min(tag_group) AS tag_group,
                    count(DISTINCT account_id) AS requesters,
                    array_agg(request_rsn ORDER BY reg_dt, request_id) FILTER (WHERE request_rsn IS NOT NULL) AS reasons,
-                   min(reg_dt) AS requested_at, request_st, min(review_note) AS review_note, reviewer_id, review_dt
+                   min(reg_dt) AS requested_at, min(review_note) AS review_note, reviewer_id, review_dt
             FROM taste_tag_requests
             WHERE request_st = ? AND review_dt IS NOT NULL AND (?::text IS NULL OR tag_name ILIKE ? ESCAPE '\\')
-            GROUP BY request_type, lower(tag_name), request_st, reviewer_id, review_dt
+            GROUP BY request_type, lower(tag_name), reviewer_id, review_dt
             """;
 
     private final JdbcTemplate jdbc;
@@ -118,7 +117,7 @@ public class TagRequestModeration {
                 limit);
     }
 
-    /** 왼쪽 메뉴 수(CommunityAdminQueue.tagRequests)와 같은 셈입니다. */
+    /** 기다리는 묶음 수입니다. 왼쪽 메뉴 수(AdminSummaryController)도 이 값을 씁니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public int countOpen() {
         return jdbc.queryForObject("SELECT count(*) FROM (" + OPEN_GROUPS + ") g", Integer.class);
@@ -127,7 +126,7 @@ public class TagRequestModeration {
     /** 승인(APPROVED)·거절(REJECTED)한 묶음을 최근 처리한 것부터 줍니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<TagRequestRow> handled(TagRequestStatus status, ListCursor before, String query, int limit) {
-        String pattern = pattern(query);
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.query(
                 "SELECT * FROM (" + DONE_GROUPS + ") g WHERE (review_dt, group_id) < (?, ?)"
                         + " ORDER BY review_dt DESC, group_id DESC LIMIT ?",
@@ -142,7 +141,7 @@ public class TagRequestModeration {
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public int countHandled(TagRequestStatus status, String query) {
-        String pattern = pattern(query);
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.queryForObject(
                 "SELECT count(*) FROM (" + DONE_GROUPS + ") g", Integer.class, status.name(), pattern, pattern);
     }
@@ -193,9 +192,13 @@ public class TagRequestModeration {
                 approve,
                 approve ? tagGroup.name() : null,
                 requests.stream().map(request -> request.requestId().toString()).toArray(String[]::new));
-        for (PendingRequest request : requests) {
-            notifications.tagRequestAnswered(request.accountId(), request.requestId(), name, approve, reviewNote);
-        }
+        notifications.tagRequestAnswered(
+                requests.stream()
+                        .map(request -> new Recipient(request.accountId(), request.requestId()))
+                        .toList(),
+                name,
+                approve,
+                reviewNote);
         AdminActionLogs.write(
                 jdbc,
                 adminId,
@@ -204,10 +207,6 @@ public class TagRequestModeration {
                 groupId,
                 approve ? tagGroup.name() : null,
                 name + " · " + requests.size() + "건");
-    }
-
-    private static String pattern(String query) {
-        return query == null || query.isBlank() ? null : LikePatterns.contains(query.strip());
     }
 
     private record PendingRequest(UUID requestId, UUID accountId, TagRequestType type, String tagName) {}

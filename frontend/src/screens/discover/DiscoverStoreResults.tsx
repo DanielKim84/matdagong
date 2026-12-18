@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import ListMore from "../../components/ListMore";
+import PlaceSearchList, { kakaoResultRow } from "../../components/PlaceSearchList";
 import { SectionHead } from "../../components/ui";
+import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
 import { usePlacePager } from "../../hooks/usePlacePager";
 import { eateryKeywordPager } from "../../services/kakao";
 import { isSameKakaoPlace, type Place } from "../../models/place";
-import { errorMessage } from "../../utils/errorMessage";
+import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 import type { Coordinates } from "../../utils/geo";
 import { useMyPlaceSources } from "../me/myPlaceCollection";
 import { knownPlaceOf } from "../mymap/myMapModel";
-import { kakaoResultRow, PlaceSearchList, useKakaoResultOpener } from "../mymap/placeSearchList";
 import type { PlaceContext } from "./discoverModel";
 
 /**
  * 발견 검색 결과 아래에 이어 붙이는 "맛객 기록 없는 가게"(2026-12-16, 사용자 결정)입니다. 결과 끝 "맛객 기록 없는 가게도
  * 찾아보기"를 누르면 같은 화면에서 구분 제목 아래로 카카오 음식점·카페를 20곳씩 이어 보여 줍니다(끝에 닿으면 더 받음).
- * 줄 모양은 내 지도 "장소 검색"과 같고(placeSearchList), 위에 이미 나온 맛객 추천 가게와 맛다공 기록이 있는 가게는 빼서
+ * 줄 모양은 내 지도 "장소 검색"과 같고(components/PlaceSearchList), 위에 이미 나온 맛객 추천 가게와 맛다공 기록이 있는 가게는 빼서
  * 모두 "맛다공 기록 없음"입니다. 누르면 기록 없는 가게 상세(하트 · 가게 정보 · 길찾기)로 갑니다.
  */
 export default function DiscoverStoreResults({
@@ -46,7 +47,7 @@ export default function DiscoverStoreResults({
     // 늦게 온 앞 검색은 usePlacePager가 버립니다(null).
     startSearch
       .current(() => eateryKeywordPager(query, deviceRef.current))
-      .catch((cause) => setError(errorMessage(cause, "가게를 찾지 못했어요. 잠시 후 다시 시도해 주세요.")));
+      .catch((cause) => setError(errorMessage(cause, retryLaterMessage("가게를 찾지 못했어요."))));
   }, [query]);
 
   const rows = kakao.places

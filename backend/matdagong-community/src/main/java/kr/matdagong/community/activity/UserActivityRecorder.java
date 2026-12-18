@@ -4,11 +4,11 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.CommunityDatabase;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,8 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class UserActivityRecorder {
-    public static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
-
     /** 한 사람의 기록을 다시 쓰기까지의 간격입니다. "지금 쓰는 사람"(최근 5분)보다 충분히 짧습니다. */
     static final long WRITE_INTERVAL_MS = 60_000;
 
@@ -68,7 +66,7 @@ public class UserActivityRecorder {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public void record(UUID accountId, DeviceKind device) {
         Instant now = clock.instant();
-        LocalDate today = LocalDate.ofInstant(now, KOREA);
+        LocalDate today = LocalDate.ofInstant(now, KoreaTime.ZONE);
         Written previous = lastWritten.get(accountId);
         if (previous != null
                 && previous.day().equals(today)
@@ -104,12 +102,12 @@ public class UserActivityRecorder {
     }
 
     /** 보관 기간이 지난 날별 기록을 매일 새벽 지웁니다(알림 정리 NotificationService.deleteExpired 뒤). */
-    @Scheduled(cron = "0 25 4 * * *", zone = "Asia/Seoul")
+    @Scheduled(cron = "0 25 4 * * *", zone = KoreaTime.ZONE_NAME)
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public void deleteOldDays() {
         jdbc.update(
                 "DELETE FROM user_daily_activity WHERE activity_day < ?",
-                LocalDate.now(clock.withZone(KOREA)).minusDays(DAILY_KEEP_DAYS));
+                LocalDate.now(clock.withZone(KoreaTime.ZONE)).minusDays(DAILY_KEEP_DAYS));
     }
 
     private record Written(long at, LocalDate day, DeviceKind device) {}

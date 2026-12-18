@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.notification.NotificationModels.NotificationSettings;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.setting.OperationSettingsStore;
@@ -90,8 +91,9 @@ class WithdrawalServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         // 다른 맛객의 프로필과 나와 관계없는 알림은 그대로 남습니다.
         assertThat(count("SELECT count(*) FROM user_profiles WHERE account_id = ?", OTHER))
                 .isOne();
-        assertThat(notifications.list(OTHER).items()).singleElement().satisfies(item -> assertThat(item.message())
-                .isEqualTo("남아야 하는 알림"));
+        assertThat(notifications.list(OTHER, null, KoreaTime.ZONE).items())
+                .singleElement()
+                .satisfies(item -> assertThat(item.message()).isEqualTo("남아야 하는 알림"));
     }
 
     @Test

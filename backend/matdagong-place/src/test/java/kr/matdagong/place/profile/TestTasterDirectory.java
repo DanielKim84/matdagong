@@ -1,5 +1,6 @@
 package kr.matdagong.place.profile;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -39,5 +40,11 @@ public record TestTasterDirectory(AuthorProfile author, Set<UUID> hidden, Map<UU
     @Override
     public Set<String> excludedConditions(UUID accountId) {
         return excluded.getOrDefault(accountId, Set.of());
+    }
+
+    /** 장소 모듈 테스트는 닉네임을 쓰지 않아 비워 둡니다. */
+    @Override
+    public Map<UUID, String> nicknames(Collection<UUID> accountIds) {
+        return Map.of();
     }
 }

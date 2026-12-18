@@ -1,6 +1,5 @@
 import Icon, { type IconName } from "../../components/Icon";
-import { placeNeighborhood, type Place } from "../../models/place";
-import { formatDistance, mainCategory } from "../../utils/format";
+import { placeNeighborhood, rowMetaLine, type Place } from "../../models/place";
 
 /**
  * 이름 아래 붙이는 나와의 관계 뱃지입니다. 내 지도의 세 갈래(가볼 곳 · 다녀온 곳 · 내 기록)와 별로였던 곳을 앱 뱃지 색 표대로
@@ -48,12 +47,12 @@ export default function PlaceOverview({
   distance: number | null;
   statuses: PlaceStatus[];
 }) {
-  const meta = [mainCategory(place.category), formatDistance(distance), placeNeighborhood(place)].filter(Boolean);
+  const meta = rowMetaLine(place.category, distance, placeNeighborhood(place));
 
   return (
     <header className="r-place-title">
       <h1 className="r-display">{place.name}</h1>
-      {meta.length > 0 && <p className="r-place-title__meta">{meta.join(" · ")}</p>}
+      {meta && <p className="r-place-title__meta">{meta}</p>}
       {(statuses.length > 0 || place.closed) && (
         <div className="r-place-pills">
           {place.closed && <span className="r-place-pill is-closed">폐업한 가게예요</span>}

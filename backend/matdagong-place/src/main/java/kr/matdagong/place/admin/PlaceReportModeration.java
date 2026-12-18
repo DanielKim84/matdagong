@@ -17,6 +17,7 @@ import kr.matdagong.common.moderation.AdminActionLogs;
 import kr.matdagong.common.moderation.ListCursor;
 import kr.matdagong.common.text.Texts;
 import kr.matdagong.place.PlaceDatabase;
+import kr.matdagong.place.catalog.PlaceIdentifiers;
 import kr.matdagong.place.kakao.KakaoAddressLookup.FoundAddress;
 import kr.matdagong.place.media.PlaceMediaUrls;
 import kr.matdagong.place.report.PlaceReportModels.PlaceReportReason;
@@ -52,7 +53,7 @@ public class PlaceReportModeration {
 
     private static final String OPEN_GROUPS =
             """
-            SELECT r.place_id, p.place_name, p.category, p.address, p.closed_at, %s,
+            SELECT r.place_id, p.place_name, p.closed_at, %s,
                    count(DISTINCT r.account_id) AS reporters, array_agg(r.reason) AS reasons, min(r.reg_dt) AS requested_at
             FROM place_reports r JOIN restaurant_places p ON p.place_id = r.place_id
             WHERE r.status = 'RECEIVED'
@@ -63,22 +64,19 @@ public class PlaceReportModeration {
     /** 한 번에 처리한 제보는 처리 시각(트랜잭션 시작 시각)·관리자·결과가 같습니다. q로 가게 이름을 찾습니다. */
     private static final String DONE_GROUPS =
             """
-            SELECT r.place_id, p.place_name, p.category, p.address, p.closed_at, %s,
+            SELECT r.place_id, p.place_name, p.closed_at, %s,
                    count(DISTINCT r.account_id) AS reporters, array_agg(r.reason) AS reasons, min(r.reg_dt) AS requested_at,
-                   r.status, r.handled_by, r.handled_at
+                   r.handled_by, r.handled_at
             FROM place_reports r JOIN restaurant_places p ON p.place_id = r.place_id
             WHERE r.status = ? AND r.handled_at IS NOT NULL AND (?::text IS NULL OR p.place_name ILIKE ? ESCAPE '\\')
-            GROUP BY r.place_id, p.place_id, r.status, r.handled_by, r.handled_at
+            GROUP BY r.place_id, p.place_id, r.handled_by, r.handled_at
             """
                     .formatted(PLACE_PHOTO);
 
-    private static final RowMapper<ReportedPlace> OPEN_MAPPER = (rs, row) -> place(rs, null, null, null);
+    private static final RowMapper<ReportedPlace> OPEN_MAPPER = (rs, row) -> place(rs, null, null);
 
-    private static final RowMapper<ReportedPlace> DONE_MAPPER = (rs, row) -> place(
-            rs,
-            ReportResult.valueOf(rs.getString("status")),
-            rs.getObject("handled_by", UUID.class),
-            JdbcTimes.instant(rs, "handled_at"));
+    private static final RowMapper<ReportedPlace> DONE_MAPPER =
+            (rs, row) -> place(rs, rs.getObject("handled_by", UUID.class), JdbcTimes.instant(rs, "handled_at"));
 
     private final JdbcTemplate jdbc;
 
@@ -98,7 +96,7 @@ public class PlaceReportModeration {
                 limit);
     }
 
-    /** 왼쪽 메뉴 수(PlaceAdminQueue.placeReports)와 같은 셈입니다. */
+    /** 접수 제보가 있는 가게 수(OPEN_GROUPS 줄 수)입니다. 왼쪽 메뉴 수(AdminSummaryController)도 이 값을 씁니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public int countOpen() {
         return jdbc.queryForObject(
@@ -108,7 +106,7 @@ public class PlaceReportModeration {
     /** 반영(APPLIED)·반영 안 함(REJECTED)한 묶음을 최근 처리한 것부터 줍니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<ReportedPlace> handled(ReportResult result, ListCursor before, String query, int limit) {
-        String pattern = pattern(query);
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.query(
                 "SELECT * FROM (" + DONE_GROUPS + ") g WHERE (handled_at, place_id) < (?, ?)"
                         + " ORDER BY handled_at DESC, place_id DESC LIMIT ?",
@@ -123,7 +121,7 @@ public class PlaceReportModeration {
 
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public int countHandled(ReportResult result, String query) {
-        String pattern = pattern(query);
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.queryForObject(
                 "SELECT count(*) FROM (" + DONE_GROUPS + ") g", Integer.class, result.name(), pattern, pattern);
     }
@@ -134,9 +132,8 @@ public class PlaceReportModeration {
         PlaceReportDetail detail = jdbc
                 .query(
                         """
-                        SELECT p.place_id, p.place_name, p.category, p.address, p.road_address, p.lot_address,
-                               p.provider_phone, p.provider_url, p.provider_code, p.provider_place_id,
-                               p.latitude, p.longitude, p.closed_at, %s,
+                        SELECT p.place_id, p.place_name, p.category, p.address, p.lot_address,
+                               p.provider_phone, p.provider_url, p.provider_code, p.provider_place_id, p.closed_at, %s,
                                (SELECT count(*) FROM restaurant_records rec
                                 WHERE rec.place_id = p.place_id AND rec.visibility = 'PUBLIC') AS public_records
                         FROM restaurant_places p WHERE p.place_id = ?
@@ -147,12 +144,9 @@ public class PlaceReportModeration {
                                 rs.getString("place_name"),
                                 rs.getString("category"),
                                 rs.getString("address"),
-                                rs.getString("road_address"),
                                 rs.getString("lot_address"),
                                 rs.getString("provider_phone"),
                                 kakaoUrl(rs),
-                                rs.getDouble("latitude"),
-                                rs.getDouble("longitude"),
                                 JdbcTimes.instant(rs, "closed_at"),
                                 photoUrl(rs),
                                 rs.getInt("public_records"),
@@ -310,7 +304,7 @@ public class PlaceReportModeration {
     private static String kakaoUrl(ResultSet rs) throws SQLException {
         String url = rs.getString("provider_url");
         if (url != null) return url;
-        return "KAKAO".equals(rs.getString("provider_code"))
+        return PlaceIdentifiers.KAKAO.equals(rs.getString("provider_code"))
                 ? "https://place.map.kakao.com/" + rs.getString("provider_place_id")
                 : null;
     }
@@ -327,25 +321,17 @@ public class PlaceReportModeration {
                 .toList();
     }
 
-    private static ReportedPlace place(ResultSet rs, ReportResult result, UUID handledBy, Instant handledAt)
-            throws SQLException {
+    private static ReportedPlace place(ResultSet rs, UUID handledBy, Instant handledAt) throws SQLException {
         return new ReportedPlace(
                 rs.getObject("place_id", UUID.class),
                 rs.getString("place_name"),
-                rs.getString("category"),
-                rs.getString("address"),
                 photoUrl(rs),
                 rs.getObject("closed_at") != null,
                 rs.getInt("reporters"),
                 reasonCounts(rs),
                 JdbcTimes.instant(rs, "requested_at"),
-                result,
                 handledBy,
                 handledAt);
-    }
-
-    private static String pattern(String query) {
-        return query == null || query.isBlank() ? null : LikePatterns.contains(query.strip());
     }
 
     private static ResponseStatusException notFound() {
@@ -360,18 +346,15 @@ public class PlaceReportModeration {
 
     public record ReasonCount(PlaceReportReason reason, int count) {}
 
-    /** 가게 제보 목록 한 줄입니다. 처리한 줄만 result·handledBy·handledAt이 있습니다. */
+    /** 가게 제보 목록 한 줄입니다. 처리한 줄만 handledBy·handledAt이 있습니다(어느 결과인지는 고른 칩으로 앎). */
     public record ReportedPlace(
             UUID placeId,
             String name,
-            String category,
-            String address,
             String photoUrl,
             boolean closed,
             int reporters,
             List<ReasonCount> reasons,
             Instant requestedAt,
-            ReportResult result,
             UUID handledBy,
             Instant handledAt) {}
 
@@ -394,12 +377,9 @@ public class PlaceReportModeration {
             String name,
             String category,
             String address,
-            String roadAddress,
             String lotAddress,
             String phone,
             String kakaoUrl,
-            double latitude,
-            double longitude,
             Instant closedAt,
             String photoUrl,
             int publicRecords,
@@ -410,12 +390,9 @@ public class PlaceReportModeration {
                     name,
                     category,
                     address,
-                    roadAddress,
                     lotAddress,
                     phone,
                     kakaoUrl,
-                    latitude,
-                    longitude,
                     closedAt,
                     photoUrl,
                     publicRecords,
@@ -423,8 +400,11 @@ public class PlaceReportModeration {
         }
     }
 
-    /** 관리자가 고친 가게 정보입니다. 주소는 바꿨는지만 보고, 바꿨으면 matdagong-api가 그 주소로 위치를 찾아 함께 넘깁니다. */
-    public record PlaceEdit(String name, String address, String phone) {}
+    /**
+     * 관리자가 고친 가게 이름·전화번호입니다. 주소는 matdagong-api가 요청 주소가 지금 주소와 다를 때만 그 주소로 위치를 찾아 apply의
+     * found로 넘기므로 여기에 두지 않습니다.
+     */
+    public record PlaceEdit(String name, String phone) {}
 
     /**
      * 처리한 제보와 제보한 사람, 이 가게를 기록한 맛객(제보한 사람 빼고)입니다. 제보한 사람에게는 처리 알림

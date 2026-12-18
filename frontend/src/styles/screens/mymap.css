@@ -177,7 +177,7 @@
   color: var(--color-ink);
 }
 
-/* ── 장소 검색(보드 06-04, MyPlacesScreen 전체 화면 · 발견 검색 끝 "맛객 기록 없는 가게"도 같은 줄, placeSearchList) ── */
+/* ── 장소 검색(보드 06-04, MyPlacesScreen 전체 화면 · 발견 검색 끝 "맛객 기록 없는 가게"도 같은 줄, components/PlaceSearchList) ── */
 .r-my-places__count {
   display: flex;
   align-items: center;

@@ -3,13 +3,15 @@ import PlaceThumb from "../../components/PlaceThumb";
 import Sheet from "../../components/Sheet";
 import TasterAvatar from "../../components/TasterAvatar";
 import type { TasteTag } from "../../models/community";
-import { placeNeighborhood, placePhoto } from "../../models/place";
-import { formatNumber, mainCategory } from "../../utils/format";
+import { placePhoto, placeRowMeta } from "../../models/place";
+import type { TagLimits } from "../../models/tasteTags";
+import { formatNumber } from "../../utils/format";
+import { tasterQuote } from "../me/placeQuote";
 import ProfileCoverGallery from "../tasters/ProfileCoverGallery";
 import { TasteGroupRows } from "../tasters/TasteGroups";
 import { activityLabel, coversOf, introOf, tagsOf } from "../tasters/tasterData";
-import type { Recommendation } from "./loadRecommendations";
 import { useTasterPlaces } from "../tasters/useTasterPlaces";
+import type { Recommendation } from "./loadRecommendations";
 
 /** 다녀온 맛집은 고르는 데 도움이 될 만큼만 보여 줍니다. */
 const PLACE_LIMIT = 5;
@@ -24,6 +26,7 @@ export default function TasterPreviewSheet({
   recommendation,
   accessToken,
   tasteTags,
+  tagLimits,
   isSelected,
   onToggle,
   onClose,
@@ -31,6 +34,7 @@ export default function TasterPreviewSheet({
   recommendation: Recommendation;
   accessToken: string;
   tasteTags: TasteTag[];
+  tagLimits: TagLimits;
   isSelected: boolean;
   onToggle: () => void;
   onClose: () => void;
@@ -64,7 +68,7 @@ export default function TasterPreviewSheet({
 
       <section className="r-taster-preview__section">
         <h3>취향 태그</h3>
-        <TasteGroupRows tags={tagsOf(taster)} tasteTags={tasteTags} />
+        <TasteGroupRows tags={tagsOf(taster)} tasteTags={tasteTags} tagLimits={tagLimits} />
       </section>
 
       <section className="r-taster-preview__section">
@@ -79,15 +83,15 @@ export default function TasterPreviewSheet({
           <ul className="r-taster-preview__places">
             {places.slice(0, PLACE_LIMIT).map((place) => {
               const record = place.tasters.find((item) => item.tasterId === taster.tasterId);
+              // 다른 목록 줄처럼 한 줄 추천(추천 이유 첫 줄)만 보여 줍니다. 자세한 이야기까지 이으면 줄바꿈이 섞인 채 …로 잘립니다.
+              const quote = tasterQuote(record);
               return (
                 <li key={place.id}>
                   <PlaceThumb place={place} photo={placePhoto(place, record)} />
                   <span>
                     <b>{place.name}</b>
-                    <small>
-                      {[mainCategory(place.category), placeNeighborhood(place)].filter(Boolean).join(" · ")}
-                    </small>
-                    {record?.note && <em>“{record.note}”</em>}
+                    <small>{placeRowMeta(place)}</small>
+                    {quote && <em>“{quote}”</em>}
                   </span>
                 </li>
               );

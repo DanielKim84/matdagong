@@ -45,6 +45,30 @@ export function countByGroup<T>(groups: DateGroup<T>[]): Record<string, number> 
   return Object.fromEntries(groups.map((group) => [group.key, group.items.length]));
 }
 
+/** 기기 시간대의 날짜 글자("2026-12-18")입니다. 서버가 기기 시간대로 센 날마다 수(알림함 dayCounts)와 짝을 맞출 때 씁니다. */
+export function localDayKey(value: string | null | undefined): string | null {
+  const time = parseTime(value);
+  if (time === null) return null;
+  const date = new Date(time);
+  const pad = (number: number) => String(number).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * 서버가 센 날마다 수(기기 시간대 날짜 → 수)를 groupByDay와 같은 띠(key)로 모아 더합니다. 서버가 목록을 나눠 줘도(알림함 20개씩) 띠의
+ * "N개"·"지난 알림 N개"를 받은 만큼이 아니라 전체 수로 보여 주려고 씁니다(받아 둔 전체 목록을 세는 countByGroup과 같은 역할).
+ */
+export function countByDayGroups(
+  dayCounts: { day: string; count: number }[],
+  options: { dailyPastDays: number; olderLabel: string },
+): Record<string, number> {
+  // "2026-12-18T00:00:00"처럼 시차 없는 글자는 기기 시간대의 그날 자정으로 읽힙니다.
+  const groups = groupByDay(dayCounts, (entry) => `${entry.day}T00:00:00`, options);
+  return Object.fromEntries(
+    groups.map((group) => [group.key, group.items.reduce((sum, entry) => sum + entry.count, 0)]),
+  );
+}
+
 /** 내 장소 목록(가볼 곳 · 내 기록 · 기록할 곳 · 별로였던 곳)의 기간입니다(보드 13-03 "오늘 | 최근 7일 | 그 전"). */
 export const PERIODS = ["오늘", "최근 7일", "그 전"] as const;
 type Period = (typeof PERIODS)[number];

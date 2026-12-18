@@ -308,6 +308,28 @@
   justify-content: center;
   gap: 8px;
 }
+/* 맛객 바꾸기 줄 아래 "이 맛집을 기록한 맛객 N명 모두 보기"(PlaceTasterListSheet를 엶, 2026-12-18) */
+.r-place-all-tasters {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 2px;
+  margin: 12px auto 0;
+  border: 1px solid var(--brand-200);
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  padding: 8px 12px 8px 16px;
+  color: var(--color-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.r-place-all-tasters .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
 .r-place-switcher__arrow {
   display: grid;
   width: 40px;
@@ -774,8 +796,12 @@
   min-width: 0;
   flex-direction: column;
 }
+/* 닉네임이 길어도 한 줄에서 …로 줄입니다(메뉴 이름 b와 같음). 가격(strong)은 grid의 auto 칸이라 줄지 않습니다. */
 .r-place-viewer__author b {
+  overflow: hidden;
   font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-place-viewer__author span {
   color: var(--color-muted);
@@ -801,4 +827,114 @@
 }
 .is-guest .r-place {
   padding-bottom: calc(176px + env(safe-area-inset-bottom));
+}
+
+/* 이 맛집을 기록한 맛객 모두 보기 시트(PlaceTasterListSheet, 2026-12-18 리뉴얼 전 시트를 되살림) */
+.r-place-taster-sheet__search {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  padding: 0 14px;
+  color: var(--color-muted);
+}
+.r-place-taster-sheet__search .icon {
+  width: 18px;
+  height: 18px;
+}
+.r-place-taster-sheet__search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  outline: none;
+}
+.r-place-taster-sheet__list {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.r-place-taster-sheet__row {
+  display: flex;
+  width: 100%;
+  min-height: 68px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--neutral-150);
+  background: none;
+  padding: 10px 8px;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  text-align: left;
+}
+.r-place-taster-sheet__list li:last-child .r-place-taster-sheet__row {
+  border-bottom: 0;
+}
+.r-place-taster-sheet__row.is-selected {
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+}
+.r-place-taster-sheet__row .avatar {
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.r-place-taster-sheet__row > .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--neutral-300);
+}
+.r-place-taster-sheet__now {
+  flex: none;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}
+.r-place-taster-sheet__copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.r-place-taster-sheet__name {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-place-taster-sheet__meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.r-place-taster-sheet__meta .r-scores {
+  flex: none;
+}
+.r-place-taster-sheet__meta small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-place-taster-sheet__empty {
+  margin: 20px 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  text-align: center;
 }

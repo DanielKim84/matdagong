@@ -6,17 +6,16 @@ import ListMore from "../../components/ListMore";
 import PlaceThumb from "../../components/PlaceThumb";
 import Sheet from "../../components/Sheet";
 import SwipeRow from "../../components/SwipeRow";
-import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { EmptyState, PageIntro, Segmented, Skeleton, TopBar } from "../../components/ui";
+import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
 import { kakaoPlaceFromPlace, kakaoPlaceFromQuickDraft } from "../../services/places";
-import { placeNeighborhood, placePhoto } from "../../models/place";
+import { placePhoto, placeRowMeta } from "../../models/place";
 import { countByGroup, groupByPeriod, periodOf, PERIODS } from "../../utils/dateGroups";
-import { mainCategory } from "../../utils/format";
 import { STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
 import { MY_PLACE_CATEGORY_ICONS } from "../mymap/myMapModel";
 import { useMyPlaceEntries } from "./myPlaceCollection";
-import { placeQuote, placeRowMeta } from "./placeQuote";
+import { placeQuote } from "./placeQuote";
 import { useQuickPlaceDrafts, type ToRecordItem } from "./useQuickPlaceDrafts";
 
 /** 위 탭: 보드의 세 기간(오늘 | 최근 7일 | 그 전) 앞에 "전체"를 더해 처음에는 전체를 엽니다(전체에서는 기간마다 띠로 나눔). */
@@ -80,7 +79,7 @@ export default function QuickDraftsScreen() {
               !error && (
                 <EmptyState
                   icon={MY_PLACE_CATEGORY_ICONS.visited}
-                  title="기록할 곳이 없어요"
+                  title="아직 기록할 곳이 없어요"
                   message="가게에 도착했을 때 내 지도의 ‘기록하기 → 빠른 저장’으로 장소만 먼저 남겨 두면 이곳에 모여요."
                   action={{ label: "기록 남기기", onClick: () => go("register") }}
                 />
@@ -220,10 +219,9 @@ function ToRecordRow({
 }) {
   const app = useAppData();
   const position = useGrantedPosition();
-  // 다른 나 탭 목록과 같은 "분류 · 거리 · 동네"(placeRowMeta). 장소 목록에 아직 없는 빠른 저장은 좌표가 없어 거리 없이 둡니다.
-  const meta = item.place
-    ? placeRowMeta(item.place, position)
-    : [item.category ? mainCategory(item.category) : "", placeNeighborhood(item)].filter(Boolean).join(" · ");
+  // 다른 나 탭 목록과 같은 "분류 · 거리 · 동네"(placeRowMeta). 장소 목록에 아직 없는 빠른 저장도 저장한 좌표로 거리를 붙입니다.
+  const source = item.place ?? item.draft;
+  const meta = source ? placeRowMeta(source, position) : "";
   return (
     <SwipeRow
       isOpen={isSwiped}

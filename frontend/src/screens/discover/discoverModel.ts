@@ -1,8 +1,7 @@
-import { isMyTaster, placeNeighborhood, type Place, type Taster } from "../../models/place";
-import { isSeekableVisitTag, type TasteTagGroup } from "../../models/tasteTags";
 import type { TasteTag } from "../../models/community";
+import { isMyTaster, type Place, type Taster } from "../../models/place";
+import { isSeekableVisitTag, type TasteTagGroup } from "../../models/tasteTags";
 import { compareByTrust, isTrustedTaster } from "../../models/trust";
-import { formatDistance, mainCategory } from "../../utils/format";
 import { distanceMeters, type Coordinates } from "../../utils/geo";
 
 /**
@@ -45,7 +44,10 @@ export function filterConditionsOf(tasteTags: TasteTag[]): string[] {
   return tasteTags.filter((tag) => isSeekableVisitTag(tag) && !tag.hidden).map((tag) => tag.name);
 }
 
-/** 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와·언제는 기록·프로필에서만 씀). */
+/**
+ * 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와·언제는 기록·프로필에서만 씀).
+ * 관리자가 바꾸는 값이 아니라 화면 구성(보드) 규칙입니다. 음식 종류·매장 이용은 필터 화면이 따로 묶음을 둡니다.
+ */
 export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD"];
 
 /**
@@ -143,13 +145,6 @@ function placeConditions(place: Place): string[] {
 
 function distanceTo(place: Place, ctx: PlaceContext): number | null {
   return ctx.device ? distanceMeters(ctx.device, place) : null;
-}
-
-/** 목록·카드의 "음식 종류 · 거리 · 동네" 한 줄입니다(보드 05-01). */
-export function placeSummary(place: Place, ctx: PlaceContext): string {
-  return [mainCategory(place.category), formatDistance(distanceTo(place, ctx)), placeNeighborhood(place)]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 /** 범위를 아직 모르면(null) 모든 장소를 안에 있는 것으로 봅니다. */

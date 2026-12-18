@@ -77,7 +77,7 @@ export function recordActions(context: Context) {
     context.setLikedPlaceIds((current) => current.filter((item) => item !== created.id));
     context.setDislikedPlaceIds((current) => current.filter((item) => item !== created.id));
     context.refreshTasters();
-    if (place.visibility === "public")
+    if (place.visibility === "PUBLIC")
       context.setPlaces((current) => [created, ...current.filter((item) => item.id !== created.id)]);
     context.setDetail(created);
     if (isEditing) {

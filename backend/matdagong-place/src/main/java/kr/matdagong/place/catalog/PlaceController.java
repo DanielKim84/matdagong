@@ -89,4 +89,12 @@ public class PlaceController {
         return places.findById(id, AuthenticatedAccount.id(jwt))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "장소를 찾을 수 없어요."));
     }
+
+    /** 맛집 상세에서 메뉴·태그를 빼고 받은(partial) 맛객 한 명의 전체 기록입니다. 볼 수 없는 기록이면 404입니다. */
+    @GetMapping("/{id}/records/{tasterId}")
+    public TasterRecordView getRecord(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable String tasterId) {
+        return places.findRecord(id, tasterId, AuthenticatedAccount.id(jwt))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "기록을 찾을 수 없어요."));
+    }
 }

@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +16,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.place.PlaceDatabase;
+import kr.matdagong.place.location.GeoDistance;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.HiddenTasters;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,8 +41,6 @@ public class PlaceBrowseService {
     static final int STORY_MAX_PER_TASTER = 30;
     /** 맛객 탭 "내 주변" 거리(m). 화면 안내 문구와 같은 값입니다(shared/app-rules.json). */
     static final int NEARBY_RADIUS_METERS = AppRules.PLACE_NEARBY_RADIUS_METERS;
-    /** 위·경도 1도 거리 계산에 쓰는 지구 반지름(m). 화면 utils/geo distanceMeters와 같은 하버사인 식입니다. */
-    private static final double EARTH_RADIUS_METERS = 6_371_000;
     /** 카페·디저트 가게 분류 글자. 화면 models/place isCafeCategory와 같은 목록입니다(shared/app-rules.json). */
     private static final List<String> CAFE_WORDS = AppRules.PLACE_CAFE_CATEGORY_WORDS;
 
@@ -211,44 +209,68 @@ public class PlaceBrowseService {
 
     /**
      * 맛객 탭 숫자를 서버에서 셉니다(공개 기록만, 가려진 맛객·내 기록 제외). 기록 수와 카페·디저트 가게 수(분야 정하기), 내 위치
-     * 5km 안 기록 수(내 주변), 내 활동 지역 주소 안 기록 수(내 지역)입니다. 기록의 위치·주소만 읽고 화면에는 맛객별 숫자만 보냅니다.
+     * 5km 안 기록 수(내 주변), 내 활동 지역 주소 안 기록 수(내 지역)입니다. 화면에는 맛객별 숫자만 보냅니다. 기록마다 줄을 읽어
+     * 서버에서 세지 않고 DB가 맛객별로 묶어 세므로(2026-12-18) 응답과 DB에서 읽는 줄이 기록 수가 아니라 맛객 수만큼입니다.
+     * 맛객 탭 목록의 거르기·정렬 재료라 나눠 보내지 않습니다(TasterService.MAX_LISTED_TASTERS 설명).
      *
-     * @param areas 내 활동 지역. 시·도는 짧은 이름·공식 이름을 모두 받아 주소 첫 낱말과 견주고, 그 아래 이름은 주소 낱말에 모두 있어야 합니다
-     *     (화면 models/region regionContains와 같은 기준, 시·도 이름 바꾸기는 화면이 해서 보냄).
+     * @param areas 내 활동 지역. 주소를 공백으로 나눈 첫 낱말이 시·도 이름(짧은 이름·공식 이름) 중 하나이고, 그 아래 이름은 주소 낱말에
+     *     모두 있어야 합니다(화면 models/region regionContains와 같은 기준, 시·도 이름 바꾸기는 화면이 해서 보냄).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<TasterRecordStats> tasterStats(
             UUID viewerId, Double latitude, Double longitude, List<AreaMatch> areas) {
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
-        Map<UUID, int[]> counts = new HashMap<>();
-        jdbc.query(
+        List<Object> args = new ArrayList<>();
+        // 분류에 카페 글자 중 하나라도 들어 있으면 카페입니다(화면 models/place isCafeCategory와 같음).
+        args.add(CAFE_WORDS.toArray(String[]::new));
+        String nearby = "0";
+        if (latitude != null && longitude != null) {
+            nearby =
+                    "count(*) FILTER (WHERE %s <= ?)".formatted(GeoDistance.sql("?", "?", "p.latitude", "p.longitude"));
+            // GeoDistance.sql의 자리표시자 순서: 받은 위도(위도 차이), 받은 위도(cos), 받은 경도
+            args.add(latitude);
+            args.add(latitude);
+            args.add(longitude);
+            args.add(NEARBY_RADIUS_METERS);
+        }
+        String area = "0";
+        if (!areas.isEmpty()) {
+            List<String> anyArea = new ArrayList<>();
+            for (AreaMatch match : areas) {
+                anyArea.add("(address.words[1] = ANY(?::text[]) AND address.words @> ?::text[])");
+                args.add(match.sidoNames().toArray(String[]::new));
+                args.add((match.parts() == null ? List.<String>of() : match.parts()).toArray(String[]::new));
+            }
+            area = "count(*) FILTER (WHERE %s)".formatted(String.join(" OR ", anyArea));
+        }
+        args.add(viewerId);
+        args.add(hiddenIds);
+        return jdbc.query(
                 """
-                SELECT r.account_id, p.latitude, p.longitude, p.address, p.category
-                FROM restaurant_records r JOIN restaurant_places p ON p.place_id = r.place_id
+                SELECT r.account_id, count(*) AS record_count,
+                       count(*) FILTER (
+                           WHERE EXISTS (SELECT 1 FROM unnest(?::text[]) word WHERE strpos(p.category, word) > 0)
+                       ) AS cafe_count,
+                       %s AS nearby_count,
+                       %s AS area_count
+                FROM restaurant_records r
+                JOIN restaurant_places p ON p.place_id = r.place_id
+                -- 주소 낱말: 앞뒤 공백을 떼고 공백 묶음으로 나눔(빈 주소는 낱말 하나 ''라 어느 지역에도 들지 않음)
+                CROSS JOIN LATERAL (
+                    SELECT regexp_split_to_array(regexp_replace(COALESCE(p.address, ''), '^\\s+|\\s+$', '', 'g'), '\\s+')
+                        AS words
+                ) address
                 WHERE r.visibility = 'PUBLIC' AND r.account_id <> ? AND NOT (r.account_id = ANY(?::uuid[]))
-                """,
-                rs -> {
-                    int[] count = counts.computeIfAbsent(rs.getObject("account_id", UUID.class), key -> new int[4]);
-                    count[0]++;
-                    String category = Objects.requireNonNullElse(rs.getString("category"), "");
-                    if (CAFE_WORDS.stream().anyMatch(category::contains)) count[1]++;
-                    if (latitude != null
-                            && longitude != null
-                            && distanceMeters(latitude, longitude, rs.getDouble("latitude"), rs.getDouble("longitude"))
-                                    <= NEARBY_RADIUS_METERS) count[2]++;
-                    String address = rs.getString("address");
-                    if (areas.stream().anyMatch(area -> area.contains(address))) count[3]++;
-                },
-                viewerId,
-                hiddenIds);
-        return counts.entrySet().stream()
-                .map(entry -> new TasterRecordStats(
-                        entry.getKey().toString(),
-                        entry.getValue()[0],
-                        entry.getValue()[1],
-                        entry.getValue()[2],
-                        entry.getValue()[3]))
-                .toList();
+                GROUP BY r.account_id
+                """
+                        .formatted(nearby, area),
+                (rs, row) -> new TasterRecordStats(
+                        rs.getObject("account_id", UUID.class).toString(),
+                        rs.getInt("record_count"),
+                        rs.getInt("cafe_count"),
+                        rs.getInt("nearby_count"),
+                        rs.getInt("area_count")),
+                args.toArray());
     }
 
     private static Timestamp timestamp(String iso) {
@@ -258,17 +280,6 @@ public class PlaceBrowseService {
         } catch (RuntimeException invalid) {
             return null;
         }
-    }
-
-    static double distanceMeters(double lat1, double lng1, double lat2, double lng2) {
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLng = Math.toRadians(lng2 - lng1);
-        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1))
-                        * Math.cos(Math.toRadians(lat2))
-                        * Math.sin(dLng / 2)
-                        * Math.sin(dLng / 2);
-        return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(a));
     }
 
     private record FeedRow(UUID recordId, UUID placeId, UUID accountId, OffsetDateTime recordedAt) {}

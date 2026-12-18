@@ -7,7 +7,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,6 +54,8 @@ public final class PlaceModels {
      * @param photos 기록 사진 주소(PlaceMediaUrls)입니다. 공개·나만 보기 기록 모두 같은 고정 주소입니다.
      * @param recordedAt 기록을 남긴 시각(ISO-8601)입니다. 피드 최신순, 기록 일기 달력, 모음과 맛객 프로필의 기록 정렬에 씁니다.
      * @param editedAt 기록 내용을 마지막으로 고친 시각(ISO-8601)입니다. 고친 적 없으면 null이고, 피드 카드 "수정됨"에 씁니다.
+     * @param partial 맛집 상세에서 맛객이 많아 대표 메뉴·취향 태그를 빼고 보낸 기록이면 true입니다(PlaceViewLoader.DETAIL_FULL_RECORDS).
+     *     화면은 그 맛객을 고를 때 GET /places/{id}/records/{tasterId}로 전체 기록을 받습니다. 목록 응답은 늘 false입니다.
      */
     public record TasterRecordView(
             String tasterId,
@@ -67,7 +68,8 @@ public final class PlaceModels {
             List<String> photos,
             RecordVisibility visibility,
             String recordedAt,
-            String editedAt) {}
+            String editedAt,
+            boolean partial) {}
 
     /**
      * 기록 속 대표 메뉴 한 줄입니다.
@@ -125,18 +127,13 @@ public final class PlaceModels {
     }
 
     /**
-     * 활동 지역 하나를 주소와 견줄 모양입니다. 화면이 models/region regionContains와 같은 기준으로 만들어 보냅니다.
+     * 활동 지역 하나를 주소와 견줄 모양입니다. 화면이 models/region regionContains와 같은 기준으로 만들어 보냅니다. 견주기는 DB가
+     * 합니다(PlaceBrowseService.tasterStats의 area_count).
      *
      * @param sidoNames 시·도의 짧은 이름과 공식 이름("서울", "서울특별시"). 주소 첫 낱말이 이 중 하나여야 합니다.
-     * @param parts 시·도 아래 이름("마포구", "연남동"). 주소 낱말에 모두 있어야 합니다.
+     * @param parts 시·도 아래 이름("마포구", "연남동"). 주소 낱말에 모두 있어야 합니다. 비었으면 시·도만 봅니다.
      */
-    public record AreaMatch(@NotEmpty @Size(max = 4) List<String> sidoNames, @Size(max = 4) List<String> parts) {
-        public boolean contains(String address) {
-            if (address == null || address.isBlank()) return false;
-            List<String> words = Arrays.asList(address.trim().split("\\s+"));
-            return sidoNames.contains(words.getFirst()) && (parts == null || words.containsAll(parts));
-        }
-    }
+    public record AreaMatch(@NotEmpty @Size(max = 4) List<String> sidoNames, @Size(max = 4) List<String> parts) {}
 
     /**
      * 맛객 한 명의 공개 기록 숫자입니다. recordCount는 "기록 N곳"과 기록 많은 순, cafeCount는 분야(카페·디저트·식당),

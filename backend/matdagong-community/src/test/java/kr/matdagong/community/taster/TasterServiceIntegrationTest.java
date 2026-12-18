@@ -140,6 +140,34 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(service.publicTasters(Set.of())).isEmpty();
     }
 
+    @Test
+    void 맛객_목록은_상한까지_구독자_많은_맛객을_담고_내가_구독_중인_맛객은_상한과_상관없이_담는다() {
+        UUID me = profile("나");
+        UUID popular = profile("인기맛객");
+        UUID second = profile("두번째맛객");
+        UUID quiet = profile("조용한맛객");
+        UUID mine = profile("내구독맛객");
+        UUID hidden = profile("가린맛객");
+        // 무료 구독은 한 사람이 한 맛객만이라 구독자마다 프로필을 따로 둡니다(구독자 8명).
+        List<UUID> targets = List.of(popular, popular, popular, second, second, hidden, hidden, hidden);
+        for (int index = 0; index < targets.size(); index++) {
+            subscribe(profile("구독자" + index), targets.get(index));
+        }
+        subscribe(me, mine);
+        jdbc.update("INSERT INTO taster_moderations (account_id, hidden_at) VALUES (?, now())", hidden);
+
+        // 상한 2명: 구독자가 많은 인기맛객(3명)·두번째맛객(2명)이고, 가린 맛객(3명)은 세지 않습니다. 구독자 1명(나)인
+        // 내구독맛객은 상한 밖이지만 내가 구독 중이라 담깁니다.
+        List<TasterModels.TasterView> views = service.tasters(me, Map.of(), 2);
+
+        assertThat(views)
+                .extracting(TasterModels.TasterView::tasterId)
+                .containsExactlyInAnyOrder(popular.toString(), second.toString(), mine.toString())
+                .doesNotContain(quiet.toString(), hidden.toString(), me.toString());
+        // 상한 안이면 모두 담깁니다(구독자 프로필 여덟 포함 12명).
+        assertThat(service.tasters(me, Map.of())).hasSize(12);
+    }
+
     private static UUID profile(String nickname) {
         UUID accountId = UUID.randomUUID();
         jdbc.update(
@@ -165,6 +193,24 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                     accountId,
                     name);
         }
+    }
+
+    /** 무료 구독 한 건(이용 중 회차 포함)을 넣습니다. 맛객 목록의 구독자 수는 이용 중인 구독 관계만 셉니다. */
+    private static void subscribe(UUID subscriber, UUID target) {
+        UUID subscriptionId = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO user_subscriptions (subscription_id, subscriber_id, target_account_id) VALUES (?, ?, ?)",
+                subscriptionId,
+                subscriber,
+                target);
+        jdbc.update(
+                """
+                INSERT INTO user_subscription_history (subscription_history_id, subscription_id, subscription_type,
+                                                       period_st, start_dt)
+                VALUES (?, ?, 'FREE', 'ACTIVE', now())
+                """,
+                UUID.randomUUID(),
+                subscriptionId);
     }
 
     private static TasterModels.TasterView viewOf(List<TasterModels.TasterView> views, UUID taster) {

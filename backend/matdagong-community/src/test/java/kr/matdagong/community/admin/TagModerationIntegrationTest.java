@@ -11,6 +11,7 @@ import java.util.UUID;
 import kr.matdagong.common.moderation.ListCursor;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.setting.OperationSettingsStore;
 import kr.matdagong.community.tastetag.TagGroupLimits;
@@ -96,7 +97,7 @@ class TagModerationIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(userRequests.mine(SECOND, TagRequestType.TAG).getFirst().tagGroup())
                 .isEqualTo(TasteTagGroup.TASTE);
         for (UUID accountId : List.of(FIRST, SECOND, THIRD)) {
-            assertThat(notifications.list(accountId).items())
+            assertThat(notifications.list(accountId, null, KoreaTime.ZONE).items())
                     .extracting(item -> item.title())
                     .containsExactly("제안한 태그가 추가됐어요.");
         }
@@ -121,8 +122,18 @@ class TagModerationIntegrationTest extends EmbeddedPostgresTestSupport {
                     assertThat(tag.tagGroup()).isEqualTo(TasteTagGroup.VISIT);
                     assertThat(tag.visitRole()).isEqualTo(VisitRole.BOTH);
                 });
-        assertThat(notifications.list(FIRST).items().getFirst().title()).isEqualTo("제안한 태그가 추가됐어요.");
-        assertThat(notifications.list(SECOND).items().getFirst().message()).isEqualTo("이미 비슷한 태그가 있어요.");
+        assertThat(notifications
+                        .list(FIRST, null, KoreaTime.ZONE)
+                        .items()
+                        .getFirst()
+                        .title())
+                .isEqualTo("제안한 태그가 추가됐어요.");
+        assertThat(notifications
+                        .list(SECOND, null, KoreaTime.ZONE)
+                        .items()
+                        .getFirst()
+                        .message())
+                .isEqualTo("이미 비슷한 태그가 있어요.");
         assertThat(userRequests.mine(SECOND, TagRequestType.TAG).getFirst().reviewNote())
                 .isEqualTo("이미 비슷한 태그가 있어요.");
         assertThat(moderation.countHandled(TagRequestStatus.REJECTED, null)).isEqualTo(1);

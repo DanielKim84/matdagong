@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.profile.UserProfileService;
 import kr.matdagong.community.setting.OperationSettingsStore;
@@ -66,12 +67,13 @@ class TasterReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         reportBy(2);
         assertThat(reports.hiddenTasters()).containsExactly(TARGET);
-        assertThat(notifications.list(TARGET).items()).singleElement().satisfies(item -> assertThat(item.title())
-                .contains("임시로 가려졌어요"));
+        assertThat(notifications.list(TARGET, null, KoreaTime.ZONE).items())
+                .singleElement()
+                .satisfies(item -> assertThat(item.title()).contains("임시로 가려졌어요"));
 
         // 가린 뒤 신고가 더 와도 알림은 다시 만들지 않습니다.
         reportBy(1);
-        assertThat(notifications.list(TARGET).items()).hasSize(1);
+        assertThat(notifications.list(TARGET, null, KoreaTime.ZONE).items()).hasSize(1);
     }
 
     @Test

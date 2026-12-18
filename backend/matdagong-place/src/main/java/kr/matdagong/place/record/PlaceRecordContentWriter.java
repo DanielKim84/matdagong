@@ -49,7 +49,7 @@ class PlaceRecordContentWriter {
     }
 
     /**
-     * DB에 쓰기 전에 요청을 확인합니다. 추천 이유 첫 줄(한 줄 추천)이 5~30자인지, 태그와 매장 이용 조건이 태그 사전에 있고 분류마다 고를
+     * DB에 쓰기 전에 요청을 확인합니다. 추천 이유 첫 줄(한 줄 추천)이 AppRules.RECORD_HEADLINE_MIN~MAX자인지, 태그와 매장 이용 조건이 태그 사전에 있고 분류마다 고를
      * 수 있는 수(관리자가 정하는 record_max) 이하인지, 하나만 고르는 묶음에서 둘을 고르지 않았는지, 새로 올린 사진(기존 사진 주소
      * 제외)의 전체 용량과 형식을 봅니다. 태그마다 사전에서 찾은 분류를 돌려주고 replaceContents가 그 분류로 저장합니다.
      */
@@ -58,7 +58,8 @@ class PlaceRecordContentWriter {
         // 길이는 화면과 같은 값입니다(shared/app-rules.json).
         int headlineLength = request.reason().strip().split("\n", 2)[0].strip().length();
         if (headlineLength < HEADLINE_MIN || headlineLength > HEADLINE_MAX) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "한 줄 추천은 5자 이상 30자까지 입력해 주세요.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "한 줄 추천은 " + HEADLINE_MIN + "자 이상 " + HEADLINE_MAX + "자까지 입력해 주세요.");
         }
         Map<String, DirectoryTag> dictionary = new HashMap<>();
         List<String> tags = names(request.tags());

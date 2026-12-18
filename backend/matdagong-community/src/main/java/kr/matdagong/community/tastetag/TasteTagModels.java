@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.common.text.Texts;
 
@@ -54,16 +55,18 @@ public final class TasteTagModels {
     public record TasteTagCatalog(List<TagGroupLimit> groups, List<TasteTagView> tags) {}
 
     /**
-     * 태그·매장 이용 정보 제안입니다. 이름의 앞뒤·연속 공백과 공백뿐인 이유는 검증 전에 정리합니다. 이름 30자는
-     * 화면 TasteTagRequestScreen의 한도와 같습니다. 이유는 300자까지 받지만 화면(보드 17-04)은 100자까지만 받습니다.
+     * 태그·매장 이용 정보 제안입니다. 이름의 앞뒤·연속 공백과 공백뿐인 이유는 검증 전에 정리합니다. 이름 길이는
+     * 화면 TasteTagRequestScreen과 같은 AppRules.TAG_NAME_MAX(shared/app-rules.json)입니다. 이유는 300자까지 받지만 화면(보드 17-04)은 100자까지만 받습니다.
      */
     public record TagRequest(
             @NotNull(message = "제안 종류를 선택해 주세요.") TagRequestType requestType,
-            @NotBlank(message = "추가할 태그명을 입력해 주세요.") @Size(max = 30, message = "태그명은 30자 이하로 입력해 주세요.") String name,
+            @NotBlank(message = "추가할 태그명을 입력해 주세요.")
+                    @Size(max = AppRules.TAG_NAME_MAX, message = "태그명은 " + AppRules.TAG_NAME_MAX + "자 이하로 입력해 주세요.")
+                    String name,
             @NotNull(message = "태그 분류를 선택해 주세요.") TasteTagGroup tagGroup,
             @Size(max = 300, message = "제안 이유는 300자 이하로 입력해 주세요.") String reason) {
         public TagRequest {
-            name = name == null ? null : name.strip().replaceAll("\\s+", " ");
+            name = TasteTagNames.clean(name);
             reason = Texts.blankToNull(reason);
         }
     }

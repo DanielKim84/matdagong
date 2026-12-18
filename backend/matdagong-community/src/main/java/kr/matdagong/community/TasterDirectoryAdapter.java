@@ -1,5 +1,7 @@
 package kr.matdagong.community;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -49,5 +51,10 @@ class TasterDirectoryAdapter implements TasterDirectory {
                 """,
                 String.class,
                 accountId));
+    }
+
+    @Override
+    public Map<UUID, String> nicknames(Collection<UUID> accountIds) {
+        return ProfileQueries.nicknames(jdbc, accountIds);
     }
 }

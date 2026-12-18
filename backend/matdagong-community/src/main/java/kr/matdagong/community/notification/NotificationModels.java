@@ -2,6 +2,7 @@ package kr.matdagong.community.notification;
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,7 +32,22 @@ public final class NotificationModels {
             Instant createdAt,
             Instant readAt) {}
 
-    public record NotificationFeed(List<NotificationView> items, int unreadCount) {}
+    /**
+     * 알림함 한 묶음입니다(NotificationService.list). 아래 수는 받은 묶음이 아니라 보관 기간 안 알림 전체 기준입니다.
+     *
+     * @param nextCursor 다음 묶음 요청의 cursor. 더 없으면 null입니다.
+     * @param totalCount 전체 알림 수(화면 "모두 지우기"·빈 알림함 안내)
+     * @param dayCounts 요청한 시간대의 날마다 알림 수(최근 날부터). 화면 날짜 띠의 "N개"와 "지난 알림 N개"가 이 수를 더합니다.
+     */
+    public record NotificationFeed(
+            List<NotificationView> items,
+            String nextCursor,
+            int unreadCount,
+            int totalCount,
+            List<DayCount> dayCounts) {}
+
+    /** 하루(요청한 시간대의 날짜, "2026-12-18")의 알림 수입니다. */
+    public record DayCount(LocalDate day, int count) {}
 
     /** 알림함을 열지 않았을 때 1분마다·창으로 돌아올 때 화면이 읽는 안 읽은 수입니다(종 아이콘 점). 목록 전체를 받지 않게 따로 둡니다. */
     public record UnreadCount(int unreadCount) {}

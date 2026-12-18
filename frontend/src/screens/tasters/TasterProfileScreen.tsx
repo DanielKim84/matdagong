@@ -7,6 +7,7 @@ import MoreText from "../../components/MoreText";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
 import TasterAvatar from "../../components/TasterAvatar";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
+import { incomingTotalOf } from "../../models/community";
 import { isCafeCategory, type Taster } from "../../models/place";
 import { hasSettledTrust } from "../../models/trust";
 import { formatNumber } from "../../utils/format";
@@ -41,7 +42,7 @@ export default function TasterProfileScreen() {
   const isOwn = app.isMyTasterId(route.id);
   const myself =
     isOwn && app.myProfile
-      ? tasterFromProfile(app.myProfile, app.nickname, app.incomingSubscriptions.length)
+      ? tasterFromProfile(app.myProfile, app.nickname, incomingTotalOf(app.incomingSubscriptions))
       : undefined;
   const found = app.tasterById.get(route.id);
   // 내 프로필은 맛객 목록에 없을 수 있어 내 프로필 정보로 채웁니다.

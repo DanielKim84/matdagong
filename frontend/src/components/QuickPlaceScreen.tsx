@@ -8,7 +8,7 @@ import { orderByMyPlaces, useKakaoPlaceGroups } from "../screens/me/myPlaceColle
 import { nearbyEateryPager } from "../services/kakao";
 import { MY_ACTIVITY_CHANGED_EVENT, saveQuickPlaceDraft } from "../services/places";
 import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS } from "../models/place";
-import { errorMessage } from "../utils/errorMessage";
+import { errorMessage, retryLaterMessage } from "../utils/errorMessage";
 import { formatDistance } from "../utils/format";
 import { distanceMeters, kakaoPlaceCoordinates } from "../utils/geo";
 import Icon from "./Icon";
@@ -104,7 +104,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
         tone: "success",
       });
     } catch (cause) {
-      const message = errorMessage(cause, "장소를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      const message = errorMessage(cause, retryLaterMessage("장소를 저장하지 못했어요."));
       // 이미 기록했거나 빠른 저장한 곳이면 서버가 409로 알려 줍니다(QuickDraftService.ALREADY_RECORDED · ALREADY_SAVED).
       // 미리 묻는 확인 요청 없이 저장 한 번으로 보고(2026-12-11), 두 경우는 서버 문구로 나눠 그대로 보여 줍니다.
       if (cause instanceof ApiError && cause.status === 409) {

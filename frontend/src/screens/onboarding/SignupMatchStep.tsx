@@ -9,7 +9,8 @@ import { EmptyState } from "../../components/ui";
 import { useFitZoom } from "../../hooks/useFitZoom";
 import { createSubscription } from "../../services/community";
 import type { TasteTag } from "../../models/community";
-import { errorMessage } from "../../utils/errorMessage";
+import type { TagLimits } from "../../models/tasteTags";
+import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 import { formatNumber } from "../../utils/format";
 import { activityLabel, coverOf, introOf } from "../tasters/tasterData";
 import { loadRecommendations, type LoadState, type Recommendation } from "./loadRecommendations";
@@ -34,6 +35,7 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 export default function SignupMatchStep({
   accessToken,
   tasteTags,
+  tagLimits,
   hasPickedTags,
   onBack,
   onComplete,
@@ -41,6 +43,8 @@ export default function SignupMatchStep({
   accessToken: string;
   /** 프로필 보기의 취향 태그를 분류별로 묶을 태그 사전(가입 2단계에서 받은 것) */
   tasteTags: TasteTag[];
+  /** 묶음 순서를 정할 서버 분류 순서(태그 사전과 함께 받은 것) */
+  tagLimits: TagLimits;
   /** 2단계에서 취향을 골랐는지입니다. 추천을 받기 전 제목을 정합니다(받은 뒤에는 실제 추천 이유를 따름). */
   hasPickedTags: boolean;
   onBack: () => void;
@@ -95,7 +99,7 @@ export default function SignupMatchStep({
       await createSubscription(accessToken, selected.tasterId, "FREE", null);
       onComplete();
     } catch (cause) {
-      setError(errorMessage(cause, "구독하지 못했어요. 잠시 후 다시 시도해 주세요."));
+      setError(errorMessage(cause, retryLaterMessage("구독하지 못했어요.")));
       setIsSubmitting(false);
     }
   }
@@ -203,6 +207,7 @@ export default function SignupMatchStep({
             recommendation={preview}
             accessToken={accessToken}
             tasteTags={tasteTags}
+            tagLimits={tagLimits}
             isSelected={preview.taster.tasterId === selectedId}
             onToggle={() => toggle(preview.taster.tasterId)}
             onClose={() => setPreviewId(null)}

@@ -1,5 +1,6 @@
 /** 커뮤니티(프로필·취향 태그·구독·알림·신고) 자료형입니다. 서버 JSON 필드 이름을 그대로 씁니다. */
 import { MODERATION_RULES, PROFILE_RULES } from "./appRules";
+import type { CursorPage } from "../utils/cursorPage";
 
 /** 맛객 닉네임 최대 글자 수입니다(서버 검증·자동 닉네임 자르기와 같은 값, shared/app-rules.json). */
 export const MAX_NICKNAME_LENGTH = PROFILE_RULES.nicknameMax;
@@ -38,6 +39,22 @@ export type SubscriptionPlan = {
 export type SubscribeResult = {
   replacedFreeNickname: string | null;
 };
+/**
+ * 나를 구독한 사람입니다. 서버가 유료 구독자부터, 그 안에서 최근에 구독한 사람부터 20명씩 나눠 주고(SubscriptionService.subscribers)
+ * 화면은 받은 묶음을 이어 붙여 둡니다(app/useCommunity). 유료·무료 수는 받은 만큼이 아니라 전체 수입니다.
+ */
+export type IncomingSubscriptions = CursorPage<IncomingSubscription> & { paidCount: number; freeCount: number };
+/** 나를 구독한 사람 전체 수(받은 만큼이 아님): 구독 관리 "총 구독자 N명" · 나 탭 · 내 프로필 구독자 수가 함께 씁니다. */
+export function incomingTotalOf(incoming: Pick<IncomingSubscriptions, "paidCount" | "freeCount">): number {
+  return incoming.paidCount + incoming.freeCount;
+}
+/** 아직 받지 않았거나 구독자가 없는 목록입니다(둘러보기 앱도 씀). */
+export const EMPTY_INCOMING_SUBSCRIPTIONS: IncomingSubscriptions = {
+  items: [],
+  nextCursor: null,
+  paidCount: 0,
+  freeCount: 0,
+};
 export type IncomingSubscription = {
   subscriptionId: string;
   subscriberAccountId: string;
@@ -68,7 +85,26 @@ export type UserNotification = {
   createdAt: string;
   readAt: string | null;
 };
-export type NotificationFeed = { items: UserNotification[]; unreadCount: number };
+/** 하루(기기 시간대의 날짜 "2026-12-18")의 알림 수입니다(서버 NotificationModels.DayCount). */
+export type NotificationDayCount = { day: string; count: number };
+/**
+ * 알림함입니다. 서버가 20개씩 나눠 주고(NotificationService.list) 화면은 받은 묶음을 이어 붙여 둡니다(app/useNotifications).
+ * 아래 수는 받은 만큼이 아니라 보관 기간 안 알림 전체 기준이라, 날짜 띠의 "N개"·"지난 알림 N개"와 빈 알림함 안내가 다 받기 전에도 맞습니다.
+ */
+export type NotificationFeed = CursorPage<UserNotification> & {
+  unreadCount: number;
+  totalCount: number;
+  /** 날마다 알림 수(최근 날부터). 화면 시간대로 나눈 값입니다(요청에 기기 시간대를 보냄). */
+  dayCounts: NotificationDayCount[];
+};
+/** 아직 받지 않았거나 모두 지운 알림함입니다(둘러보기 앱도 씀). */
+export const EMPTY_NOTIFICATION_FEED: NotificationFeed = {
+  items: [],
+  nextCursor: null,
+  unreadCount: 0,
+  totalCount: 0,
+  dayCounts: [],
+};
 /** 알림 수신 설정. 본인 맛집 등록 완료 알림은 설정과 관계없이 받습니다. */
 export type NotificationSettings = {
   /** 구독 중인 맛객의 새 공개 기록 */
@@ -97,7 +133,7 @@ export type MyProfile = {
   hiddenByReports: boolean;
 };
 /**
- * 소개를 쓰지 않은 맛객에게 보여 주는 기본 소개입니다. 서버는 소개를 비워 두고(커뮤니티 V56) 화면이 이 문구로 채우며,
+ * 소개를 쓰지 않은 맛객에게 보여 주는 기본 소개입니다. 서버는 소개를 비워 두고(커뮤니티 DB user_profiles.intro NULL) 화면이 이 문구로 채우며,
  * 프로필 편집 소개 칸에는 흐린 예시로 둡니다(2026-12-11 사용자 결정).
  */
 export const DEFAULT_INTRO = "맛있는 장소를 찾아 기록하고 있어요.";
@@ -167,7 +203,10 @@ export type ModerationStatus = {
 export type ActivityScope = "LOCAL" | "TRAVEL" | "BOTH";
 export type TasteTag = {
   name: string;
-  /** 태그 분류. 커뮤니티 모듈 TasteTagGroup과 같은 값이며, 순서·이름은 models/tasteTags.ts에, 고를 수 있는 수는 서버(TagGroupLimit)에 둡니다. */
+  /**
+   * 태그 분류. 커뮤니티 모듈 TasteTagGroup과 같은 값(DB CHECK로 고정)입니다. 이름·안내는 models/tasteTags.ts에 두고, 분류 순서
+   * (DB taste_tag_groups.sort_order)와 고를 수 있는 수는 서버가 태그 사전 groups로 줍니다(TagGroupLimit, sortGroupsByCatalog).
+   */
   tagGroup: "CUISINE" | "TASTE" | "CAFE" | "TRAVEL" | "MOOD" | "OCCASION" | "VISIT";
   /**
    * 매장 이용(VISIT) 태그의 역할(커뮤니티 TasteTagModels.VisitRole, DB taste_tags.visit_role). 다른 분류는 null입니다.
@@ -195,7 +234,10 @@ export type TagGroupLimit = {
   profileMax: number;
   recordMax: number;
 };
-/** 태그 사전 응답입니다(공개 API /public/taste-tags). 앱은 처음 한 번만 받습니다(services/community loadTasteTagCatalog). */
+/**
+ * 태그 사전 응답입니다(공개 API /public/taste-tags). 앱은 처음 한 번만 받습니다(services/publicInfo loadTasteTagCatalog).
+ * groups는 분류 순서(DB taste_tag_groups.sort_order)대로 옵니다.
+ */
 export type TasteTagCatalog = {
   groups: TagGroupLimit[];
   tags: TasteTag[];

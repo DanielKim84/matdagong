@@ -31,7 +31,7 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
         icon="people"
         title="아직 구독한 맛객이 없어요"
         message="취향이 맞는 맛객을 구독하면 새 기록을 피드에서 모아 볼 수 있어요."
-        action={{ label: "맛객 둘러보기", onClick: () => go("tasters"), variant: "primary" }}
+        action={{ label: "맛객 둘러보기", onClick: () => go("tasters") }}
       />
     );
   }

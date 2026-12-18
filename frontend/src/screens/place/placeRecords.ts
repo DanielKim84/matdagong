@@ -1,5 +1,5 @@
 import { isMyTaster, type Place, type RecommendedMenu, type Taster } from "../../models/place";
-import { groupTagsByDictionary, isTasteTagGroup, type TagGroupSection } from "../../models/tasteTags";
+import { groupTagsByDictionary, isTasteTagGroup, type TagGroupSection, type TagLimits } from "../../models/tasteTags";
 import { compareByTrust } from "../../models/trust";
 import { formatWon } from "../../utils/format";
 
@@ -27,16 +27,20 @@ export function recordMenus(record: PlaceRecord): RecommendedMenu[] {
 }
 
 /**
- * 한 맛객의 취향 태그를 사전의 분류 순서대로 묶습니다("이런 스타일이에요", PlaceTasterRecord). 매장 이용 정보(VISIT)는 보드 09-04처럼
+ * 한 맛객의 취향 태그를 서버가 준 분류 순서대로 묶습니다("이런 스타일이에요", PlaceTasterRecord). 매장 이용 정보(VISIT)는 보드 09-04처럼
  * 위치 칸의 "맛객이 남긴 이용 정보"(PlaceInfo)가 따로 보여 주므로 여기에 넣지 않습니다.
  * 분류는 기록에 태그마다 저장된 값(tagGroups)을 씁니다. 장소 모듈이 분류 없는 태그를 받지 않으므로(DB도 막음)
  * 태그 사전을 다시 찾지 않습니다.
  */
-export function recordTagGroups(record: PlaceRecord): TagGroupSection[] {
-  return groupTagsByDictionary(record.tags ?? [], (tag) => {
-    const saved = record.tagGroups?.[tag];
-    return isTasteTagGroup(saved) && saved !== "VISIT" ? saved : undefined;
-  });
+export function recordTagGroups(record: PlaceRecord, tagLimits: TagLimits): TagGroupSection[] {
+  return groupTagsByDictionary(
+    record.tags ?? [],
+    (tag) => {
+      const saved = record.tagGroups?.[tag];
+      return isTasteTagGroup(saved) && saved !== "VISIT" ? saved : undefined;
+    },
+    tagLimits,
+  );
 }
 
 /** 내 피하고 싶은 조건 하나를 이 맛집의 맛객 몇 명 중 몇 명이 골랐는지입니다(PlaceInfo 안내). */

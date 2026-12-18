@@ -2,8 +2,8 @@ import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import PlaceCard from "../../components/PlaceCard";
 import PlaceTastersLine from "../../components/PlaceTastersLine";
-import { placePhoto, type Place } from "../../models/place";
-import { placeSummary, type PlaceContext } from "../discover/discoverModel";
+import { placePhoto, placeRowMeta, type Place } from "../../models/place";
+import type { PlaceContext } from "../discover/discoverModel";
 import PlaceQuote from "../discover/PlaceQuote";
 import { MY_PLACE_CATEGORY_LABELS, myLeadTaster, type MyPlaceCategory } from "./myMapModel";
 
@@ -31,7 +31,7 @@ export default function MyMapPlaceCard({
         <PlaceCard
           place={place}
           photo={placePhoto(place, lead, photoFor(place.id))}
-          meta={placeSummary(place, ctx)}
+          meta={placeRowMeta(place, ctx.device)}
           detail={<PlaceQuote taster={lead} />}
           status={<PlaceTastersLine place={place} lead={lead} />}
           onOpen={() => onOpen(place)}

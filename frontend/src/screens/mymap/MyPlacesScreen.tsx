@@ -1,19 +1,20 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
+import PlaceSearchList, { kakaoResultRow, type PlaceSearchRow } from "../../components/PlaceSearchList";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState } from "../../components/ui";
+import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
 import { useListPage } from "../../hooks/useListPage";
 import { usePlacePager } from "../../hooks/usePlacePager";
 import { eateryKeywordPager } from "../../services/kakao";
-import type { Place } from "../../models/place";
-import { errorMessage } from "../../utils/errorMessage";
+import { placeRowMeta, type Place } from "../../models/place";
+import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 import type { Coordinates } from "../../utils/geo";
 import { usePlaceContext } from "../discover/usePlaceContext";
 import { useMyPlaceSources } from "../me/myPlaceCollection";
+import { placeQuote } from "../me/placeQuote";
 import { categoryOf, knownPlaceOf, MY_PLACE_CATEGORY_LABELS, myMapPlaces } from "./myMapModel";
-import { placeQuote, placeRowMeta } from "../me/placeQuote";
-import { kakaoResultRow, PlaceSearchList, useKakaoResultOpener, type PlaceSearchRow } from "./placeSearchList";
 
 const SEARCH_MIN_LENGTH = 2;
 
@@ -22,7 +23,7 @@ const SEARCH_MIN_LENGTH = 2;
  * "맛다공 기록 N건 / 맛다공 기록 없음" · 오른쪽 코랄 "선택")입니다. 검색어가 없으면 내 장소 전부(가볼 곳·다녀온 곳·내 기록)를,
  * 검색하면 카카오맵처럼 지역과 상관없이 음식점·카페를 20곳씩 보여 주고(끝에 닿으면 더 받음), 고르면 맛집 상세를 엽니다
  * (맛다공에 없는 가게는 카카오 가게 정보로). 내 지도의 "전체 장소 보기"가 엽니다. 줄 모양과 카카오 가게 열기는 발견 검색 끝의
- * "맛객 기록 없는 가게"(DiscoverStoreResults)와 같이 씁니다(placeSearchList).
+ * "맛객 기록 없는 가게"(DiscoverStoreResults)와 같이 씁니다(components/PlaceSearchList).
  */
 export default function MyPlacesScreen({
   device,
@@ -66,7 +67,7 @@ export default function MyPlacesScreen({
     } catch (cause) {
       kakao.clear();
       setSearchedWord(null);
-      setError(errorMessage(cause, "가게를 찾지 못했어요. 잠시 후 다시 시도해 주세요."));
+      setError(errorMessage(cause, retryLaterMessage("가게를 찾지 못했어요.")));
     }
   }
 

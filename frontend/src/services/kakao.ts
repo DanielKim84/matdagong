@@ -1,4 +1,5 @@
 /** 카카오 지도 SDK 불러오기와 카카오 장소 검색입니다. SDK는 한 번만 불러와 지도와 검색이 함께 씁니다. */
+import { retryLaterMessage } from "../utils/errorMessage";
 import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
 
 let sdkPromise: Promise<void> | undefined;
@@ -87,7 +88,7 @@ function pagedSearch(services: KakaoServices, start: (callback: KakaoPlacesCallb
     isDone = status !== services.Status.OK || !page?.hasNextPage;
     if (status === services.Status.OK) current?.resolve(results);
     else if (status === services.Status.ZERO_RESULT) current?.resolve([]);
-    else current?.reject(new Error("장소 검색에 실패했어요. 잠시 후 다시 시도해 주세요."));
+    else current?.reject(new Error(retryLaterMessage("장소 검색에 실패했어요.")));
   };
   return {
     get hasMore() {

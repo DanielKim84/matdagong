@@ -52,7 +52,7 @@ public class TasteTagRequestService {
         TasteTagGroup tagGroup = requestType == TagRequestType.PLACE_INFO ? TasteTagGroup.VISIT : request.tagGroup();
         String name = request.name();
         if (!ProfileQueries.exists(jdbc, accountId)) throw ApiErrors.profileRequired();
-        if (isExistingTag(name)) {
+        if (TasteTagNames.exists(jdbc, name)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 선택 목록에 있는 태그예요.");
         }
 
@@ -92,10 +92,5 @@ public class TasteTagRequestService {
                 accountId,
                 requestType.name(),
                 RECENT_REQUEST_LIMIT);
-    }
-
-    private boolean isExistingTag(String name) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM taste_tags WHERE lower(tag_name) = lower(?))", Boolean.class, name));
     }
 }

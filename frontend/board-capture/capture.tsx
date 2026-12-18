@@ -4,7 +4,9 @@
  * 배포 빌드에는 들어가지 않습니다(vite build 입력은 frontend/index.html 하나).
  *
  * 앱 시작 화면은 #start(접속 중, 보드 02-01) · #login-error(로그인 오류, 02-03), 가입 전 화면은 #intro(서비스 소개) · #signup(가입 1~3단계)으로 엽니다.
- * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(사용자가 누르는 모든 저장 실패), ?empty=1(목록이 모두 빈 계정), ?empty=subscriptions(구독한 맛객만 없는 계정).
+ * 주소 뒤 검색어로 상태를 바꿉니다: ?loc=denied(위치 권한 거부), ?fail=save(사용자가 누르는 모든 저장 실패), ?empty=1(목록이 모두 빈 계정), ?empty=subscriptions(구독한 맛객만 없는 계정),
+ * ?many=1(알림 45개 · 나를 구독한 사람 26명: 서버가 20개씩 나눠 주는 목록의 이어 받기 확인용, 연남 작은 식탁(p1)을 기록한 맛객 26명:
+ * 맛집 상세 "맛객 N명 모두 보기"·이름 찾기와 20명이 넘는 맛객의 메뉴·태그를 고를 때 받는 것 확인용).
  * 보드용 캡처는 shoot.mjs가 이 페이지를 헤드리스 크롬으로 열어 자동으로 찍습니다.
  * 예시 데이터의 모양은 services/*.ts 응답 형식과 맞춥니다. 응답 형식이 바뀌면 여기도 함께 고칩니다.
  */
@@ -710,8 +712,7 @@ const INCOMING = [
   },
 ];
 
-const NOTIFICATIONS = {
-  unreadCount: 2,
+const BASE_NOTIFICATIONS = {
   items: [
     {
       notificationType: "TASTER_NEW_PLACE",
@@ -745,6 +746,162 @@ const NOTIFICATIONS = {
     },
   ],
 };
+
+/** 서버 ListSlice처럼 한 번에 이만큼씩 나눠 줍니다(common ListSlice.APP_PAGE_SIZE). */
+const PAGE_SIZE = 20;
+
+/** 서버처럼 cursor(여기서는 앞에서 몇 번째부터인지) 뒤 한 묶음과 다음 위치를 줍니다. */
+function slicePage<T>(items: T[], query: URLSearchParams) {
+  const from = Number(query.get("cursor") ?? 0);
+  const next = from + PAGE_SIZE;
+  return { items: items.slice(from, next), nextCursor: next < items.length ? String(next) : null };
+}
+
+// ?many=1: 이어 받기를 확인하도록 알림 45개(오늘 · 지난 1주 · 지난 알림)와 나를 구독한 사람 26명(유료 7명)을 만듭니다.
+const isMany = params.get("many") === "1";
+
+const CROWD_NAMES = [
+  "을지로 노포 탐험대",
+  "강릉 바다 산책",
+  "망원동 국밥러",
+  "디저트 수집가",
+  "주말엔 드라이브",
+  "강남 혼밥 직장인",
+  "성수 빵지순례",
+  "한옥 카페 노마드",
+  "아이랑 주말 나들이",
+  "합정 술집 지도",
+  "연희동 브런치",
+  "마포 칼국수 일기",
+  "서촌 골목 산책",
+  "동네 백반 탐험",
+  "비 오는 날 국물",
+  "퇴근길 한 그릇",
+  "첫 끼는 든든하게",
+  "혼술 바 리스트",
+  "골목 분식 기록",
+  "아침 빵 순례",
+  "주말 시장 투어",
+  "평양냉면 순례자",
+  "제철 반찬 일기",
+  "한 그릇 기록장",
+];
+if (isMany) {
+  // 앞 기록(내 기록·민지)보다 오래된 기록들이라 서버처럼 오래된 것부터 메뉴·태그가 빠집니다(crowdDetail).
+  CROWD_NAMES.forEach((name, index) =>
+    PLACES[0].tasters.push({
+      ...rec(
+        `t-crowd-${index}`,
+        "점심 백반이 든든해요\n반찬이 정갈하고 밥이 맛있어요.",
+        [{ name: "제철 백반", price: 11000, photo: shot("doenjang-stew") }],
+        [shot("doenjang-stew")],
+        [
+          ["한식", "CUISINE"],
+          ["담백한", "TASTE"],
+        ],
+        [],
+        10 + index,
+      ),
+      tasterName: name,
+    }),
+  );
+  PLACES[0].recordCount = PLACES[0].tasters.length;
+}
+
+/**
+ * 서버 PlaceViewLoader.loadDetail처럼 맛집 상세는 모든 기록을 담되, 내 기록 먼저·최근 기록 20개(DETAIL_FULL_RECORDS)만 다 담고
+ * 나머지는 메뉴·태그를 빼고(partial) 보냅니다. 화면이 그 맛객을 고르면 /places/{id}/records/{tasterId}로 다시 받습니다.
+ */
+function crowdDetail(p: (typeof PLACES)[number]) {
+  const fullIds = new Set(
+    [...p.tasters]
+      .sort(
+        (left, right) =>
+          Number(right.tasterId === ME) - Number(left.tasterId === ME) ||
+          Date.parse(right.recordedAt) - Date.parse(left.recordedAt),
+      )
+      .slice(0, 20)
+      .map((taster) => taster.tasterId),
+  );
+  return {
+    ...p,
+    tasters: p.tasters.map((taster) =>
+      fullIds.has(taster.tasterId)
+        ? { ...taster, partial: false }
+        : { ...taster, menus: [], tags: [], tagGroups: {}, partial: true },
+    ),
+  };
+}
+
+/** 맛집 상세에서 메뉴·태그를 빼고 받은 맛객 한 명의 전체 기록입니다(PlaceController.getRecord). 공개 보기면 공개 기록만 줍니다. */
+function placeRecord(api: string, onlyPublic: boolean) {
+  const match = api.match(/^\/places\/(p\d+)\/records\/(.+)$/);
+  if (!match) return undefined;
+  const record = PLACES.find((p) => p.id === match[1])?.tasters.find(
+    (taster) => taster.tasterId === decodeURIComponent(match[2]) && (!onlyPublic || taster.visibility === "PUBLIC"),
+  );
+  if (!record) throw new Response(JSON.stringify({ detail: "기록을 찾을 수 없어요." }), { status: 404 });
+  return { ...record, partial: false };
+}
+type MockNotification = Omit<(typeof BASE_NOTIFICATIONS.items)[number], "targetType" | "targetId" | "readAt"> & {
+  targetType: string | null;
+  targetId: string | null;
+  readAt: string | null;
+};
+const NOTIFICATION_ITEMS: MockNotification[] = isMany
+  ? Array.from({ length: 45 }, (_, index) => ({
+      notificationType: "SYSTEM_NOTICE",
+      notificationId: `many-${index}`,
+      title: `맛다공 소식 ${index + 1}`,
+      message: "기록할 곳에서 다녀온 가게를 바로 기록할 수 있어요",
+      targetType: null,
+      targetId: null,
+      createdAt: index < 25 ? ago(0, index / 10) : index < 35 ? ago(index - 23) : ago(20 + index),
+      readAt: index % 3 === 0 ? ago(0) : null,
+    }))
+  : BASE_NOTIFICATIONS.items;
+/** 기기 시간대 날짜("2026-12-18")입니다. 서버가 요청한 시간대로 날마다 수를 세는 것과 같게 셉니다. */
+const localDay = (iso: string) => {
+  const date = new Date(iso);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+/** 알림함 응답(서버 NotificationService.list): 한 묶음과 전체 기준 수입니다. */
+function notificationFeed(items: typeof NOTIFICATION_ITEMS, query: URLSearchParams) {
+  const days = new Map<string, number>();
+  items.forEach((item) => days.set(localDay(item.createdAt), (days.get(localDay(item.createdAt)) ?? 0) + 1));
+  return {
+    ...slicePage(items, query),
+    unreadCount: items.filter((item) => !item.readAt).length,
+    totalCount: items.length,
+    dayCounts: [...days].map(([day, count]) => ({ day, count })),
+  };
+}
+
+const INCOMING_ITEMS: (typeof INCOMING)[number][] = isMany
+  ? [
+      ...INCOMING,
+      ...Array.from({ length: 23 }, (_, index) => ({
+        subscriptionId: `many-${index}`,
+        subscriberAccountId: `u-many-${index}`,
+        subscriberNickname: `구독자${index + 1}`,
+        avatar: location.origin + shot("bibimbap"),
+        avatarVariant: (index % 6) + 1,
+        subscriptionType: index < 6 ? "PAID" : "FREE",
+        subscribedAt: ago(index + 2, 0),
+        autoRenew: true,
+      })),
+    ]
+  : INCOMING;
+/** 나를 구독한 사람 응답(서버 SubscriptionService.subscribers): 유료 먼저 · 최근 구독 순서로 한 묶음과 전체 유료 · 무료 수입니다. */
+function incomingPage(items: typeof INCOMING_ITEMS, query: URLSearchParams) {
+  const sorted = [...items].sort(
+    (left, right) =>
+      Number(right.subscriptionType === "PAID") - Number(left.subscriptionType === "PAID") ||
+      right.subscribedAt.localeCompare(left.subscribedAt),
+  );
+  const paidCount = items.filter((item) => item.subscriptionType === "PAID").length;
+  return { ...slicePage(sorted, query), paidCount, freeCount: items.length - paidCount };
+}
 
 const TAG_REQUESTS = [
   {
@@ -838,8 +995,6 @@ function respondPublic(api: string, query: URLSearchParams): unknown {
   if (policyMatch) {
     const isTerms = policyMatch[1] === "terms";
     return {
-      docType: isTerms ? "TERMS" : "PRIVACY",
-      versionNo: 1,
       title: isTerms ? "이용약관" : "개인정보 처리방침",
       summary: isTerms
         ? "맛다공을 쓰는 동안 서로 지킬 약속이에요."
@@ -853,12 +1008,14 @@ function respondPublic(api: string, query: URLSearchParams): unknown {
     ...p,
     tasters: p.tasters.filter((t) => t.visibility === "PUBLIC"),
   });
+  const publicRecord = placeRecord(api, true);
+  if (publicRecord) return publicRecord;
   const placeMatch = api.match(/^\/places\/(p\d+)$/);
   if (placeMatch) {
     const place = PLACES.find((p) => p.id === placeMatch[1]);
     if (!place || !onlyPublic(place).tasters.length)
       throw new Response(JSON.stringify({ detail: "장소를 찾을 수 없어요." }), { status: 404 });
-    return onlyPublic(place);
+    return crowdDetail(onlyPublic(place));
   }
   const tasterMatch = api.match(/^\/places\/tasters\/(.+)$/);
   if (tasterMatch) {
@@ -968,8 +1125,9 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
   const api = path.replace(/^\/api\/v1/, "");
   // ?empty=1: 목록이 모두 빈 계정(빈 화면 안내·빈 목록 모양 확인용, 2026-12-04)
   if (method === "GET" && params.get("empty") === "1") {
-    if (api === "/notifications") return { unreadCount: 0, items: [] };
+    if (api === "/notifications") return notificationFeed([], query);
     if (api === "/notifications/unread-count") return { unreadCount: 0 };
+    if (api === "/subscriptions/subscribers") return incomingPage([], query);
     if (["/places/marked"].includes(api) || api.startsWith("/places/tasters/")) return [];
     if (
       [
@@ -982,7 +1140,6 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
         "/places/dislikes",
         "/tasters",
         "/subscriptions",
-        "/subscriptions/subscribers",
       ].includes(api)
     )
       return [];
@@ -1025,17 +1182,23 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
       if (!known) throw new Response(JSON.stringify({ detail: "맛다공에 아직 없는 가게예요." }), { status: 404 });
       return known;
     }
+    const record = placeRecord(api, false);
+    if (record) return record;
     const placeMatch = api.match(/^\/places\/(p\d+)$/);
-    if (placeMatch) return PLACES.find((p) => p.id === placeMatch[1]);
+    if (placeMatch) {
+      const found = PLACES.find((p) => p.id === placeMatch[1]);
+      return found && crowdDetail(found);
+    }
     if (api === "/tasters") return TASTERS;
     // 서버처럼 고른 종류(?type=TAG|PLACE_INFO)의 제안만 돌려줍니다(TasteTagRequestService.mine).
     if (api === "/taste-tags/requests/mine") {
       return TAG_REQUESTS.filter((request) => request.requestType === query.get("type"));
     }
     if (api === "/subscriptions") return SUBSCRIPTIONS;
-    if (api === "/subscriptions/subscribers") return INCOMING;
-    if (api === "/notifications") return NOTIFICATIONS;
-    if (api === "/notifications/unread-count") return { unreadCount: NOTIFICATIONS.unreadCount };
+    if (api === "/subscriptions/subscribers") return incomingPage(INCOMING_ITEMS, query);
+    if (api === "/notifications") return notificationFeed(NOTIFICATION_ITEMS, query);
+    if (api === "/notifications/unread-count")
+      return { unreadCount: NOTIFICATION_ITEMS.filter((item) => !item.readAt).length };
     if (api === "/notifications/settings") return { tasterNewPlace: true, newSubscriber: true, serviceNews: false };
     if (api === "/users/me/taster-reports") return [];
     if (api === "/users/me/moderation") return MODERATION;

@@ -113,13 +113,14 @@ public class PlaceQueryService {
     }
 
     /**
-     * 장소 하나를 공개 기록과 내 기록을 담아 반환합니다. 공개 기록이 없는 곳(남이 하트만 한 곳 등)도 ID를 알면 기본 정보로 열립니다.
+     * 장소 하나를 공개 기록과 내 기록을 담아 반환합니다(맛집 상세, 기록은 모두 담되 PlaceViewLoader.DETAIL_FULL_RECORDS개를 넘으면
+     * 나머지는 메뉴·태그를 빼고 담음). 공개 기록이
+     * 없는 곳(남이 하트만 한 곳 등)도 ID를 알면 기본 정보로 열립니다.
      * 공유한 주소로 지인이 열 수 있게 막지 않고, 다른 사람의 나만 보기 기록은 담지 않습니다(2026-12-14 사용자 결정).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public Optional<PlaceView> findById(UUID placeId, UUID viewerId) {
-        return loader.load(List.of(placeId), viewerId, PlaceViewLoader.RecordScope.PUBLIC_AND_OWN).stream()
-                .findFirst();
+        return loader.loadDetail(placeId, viewerId, PlaceViewLoader.RecordScope.PUBLIC_AND_OWN);
     }
 
     /**
@@ -132,8 +133,30 @@ public class PlaceQueryService {
     public Optional<PlaceView> findPublicById(String id) {
         UUID placeId = PlaceIdentifiers.uuidOrNull(id);
         if (placeId == null) return Optional.empty();
-        return loader.load(List.of(placeId), null, PlaceViewLoader.RecordScope.PUBLIC_ONLY).stream()
-                .filter(view -> !view.tasters().isEmpty())
-                .findFirst();
+        return loader.loadDetail(placeId, null, PlaceViewLoader.RecordScope.PUBLIC_ONLY)
+                .filter(view -> !view.tasters().isEmpty());
+    }
+
+    /**
+     * 맛집 상세에서 메뉴·태그를 빼고 받은(partial) 맛객 한 명의 기록을 다 담아 돌려줍니다(상세에서 그 맛객을 골랐을 때). 로그인한 상세와
+     * 같은 범위(공개 기록과 내 기록)만 보이고, 없는 장소·맛객이거나 볼 수 없는 기록이면 비어 있습니다.
+     */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<TasterRecordView> findRecord(String placeId, String tasterId, UUID viewerId) {
+        return record(placeId, tasterId, viewerId, PlaceViewLoader.RecordScope.PUBLIC_AND_OWN);
+    }
+
+    /** 로그인하지 않은 사람이 공유 링크로 연 상세의 findRecord입니다. 공개 기록만 보입니다(findPublicById와 같은 범위). */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public Optional<TasterRecordView> findPublicRecord(String placeId, String tasterId) {
+        return record(placeId, tasterId, null, PlaceViewLoader.RecordScope.PUBLIC_ONLY);
+    }
+
+    private Optional<TasterRecordView> record(
+            String placeId, String tasterId, UUID viewerId, PlaceViewLoader.RecordScope scope) {
+        UUID place = PlaceIdentifiers.uuidOrNull(placeId);
+        UUID taster = PlaceIdentifiers.uuidOrNull(tasterId);
+        if (place == null || taster == null) return Optional.empty();
+        return loader.loadRecord(place, taster, viewerId, scope);
     }
 }

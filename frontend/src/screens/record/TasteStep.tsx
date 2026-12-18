@@ -2,7 +2,7 @@ import GroupIcon, { tagGroupLook } from "../../components/GroupIcon";
 import { HashMark } from "../../components/HashTag";
 import TasteTagPicker from "../../components/TasteTagPicker";
 import { useAppData } from "../../app/AppData";
-import { groupsForFoodKind, tagLimitOf } from "../../models/tasteTags";
+import { groupsForFoodKind, sortGroupsByCatalog, tagLimitOf } from "../../models/tasteTags";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
@@ -27,7 +27,7 @@ export default function TasteStep({ form }: { form: RecordForm }) {
           options={form.visibleTasteTags}
           value={form.tags}
           onChange={form.setTags}
-          groups={groupsForFoodKind(form.foodKind)}
+          groups={sortGroupsByCatalog(groupsForFoodKind(form.foodKind), tagLimits)}
           limitOf={(group) => tagLimitOf(tagLimits, group, "record")}
           inline
           hasIcon

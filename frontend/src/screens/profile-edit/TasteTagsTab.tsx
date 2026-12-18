@@ -1,7 +1,7 @@
 import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import TasteTagPicker from "../../components/TasteTagPicker";
-import { PROFILE_TASTE_GROUPS, tagLimitOf } from "../../models/tasteTags";
+import { PROFILE_TASTE_GROUPS, sortGroupsByCatalog, tagLimitOf } from "../../models/tasteTags";
 import type { TagRequestKind } from "../TasteTagRequestScreen";
 import EditNotice from "./EditNotice";
 import type { ProfileForm } from "./useProfileForm";
@@ -40,7 +40,7 @@ export default function TasteTagsTab({
         <TasteTagPicker
           options={form.positiveOptions}
           value={form.tasteTags}
-          groups={PROFILE_TASTE_GROUPS}
+          groups={sortGroupsByCatalog(PROFILE_TASTE_GROUPS, tagLimits)}
           limitOf={(group) => tagLimitOf(tagLimits, group, "profile")}
           onChange={form.changeTasteTags}
         />

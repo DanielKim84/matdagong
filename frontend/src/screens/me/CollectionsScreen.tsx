@@ -10,13 +10,13 @@ import SwipeRow from "../../components/SwipeRow";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
-import { isMyTaster, placePhoto, type Place } from "../../models/place";
+import { isMyTaster, placePhoto, placeRowMeta, type Place, type RecordVisibility } from "../../models/place";
 import { countByGroup, groupByPeriod } from "../../utils/dateGroups";
 import { formatDotDate, mainCategory } from "../../utils/format";
 import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS } from "../mymap/myMapModel";
 import { useMyPlaceEntries } from "./myPlaceCollection";
 import DeleteRecordSheet from "../place/DeleteRecordSheet";
-import { placeQuote, placeRowMeta } from "./placeQuote";
+import { placeQuote } from "./placeQuote";
 import { useRecordVisibilityChange } from "./useRecordVisibilityChange";
 
 /**
@@ -48,11 +48,11 @@ const EMPTY_COPY: Record<Filter, { title: string; message: string }> = {
 };
 
 /** 내 기록 화면의 칩: 전체 · 공개 · 나만 보기(보드 13-04). 처음은 전체입니다. */
-type RecordFilter = "all" | "public" | "private";
+type RecordFilter = "all" | RecordVisibility;
 
-const VISIBILITY_OPTIONS: { value: "public" | "private"; label: string }[] = [
-  { value: "public", label: "공개" },
-  { value: "private", label: "나만 보기" },
+const VISIBILITY_OPTIONS: { value: RecordVisibility; label: string }[] = [
+  { value: "PUBLIC", label: "공개" },
+  { value: "PRIVATE", label: "나만 보기" },
 ];
 
 /** 주소의 두 번째 칸(#saved/record)에서 갈래를 읽습니다. 모르는 값은 가볼 곳입니다. */
@@ -104,14 +104,14 @@ export default function CollectionsScreen() {
     filter === "record"
       ? [
           { value: "all", label: `전체 (${base.length})` },
-          { value: "public", label: `공개 (${base.filter(isPublic).length})` },
-          { value: "private", label: `나만 보기 (${base.filter((entry) => !isPublic(entry)).length})` },
+          { value: "PUBLIC", label: `공개 (${base.filter(isPublic).length})` },
+          { value: "PRIVATE", label: `나만 보기 (${base.filter((entry) => !isPublic(entry)).length})` },
         ]
       : [{ value: "all", label: "전체" }, ...cuisines.map((name) => ({ value: `cuisine:${name}`, label: name }))];
   const shown = base.filter((entry) => {
     if (chip === "all") return true;
-    if (chip === ("public" satisfies RecordFilter)) return isPublic(entry);
-    if (chip === ("private" satisfies RecordFilter)) return !isPublic(entry);
+    if (chip === ("PUBLIC" satisfies RecordFilter)) return isPublic(entry);
+    if (chip === ("PRIVATE" satisfies RecordFilter)) return !isPublic(entry);
     return `cuisine:${cuisineOf(entry.place)}` === chip;
   });
   // 가볼 곳은 하트한 날, 내 기록은 기록한 날로 나눕니다(최신순).
@@ -165,11 +165,11 @@ export default function CollectionsScreen() {
         )}
 
         {isLoadingFirst ? (
-          <Skeleton shape="row" count={4} label="내 맛집을 불러오고 있어요…" />
+          <Skeleton shape="row" count={4} label="내 장소를 불러오고 있어요…" />
         ) : isLoadFailed ? (
           <EmptyState
             tone="error"
-            title="내 맛집을 불러오지 못했어요"
+            title="내 장소를 불러오지 못했어요"
             message={RETRY_LATER_MESSAGE}
             action={{ label: "다시 불러오기", onClick: app.actions.reloadMyPlaces }}
           />
@@ -220,10 +220,10 @@ export default function CollectionsScreen() {
                         <SelectChip
                           label={`${place.name} 공개 범위`}
                           className={`r-collection-row__visibility ${isPublic(entry) ? "is-public" : "is-private"}`}
-                          value={isPublic(entry) ? "public" : "private"}
+                          value={isPublic(entry) ? "PUBLIC" : "PRIVATE"}
                           icon={isPublic(entry) ? "globe" : "lock"}
                           options={VISIBILITY_OPTIONS}
-                          onChange={(next) => void applyChange(place.id, next === "public")}
+                          onChange={(next) => void applyChange(place.id, next === "PUBLIC")}
                           action={{ label: "기록 수정", icon: "pencil", onPick: () => go("register", place.id) }}
                         />
                       )}

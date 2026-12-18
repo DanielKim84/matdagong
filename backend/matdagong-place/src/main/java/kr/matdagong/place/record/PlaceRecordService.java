@@ -29,8 +29,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 장소 고유 정보(restaurant_places)와 맛객별 추천 기록(restaurant_records 및 하위 메뉴·태그·방문 조건·사진)을
- * 나눠 저장합니다. 같은 장소에 내 기록이 이미 있으면 새로 만들지 않고 그 기록을 요청 내용으로 바꿉니다.
- * 하위 내용 저장은 PlaceRecordContentWriter가 같은 트랜잭션 안에서 맡습니다. 새 가게 기록은 기기가 가게 1km 안일 때만
+ * 나눠 저장합니다. 한 가게에는 맛객마다 기록 하나라, 같은 장소에 내 기록이 이미 있으면 새 기록은 덮어쓰지 않고 409이고(createRecord)
+ * 고치기는 따로 받습니다(updateRecord).
+ * 하위 내용 저장은 PlaceRecordContentWriter가 같은 트랜잭션 안에서 맡습니다. 새 가게 기록은 기기가 가게 가까이(NearbyPlaceGuard)일 때만
  * 저장하고(이미 다녀온 곳이면 생략), 기록한 가게는 다녀온 곳으로 남깁니다.
  */
 @Service

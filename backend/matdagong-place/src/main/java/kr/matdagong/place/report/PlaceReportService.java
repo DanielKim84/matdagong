@@ -2,6 +2,7 @@ package kr.matdagong.place.report;
 
 import static kr.matdagong.place.report.PlaceReportModels.*;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.module.RecordNotifier.MenuReportKind;
@@ -20,8 +21,9 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li>기본 정보(폐업·이전·이름·주소·전화·위치·기타)는 관리자가 확인합니다(RECEIVED). 확인 전인 같은 제보(같은 사람·장소·이유)는
  *       새로 만들지 않고, 그때 새 설명을 적었으면 설명만 새것으로 바꿉니다("기타"처럼 내용이 달라질 수 있어, 2026-12-11 사용자 결정).
- *   <li>메뉴·가격은 맛객 본인의 기록이라 관리자를 거치지 않고 그 맛객에게 알립니다(FORWARDED, 2026-12-18 사용자 결정). 같은
- *       사람이 같은 기록을 같은 이유로 거듭 제보하면 한 건으로 봅니다. 알림은 컨트롤러가 트랜잭션 뒤에 보냅니다(MenuReport).
+ *   <li>메뉴·가격은 맛객 본인의 기록이라 관리자를 거치지 않고 그 맛객에게 알립니다(FORWARDED, 2026-12-18 사용자 결정). 맛객이
+ *       기록을 고치기 전까지는 같은 사람이 같은 기록을 같은 이유로 거듭 제보해도 한 건으로 보고, 고친 뒤의 제보는 새로 받아 다시
+ *       알립니다(place_reports.record_edited_at). 알림은 컨트롤러가 트랜잭션 뒤에 보냅니다(MenuReport).
  * </ul>
  */
 @Service
@@ -77,7 +79,11 @@ public class PlaceReportService {
 
     /**
      * 메뉴·가격 제보는 이 가게의 공개 기록이고 대표 메뉴가 있어야 받습니다(화면도 대표 메뉴가 보일 때만 이 이유를 보여 줌). 내 기록은
-     * 직접 고치면 되므로 받지 않습니다. 설명은 남기지만 맛객에게 보내지 않습니다(관리자만 봄).
+     * 직접 고치면 되므로 받지 않습니다. 설명은 제보 행에만 남기고 맛객에게 보내지 않습니다.
+     *
+     * <p>같은 제보인지는 (제보한 사람, 기록, 이유, 그 기록을 마지막으로 고친 때)로 봅니다(uk_place_reports_forwarded). 맛객이 기록을
+     * 고치면 고친 때가 달라져 새 제보로 받고, 같은 값으로 만든 알림 키(editedKey)도 달라져 맛객에게 다시 알립니다. 여러 사람이
+     * 제보해도 알림은 고치기 전까지 종류마다 한 번입니다(NotificationService.menuReported).
      */
     private ReportResult menuReport(UUID accountId, UUID placeId, PlaceReportRequest request, String memo) {
         if (request.tasterId() == null) {
@@ -94,7 +100,7 @@ public class PlaceReportService {
                 (rs, row) -> new MenuTarget(
                         rs.getObject("record_id", UUID.class),
                         rs.getString("place_name"),
-                        rs.getTimestamp("edited_at").toInstant().toEpochMilli()),
+                        rs.getObject("edited_at", OffsetDateTime.class)),
                 request.tasterId(),
                 placeId);
         if (targets.isEmpty()) {
@@ -106,9 +112,9 @@ public class PlaceReportService {
         }
         Boolean inserted = jdbc.queryForObject(
                 """
-                INSERT INTO place_reports (report_id, place_id, account_id, reason, memo, record_id, status)
-                VALUES (?, ?, ?, ?, NULLIF(?, ''), ?, 'FORWARDED')
-                ON CONFLICT (account_id, record_id, reason) WHERE status = 'FORWARDED'
+                INSERT INTO place_reports (report_id, place_id, account_id, reason, memo, record_id, record_edited_at, status)
+                VALUES (?, ?, ?, ?, NULLIF(?, ''), ?, ?, 'FORWARDED')
+                ON CONFLICT (account_id, record_id, reason, record_edited_at) WHERE status = 'FORWARDED'
                 DO UPDATE SET memo = COALESCE(EXCLUDED.memo, place_reports.memo)
                 RETURNING xmax = 0
                 """,
@@ -118,7 +124,8 @@ public class PlaceReportService {
                 accountId,
                 request.reason().name(),
                 memo,
-                target.recordId());
+                target.recordId(),
+                target.editedAt());
         boolean duplicate = !Boolean.TRUE.equals(inserted);
         PlaceReportResponse response = new PlaceReportResponse(duplicate, duplicate && !memo.isEmpty());
         if (duplicate) return new ReportResult(response, null);
@@ -126,9 +133,10 @@ public class PlaceReportService {
                 request.tasterId(),
                 new RecordEvent(target.recordId(), placeId.toString(), target.placeName()),
                 MenuReportKind.valueOf(request.reason().name()),
-                Long.toString(target.editedAt()));
+                Long.toString(target.editedAt().toInstant().toEpochMilli()));
         return new ReportResult(response, notice);
     }
 
-    private record MenuTarget(UUID recordId, String placeName, long editedAt) {}
+    /** editedAt은 그 기록을 마지막으로 고친 때(고친 적 없으면 처음 남긴 때)이고, 제보 행에 그대로 남겨 같은 제보인지 가릅니다. */
+    private record MenuTarget(UUID recordId, String placeName, OffsetDateTime editedAt) {}
 }

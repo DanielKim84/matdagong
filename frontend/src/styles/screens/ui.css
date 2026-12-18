@@ -1461,25 +1461,17 @@
 }
 
 /* ── 맛집 카드(PlaceCard): 발견 목록 · 맛집 다이어리 · 맛객 프로필 기록이 함께 쓰는 한 줄 카드 ── */
+/* 목록 칸 사이 · 카드 테두리 · 바탕 · 안쪽 여백은 아래 "목록 카드" 규칙이 정합니다(장소·사람 목록 공통, 2026-12-02). */
 .r-place-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-/* 보드의 사진 목록 줄: 카드 바탕 없이 사진 · 이름 · 분류·거리 · 한마디를 두고 줄 사이를 옅은 선으로 나눕니다. */
+/* 사진 · 이름 · 분류·거리 · 한마디를 한 줄에 두는 카드 */
 .r-place-card {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  border-bottom: 1px solid var(--color-line);
-  background: none;
-  padding: 12px 0;
-}
-.r-place-card:last-child {
-  border-bottom: 0;
 }
 .r-place-card__main {
   display: flex;
@@ -1658,8 +1650,7 @@
   flex-direction: column;
   gap: 10px;
 }
-:is(.r-collection-rows--cards .r-collection-row, .r-place-card, .r-my-places__list > li, .r-tasters-list > li),
-.r-place-card:last-child {
+:is(.r-collection-rows--cards .r-collection-row, .r-place-card, .r-my-places__list > li, .r-tasters-list > li) {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-surface);

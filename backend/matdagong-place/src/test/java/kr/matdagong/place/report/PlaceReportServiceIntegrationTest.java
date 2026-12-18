@@ -87,7 +87,7 @@ class PlaceReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(jdbc.queryForObject("SELECT memo FROM place_reports WHERE reason = 'WRONG_PRICE'", String.class))
                 .isEqualTo("12,000원이에요");
 
-        // 맛객이 기록을 고치면 알림 키가 바뀌어, 다른 사람의 새 제보는 다시 알립니다.
+        // 맛객이 기록을 고치면 알림 키가 바뀌어, 새 제보는 다시 알립니다(같은 사람의 경우는 아래 테스트).
         jdbc.update(
                 "UPDATE restaurant_records SET edited_at = now() + interval '1 minute' WHERE record_id = ?", recordId);
         var afterEdit =
@@ -103,6 +103,37 @@ class PlaceReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertStatus(HttpStatus.BAD_REQUEST, FIRST, PlaceReportReason.WRONG_PRICE, null);
         assertStatus(HttpStatus.NOT_FOUND, FIRST, PlaceReportReason.WRONG_PRICE, TASTER2);
         assertStatus(HttpStatus.NOT_FOUND, FIRST, PlaceReportReason.MENU_CHANGED, privateTaster);
+    }
+
+    @Test
+    void 맛객이_기록을_고친_뒤_같은_사람이_같은_이유로_다시_제보하면_새_제보로_받아_다시_알리고_고치기_전에는_한_번이다() {
+        UUID recordId = record(TASTER, "PUBLIC", true);
+
+        var first = reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.WRONG_PRICE, null, TASTER));
+        var beforeEdit =
+                reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.WRONG_PRICE, null, TASTER));
+        jdbc.update(
+                "UPDATE restaurant_records SET edited_at = now() + interval '1 minute' WHERE record_id = ?", recordId);
+        var afterEdit =
+                reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.WRONG_PRICE, null, TASTER));
+        var againAfterEdit =
+                reports.report(FIRST, placeId, new PlaceReportRequest(PlaceReportReason.WRONG_PRICE, null, TASTER));
+
+        assertThat(first.menuReport()).isNotNull();
+        assertThat(beforeEdit.response().duplicate()).isTrue();
+        assertThat(beforeEdit.menuReport()).isNull();
+        assertThat(afterEdit.response().duplicate()).isFalse();
+        assertThat(afterEdit.menuReport()).isNotNull();
+        assertThat(afterEdit.menuReport().editedKey())
+                .isNotEqualTo(first.menuReport().editedKey());
+        assertThat(againAfterEdit.response().duplicate()).isTrue();
+        assertThat(againAfterEdit.menuReport()).isNull();
+        // 제보 행은 고치기 전·후로 하나씩, 그때의 기록 수정 시각과 함께 남습니다.
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(DISTINCT record_edited_at) FROM place_reports WHERE record_id = ?",
+                        Integer.class,
+                        recordId))
+                .isEqualTo(2);
     }
 
     private PlaceReportResponse report(UUID accountId, String place, PlaceReportRequest request) {

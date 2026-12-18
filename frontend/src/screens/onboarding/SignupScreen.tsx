@@ -176,6 +176,7 @@ export default function SignupScreen({
     <SignupMatchStep
       accessToken={accessToken}
       tasteTags={tasteTags}
+      tagLimits={tagLimits}
       hasPickedTags={pickedTags.length > 0}
       onBack={() => move(-1)}
       onComplete={() => finish(() => onComplete(displayName.trim()))}

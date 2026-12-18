@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 import type {
   ActiveSubscription,
-  IncomingSubscription,
+  IncomingSubscriptions,
   MyProfile,
   NotificationFeed,
   ProfileChanges,
@@ -22,21 +22,21 @@ import type { MarkedAt, MyPlacesStatus } from "./useMyPlaces";
 import type { TasterStatsMap, TasterStatsStatus } from "./useTasterStats";
 
 /** 안내창 종류입니다. 확인창 tone으로 같은 이름 그대로 띄웁니다(실패는 느낌표, 안내는 i, 끝남은 체크). icon으로 뜻에 맞는 아이콘을 고릅니다. */
-export type NoticeKind = "info" | "success" | "error";
+type NoticeKind = "info" | "success" | "error";
 /** 맛집 상세 요청 상태: 불러오는 중 · 받음 · 없는 맛집(404, 지웠거나 볼 수 없음) · 그 밖의 실패 */
 export type PlaceDetailStatus = "loading" | "loaded" | "missing" | "failed";
 /** 커뮤니티 정보(내 프로필·맛객·구독) 처음 불러오기 상태: 불러오는 중 · 받음 · 실패. 한 번 받은 뒤의 새로고침 실패는 받음 그대로입니다(useCommunity). */
 export type CommunityStatus = "loading" | "loaded" | "failed";
 
 export type AppNotice = { kind: NoticeKind; title: string; message: string; icon?: IconName };
-/** 서버가 이유를 알려 주지 않은 실패 안내의 기본 문구입니다. */
 /** 알림 종류를 알림창(components/NotificationDialog) 색으로 바꿉니다. 로그인한 앱과 둘러보기(app/GuestApp)가 같이 씁니다. */
 export const NOTICE_TONES = { info: "info", success: "success", error: "error" } as const satisfies Record<
   NoticeKind,
   string
 >;
 
-export const RETRY_LATER_MESSAGE = "잠시 후 다시 시도해 주세요.";
+/** 서버가 이유를 알려 주지 않은 실패 안내의 기본 문구입니다. 정의는 utils/errorMessage 한 곳이고, 화면이 앱 데이터와 함께 꺼내 쓰도록 여기서도 내보냅니다. */
+export { RETRY_LATER_MESSAGE } from "../utils/errorMessage";
 
 /**
  * 화면들이 함께 쓰는 앱 데이터와 동작입니다. App이 서버에서 불러온 상태를 모아 넘기고,
@@ -87,7 +87,12 @@ export type AppData = {
   subscriptions: ActiveSubscription[];
   subscriptionIds: string[];
   currentFreeSubscription?: ActiveSubscription;
-  incomingSubscriptions: IncomingSubscription[];
+  /**
+   * 나를 구독한 사람(서버가 유료 먼저 20명씩 나눠 줌, 받은 만큼 이어 붙임)과 전체 유료·무료 수. 더 받기는
+   * actions.loadMoreIncomingSubscriptions입니다.
+   */
+  incomingSubscriptions: IncomingSubscriptions;
+  isIncomingLoadingMore: boolean;
   /** 내가 신고했고 아직 확인 전인 맛객. 이 맛객의 신고 버튼은 "신고했어요"로 막습니다. */
   reportedTasterIds: string[];
   /** 커뮤니티 정보 처음 불러오기 상태. 프로필 편집·구독 관리가 불러오는 중·실패(다시 불러오기는 actions.refreshCommunity)를 그립니다. */
@@ -114,8 +119,10 @@ export type AppData = {
   /** 구독 시트를 열어 둔 맛객. 없으면 null */
   subscriptionTarget: Taster | null;
 
+  /** 알림함(서버가 20개씩 나눠 줌, 받은 만큼 이어 붙임). 수는 전체 기준이고, 더 받기는 actions.loadMoreNotifications입니다. */
   notificationFeed: NotificationFeed;
   isNotificationLoading: boolean;
+  isNotificationLoadingMore: boolean;
   notificationError: string;
   hasUnread: boolean;
 
@@ -145,6 +152,8 @@ export type AppData = {
     retry: () => void;
     /** 맛집 상세를 다시 불러옵니다(상세 요청이 실패했을 때). */
     retryPlaceDetail: () => void;
+    /** 맛집 상세에서 메뉴·태그를 빼고 받은(partial) 맛객의 전체 기록을 받아 상세에 채웁니다. 실패하면 오류를 던집니다. */
+    loadPlaceRecord: (placeId: string, tasterId: string) => Promise<void>;
     /** 내 맛집 상태를 다시 불러옵니다(myPlacesStatus가 failed일 때). */
     reloadMyPlaces: () => void;
     /** 맛객 숫자를 다시 받습니다(tasterStatsStatus가 failed일 때). */
@@ -196,6 +205,10 @@ export type AppData = {
     deleteOwnRecord: (place: Place) => Promise<void>;
     refreshCommunity: () => Promise<void>;
     refreshNotifications: (shouldShowLoading?: boolean) => Promise<NotificationFeed | null>;
+    /** 알림함 다음 묶음을 받아 붙입니다(목록 끝 ListMore). */
+    loadMoreNotifications: () => Promise<void>;
+    /** 나를 구독한 사람 다음 묶음을 받아 붙입니다(목록 끝 ListMore). */
+    loadMoreIncomingSubscriptions: () => Promise<void>;
     markNotificationRead: (item: UserNotification) => void;
     markAllNotificationsRead: () => void;
     deleteNotification: (notificationId: string) => void;

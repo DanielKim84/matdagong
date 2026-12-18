@@ -87,6 +87,17 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 닉네임_찾기의_퍼센트와_밑줄은_글자_그대로_찾는다() {
+        UUID percent = UUID.fromString("30000000-0000-0000-0000-000000000009");
+        profile(percent, "100%_맛객", NOW.minus(Duration.ofDays(1)));
+
+        assertThat(users.users(UserFilter.ALL, "%", null, ListCursor.NEWEST, 21))
+                .extracting(UserRow::accountId)
+                .containsExactly(percent);
+        assertThat(users.counts("_", null)).containsEntry("ALL", 1);
+    }
+
+    @Test
     void 앱_사용은_한_사람당_1분에_한_번만_쓰고_현황_숫자로_센다() {
         UserActivityRecorder now = new UserActivityRecorder(jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
         now.record(TASTER, DeviceKind.ANDROID);

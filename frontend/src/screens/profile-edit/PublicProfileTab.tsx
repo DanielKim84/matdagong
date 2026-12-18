@@ -178,6 +178,7 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
         <RegionAddSheet
           regions={form.regions}
           hasCatalogError={form.hasCatalogError}
+          onRetryCatalog={form.retryRegions}
           onAdd={form.addActivityRegion}
           onClose={() => setIsRegionAddOpen(false)}
         />

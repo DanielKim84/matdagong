@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import SubScreen from "../../components/SubScreen";
-import { reportReasonShort, type ModerationStatus } from "../../models/community";
 import { sendAppeal } from "../../services/community";
-import { errorMessage } from "../../utils/errorMessage";
+import { MODERATION_RULES } from "../../models/appRules";
+import { reportReasonShort, type ModerationStatus } from "../../models/community";
+import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 import { formatDotDate, formatNumber } from "../../utils/format";
 
-/** 이의 신청 최대 글자 수입니다. 커뮤니티 TasterAppealController.AppealRequest, DB taster_appeals.message(VARCHAR(300))와 같습니다. */
-const MESSAGE_MAX = 300;
+/**
+ * 이의 신청 최대 글자 수입니다(shared/app-rules.json moderation.appealMessageMax). 커뮤니티 TasterAppealController.AppealRequest,
+ * DB taster_appeals.message(VARCHAR(300))와 같습니다.
+ */
+const MESSAGE_MAX = MODERATION_RULES.appealMessageMax;
 
 /**
  * 이의 신청(나 탭 안내의 "억울해요 · 이의 신청", 전체 화면). 가게 정보 제보(PlaceReportScreen)와 같은 틀로, 받은 신고를 이유별 건수로만
@@ -42,7 +46,7 @@ export default function AppealScreen({
       });
       onSent();
     } catch (cause) {
-      setError(errorMessage(cause, "이의 신청을 보내지 못했어요. 잠시 후 다시 시도해 주세요."));
+      setError(errorMessage(cause, retryLaterMessage("이의 신청을 보내지 못했어요.")));
       setIsSending(false);
     }
   }

@@ -1,5 +1,7 @@
 package kr.matdagong.common.module;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -16,10 +18,16 @@ public interface TasterDirectory {
     Set<UUID> hiddenTasters();
 
     /**
-     * 그 계정이 프로필 편집에서 고른 피하고 싶은 조건(매장 이용 태그 이름)입니다. 장소 모듈은 맛객 대부분(3명 이상 중 3분의 2
+     * 그 계정이 프로필 편집에서 고른 피하고 싶은 조건(매장 이용 태그 이름)입니다. 장소 모듈은 맛객 대부분(운영 설정의 기준 인원·비율
      * 이상)이 이 조건을 기록한 장소를 그 사람의 발견 지도·피드·맛객 프로필 목록에서 빼고 보냅니다(AvoidedPlaces). 장소 기록의 매장 이용 조건과 같은 이름입니다.
      */
     Set<String> excludedConditions(UUID accountId);
+
+    /**
+     * 여러 계정의 지금 닉네임입니다. 탈퇴해 프로필이 없으면 빠집니다. 장소 DB 값에 이름을 붙이는 관리자 화면(matdagong-api의 사진·가게
+     * 제보)이 씁니다.
+     */
+    Map<UUID, String> nicknames(Collection<UUID> accountIds);
 
     /** 기록에 남길 작성자 닉네임과 신고로 가려졌는지입니다. */
     record AuthorProfile(String nickname, boolean hiddenByReports) {}

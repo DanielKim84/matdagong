@@ -4,7 +4,7 @@ import { limitsByGroup, type TagLimits } from "../models/tasteTags";
 import { loadAppSettings, loadSubscriptionPlans, loadTasteTagCatalog } from "../services/publicInfo";
 
 /** 공통 정보입니다. 못 받은 값은 빈 값이고(태그 없음·안내 없음·구독 상품 없음), tagsState로 태그 사전을 받았는지 압니다. */
-export type PublicInfo = {
+type PublicInfo = {
   tasteTags: TasteTag[];
   tagLimits: TagLimits;
   /** 태그 사전을 받는 중·받음·못 받음(가입 취향 단계가 "다시 불러오기"를 그림). */

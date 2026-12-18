@@ -2,7 +2,10 @@ package kr.matdagong.community.profile;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcArrays;
@@ -106,5 +109,18 @@ public final class ProfileQueries {
                 .queryForList("SELECT nickname FROM user_profiles WHERE account_id = ?", String.class, accountId)
                 .stream()
                 .findFirst();
+    }
+
+    /** 여러 계정의 닉네임입니다. 탈퇴해 프로필이 없으면 빠집니다(관리자 목록에 이름 붙이기, TasterDirectory.nicknames). */
+    public static Map<UUID, String> nicknames(JdbcTemplate jdbc, Collection<UUID> accountIds) {
+        Map<UUID, String> names = new HashMap<>();
+        if (accountIds.isEmpty()) return names;
+        jdbc.query(
+                "SELECT account_id, nickname FROM user_profiles WHERE account_id = ANY(?::uuid[])",
+                rs -> {
+                    names.put(rs.getObject("account_id", UUID.class), rs.getString("nickname"));
+                },
+                (Object) JdbcArrays.uuidParam(accountIds));
+        return names;
     }
 }

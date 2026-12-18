@@ -37,6 +37,18 @@ public class TasterService {
     /** 공개 보기에서 한 번에 물을 수 있는 맛객 수입니다. 넘으면 PublicTasterController가 400으로 막습니다. */
     public static final int MAX_PUBLIC_IDS = AppRules.LIST_PUBLIC_TASTERS_MAX;
 
+    /**
+     * 로그인한 맛객 목록에 담는 최대 인원(내가 구독 중인 맛객은 이 수와 상관없이 늘 담음)입니다. 목록을 나눠 보내지 않고 이 상한만 두는
+     * 까닭(2026-12-18): 이 목록은 맛객 탭의 거르기·정렬(분야·내 주변·내 지역 기록 수는 장소 모듈 숫자, 추천순은 신뢰 %·취향 %를
+     * 화면이 비교)과 앱 전체의 작성자 프로필 채우기(화면 app/enrichPlaces)를 함께 맡아, 서버가 같은 순서로 잘라 줄 수 없습니다.
+     * 넘으면 구독자가 적은 맛객부터 빠집니다(구독자 수 → 닉네임 → 계정 ID 순으로 자름). 지금 이용자 수로는 닿지 않는 수입니다.
+     */
+    static final int MAX_LISTED_TASTERS = 500;
+
+    /** 맛객 한 명의 이용 중인 구독자 수 SQL 조각입니다(%s는 맛객 계정 칼럼). 목록 칼럼과 상한 자르기가 같은 수를 씁니다. */
+    private static final String SUBSCRIBER_COUNT =
+            "(SELECT count(*) FROM user_subscriptions s WHERE s.target_account_id = %s AND s.subscription_st = 'ACTIVE')";
+
     private final JdbcTemplate jdbc;
     private final SubscriptionService subscriptions;
 
@@ -52,9 +64,31 @@ public class TasterService {
      */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public List<TasterView> tasters(UUID currentAccountId, Map<UUID, TrustStats> trustStats) {
+        return tasters(currentAccountId, trustStats, MAX_LISTED_TASTERS);
+    }
+
+    /** 상한(limit)을 정해 읽습니다. 테스트가 작은 상한으로 자르기를 확인할 때도 씁니다. */
+    List<TasterView> tasters(UUID currentAccountId, Map<UUID, TrustStats> trustStats, int limit) {
         subscriptions.expireEndedSubscriptions();
         MyTaste myTaste = myTaste(currentAccountId);
-        List<TasterView> views = profiles("p.account_id <> ?", currentAccountId, (accountId, profileTags) -> {
+        // 구독자가 많은 limit명과 내가 구독 중인 맛객(구독 관리·프로필이 늘 찾을 수 있게)만 담습니다(MAX_LISTED_TASTERS).
+        String listed =
+                """
+                p.account_id <> ? AND (
+                    p.account_id IN (
+                        SELECT ranked.account_id FROM user_profiles ranked
+                        WHERE ranked.account_id <> ? AND NOT %s
+                        ORDER BY %s DESC, ranked.nickname, ranked.account_id
+                        LIMIT ?)
+                    OR p.account_id IN (
+                        SELECT mine.target_account_id FROM user_subscriptions mine
+                        WHERE mine.subscriber_id = ? AND mine.subscription_st = 'ACTIVE'))
+                """
+                        .formatted(
+                                ProfileQueries.hiddenFromOthers("ranked.account_id"),
+                                SUBSCRIBER_COUNT.formatted("ranked.account_id"));
+        Object[] listedArgs = {currentAccountId, currentAccountId, limit, currentAccountId};
+        List<TasterView> views = profiles(listed, listedArgs, (accountId, profileTags) -> {
             Integer tasteMatch = TasteMatch.percent(myTaste, profileTags);
             TasteTrust.Result trust = TasteTrust.evaluate(trustStats.get(accountId), tasteMatch);
             return new Comparison(
@@ -79,7 +113,7 @@ public class TasterService {
         subscriptions.expireEndedSubscriptions();
         Map<String, TasterView> byId = profiles(
                         "p.account_id = ANY(?::uuid[])",
-                        JdbcArrays.uuidParam(accountIds),
+                        new Object[] {JdbcArrays.uuidParam(accountIds)},
                         (accountId, profileTags) -> Comparison.NONE)
                 .stream()
                 .collect(Collectors.toMap(TasterView::tasterId, Function.identity()));
@@ -93,17 +127,16 @@ public class TasterService {
      * 맛객 프로필을 TasterView로 읽습니다. 신고로 가려진 맛객은 늘 뺍니다. 배경 사진·구독자 수·프로필 태그는 맛객마다 상관
      * 서브쿼리로 한 번에 읽습니다(맛객별 추가 조회 없음).
      *
-     * @param condition 고를 맛객 조건(코드의 고정 SQL 조각, 값은 conditionValue 하나를 ?로 바인딩)
+     * @param condition 고를 맛객 조건(코드의 고정 SQL 조각, 값은 conditionArgs를 차례로 ?에 바인딩)
      * @param compare 보는 사람과 견주는 값(취향 %·신뢰)을 맛객 ID와 프로필 태그로 정합니다.
      */
     private List<TasterView> profiles(
-            String condition, Object conditionValue, BiFunction<UUID, List<String>, Comparison> compare) {
+            String condition, Object[] conditionArgs, BiFunction<UUID, List<String>, Comparison> compare) {
         return jdbc.query(
                 """
                 SELECT p.account_id, p.nickname, p.avatar_variant,
                        p.activity_scope, p.activity_regions, p.intro, %s, %s,
-                       (SELECT count(*) FROM user_subscriptions s
-                        WHERE s.target_account_id = p.account_id AND s.subscription_st = 'ACTIVE') AS subscriber_count,
+                       %s AS subscriber_count,
                        %s
                 FROM user_profiles p
                 WHERE %s AND NOT %s
@@ -112,6 +145,7 @@ public class TasterService {
                         .formatted(
                                 ProfileQueries.AVATAR_ID,
                                 ProfileQueries.COVER_PHOTO_IDS,
+                                SUBSCRIBER_COUNT.formatted("p.account_id"),
                                 ProfileQueries.PROFILE_TAG_NAMES,
                                 condition,
                                 ProfileQueries.hiddenFromOthers("p.account_id")),
@@ -134,7 +168,7 @@ public class TasterService {
                             comparison.trustScore(),
                             comparison.trustLevel());
                 },
-                conditionValue);
+                conditionArgs);
     }
 
     /** 내 분류별 취향 태그(맛객 프로필에 보이는 것과 같음)를 읽습니다. 프로필이나 취향 태그가 없으면 빈 묶음입니다. */

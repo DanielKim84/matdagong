@@ -39,7 +39,7 @@ function EmptyRecords({ isOwn }: { isOwn: boolean }) {
       icon="fork"
       title={isOwn ? "아직 남긴 기록이 없어요" : "아직 공개한 기록이 없어요"}
       message={isOwn ? "다녀온 맛집을 기록하면 여기에 모여요." : "새 기록을 남기면 구독자에게 알려 드려요."}
-      action={isOwn ? { label: "기록 남기기", onClick: () => go("register"), variant: "primary" } : undefined}
+      action={isOwn ? { label: "기록 남기기", onClick: () => go("register") } : undefined}
       className="r-card"
     />
   );

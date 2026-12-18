@@ -171,20 +171,6 @@ public class ProfilePhotoModeration {
                 Integer.class);
     }
 
-    /** 두 DB의 사진 목록에 붙일 닉네임입니다. 탈퇴해 프로필이 없으면 빠집니다. */
-    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
-    public Map<UUID, String> nicknames(Collection<UUID> accountIds) {
-        Map<UUID, String> names = new HashMap<>();
-        if (accountIds.isEmpty()) return names;
-        jdbc.query(
-                "SELECT account_id, nickname FROM user_profiles WHERE account_id = ANY(?::uuid[])",
-                rs -> {
-                    names.put(rs.getObject("account_id", UUID.class), rs.getString("nickname"));
-                },
-                (Object) accountIds.toArray(UUID[]::new));
-        return names;
-    }
-
     /** 확인 전 불법·음란 사진 신고 수입니다. 그 맛객의 사진 카드에 "불법·음란 신고" 표시를 붙입니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public Map<UUID, Integer> illegalPhotoReports(Collection<UUID> accountIds) {

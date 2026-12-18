@@ -182,6 +182,13 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 browse.tasterStats(ME, 37.566, 126.925, List.of(new AreaMatch(List.of("서울", "서울특별시"), List.of("마포구"))));
 
         assertThat(stats).singleElement().isEqualTo(new TasterRecordStats(TASTER.toString(), 3, 1, 2, 2));
+        // 위치·지역을 모르면 그 숫자는 0이고, 시·도 아래 이름 없이 시·도만 견줄 수도 있습니다.
+        assertThat(browse.tasterStats(ME, null, null, List.of()))
+                .singleElement()
+                .isEqualTo(new TasterRecordStats(TASTER.toString(), 3, 1, 0, 0));
+        assertThat(browse.tasterStats(ME, null, null, List.of(new AreaMatch(List.of("부산", "부산광역시"), null))))
+                .singleElement()
+                .isEqualTo(new TasterRecordStats(TASTER.toString(), 3, 1, 0, 1));
     }
 
     private static UUID place(String name, String category, String address) {

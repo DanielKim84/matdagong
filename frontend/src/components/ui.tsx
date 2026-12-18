@@ -168,17 +168,15 @@ export function SectionHead({ title, children, titleId, className = "" }: Sectio
 export type EmptyStateAction = {
   label: string;
   onClick: () => void;
-  /** 둥근 버튼 모양. action은 기본 secondary입니다. */
-  variant?: "primary" | "secondary" | "soft";
 };
 
 export type EmptyStateProps = {
   icon?: IconName;
   title: string;
   message?: ReactNode;
-  /** 주 버튼(기본은 둥근 보조 버튼 모양). 오류 화면은 "다시 불러오기"를 씁니다. */
+  /** 주 버튼(작은 코랄 둥근 버튼). 오류 화면은 "다시 불러오기"를 씁니다. */
   action?: EmptyStateAction;
-  /** 두 번째 버튼. variant를 주지 않으면 글자 버튼입니다. */
+  /** 두 번째 버튼(주 버튼 아래 글자 버튼) */
   secondaryAction?: EmptyStateAction;
   /** error면 role="alert", loading이면 role="status"로 읽어 줍니다. */
   tone?: "empty" | "error" | "loading";
@@ -212,22 +210,12 @@ export function EmptyState({
       {message && <p>{message}</p>}
       {children}
       {action && (
-        <button
-          type="button"
-          className={`r-button r-button--${action.variant ?? "primary"} r-button--pill`}
-          onClick={action.onClick}
-        >
+        <button type="button" className="r-button r-button--primary r-button--pill" onClick={action.onClick}>
           {action.label}
         </button>
       )}
       {secondaryAction && (
-        <button
-          type="button"
-          className={
-            secondaryAction.variant ? `r-button r-button--${secondaryAction.variant} r-button--pill` : "r-text-button"
-          }
-          onClick={secondaryAction.onClick}
-        >
+        <button type="button" className="r-text-button" onClick={secondaryAction.onClick}>
           {secondaryAction.label}
         </button>
       )}

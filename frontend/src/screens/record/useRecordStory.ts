@@ -9,7 +9,7 @@ export function useRecordStory({ draft, editRecord }: { draft?: RegisterDraftFor
   const [headline, setHeadlineValue] = useState(initialReason.headline);
   const [detail, setDetail] = useState(initialReason.detail);
   const [visibility, setVisibility] = useState<NewPlace["visibility"]>(() =>
-    draft ? draft.visibility : editRecord?.visibility === "PUBLIC" ? "public" : "private",
+    draft ? draft.visibility : (editRecord?.visibility ?? "PRIVATE"),
   );
 
   function setHeadline(value: string) {
@@ -21,7 +21,7 @@ export function useRecordStory({ draft, editRecord }: { draft?: RegisterDraftFor
   function resetStory() {
     setHeadlineValue("");
     setDetail("");
-    setVisibility("private");
+    setVisibility("PRIVATE");
   }
 
   return {

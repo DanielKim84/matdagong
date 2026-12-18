@@ -16,6 +16,7 @@ import kr.matdagong.common.moderation.PhotoModeration.ModeratedPhoto;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoBlockReason;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoCursor;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoKind;
+import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import kr.matdagong.community.admin.ProfilePhotoModeration;
 import kr.matdagong.place.admin.PlacePhotoModeration;
@@ -63,10 +64,13 @@ public class AdminPhotoController {
 
     private final PlacePhotoModeration placePhotos;
     private final ProfilePhotoModeration profilePhotos;
+    private final TasterDirectory tasters;
 
-    public AdminPhotoController(PlacePhotoModeration placePhotos, ProfilePhotoModeration profilePhotos) {
+    public AdminPhotoController(
+            PlacePhotoModeration placePhotos, ProfilePhotoModeration profilePhotos, TasterDirectory tasters) {
         this.placePhotos = placePhotos;
         this.profilePhotos = profilePhotos;
+        this.tasters = tasters;
     }
 
     /**
@@ -153,7 +157,7 @@ public class AdminPhotoController {
     private List<ModeratedPhoto> withAuthors(List<ModeratedPhoto> photos) {
         Set<UUID> accountIds = new HashSet<>();
         photos.forEach(photo -> accountIds.add(photo.accountId()));
-        Map<UUID, String> nicknames = profilePhotos.nicknames(accountIds);
+        Map<UUID, String> nicknames = tasters.nicknames(accountIds);
         Map<UUID, Integer> reports = profilePhotos.illegalPhotoReports(accountIds);
         return photos.stream()
                 .map(photo -> photo.withAuthor(

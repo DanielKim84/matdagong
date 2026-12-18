@@ -4,11 +4,11 @@ import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
-import { useListPage } from "../../hooks/useListPage";
-import { placePhoto, type Place } from "../../models/place";
-import { countByGroup, groupByPeriod } from "../../utils/dateGroups";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
-import { placeQuote, placeRowMeta } from "./placeQuote";
+import { useListPage } from "../../hooks/useListPage";
+import { placePhoto, placeRowMeta, type Place } from "../../models/place";
+import { countByGroup, groupByPeriod } from "../../utils/dateGroups";
+import { placeQuote } from "./placeQuote";
 
 /**
  * 별로였던 곳(#disliked, 보드 14-04): 하트를 풀며 '다녀왔는데 별로였어요'를 고른 곳입니다. 발견·내 지도의 지도에는 마커가 없고,
@@ -103,7 +103,7 @@ export default function DislikedPlacesScreen() {
             icon="pin-off"
             title="아직 별로였던 곳이 없어요"
             message="다녀왔는데 별로였던 곳을 ‘별로였어요’로 남기면 이곳에 모여요. 잘못 골랐다면 여기서 되돌릴 수 있어요."
-            action={{ label: "내 지도로 가기", onClick: () => go("mymap"), variant: "primary" }}
+            action={{ label: "내 지도로 가기", onClick: () => go("mymap") }}
           />
         )}
         <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />

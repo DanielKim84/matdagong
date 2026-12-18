@@ -59,8 +59,7 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(moderation.detail(ramen).kakaoUrl()).isEqualTo("https://place.map.kakao.com/2001");
 
         FoundAddress found = new FoundAddress("서울 마포구 와우산로21길 31", "서울 마포구 와우산로21길 31", "서울 마포구 서교동 1", 37.55, 126.92);
-        HandledReports handled =
-                moderation.apply(ramen, new PlaceEdit("멘야하나비 홍대본점", null, "02-333-1234"), found, ADMIN);
+        HandledReports handled = moderation.apply(ramen, new PlaceEdit("멘야하나비 홍대본점", "02-333-1234"), found, ADMIN);
 
         assertThat(handled.placeName()).isEqualTo("멘야하나비 홍대본점");
         assertThat(handled.owners()).extracting(owner -> owner.accountId()).containsExactlyInAnyOrder(FIRST, SECOND);
@@ -68,7 +67,9 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
         var detail = moderation.detail(ramen);
         assertThat(detail.phone()).isEqualTo("02-333-1234");
         assertThat(detail.address()).isEqualTo("서울 마포구 와우산로21길 31");
-        assertThat(detail.latitude()).isEqualTo(37.55);
+        assertThat(jdbc.queryForObject(
+                        "SELECT latitude FROM restaurant_places WHERE place_id = ?", Double.class, ramen))
+                .isEqualTo(37.55);
         assertThat(moderation.countOpen()).isEqualTo(1);
         assertThat(moderation.handled(ReportResult.APPLIED, ListCursor.NEWEST, "홍대", 20))
                 .singleElement()
@@ -80,10 +81,10 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
     void 고친_칸이_없으면_반영할_수_없고_관리자가_고친_가게는_카카오_값으로_덮어쓰지_않는다() {
         report(ramen, FIRST, PlaceReportReason.WRONG_NAME, null);
         assertStatus(
-                () -> moderation.apply(ramen, new PlaceEdit("멘야하나비 홍대점", null, "02-334-9876"), null, ADMIN),
+                () -> moderation.apply(ramen, new PlaceEdit("멘야하나비 홍대점", "02-334-9876"), null, ADMIN),
                 HttpStatus.BAD_REQUEST);
 
-        moderation.apply(ramen, new PlaceEdit("멘야하나비 본점", null, "02-334-9876"), null, ADMIN);
+        moderation.apply(ramen, new PlaceEdit("멘야하나비 본점", "02-334-9876"), null, ADMIN);
         PlaceUpserts.upsert(
                 jdbc,
                 "KAKAO",

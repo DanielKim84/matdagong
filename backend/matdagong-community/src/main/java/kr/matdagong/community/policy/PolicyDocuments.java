@@ -39,16 +39,15 @@ public class PolicyDocuments {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([^{}]+)}}");
     private static final DateTimeFormatter KOREAN_DATE = DateTimeFormatter.ofPattern("yyyy년 M월 d일");
+    private static final String VERSION_COLUMNS = "version_no, title, summary, body, effective_date, is_draft, reg_dt";
     private static final RowMapper<PolicyVersion> VERSION_MAPPER = (rs, row) -> new PolicyVersion(
-            PolicyType.valueOf(rs.getString("doc_type")),
             rs.getInt("version_no"),
             rs.getString("title"),
             rs.getString("summary"),
             rs.getString("body"),
             rs.getObject("effective_date", LocalDate.class),
             rs.getBoolean("is_draft"),
-            JdbcTimes.instant(rs, "reg_dt"),
-            rs.getObject("reg_by", UUID.class));
+            JdbcTimes.instant(rs, "reg_dt"));
 
     private final JdbcTemplate jdbc;
     private final OperationSettingsStore settings;
@@ -64,8 +63,6 @@ public class PolicyDocuments {
         PolicyVersion latest = latest(type);
         Map<String, String> values = values(latest.effectiveDate(), extra);
         return new PolicyView(
-                type,
-                latest.versionNo(),
                 latest.title(),
                 latest.summary(),
                 fill(latest.body(), values),
@@ -77,7 +74,8 @@ public class PolicyDocuments {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public PolicyEditor editor(PolicyType type, Map<String, String> extra) {
         List<PolicyVersion> versions = jdbc.query(
-                "SELECT * FROM policy_documents WHERE doc_type = ? ORDER BY version_no DESC",
+                "SELECT %s FROM policy_documents WHERE doc_type = ? ORDER BY version_no DESC"
+                        .formatted(VERSION_COLUMNS),
                 VERSION_MAPPER,
                 type.name());
         List<Placeholder> placeholders = new ArrayList<>();
@@ -124,7 +122,8 @@ public class PolicyDocuments {
 
     private PolicyVersion latest(PolicyType type) {
         return jdbc.queryForObject(
-                "SELECT * FROM policy_documents WHERE doc_type = ? ORDER BY version_no DESC LIMIT 1",
+                "SELECT %s FROM policy_documents WHERE doc_type = ? ORDER BY version_no DESC LIMIT 1"
+                        .formatted(VERSION_COLUMNS),
                 VERSION_MAPPER,
                 type.name());
     }

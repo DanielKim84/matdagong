@@ -11,11 +11,14 @@ import { EMPTY_REGION_SELECTION, joinRegionSelection } from "./regionSelection";
 export default function RegionAddSheet({
   regions,
   hasCatalogError,
+  onRetryCatalog,
   onAdd,
   onClose,
 }: {
   regions: RegionData[];
   hasCatalogError: boolean;
+  /** 지역 목록을 다시 받습니다(useRegionCatalog retry). */
+  onRetryCatalog: () => void;
   onAdd: (region: string) => void;
   onClose: () => void;
 }) {
@@ -29,6 +32,7 @@ export default function RegionAddSheet({
         regions={regions}
         value={selection}
         hasCatalogError={hasCatalogError}
+        onRetryCatalog={onRetryCatalog}
         onChange={setSelection}
       />
       <button

@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import kr.matdagong.common.moderation.ListCursor;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.report.ReportModels.ReportReason;
 import kr.matdagong.community.report.ReportModels.ReportRequest;
@@ -70,7 +71,7 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
         assertThat(appeals.status(TARGET).hidden()).isFalse();
         assertThat(moderation.countOpen()).isZero();
         assertThat(moderation.detail(TARGET).reports()).isEmpty();
-        assertThat(notifications.list(TARGET).items())
+        assertThat(notifications.list(TARGET, null, KoreaTime.ZONE).items())
                 .extracting(item -> item.title())
                 .contains("내 프로필이 다시 보여요.");
         assertThat(moderation.decisions(ListCursor.NEWEST, "홍보", 20))
@@ -116,15 +117,18 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
         assertThat(appeals.status(TARGET).hidden()).isFalse();
         assertThat(appealModeration.countOpen()).isZero();
         AppealDetail handled = appealModeration.detail(open.appealId());
-        assertThat(handled.status()).isEqualTo(AppealStatus.ACCEPTED);
-        assertThat(handled.removedReports()).isEqualTo(2);
+        // 처리 결과(받아들임 · 지운 신고 수)는 관리자 화면에 보내지 않고 기록으로만 남깁니다.
+        assertThat(jdbc.queryForMap(
+                        "SELECT appeal_st, removed_reports FROM taster_appeals WHERE appeal_id = ?", open.appealId()))
+                .containsEntry("appeal_st", AppealStatus.ACCEPTED.name())
+                .containsEntry("removed_reports", 2);
         assertThat(handled.reports())
                 .extracting(ReportItem::status)
                 .containsOnly("DISMISSED", "ACTIONED")
                 .hasSize(5);
         assertThat(moderation.detail(TARGET).reporters()).isEqualTo(3);
         // 가림을 푼 알림 대신 답변 알림 하나만 갑니다.
-        assertThat(notifications.list(TARGET).items())
+        assertThat(notifications.list(TARGET, null, KoreaTime.ZONE).items())
                 .extracting(item -> item.title())
                 .contains("이의 신청을 받아들였어요.")
                 .doesNotContain("내 프로필이 다시 보여요.");

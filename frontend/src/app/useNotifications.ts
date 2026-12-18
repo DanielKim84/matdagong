@@ -9,13 +9,15 @@ import {
   markNotificationRead,
   markPassiveNotificationsRead,
 } from "../services/community";
-import type { NotificationFeed, UserNotification } from "../models/community";
+import { EMPTY_NOTIFICATION_FEED, type NotificationFeed, type UserNotification } from "../models/community";
 import type { Screen } from "../models/place";
+import { appendPage, mergeFirstPage } from "../utils/cursorPage";
+import { localDayKey } from "../utils/dateGroups";
 import { errorMessage } from "../utils/errorMessage";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
 
 const REFRESH_INTERVAL_MS = 60_000;
-const EMPTY_FEED: NotificationFeed = { items: [], unreadCount: 0 };
+const notificationIdOf = (item: UserNotification) => item.notificationId;
 
 /**
  * 눌러서 이동할 곳이 없는 알림입니다. 알림함을 열면 바로 읽음으로 표시합니다.
@@ -26,15 +28,22 @@ function isPassiveUnread(item: UserNotification): boolean {
 }
 
 /**
- * 알림함 상태와 동작입니다. 목록 전체는 알림함 화면을 열 때와 그 화면에 있는 동안만 받고, 다른 화면에서는 1분마다·창으로
+ * 알림함 상태와 동작입니다. 목록은 알림함 화면을 열 때와 그 화면에 있는 동안만 받고, 다른 화면에서는 1분마다·창으로
  * 돌아올 때 안 읽은 수만 받아 종 아이콘 점을 갱신합니다(서버 부담을 줄이려고). 알림함을 열면 이동할 곳 없는 알림을 읽음 처리합니다.
+ * 서버가 20개씩 나눠 주므로(2026-12-18) 목록 끝에 닿으면 loadMore로 다음 묶음을 붙이고, 새로 읽을 때는 첫 묶음만 다시 받아
+ * 이어 받아 둔 뒤쪽은 그대로 둡니다(utils/cursorPage mergeFirstPage). 읽음·지우기는 받아 둔 목록에도 바로 반영합니다(새로 읽기는
+ * 첫 묶음만 맞추므로). 수(안 읽은 수·전체 수·날마다 수)는 서버가 묶음마다 전체 기준으로 줍니다.
  * 동시에 여러 곳에서 새로고침을 요청해도 요청은 하나만 보냅니다. 다만 읽음·지우기처럼 목록을 바꾼 뒤에는 그 전에 보낸 요청을
  * 다시 쓰지 않고, 바꾸기 전에 보낸 요청의 응답은 버립니다(지운 알림이 늦게 온 옛 응답으로 되살아나지 않게).
  */
 export function useNotifications(accessToken: string, screen: Screen, notify: (notice: AppNotice) => void) {
   const { confirm } = useNotificationDialog();
-  const [feed, setFeed] = useState<NotificationFeed>(EMPTY_FEED);
+  const [feed, setFeed] = useState<NotificationFeed>(EMPTY_NOTIFICATION_FEED);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const isLoadingMoreRef = useRef(false);
+  const nextCursor = useRef<string | null>(null);
+  nextCursor.current = feed.nextCursor;
   const [error, setError] = useState("");
   const pendingRequest = useRef<{ version: number; promise: Promise<NotificationFeed | null> } | null>(null);
   // 화면에서 목록을 바꿀 때마다(읽음 · 지우기) 올립니다. 응답은 보낼 때의 값과 같을 때만 씁니다.
@@ -54,7 +63,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
         try {
           const nextFeed = await getNotifications(accessToken);
           if (version !== changeVersion.current) return null;
-          setFeed(nextFeed);
+          setFeed((current) => ({ ...nextFeed, ...mergeFirstPage(current, nextFeed, notificationIdOf) }));
           setError("");
           return nextFeed;
         } catch (cause) {
@@ -123,6 +132,45 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
       .then(() => refresh());
   }, [screen, feed.items, accessToken, refresh]);
 
+  /**
+   * 다음 묶음을 받아 목록 끝에 붙입니다(알림함 끝의 ListMore). 받는 중이거나 더 없으면 무시합니다. 그 사이 읽음·지우기를 했으면
+   * 응답을 버리고(목록 끝이 아직 보이면 ListMore가 다시 부름), 못 받으면 조용히 두어 "더 보기"를 다시 누를 수 있게 합니다.
+   */
+  const loadMore = useCallback(async () => {
+    const cursor = nextCursor.current;
+    if (!cursor || isLoadingMoreRef.current) return;
+    const version = changeVersion.current;
+    isLoadingMoreRef.current = true;
+    setIsLoadingMore(true);
+    try {
+      const next = await getNotifications(accessToken, cursor);
+      if (version !== changeVersion.current) return;
+      setFeed((current) =>
+        current.nextCursor === cursor ? { ...next, ...appendPage(current, next, notificationIdOf) } : current,
+      );
+    } catch {
+      // 다음 묶음만 못 받은 것이라 받아 둔 목록은 그대로 둡니다.
+    } finally {
+      isLoadingMoreRef.current = false;
+      setIsLoadingMore(false);
+    }
+  }, [accessToken]);
+
+  /** 받아 둔 알림 중 한 줄(없으면 모두)을 지금 읽음으로 바꿉니다. 서버 읽음 처리 뒤 새로 읽기는 첫 묶음만 맞추므로 뒤쪽도 여기서 바꿉니다. */
+  function markReadLocally(id?: string) {
+    const readAt = new Date().toISOString();
+    setFeed((current) => {
+      const marked = current.items.filter((item) => !item.readAt && (!id || item.notificationId === id)).length;
+      return {
+        ...current,
+        unreadCount: id ? Math.max(0, current.unreadCount - marked) : 0,
+        items: current.items.map((item) =>
+          !item.readAt && (!id || item.notificationId === id) ? { ...item, readAt } : item,
+        ),
+      };
+    });
+  }
+
   function runUpdate(request: Promise<unknown>, failureTitle: string) {
     changeVersion.current += 1;
     void request
@@ -139,19 +187,35 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
     refresh,
     /** 기다리지 않고 지금 새로 읽습니다(알림함이면 목록, 아니면 안 읽은 수). 기록 저장 뒤 서버가 만든 알림을 바로 보이게 합니다. */
     checkNew: poll,
+    isLoadingMore,
+    loadMore,
     markRead: (item: UserNotification) => {
-      if (!item.readAt)
-        runUpdate(markNotificationRead(accessToken, item.notificationId), "알림을 읽음 처리하지 못했어요");
+      if (item.readAt) return;
+      markReadLocally(item.notificationId);
+      runUpdate(markNotificationRead(accessToken, item.notificationId), "알림을 읽음 처리하지 못했어요");
     },
-    markAllRead: () => runUpdate(markAllNotificationsRead(accessToken), "알림을 읽음 처리하지 못했어요"),
-    /** 알림 하나를 바로 목록에서 빼고(밀어서 지우기가 끊기지 않게) 서버에 지웁니다. 실패하면 서버 목록으로 되돌립니다. */
+    markAllRead: () => {
+      markReadLocally();
+      runUpdate(markAllNotificationsRead(accessToken), "알림을 읽음 처리하지 못했어요");
+    },
+    /**
+     * 알림 하나를 바로 목록에서 빼고(밀어서 지우기가 끊기지 않게) 서버에 지웁니다. 전체 수·그날 수도 하나 줄입니다. 실패하면 서버
+     * 목록으로 되돌립니다.
+     */
     remove: (id: string) => {
       changeVersion.current += 1;
       setFeed((current) => {
         const removed = current.items.find((item) => item.notificationId === id);
+        if (!removed) return current;
+        const day = localDayKey(removed.createdAt);
         return {
+          ...current,
           items: current.items.filter((item) => item.notificationId !== id),
-          unreadCount: Math.max(0, current.unreadCount - (removed && !removed.readAt ? 1 : 0)),
+          unreadCount: Math.max(0, current.unreadCount - (removed.readAt ? 0 : 1)),
+          totalCount: Math.max(0, current.totalCount - 1),
+          dayCounts: current.dayCounts.map((entry) =>
+            entry.day === day ? { ...entry, count: Math.max(0, entry.count - 1) } : entry,
+          ),
         };
       });
       void deleteNotification(accessToken, id).catch((cause: unknown) => {
@@ -170,7 +234,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
       try {
         await deleteAllNotifications(accessToken);
         changeVersion.current += 1;
-        setFeed(EMPTY_FEED);
+        setFeed(EMPTY_NOTIFICATION_FEED);
       } catch (cause) {
         notify({
           kind: "error",

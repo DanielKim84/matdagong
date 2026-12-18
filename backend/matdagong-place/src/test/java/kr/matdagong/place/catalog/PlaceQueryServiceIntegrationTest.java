@@ -3,7 +3,10 @@ package kr.matdagong.place.catalog;
 import static kr.matdagong.place.catalog.PlaceModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.media.PlacePhotoService;
@@ -16,7 +19,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 장소 검색어가 글자 그대로 검색되는지, 신고로 가려진 맛객의 기록이 다른 사람에게 빠지는지, 내 별로였던 곳이 내 목록에만
- * 나오는지, 검색어가 없으면 보이는 지도 범위 안만 나오는지, 피하고 싶은 조건을 맛객 대부분이 고른 장소가 빠지는지, 로그인 없는 공개 상세가 공개 기록만 담는지 실제 스키마로 확인합니다.
+ * 나오는지, 검색어가 없으면 보이는 지도 범위 안만 나오는지, 피하고 싶은 조건을 맛객 대부분이 고른 장소가 빠지는지, 로그인 없는 공개 상세가 공개 기록만 담는지, 상세의 기록 상한을 실제 스키마로 확인합니다.
  */
 class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID VIEWER = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -158,6 +161,11 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
             assertThat(view.tasters()).extracting(TasterRecordView::visibility).containsOnly(RecordVisibility.PUBLIC);
             assertThat(view.recordCount()).isOne();
         });
+        // 신고로 가려진 맛객의 기록은 그 맛객만 따로 받는 길로도 받지 못합니다.
+        assertThat(hiddenAware.findPublicRecord(shared.toString(), HIDDEN.toString()))
+                .isEmpty();
+        assertThat(hiddenAware.findRecord(shared.toString(), HIDDEN.toString(), VIEWER))
+                .isEmpty();
         assertThat(hiddenAware.findPublicById(onlyPrivate.toString())).isEmpty();
         assertThat(hiddenAware.findPublicById(onlyHidden.toString())).isEmpty();
         assertThat(hiddenAware.findPublicById(onlyLiked.toString())).isEmpty();
@@ -169,6 +177,78 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         .extracting(TasterRecordView::tasterId)
                         .containsExactlyInAnyOrder(other.toString(), VIEWER.toString()));
         assertThat(hiddenAware.findById(onlyLiked.toString(), VIEWER)).isPresent();
+    }
+
+    @Test
+    void 맛집_상세는_모든_기록을_담고_정해진_수를_넘는_기록은_메뉴_태그를_빼서_그_맛객만_따로_받게_한다() {
+        UUID crowded = place("붐비는집");
+        int others = PlaceViewLoader.DETAIL_FULL_RECORDS + 5;
+        List<String> newestFirst = new ArrayList<>();
+        for (int index = 0; index < others; index++) {
+            UUID author = UUID.randomUUID();
+            newestFirst.add(author.toString());
+            UUID recordId = record(crowded, author);
+            tag(recordId);
+            jdbc.update(
+                    "UPDATE restaurant_records SET reg_dt = now() - ?::interval WHERE record_id = ?",
+                    index + " minutes",
+                    recordId);
+        }
+        // 내 기록은 가장 오래됐고 나만 보기여도 늘 다 담습니다(내 기록 관리 메뉴가 메뉴·태그를 씀).
+        UUID mine = record(crowded, VIEWER);
+        tag(mine);
+        jdbc.update(
+                "UPDATE restaurant_records SET visibility = 'PRIVATE', reg_dt = now() - INTERVAL '1 day' WHERE record_id = ?",
+                mine);
+
+        PlaceView detail = places.findById(crowded.toString(), VIEWER).orElseThrow();
+
+        // 누구의 기록도 빠지지 않습니다(먼저 기록한 맛객이 밀려나지 않게).
+        assertThat(detail.tasters()).hasSize(others + 1);
+        assertThat(detail.recordCount()).isEqualTo(others + 1);
+        Map<String, TasterRecordView> byTaster = new HashMap<>();
+        detail.tasters().forEach(record -> byTaster.put(record.tasterId(), record));
+        assertThat(byTaster.get(VIEWER.toString())).satisfies(record -> {
+            assertThat(record.partial()).isFalse();
+            assertThat(record.tags()).containsExactly("국밥·찌개");
+        });
+        // 내 기록 다음 최근 기록까지 정해진 수만큼 다 담고, 나머지(가장 오래된 여섯)는 메뉴·태그만 빼고 한마디는 담습니다.
+        int full = PlaceViewLoader.DETAIL_FULL_RECORDS - 1;
+        newestFirst.subList(0, full).forEach(id -> assertThat(byTaster.get(id).partial())
+                .isFalse());
+        newestFirst.subList(full, others).forEach(id -> assertThat(byTaster.get(id))
+                .satisfies(record -> {
+                    assertThat(record.partial()).isTrue();
+                    assertThat(record.tags()).isEmpty();
+                    assertThat(record.note()).isEqualTo("국물이 진하고 맛있어요.");
+                }));
+        // 메뉴·태그가 빠진 맛객을 고르면 그 기록만 다 담아 다시 받습니다.
+        String oldest = newestFirst.get(others - 1);
+        assertThat(places.findRecord(crowded.toString(), oldest, VIEWER)).hasValueSatisfying(record -> {
+            assertThat(record.tasterId()).isEqualTo(oldest);
+            assertThat(record.partial()).isFalse();
+            assertThat(record.tags()).containsExactly("국밥·찌개");
+        });
+        assertThat(places.findPublicRecord(crowded.toString(), oldest)).isPresent();
+        // 나만 보기 기록은 본인만 받고, 공유 링크(로그인 없음)로는 받지 못합니다. 잘못된 ID·없는 맛객도 비어 있습니다.
+        assertThat(places.findRecord(crowded.toString(), VIEWER.toString(), VIEWER))
+                .isPresent();
+        assertThat(places.findPublicRecord(crowded.toString(), VIEWER.toString()))
+                .isEmpty();
+        assertThat(places.findRecord(crowded.toString(), "not-a-uuid", VIEWER)).isEmpty();
+        assertThat(places.findRecord(crowded.toString(), UUID.randomUUID().toString(), VIEWER))
+                .isEmpty();
+        // 목록용 조회(검색)는 늘 모든 기록을 다 담습니다.
+        assertThat(places.search("붐비는", null, VIEWER))
+                .singleElement()
+                .satisfies(view -> assertThat(view.tasters()).hasSize(others).noneMatch(TasterRecordView::partial));
+        // 로그인 없는 공개 상세도 모든 공개 기록을 담고, 최근 기록 정해진 수만 다 담습니다.
+        assertThat(places.findPublicById(crowded.toString())).hasValueSatisfying(view -> {
+            assertThat(view.tasters()).hasSize(others);
+            assertThat(view.tasters())
+                    .filteredOn(TasterRecordView::partial)
+                    .hasSize(others - PlaceViewLoader.DETAIL_FULL_RECORDS);
+        });
     }
 
     private PlaceQueryService service(TestTasterDirectory directory) {
@@ -212,6 +292,12 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 placeId,
                 accountId);
         return recordId;
+    }
+
+    private static void tag(UUID recordId) {
+        jdbc.update(
+                "INSERT INTO restaurant_record_tags (record_id, tag_name, tag_group) VALUES (?, '국밥·찌개', 'CUISINE')",
+                recordId);
     }
 
     private static void privateRecord(UUID placeId, UUID accountId) {

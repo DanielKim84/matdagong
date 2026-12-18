@@ -1,6 +1,6 @@
 package kr.matdagong.community.subscription;
 
-import static kr.matdagong.community.subscription.SubscriptionModels.SubscriptionPlan;
+import static kr.matdagong.community.subscription.SubscriptionModels.PlanOffer;
 
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,7 +16,9 @@ public class SubscriptionPlanController {
     }
 
     @GetMapping("/api/v1/public/subscription-plans")
-    public List<SubscriptionPlan> onSale() {
-        return plans.onSale();
+    public List<PlanOffer> onSale() {
+        return plans.onSale().stream()
+                .map(plan -> new PlanOffer(plan.termMonths(), plan.priceAmt()))
+                .toList();
     }
 }

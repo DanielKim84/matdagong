@@ -3,7 +3,7 @@ import GroupIcon, { tagGroupLook } from "../../components/GroupIcon";
 import HashTag from "../../components/HashTag";
 import { EmptyState } from "../../components/ui";
 import type { TasteTag } from "../../models/community";
-import { groupTagsByDictionary } from "../../models/tasteTags";
+import { groupTagsByDictionary, type TagLimits } from "../../models/tasteTags";
 
 /**
  * 맛객 프로필 맨 아래 "취향 태그"(보드 08-04): 테두리 없는 줄마다 분류 색 원 아이콘(GroupIcon) · 묶음 이름(음식 종류 · 맛·특징 …),
@@ -12,16 +12,29 @@ import { groupTagsByDictionary } from "../../models/tasteTags";
  */
 export default function TasteGroups({ tags }: { tags: string[] }) {
   const app = useAppData();
-  return <TasteGroupRows tags={tags} tasteTags={app.tasteTags} />;
+  return <TasteGroupRows tags={tags} tasteTags={app.tasteTags} tagLimits={app.tagLimits} />;
 }
 
 /**
  * 취향 태그 줄 묶음 자체입니다. 태그 사전(tasteTags)을 직접 받아, 앱 데이터가 없는 가입 3단계의 맛객 프로필 보기
  * (onboarding/TasterPreviewSheet)도 같은 모양을 씁니다.
  */
-export function TasteGroupRows({ tags, tasteTags }: { tags: string[]; tasteTags: TasteTag[] }) {
+export function TasteGroupRows({
+  tags,
+  tasteTags,
+  tagLimits,
+}: {
+  tags: string[];
+  tasteTags: TasteTag[];
+  /** 묶음 순서를 정할 서버 분류 순서(태그 사전과 함께 받음) */
+  tagLimits: TagLimits;
+}) {
   // 태그 사전을 못 받았거나 사전에서 빠진 이름도 버리지 않고 "기타" 묶음으로 맨 뒤에 둡니다.
-  const groups = groupTagsByDictionary(tags, (tag) => tasteTags.find((option) => option.name === tag)?.tagGroup);
+  const groups = groupTagsByDictionary(
+    tags,
+    (tag) => tasteTags.find((option) => option.name === tag)?.tagGroup,
+    tagLimits,
+  );
   if (!groups.length) {
     return <EmptyState icon="heart" title="아직 공개한 취향이 없어요" className="r-card" />;
   }

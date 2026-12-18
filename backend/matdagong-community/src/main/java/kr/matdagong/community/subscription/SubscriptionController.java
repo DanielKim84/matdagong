@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -37,9 +38,10 @@ public class SubscriptionController {
         return subscriptions.subscriptions(AuthenticatedAccount.id(jwt));
     }
 
+    /** 나를 구독한 사람 한 묶음입니다. cursor는 앞 묶음의 nextCursor(첫 묶음은 비움)이고, 형식이 틀리면 400입니다. */
     @GetMapping("/subscribers")
-    public List<IncomingSubscriptionView> subscribers(@AuthenticationPrincipal Jwt jwt) {
-        return subscriptions.subscribers(AuthenticatedAccount.id(jwt));
+    public SubscriberPage subscribers(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String cursor) {
+        return subscriptions.subscribers(AuthenticatedAccount.id(jwt), cursor);
     }
 
     @PostMapping

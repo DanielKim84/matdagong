@@ -19,8 +19,8 @@ const MENU_PRICE_MAX = RECORD_RULES.menuPriceMax;
 export const HEADLINE_MAX = RECORD_RULES.headlineMax;
 /**
  * 자세한 이야기 길이입니다(보드 300자). 한 줄 추천과 따로 세어 한 줄 추천을 써도 줄지 않습니다. 저장하는 추천 이유 전체는
- * 30 + 줄바꿈 + 300 = 331자로, 서버 CreatePlaceRecordRequest.reason @Size(max = 331) · DB restaurant_records.reason
- * VARCHAR(331)(V30)과 같습니다.
+ * 30 + 줄바꿈 + 300 = 331자로, 서버 CreatePlaceRecordRequest.reason @Size(max = 331) · 장소 DB restaurant_records.reason
+ * VARCHAR(331)과 같습니다.
  */
 export const DETAIL_MAX = RECORD_RULES.detailMax;
 /**
@@ -56,7 +56,11 @@ export function splitReason(reason: string): { headline: string; detail: string 
   return { headline: first, detail: rest.join("\n").replace(/^\n+/, "") };
 }
 
-/** 확인·완료 화면 장소 카드의 "분류 · 동네" 한 줄입니다(보드 12-01·12-02). 동은 지번 주소(lotAddress)에서 찾습니다. */
+/**
+ * 확인·완료·수정 화면 장소 카드의 "분류 · 동네" 한 줄입니다(보드 12-01·12-02·12-03 "한식 · 국수 · 마포구 연남동"). 동은 지번 주소
+ * (lotAddress)에서 찾습니다. 목록 줄(placeRowMeta, 분류 첫 단계 "한식")과 달리 분류를 두 단계(shortCategory)로 쓰는 것은 보드대로입니다:
+ * 방금 고른 가게 하나를 확인하는 카드라 거리 대신 분류를 더 자세히 보여 줍니다.
+ */
 export function recordPlaceMeta(categoryName: string | undefined, address: string, lotAddress?: string | null): string {
   return [shortCategory(categoryName ?? ""), placeNeighborhood({ address, lotAddress: lotAddress ?? null })]
     .filter(Boolean)
@@ -83,8 +87,7 @@ export function menuRowsFromRecord(record?: Taster): MenuRow[] {
   const rows = (record?.menus ?? []).map((menu) => ({
     name: menu.name,
     price: formatNumber(menu.price),
-    // 서버는 사진 없는 메뉴에 null을 보내고, 기록 폼의 메뉴 줄은 사진이 없으면 값을 두지 않습니다.
-    photo: menu.photo ?? undefined,
+    photo: menu.photo,
   }));
   return rows.length ? rows : [emptyMenu()];
 }

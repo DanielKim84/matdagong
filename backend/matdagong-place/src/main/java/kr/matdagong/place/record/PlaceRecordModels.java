@@ -38,9 +38,10 @@ public final class PlaceRecordModels {
     /**
      * Kakao에서 고른 한 장소에 사용자가 작성한 추천 내용을 저장합니다.
      * 작성자 이름은 받지 않고 커뮤니티 프로필에서, 가게 기본정보는 가능하면 카카오 Local API에서 다시 확인합니다.
-     * 사진 10장·메뉴 5개·추천 이유 5~331자(한 줄 추천 30 + 줄바꿈 + 자세한 이야기 300)·메뉴 이름 30자는 화면 screens/record/recordModel.ts의 한도와 같게 맞춥니다.
+     * 사진·메뉴 수, 추천 이유(한 줄 추천 + 줄바꿈 + 자세한 이야기), 메뉴 이름·태그 이름 길이는 화면 screens/record/recordModel.ts와 같은
+     * AppRules 값(shared/app-rules.json)으로 확인합니다.
      *
-     * @param tags 태그와 방문 조건은 DB 칼럼(VARCHAR(40)) 길이에 맞춥니다. 빈 값은 저장할 때 건너뜁니다. 분류는 받지 않고 서버가 태그
+     * @param tags 태그와 방문 조건 이름은 태그 사전 이름 한도(AppRules.TAG_NAME_MAX)까지 받습니다. 빈 값은 저장할 때 건너뜁니다. 분류는 받지 않고 서버가 태그
      *     사전에서 찾습니다.
      * @param visitConditions 매장 이용 조건입니다. 커뮤니티 태그 사전의 매장 이용 태그 이름만 받고(PlaceRecordContentWriter), 다른 이름이 있으면 400입니다.
      *     고를 수 있는 수는 매장 이용 분류의 record_max입니다(프로필의 피하고 싶은 조건 수 profile_max와는 따로).

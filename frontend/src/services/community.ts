@@ -2,7 +2,7 @@
 import type {
   ActiveSubscription,
   ActivityScope,
-  IncomingSubscription,
+  IncomingSubscriptions,
   ModerationStatus,
   NotificationFeed,
   NotificationSettings,
@@ -121,8 +121,17 @@ export async function updateSubscriptionRenewal(
   });
 }
 
-export function getIncomingSubscriptions(accessToken: string): Promise<IncomingSubscription[]> {
-  return request("/subscriptions/subscribers", accessToken);
+/** 나를 구독한 사람 한 묶음입니다. cursor는 앞 묶음의 nextCursor이고, 첫 묶음은 비웁니다(서버 SubscriptionController.subscribers). */
+export function getIncomingSubscriptions(accessToken: string, cursor?: string): Promise<IncomingSubscriptions> {
+  return request(`/subscriptions/subscribers${cursorQuery(cursor)}`, accessToken);
+}
+
+/** 이어 받을 위치를 주소 뒤에 붙입니다. 첫 묶음이면 붙이지 않습니다. */
+function cursorQuery(cursor: string | undefined, extra?: URLSearchParams): string {
+  const query = new URLSearchParams(extra);
+  if (cursor) query.set("cursor", cursor);
+  const text = query.toString();
+  return text ? `?${text}` : "";
 }
 
 export function createSubscription(
@@ -143,8 +152,13 @@ export function createSubscription(
   });
 }
 
-export function getNotifications(accessToken: string): Promise<NotificationFeed> {
-  return request("/notifications", accessToken);
+/**
+ * 알림함 한 묶음입니다. cursor는 앞 묶음의 nextCursor이고, 첫 묶음은 비웁니다. 날짜 띠 수를 기기 자정 기준(utils/dateGroups)과 같게
+ * 세도록 기기 시간대를 함께 보냅니다(서버 NotificationController.list).
+ */
+export function getNotifications(accessToken: string, cursor?: string): Promise<NotificationFeed> {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return request(`/notifications${cursorQuery(cursor, new URLSearchParams(zone ? { zone } : {}))}`, accessToken);
 }
 
 /** 안 읽은 알림 수만 받습니다(서버 NotificationController.unreadCount). 알림함 밖에서 종 아이콘 점을 갱신할 때 씁니다. */

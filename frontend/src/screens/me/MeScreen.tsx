@@ -3,6 +3,7 @@ import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
+import { incomingTotalOf } from "../../models/community";
 import { formatNumber, WEEKDAYS } from "../../utils/format";
 import {
   MY_PLACE_CATEGORY_ICONS,
@@ -135,7 +136,7 @@ export default function MeScreen() {
         <ul className="r-me-links">
           {linksOf({
             subscribed: app.subscriptionIds.length,
-            incoming: app.incomingSubscriptions.length,
+            incoming: incomingTotalOf(app.incomingSubscriptions),
             recent: app.recentPlaces.length,
             disliked: app.dislikedPlaceIds.length,
           }).map((link) => (

@@ -2,11 +2,17 @@ package kr.matdagong.community.notification;
 
 import static kr.matdagong.community.notification.NotificationModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.module.RecordNotifier.MenuReportKind;
 import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.setting.OperationSettingsStore;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscribeRequest;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscriptionType;
@@ -14,8 +20,9 @@ import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
 import kr.matdagong.community.subscription.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 
-/** 맛집 등록 알림의 중복 방지, 구독자 알림, 읽음 처리 범위를 실제 스키마로 확인합니다. */
+/** 맛집 등록 알림의 중복 방지, 구독자 알림, 읽음 처리 범위, 알림함 나눠 받기를 실제 스키마로 확인합니다. */
 class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID TASTER = UUID.fromString("20000000-0000-0000-0000-000000000001");
     private static final UUID SUBSCRIBER = UUID.fromString("10000000-0000-0000-0000-000000000001");
@@ -42,15 +49,17 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         service.recordPublished(TASTER, record);
         service.recordPublished(TASTER, record);
 
-        assertThat(service.list(TASTER).items())
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
                 .filteredOn(item -> item.notificationType() == NotificationType.PLACE_RECORD_CREATED)
                 .singleElement()
                 .satisfies(item -> assertThat(item.message()).isEqualTo("연남옥의 맛있는 이야기를 확인해 보세요."));
-        assertThat(service.list(SUBSCRIBER).items()).singleElement().satisfies(item -> {
-            assertThat(item.notificationType()).isEqualTo(NotificationType.TASTER_NEW_PLACE);
-            assertThat(item.message()).isEqualTo("골목맛객 맛객이 연남옥을 등록했어요.");
-            assertThat(item.targetId()).isEqualTo("p-001");
-        });
+        assertThat(service.list(SUBSCRIBER, null, KoreaTime.ZONE).items())
+                .singleElement()
+                .satisfies(item -> {
+                    assertThat(item.notificationType()).isEqualTo(NotificationType.TASTER_NEW_PLACE);
+                    assertThat(item.message()).isEqualTo("골목맛객 맛객이 연남옥을 등록했어요.");
+                    assertThat(item.targetId()).isEqualTo("p-001");
+                });
     }
 
     @Test
@@ -58,7 +67,7 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         service.recordPublished(TASTER, new RecordEvent(UUID.randomUUID(), "p-001", "연남옥"));
         service.recordPublished(TASTER, new RecordEvent(UUID.randomUUID(), "p-001", "연남옥"));
 
-        assertThat(service.list(SUBSCRIBER).items()).hasSize(2);
+        assertThat(service.list(SUBSCRIBER, null, KoreaTime.ZONE).items()).hasSize(2);
     }
 
     @Test
@@ -71,7 +80,7 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         service.menuReported(TASTER, record, MenuReportKind.MENU_CHANGED, "1000");
         service.menuReported(TASTER, record, MenuReportKind.WRONG_PRICE, "2000");
 
-        assertThat(service.list(TASTER).items())
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
                 .filteredOn(item -> item.notificationType() == NotificationType.SYSTEM_NOTICE)
                 .extracting(NotificationView::message)
                 .containsExactlyInAnyOrder(
@@ -87,23 +96,41 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         UUID batch = UUID.randomUUID();
 
         service.recordedPlaceChanged(
-                TASTER, placeId, "연남옥", NotificationService.RecordedPlaceChange.CLOSED, null, batch);
+                List.of(TASTER), placeId, "연남옥", NotificationService.RecordedPlaceChange.CLOSED, null, batch);
         service.recordedPlaceChanged(
-                TASTER, placeId, "연남옥", NotificationService.RecordedPlaceChange.CLOSED, null, batch);
+                List.of(TASTER), placeId, "연남옥", NotificationService.RecordedPlaceChange.CLOSED, null, batch);
         service.recordedPlaceChanged(
-                TASTER,
+                List.of(TASTER),
                 placeId,
                 "연남옥",
                 NotificationService.RecordedPlaceChange.MOVED,
                 "서울 마포구 연남로 1",
                 UUID.randomUUID());
 
-        assertThat(service.list(TASTER).items())
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
                 .filteredOn(item -> item.notificationType() == NotificationType.SYSTEM_NOTICE)
                 .extracting(NotificationView::message)
                 .containsExactlyInAnyOrder(
                         "연남옥을 폐업한 가게로 표시했어요. 지도·검색에서는 빠지고 내 기록에는 폐업 표시와 함께 남아요.",
                         "연남옥 주소를 옮긴 곳으로 고쳤어요. 새 주소: 서울 마포구 연남로 1");
+    }
+
+    @Test
+    void 보관_기간이_지나_정리_전인_알림과_키가_겹치면_새_알림으로_바꿔_쓴다() {
+        RecordEvent record = new RecordEvent(UUID.randomUUID(), "p-001", "연남옥");
+        service.recordCreated(TASTER, record);
+        jdbc.update(
+                "UPDATE user_notifications SET expires_at = now() - INTERVAL '1 minute', read_at = now() WHERE recipient_account_id = ?"
+                        + " AND event_key = ?",
+                TASTER,
+                "record-created:" + record.recordId());
+
+        service.recordCreated(TASTER, record);
+
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
+                .filteredOn(item -> item.notificationType() == NotificationType.PLACE_RECORD_CREATED)
+                .singleElement()
+                .satisfies(item -> assertThat(item.readAt()).isNull());
     }
 
     @Test
@@ -121,7 +148,7 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         service.recordPublished(TASTER, new RecordEvent(UUID.randomUUID(), "p-003", "연남옥"));
 
-        assertThat(service.list(SUBSCRIBER).items()).isEmpty();
+        assertThat(service.list(SUBSCRIBER, null, KoreaTime.ZONE).items()).isEmpty();
     }
 
     @Test
@@ -131,8 +158,9 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         service.newSubscriber(TASTER, SUBSCRIBER, "구독자", UUID.randomUUID());
 
         // 설정을 바꾸기 전 구독(setUp)으로 생긴 알림 하나만 남습니다.
-        assertThat(service.list(TASTER).items()).singleElement().satisfies(item -> assertThat(item.notificationType())
-                .isEqualTo(NotificationType.NEW_SUBSCRIBER));
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
+                .singleElement()
+                .satisfies(item -> assertThat(item.notificationType()).isEqualTo(NotificationType.NEW_SUBSCRIBER));
     }
 
     @Test
@@ -150,19 +178,84 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 VALUES (?, 'SYSTEM_NOTICE', '지난 공지', '지난 안내입니다.', now() - INTERVAL '1 minute', 'notice:0')
                 """,
                 TASTER);
-        assertThat(service.list(TASTER).unreadCount()).isEqualTo(2);
-        assertThat(service.list(TASTER).items()).hasSize(2);
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).unreadCount()).isEqualTo(2);
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items()).hasSize(2);
         // 알림함 밖에서 받는 안 읽은 수도 목록과 같은 기준입니다.
         assertThat(service.unreadCount(TASTER).unreadCount()).isEqualTo(2);
 
         service.markPassiveRead(TASTER);
 
-        NotificationFeed feed = service.list(TASTER);
+        NotificationFeed feed = service.list(TASTER, null, KoreaTime.ZONE);
         assertThat(feed.unreadCount()).isEqualTo(1);
         assertThat(service.unreadCount(TASTER).unreadCount()).isEqualTo(1);
         assertThat(feed.items())
                 .filteredOn(item -> item.readAt() == null)
                 .singleElement()
                 .satisfies(item -> assertThat(item.notificationType()).isEqualTo(NotificationType.NEW_SUBSCRIBER));
+    }
+
+    @Test
+    void 알림함은_20개씩_최근_것부터_나눠_주고_전체_수와_날마다_수는_묶음과_상관없이_준다() {
+        truncate("user_notifications");
+        // 같은 시각 알림 둘씩(ID로 가름) 45개: 서울 기준 오늘 30개, 어제 10개, 10일 전 5개입니다. 자정 근처에 돌아도 날짜가
+        // 바뀌지 않게 서울 오늘 정오를 기준으로 둡니다.
+        for (int index = 0; index < 45; index++) {
+            String ago = index < 30 ? (index / 2) + " minutes" : index < 40 ? "1 day" : "10 days";
+            jdbc.update(
+                    """
+                    INSERT INTO user_notifications (recipient_account_id, notification_type, title, message, event_key,
+                                                    expires_at, created_at, read_at)
+                    VALUES (?, 'SYSTEM_NOTICE', '공지', '안내입니다.', ?, now() + INTERVAL '90 days',
+                            (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') + INTERVAL '12 hours' - ?::interval)
+                                AT TIME ZONE 'Asia/Seoul',
+                            CASE WHEN ? THEN now() END)
+                    """,
+                    TASTER,
+                    "notice:" + index,
+                    ago,
+                    index % 3 == 0);
+        }
+
+        NotificationFeed first = service.list(TASTER, null, KoreaTime.ZONE);
+        NotificationFeed second = service.list(TASTER, first.nextCursor(), KoreaTime.ZONE);
+        NotificationFeed last = service.list(TASTER, second.nextCursor(), KoreaTime.ZONE);
+
+        assertThat(first.items()).hasSize(20);
+        assertThat(second.items()).hasSize(20);
+        assertThat(last.items()).hasSize(5);
+        assertThat(last.nextCursor()).isNull();
+        List<NotificationView> all = new ArrayList<>(first.items());
+        all.addAll(second.items());
+        all.addAll(last.items());
+        // 겹치거나 빠진 알림 없이 최근 것부터(같은 시각이면 ID 큰 것부터) 이어집니다.
+        assertThat(all)
+                .extracting(NotificationView::notificationId)
+                .doesNotHaveDuplicates()
+                .hasSize(45);
+        assertThat(all)
+                .isSortedAccordingTo(Comparator.comparing(NotificationView::createdAt)
+                        .thenComparing(item -> item.notificationId().toString())
+                        .reversed());
+        // 수는 어느 묶음이든 전체 기준입니다(안 읽은 것은 3으로 나눠떨어지지 않는 30개).
+        for (NotificationFeed feed : List.of(first, second, last)) {
+            assertThat(feed.totalCount()).isEqualTo(45);
+            assertThat(feed.unreadCount()).isEqualTo(30);
+            assertThat(feed.dayCounts()).extracting(DayCount::count).containsExactly(30, 10, 5);
+        }
+        // 날짜는 받은 시간대로 나눕니다.
+        LocalDate today = LocalDate.now(KoreaTime.ZONE);
+        assertThat(first.dayCounts())
+                .extracting(DayCount::day)
+                .containsExactly(today, today.minusDays(1), today.minusDays(10));
+    }
+
+    @Test
+    void 알림함_위치나_시간대가_틀리면_막는다() {
+        assertThat(catchThrowable(() -> service.list(TASTER, "not-a-cursor", KoreaTime.ZONE)))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(NotificationController.zoneOf(null)).isEqualTo(KoreaTime.ZONE);
+        assertThat(NotificationController.zoneOf("Europe/Paris").getId()).isEqualTo("Europe/Paris");
+        assertThat(catchThrowable(() -> NotificationController.zoneOf("+09:00")))
+                .isInstanceOf(ResponseStatusException.class);
     }
 }

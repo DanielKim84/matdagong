@@ -1,11 +1,11 @@
 /** 피드 탭(FeedScreen)과 스토리 뷰어가 쓰는 기록 펼치기·스토리 본 기록 저장입니다. */
-import type { Place, Taster } from "../../models/place";
 import type { FeedItem } from "../../services/places";
+import { STORY_RULES } from "../../models/appRules";
+import type { Place, Taster } from "../../models/place";
 import type { TrustTaster } from "../../models/trust";
 import { DAY_MS, parseTime } from "../../utils/format";
 import { avatarSource } from "../../utils/profileMedia";
-import { isRecord, readStorageJson, STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
-import { STORY_RULES } from "../../models/appRules";
+import { isRecord, readStorageJson, STORAGE_KEYS, stringList, writeStorageJson } from "../../utils/storage";
 
 /** 피드에 보일 기록 한 건(장소 + 기록한 맛객). */
 export type FeedRecord = {
@@ -110,7 +110,7 @@ export function readStorySeen(): StorySeen {
   if (!isRecord(value) || Array.isArray(value)) return {};
   const seen: StorySeen = {};
   for (const [tasterId, keys] of Object.entries(value)) {
-    if (Array.isArray(keys)) seen[tasterId] = keys.filter((key): key is string => typeof key === "string");
+    if (Array.isArray(keys)) seen[tasterId] = stringList(keys);
   }
   return seen;
 }

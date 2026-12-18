@@ -7,7 +7,7 @@ import type { SubscriptionPlan, TasteTagCatalog } from "../models/community";
 import { API_BASE_URL, publicApiRequest } from "./http";
 
 /** 앱 안내 문장 중 운영 설정 값으로 만드는 것입니다(커뮤니티 AppSettingsController). */
-export type AppSettings = {
+type AppSettings = {
   /** 피하고 싶은 조건으로 맛집을 빼는 기준 안내(맛집 상세·피하고 싶은 조건 편집). */
   avoidRuleText: string;
 };
@@ -17,8 +17,6 @@ export type AppSettings = {
  * 숫자·운영자 정보는 서버가 운영 설정 값으로 채워 줍니다.
  */
 export type PolicyDocument = {
-  docType: "TERMS" | "PRIVACY";
-  versionNo: number;
   title: string;
   summary: string;
   body: string;

@@ -38,6 +38,15 @@ export default function Sheet({
   // 손잡이 끌기: 시작 위치·끈 거리·시작 시각(빠르게 튕겨 내렸는지 보려고)
   const drag = useRef<{ startY: number; distance: number; startedAt: number } | null>(null);
   const isClosing = useRef(false);
+  // 내려가며 닫기 타이머. 그사이 시트 안 버튼이 onClose를 불러 시트가 사라지면 지워서 onClose가 두 번 불리지 않게 합니다
+  // (뒤로 가기를 부르는 시트면 두 번 돌아갈 수 있음).
+  const closeTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
   // Esc 처리기는 처음 한 번만 등록하므로, 내려가며 닫기를 ref로 읽습니다.
   const slideCloseRef = useRef(onClose);
   usePageScrollLock(true);
@@ -108,7 +117,10 @@ export default function Sheet({
     sheet.style.transition = `transform ${SLIDE_CLOSE_MS}ms ease-in`;
     sheet.style.transform = "translateY(100%)";
     sheet.parentElement?.classList.add("is-closing");
-    window.setTimeout(() => closeRef.current(), SLIDE_CLOSE_MS);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      closeRef.current();
+    }, SLIDE_CLOSE_MS);
   }
   slideCloseRef.current = isPlain ? onClose : slideClose;
   const dragHandlers = isPlain

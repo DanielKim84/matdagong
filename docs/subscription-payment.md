@@ -51,7 +51,7 @@
 
 ## 지금 구현된 것
 
-- DB: `user_subscriptions.auto_renew`(자동 연장, FALSE면 해지 예약)·`free_after_end`(끝나면 무료로 이어 가기), 구독 상품 `subscription_plans`(기간별 가격·판매 여부, 회차 `user_subscription_history.term_months`가 가리킴).
+- DB: `user_subscriptions.auto_renew`(자동 연장, FALSE면 해지 예약)·`free_after_end`(끝나면 무료로 이어 가기), 구독 상품 `subscription_plans`(기간별 가격·판매 여부, 회차 `user_subscription_history.term_months`가 가리킴). 회차 상태(`user_subscription_history.period_st`)는 이용 중·기간 만료·해지(ACTIVE·EXPIRED·CANCELED) 세 가지뿐입니다. 결제를 받지 않으므로 쓰지 않던 결제 대기·실패 상태는 2026-12-18에 뺐고, 결제를 붙일 때 결제 흐름에 맞춰 정합니다(아래 "결제를 붙일 때 할 일").
 - 서버(`SubscriptionService`):
   - 신청 `POST /api/v1/subscriptions`: 무료로 구독 중인 맛객을 유료로 신청하면 같은 구독을 유료로 바꿉니다(`upgradeToPaid`). 유료 회차 금액은 그 기간 상품의 가격입니다(처음 0원).
   - 무료 구독 해지 `DELETE /api/v1/subscriptions/{id}`(유료는 409), 유료 해지 예약·예약 취소 `PUT /api/v1/subscriptions/{id}/renewal`(`autoRenew`, `freeAfterEnd`).
@@ -64,4 +64,5 @@
 
 - 결제 대행(PG) 또는 앱 마켓 결제 연결, 실제 가격 정하기("운영 설정"의 구독 상품), 결제 3일 전 알림
 - `expireEndedSubscriptions`의 자동 연장(`renew`)을 실제 결제로 바꾸기(포인트 전액 → 아니면 카드), 실패하면 끝내기, 0원 구독은 위 "결제를 열 때"대로
+- 결제 대기·실패 상태 정하기: 결제를 기다리는 회차·실패한 회차를 회차 상태로 둘지 따로 된 결제 기록으로 둘지 정하고 DB(`period_st` CHECK)를 넓힘. 지금은 결제가 없어 그런 상태가 없음
 - 결제 화면의 "환불되지 않아요" 안내와 약관(제10조 구독과 포인트) 보완, 위 법 확인

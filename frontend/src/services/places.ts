@@ -7,6 +7,7 @@ import {
   type RecordVisibility,
   type Taster,
 } from "../models/place";
+import { retryLaterMessage } from "../utils/errorMessage";
 import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
 import { API_BASE_URL, ApiError, apiRequest, publicApiRequest, type ApiRequestOptions } from "./http";
 
@@ -31,9 +32,19 @@ export type QuickPlaceDraft = {
 };
 
 /** 기록 응답(서버 TasterRecordView)입니다. 작성자 사진·캐릭터와 커뮤니티 프로필 값은 담겨 있지 않습니다. */
-type TasterRecordResponse = Pick<
+export type TasterRecordResponse = Pick<
   Taster,
-  "tasterId" | "tasterName" | "note" | "menus" | "photos" | "tags" | "tagGroups" | "visitConditions" | "visibility"
+  | "tasterId"
+  | "tasterName"
+  | "note"
+  | "menus"
+  | "photos"
+  | "tags"
+  | "tagGroups"
+  | "visitConditions"
+  | "visibility"
+  | "editedAt"
+  | "partial"
 > & { recordedAt: string };
 /** 장소 응답(서버 PlaceView)입니다. */
 type PlaceResponse = Omit<Place, "tasters"> & { tasters: TasterRecordResponse[] };
@@ -44,6 +55,20 @@ type PlaceResponse = Omit<Place, "tasters"> & { tasters: TasterRecordResponse[] 
  */
 function toPlace(response: PlaceResponse): Place {
   return { ...response, tasters: response.tasters.map((record) => ({ ...record, avatar: "", avatarVariant: 1 })) };
+}
+
+/**
+ * 맛집 상세에서 메뉴·태그를 빼고 받은(partial) 맛객 기록 자리에 다시 받은 전체 기록을 넣습니다. 작성자 사진 같은 화면 값은
+ * app/enrichPlaces가 다시 채우므로 기존 값을 그대로 둡니다. 다른 장소의 응답이면 그대로 돌려줍니다.
+ */
+export function withFullRecord(place: Place, placeId: string, record: TasterRecordResponse): Place {
+  if (place.id !== placeId) return place;
+  return {
+    ...place,
+    tasters: place.tasters.map((taster) =>
+      taster.tasterId === record.tasterId ? { ...taster, ...record, partial: false } : taster,
+    ),
+  };
 }
 
 async function requestPlace(path: string, accessToken: string, init?: ApiRequestOptions): Promise<Place> {
@@ -106,7 +131,7 @@ export function getPlaces(
   const query = params.toString();
   return requestPlaces(query ? `?${query}` : "", accessToken, {
     signal,
-    errorMessage: "맛집을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+    errorMessage: retryLaterMessage("맛집을 불러오지 못했어요."),
   });
 }
 
@@ -197,6 +222,23 @@ export function getTasterStats(
 
 export function getPlace(accessToken: string, id: string): Promise<Place> {
   return requestPlace(`/${encodeURIComponent(id)}`, accessToken, { errorMessage: "맛집 정보를 불러오지 못했어요." });
+}
+
+/** 맛집 상세에서 메뉴·태그를 빼고 받은(partial) 맛객 한 명의 전체 기록입니다(서버 PlaceController.getRecord). */
+export function getPlaceRecord(accessToken: string, placeId: string, tasterId: string): Promise<TasterRecordResponse> {
+  return request<TasterRecordResponse>(
+    `/${encodeURIComponent(placeId)}/records/${encodeURIComponent(tasterId)}`,
+    accessToken,
+    { errorMessage: "맛객 기록을 불러오지 못했어요." },
+  );
+}
+
+/** 로그인 없이 보는 맛집 상세의 getPlaceRecord입니다(공개 기록만, 서버 PublicPlaceController.getRecord). */
+export function getPublicPlaceRecord(placeId: string, tasterId: string): Promise<TasterRecordResponse> {
+  return publicApiRequest<TasterRecordResponse>(
+    `${API_BASE_URL}/v1/public/places/${encodeURIComponent(placeId)}/records/${encodeURIComponent(tasterId)}`,
+    { errorMessage: "맛객 기록을 불러오지 못했어요." },
+  );
 }
 
 /**
@@ -337,7 +379,7 @@ function placeRecordBody(place: NewPlace) {
     providerPhone: place.providerPhone ?? null,
     providerUrl: place.providerUrl ?? null,
     reason: place.reason,
-    visibility: place.visibility === "public" ? "PUBLIC" : "PRIVATE",
+    visibility: place.visibility,
     menus: place.menus,
     tags: place.tags,
     visitConditions: place.visitConditions,

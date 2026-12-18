@@ -40,7 +40,6 @@ public final class ReportModerationModels {
             int reporters,
             List<ReasonCount> reasons,
             boolean hidden,
-            boolean appealPending,
             Instant requestedAt) {}
 
     /** 맛객 신고 "처리 끝" 한 줄입니다. 한 번의 처리로 바꾼 신고를 묶습니다. */
@@ -74,7 +73,6 @@ public final class ReportModerationModels {
 
     /** 맛객 신고 오른쪽 칸입니다. publicRecords·photos는 장소 DB 값이라 matdagong-api가 채웁니다. */
     public record ReportedTasterDetail(
-            UUID accountId,
             String nickname,
             String intro,
             String avatarUrl,
@@ -86,16 +84,7 @@ public final class ReportModerationModels {
             List<ReportItem> reports) {
         public ReportedTasterDetail withReports(List<ReportItem> items) {
             return new ReportedTasterDetail(
-                    accountId,
-                    nickname,
-                    intro,
-                    avatarUrl,
-                    joinedAt,
-                    subscribers,
-                    reporters,
-                    hiddenAt,
-                    appealPending,
-                    items);
+                    nickname, intro, avatarUrl, joinedAt, subscribers, reporters, hiddenAt, appealPending, items);
         }
     }
 
@@ -105,7 +94,6 @@ public final class ReportModerationModels {
      */
     public record AppealRow(
             UUID appealId,
-            UUID accountId,
             String nickname,
             String avatarUrl,
             boolean hidden,
@@ -122,41 +110,22 @@ public final class ReportModerationModels {
 
     /**
      * 이의 신청 오른쪽 칸입니다. 처리 전이면 reports는 남은 신고, 처리했으면 그 신청으로 바꾼 신고입니다. ordinal은 이번에 가려진
-     * 뒤 몇 번째 신청인지입니다.
+     * 뒤 몇 번째 신청인지입니다. 관리자 화면은 확인 전 신청만 이 칸으로 열어, 처리 결과(답변·지운 수·처리한 사람)는 목록 줄(AppealRow)에만
+     * 둡니다.
      */
     public record AppealDetail(
             UUID appealId,
-            UUID accountId,
             String nickname,
             String avatarUrl,
             String message,
             Instant requestedAt,
-            AppealStatus status,
-            String reply,
-            Integer removedReports,
-            UUID adminId,
-            Instant handledAt,
             int ordinal,
             Instant hiddenAt,
             LastDecision lastDecision,
             List<ReportItem> reports) {
         public AppealDetail with(LastDecision decision, List<ReportItem> items) {
             return new AppealDetail(
-                    appealId,
-                    accountId,
-                    nickname,
-                    avatarUrl,
-                    message,
-                    requestedAt,
-                    status,
-                    reply,
-                    removedReports,
-                    adminId,
-                    handledAt,
-                    ordinal,
-                    hiddenAt,
-                    decision,
-                    items);
+                    appealId, nickname, avatarUrl, message, requestedAt, ordinal, hiddenAt, decision, items);
         }
     }
 

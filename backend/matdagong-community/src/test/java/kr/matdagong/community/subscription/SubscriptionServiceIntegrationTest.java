@@ -7,9 +7,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.notification.NotificationModels.NotificationType;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.setting.OperationSettingsStore;
@@ -48,16 +51,20 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(subscription.targetNickname()).isEqualTo("골목맛객");
         assertThat(subscription.subscriptionType()).isEqualTo(SubscriptionType.FREE);
         assertThat(subscription.endAt()).isNull();
-        assertThat(service.subscribers(FIRST_TASTER)).singleElement().satisfies(view -> {
-            assertThat(view.subscriberNickname()).isEqualTo("나");
-            assertThat(view.subscriptionId()).isEqualTo(subscription.subscriptionId());
-            // 화면이 "N부터 구독"을 보여 주도록 이번 구독 시작 시각을 함께 줍니다.
-            assertThat(view.subscribedAt()).isNotNull();
-        });
-        assertThat(notifications.list(FIRST_TASTER).items()).singleElement().satisfies(item -> {
-            assertThat(item.notificationType()).isEqualTo(NotificationType.NEW_SUBSCRIBER);
-            assertThat(item.message()).isEqualTo("나님이 나를 구독했어요.");
-        });
+        assertThat(service.subscribers(FIRST_TASTER, null).items())
+                .singleElement()
+                .satisfies(view -> {
+                    assertThat(view.subscriberNickname()).isEqualTo("나");
+                    assertThat(view.subscriptionId()).isEqualTo(subscription.subscriptionId());
+                    // 화면이 "N부터 구독"을 보여 주도록 이번 구독 시작 시각을 함께 줍니다.
+                    assertThat(view.subscribedAt()).isNotNull();
+                });
+        assertThat(notifications.list(FIRST_TASTER, null, KoreaTime.ZONE).items())
+                .singleElement()
+                .satisfies(item -> {
+                    assertThat(item.notificationType()).isEqualTo(NotificationType.NEW_SUBSCRIBER);
+                    assertThat(item.message()).isEqualTo("나님이 나를 구독했어요.");
+                });
     }
 
     @Test
@@ -194,7 +201,8 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         // 무료 자리가 비어 다른 맛객을 교체 확인 없이 무료로 구독합니다. 이미 받던 맛객이라 새 구독자 알림은 한 번뿐입니다.
         assertThat(service.subscribe(ME, free(SECOND_TASTER, false)).replacedFreeNickname())
                 .isNull();
-        assertThat(notifications.list(FIRST_TASTER).items()).hasSize(1);
+        assertThat(notifications.list(FIRST_TASTER, null, KoreaTime.ZONE).items())
+                .hasSize(1);
         assertStatus(() -> service.subscribe(ME, paid(FIRST_TASTER)), HttpStatus.CONFLICT, "이미 구독 중인 맛객이에요.");
     }
 
@@ -221,8 +229,9 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         Instant firstCreated = jdbc.queryForObject("SELECT reg_dt FROM user_subscriptions", Timestamp.class)
                 .toInstant();
-        assertThat(service.subscribers(FIRST_TASTER)).singleElement().satisfies(view -> assertThat(view.subscribedAt())
-                .isAfter(firstCreated.plus(1, ChronoUnit.HOURS)));
+        assertThat(service.subscribers(FIRST_TASTER, null).items())
+                .singleElement()
+                .satisfies(view -> assertThat(view.subscribedAt()).isAfter(firstCreated.plus(1, ChronoUnit.HOURS)));
     }
 
     @Test
@@ -290,6 +299,70 @@ class SubscriptionServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         endPaidPeriods();
 
         assertThat(only(service.subscriptions(ME)).targetAccountId()).isEqualTo(SECOND_TASTER);
+    }
+
+    @Test
+    void 나를_구독한_사람은_20명씩_유료_먼저_최근_구독부터_나눠_주고_유료_무료_수는_전체로_준다() {
+        // 유료 7명, 무료 18명(그중 일곱은 같은 시각에 구독해 묶음 경계에 걸침)과 끝난 구독 하나입니다.
+        for (int index = 0; index < 26; index++) {
+            UUID subscriber = new UUID(0x3000_0000_0000_0000L, index);
+            profile(subscriber, "구독자" + index);
+            boolean paid = index < 7;
+            UUID subscriptionId = UUID.randomUUID();
+            jdbc.update(
+                    """
+                    INSERT INTO user_subscriptions (subscription_id, subscriber_id, target_account_id, subscription_st,
+                                                    subscription_type, started_dt)
+                    VALUES (?, ?, ?, ?, ?, now() - ?::interval)
+                    """,
+                    subscriptionId,
+                    subscriber,
+                    FIRST_TASTER,
+                    index == 25 ? "INACTIVE" : "ACTIVE",
+                    paid ? "PAID" : "FREE",
+                    Math.min(index, 18) + " hours");
+            jdbc.update(
+                    """
+                    INSERT INTO user_subscription_history (subscription_history_id, subscription_id, subscription_type,
+                                                           term_months, period_st, price_amt, start_dt, end_dt)
+                    VALUES (?, ?, ?, ?, 'ACTIVE', 0, now() - INTERVAL '1 day', ?)
+                    """,
+                    UUID.randomUUID(),
+                    subscriptionId,
+                    paid ? "PAID" : "FREE",
+                    paid ? 1 : null,
+                    paid ? Timestamp.from(Instant.now().plus(20, ChronoUnit.DAYS)) : null);
+        }
+
+        SubscriberPage first = service.subscribers(FIRST_TASTER, null);
+        SubscriberPage last = service.subscribers(FIRST_TASTER, first.nextCursor());
+
+        assertThat(first.items()).hasSize(20);
+        assertThat(last.items()).hasSize(5);
+        assertThat(last.nextCursor()).isNull();
+        List<IncomingSubscriptionView> all = new ArrayList<>(first.items());
+        all.addAll(last.items());
+        assertThat(all).extracting(IncomingSubscriptionView::subscriptionId).doesNotHaveDuplicates();
+        // 유료 7명이 먼저 오고, 같은 종류 안에서는 최근에 구독한 사람부터입니다.
+        assertThat(all).hasSize(25);
+        assertThat(all.subList(0, 7))
+                .extracting(IncomingSubscriptionView::subscriptionType)
+                .containsOnly(SubscriptionType.PAID);
+        assertThat(all.subList(7, 25))
+                .extracting(IncomingSubscriptionView::subscriptionType)
+                .containsOnly(SubscriptionType.FREE);
+        assertThat(all.subList(0, 7))
+                .isSortedAccordingTo(Comparator.comparing(IncomingSubscriptionView::subscribedAt)
+                        .reversed());
+        assertThat(all.subList(7, 25))
+                .isSortedAccordingTo(Comparator.comparing(IncomingSubscriptionView::subscribedAt)
+                        .reversed());
+        // 수는 어느 묶음이든 받은 줄과 상관없는 전체 수입니다(끝난 구독은 빠짐).
+        for (SubscriberPage page : List.of(first, last)) {
+            assertThat(page.paidCount()).isEqualTo(7);
+            assertThat(page.freeCount()).isEqualTo(18);
+        }
+        assertStatus(() -> service.subscribers(FIRST_TASTER, "BOGUS|1|x"), HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
     }
 
     private static SubscriptionView only(List<SubscriptionView> views) {

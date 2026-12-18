@@ -34,6 +34,13 @@ public class PublicPlaceController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "장소를 찾을 수 없어요."));
     }
 
+    /** 맛집 상세에서 메뉴·태그를 빼고 받은(partial) 맛객 한 명의 공개 기록입니다. 볼 수 없는 기록이면 404입니다. */
+    @GetMapping("/{id}/records/{tasterId}")
+    public TasterRecordView getRecord(@PathVariable String id, @PathVariable String tasterId) {
+        return places.findPublicRecord(id, tasterId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "기록을 찾을 수 없어요."));
+    }
+
     /** 그 맛객이 공개로 기록한 장소입니다(맛객 프로필·추천 맛집). 가려진 맛객이면 로그인한 목록처럼 빈 목록입니다. */
     @GetMapping("/tasters/{tasterId}")
     public List<PlaceView> byTaster(@PathVariable String tasterId) {

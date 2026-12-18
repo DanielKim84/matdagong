@@ -4,8 +4,8 @@ import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
 const VISIBILITY_OPTIONS: { value: NewPlace["visibility"]; title: string; text: string }[] = [
-  { value: "public", title: "공개", text: "모든 맛다공 사용자가 볼 수 있어요." },
-  { value: "private", title: "나만 보기", text: "나만 보고 관리할 수 있는 개인 기록이에요." },
+  { value: "PUBLIC", title: "공개", text: "모든 맛다공 사용자가 볼 수 있어요." },
+  { value: "PRIVATE", title: "나만 보기", text: "나만 보고 관리할 수 있는 개인 기록이에요." },
 ];
 
 /**

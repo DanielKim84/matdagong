@@ -3,8 +3,8 @@ import Icon from "../../components/Icon";
 import PlaceCard from "../../components/PlaceCard";
 import VisibilityPill from "../../components/VisibilityPill";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
+import { placeRowMeta } from "../../models/place";
 import { splitReason } from "../record/recordModel";
-import { placeRowMeta } from "./placeQuote";
 import type { DiaryEntry } from "./diary";
 
 /**

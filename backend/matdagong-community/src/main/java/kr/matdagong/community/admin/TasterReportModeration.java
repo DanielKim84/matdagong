@@ -22,11 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 다공 관리자 "맛객 신고" 화면입니다. 확인할 것은 관리자 확인 목록에 오른 맛객(신고 3명 이상 또는 불법·음란 사진 신고, 먼저 오른
- * 순서)이고, 처리 끝은 이 화면에서 한 번에 처리한 신고 묶음(최근 처리 순서)입니다. 처리는 두 가지입니다.
+ * 다공 관리자 "맛객 신고" 화면입니다. 확인할 것은 관리자 확인 목록에 오른 맛객(운영 설정의 관리자 확인 인원
+ * REPORT_REVIEW_REPORTERS 이상 신고 또는 불법·음란 사진 신고, 먼저 오른 순서)이고, 처리 끝은 이 화면에서 한 번에 처리한 신고
+ * 묶음(최근 처리 순서)입니다. 처리는 두 가지입니다.
  * <ul>
- *   <li>신고 맞음(KEEP): 확인 전 신고를 남겨 계속 셉니다. 5명 이상이면 계속 가려집니다.
- *   <li>문제 없음(CLEAR): 확인 전 신고를 지웁니다. 남은 신고가 5명 아래면 가림이 저절로 풀립니다.
+ *   <li>신고 맞음(KEEP): 확인 전 신고를 남겨 계속 셉니다. 운영 설정의 자동 가림 인원(REPORT_HIDE_REPORTERS) 이상이면 계속
+ *       가려집니다.
+ *   <li>문제 없음(CLEAR): 확인 전 신고를 지웁니다. 남은 신고가 자동 가림 인원 아래면 가림이 저절로 풀립니다.
  * </ul>
  * 셈법은 신고 받기와 같은 ReportThresholds 하나입니다(2026-12-16 사용자 결정).
  */
@@ -41,7 +43,6 @@ public class TasterReportModeration {
                 rs.getInt("reporters"),
                 reasonCounts(rs, "reasons"),
                 rs.getObject("hidden_at") != null,
-                rs.getBoolean("appeal_pending"),
                 JdbcTimes.instant(rs, "review_requested_at"));
     };
 
@@ -83,25 +84,25 @@ public class TasterReportModeration {
         return jdbc.query(
                 """
                 SELECT m.account_id, m.review_requested_at, m.hidden_at, p.nickname, p.profile_img_id,
-                       (SELECT count(DISTINCT r.reporter_account_id) FROM taster_reports r
-                        WHERE r.target_account_id = m.account_id AND r.status IN ('PENDING', 'ACTIONED')) AS reporters,
-                       (SELECT array_agg(r.reason) FROM taster_reports r
-                        WHERE r.target_account_id = m.account_id AND r.status IN ('PENDING', 'ACTIONED')) AS reasons,
-                       EXISTS (SELECT 1 FROM taster_appeals a
-                               WHERE a.account_id = m.account_id AND a.appeal_st = 'PENDING') AS appeal_pending
+                       remaining.reporters, remaining.reasons
                 FROM taster_moderations m
                 JOIN user_profiles p ON p.account_id = m.account_id
+                CROSS JOIN LATERAL (
+                    SELECT count(DISTINCT r.reporter_account_id) AS reporters, array_agg(r.reason) AS reasons
+                    FROM taster_reports r WHERE r.target_account_id = m.account_id AND %s
+                ) remaining
                 WHERE m.review_requested_at IS NOT NULL AND (m.review_requested_at, m.account_id) > (?, ?)
                 ORDER BY m.review_requested_at, m.account_id
                 LIMIT ?
-                """,
+                """
+                        .formatted(ReportThresholds.remainingReports("r")),
                 OPEN_MAPPER,
                 after.atUtc(),
                 after.id(),
                 limit);
     }
 
-    /** 확인할 맛객 수입니다. 왼쪽 메뉴 수(CommunityAdminQueue.tasterReports)와 같은 조건입니다. */
+    /** 확인할 맛객 수입니다. 왼쪽 메뉴 수(AdminSummaryController)도 이 값을 씁니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public int countOpen() {
         return jdbc.queryForObject(
@@ -111,7 +112,7 @@ public class TasterReportModeration {
     /** query가 있으면 닉네임에 그 글자가 든 맛객만 봅니다. */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<ReportDecisionRow> decisions(ListCursor before, String query, int limit) {
-        String pattern = query == null || query.isBlank() ? null : LikePatterns.contains(query.strip());
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.query(
                 "SELECT * FROM (" + DONE_GROUPS + ") g WHERE (handled_at, target_account_id) < (?, ?)"
                         + " ORDER BY handled_at DESC, target_account_id DESC LIMIT ?",
@@ -125,7 +126,7 @@ public class TasterReportModeration {
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public int countDecisions(String query) {
-        String pattern = query == null || query.isBlank() ? null : LikePatterns.contains(query.strip());
+        String pattern = LikePatterns.containsOrNull(query);
         return jdbc.queryForObject("SELECT count(*) FROM (" + DONE_GROUPS + ") g", Integer.class, pattern, pattern);
     }
 
@@ -146,7 +147,6 @@ public class TasterReportModeration {
                         WHERE p.account_id = ?
                         """,
                         (rs, row) -> new ReportedTasterDetail(
-                                accountId,
                                 rs.getString("nickname"),
                                 rs.getString("intro"),
                                 ProfileQueries.avatarUrl(rs, accountId),
@@ -196,7 +196,7 @@ public class TasterReportModeration {
      * 화면(TasterAppealModeration)도 같은 목록을 씁니다.
      */
     static List<ReportItem> validReports(JdbcTemplate jdbc, UUID accountId) {
-        return reports(jdbc, "r.target_account_id = ? AND r.status IN ('PENDING', 'ACTIONED')", accountId);
+        return reports(jdbc, "r.target_account_id = ? AND " + ReportThresholds.remainingReports("r"), accountId);
     }
 
     /** where 조건(코드의 고정 문자열)에 맞는 신고를 최근 것부터 읽습니다. */

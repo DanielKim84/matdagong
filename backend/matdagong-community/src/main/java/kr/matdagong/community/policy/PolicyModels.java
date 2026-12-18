@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 
 /** 이용약관·개인정보 처리방침(policy_documents)의 요청·응답 자료형입니다. */
 public final class PolicyModels {
@@ -33,26 +32,20 @@ public final class PolicyModels {
      *
      * @param effectiveLabel 시행일 글자입니다(정하지 않았으면 "정식 출시일").
      */
-    public record PolicyView(
-            PolicyType docType,
-            int versionNo,
-            String title,
-            String summary,
-            String body,
-            String effectiveLabel,
-            boolean draft) {}
+    public record PolicyView(String title, String summary, String body, String effectiveLabel, boolean draft) {}
 
-    /** 관리자 화면의 판 하나입니다. body는 {{…}}를 바꾸기 전 그대로입니다. */
+    /**
+     * 관리자 화면의 판 하나입니다. body는 {{…}}를 바꾸기 전 그대로입니다. 저장한 관리자(policy_documents.reg_by)는 기록으로만 남기고
+     * 화면에 보내지 않습니다.
+     */
     public record PolicyVersion(
-            PolicyType docType,
             int versionNo,
             String title,
             String summary,
             String body,
             LocalDate effectiveDate,
             boolean draft,
-            Instant registeredAt,
-            UUID registeredBy) {}
+            Instant registeredAt) {}
 
     /** 본문에 쓸 수 있는 {{이름}}과 지금 들어가는 값입니다(관리자 화면 안내). */
     public record Placeholder(String name, String value) {}

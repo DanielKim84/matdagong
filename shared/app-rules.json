@@ -36,6 +36,8 @@
   "moderation": {
     "hiddenTasterName": "임시로 가려진 맛객",
     "hiddenNoticeTitle": "신고가 쌓여 내 프로필이 임시로 가려졌어요.",
-    "hiddenNoticeMessage": "다른 맛객에게 내 프로필과 기록이 보이지 않고, 새 기록을 남길 수 없어요. 맛집 보기 · 하트 · 구독 같은 다른 기능은 그대로 쓸 수 있어요."
+    "hiddenNoticeMessage": "다른 맛객에게 내 프로필과 기록이 보이지 않고, 새 기록을 남길 수 없어요. 맛집 보기 · 하트 · 구독 같은 다른 기능은 그대로 쓸 수 있어요.",
+    "reportMemoMax": 500,
+    "appealMessageMax": 300
   }
 }

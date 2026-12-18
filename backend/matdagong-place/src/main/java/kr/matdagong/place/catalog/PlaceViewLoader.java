@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,16 @@ public class PlaceViewLoader {
         OWN_ONLY
     }
 
+    /**
+     * 맛집 상세(loadDetail)가 대표 메뉴·취향 태그까지 다 담아 보내는 기록 수입니다. 기록은 수와 상관없이 모두 보내 누구의 기록도 빠지지
+     * 않게 하고(먼저 기록한 맛객이 밀려나지 않게, 2026-12-18 사용자 결정), 이 수를 넘는 기록만 메뉴·태그를 빼고(partial) 보냅니다.
+     * 내 기록을 먼저, 그다음 최근 기록부터 다 담습니다. 상세의 기록 순서(내 기록 → 구독 중 → 신뢰·취향 %, 화면
+     * screens/place/placeRecords)는 커뮤니티 모듈 값과 화면 비교로 정해져 서버가 같은 순서로 고를 수 없으므로, 화면이 메뉴·태그가
+     * 빠진 맛객을 고르면 loadRecord(GET /places/{id}/records/{tasterId})로 그 기록만 다시 받습니다. 사진 주소와 매장 이용 정보는
+     * "맛집 사진"·피하고 싶은 조건 수가 모든 기록을 보므로 늘 담습니다(사진은 주소만, 실제 사진은 화면에 보일 때 받음).
+     */
+    static final int DETAIL_FULL_RECORDS = 20;
+
     private final JdbcTemplate jdbc;
     private final HiddenTasters hiddenTasters;
 
@@ -53,6 +64,36 @@ public class PlaceViewLoader {
 
     /** 가려진 맛객 ID(HiddenTasters.idsExcept)를 이미 읽은 호출자가 커뮤니티 모듈을 한 번 더 부르지 않도록 넘겨받습니다. */
     public List<PlaceView> load(List<UUID> placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds) {
+        return load(placeIds, viewerId, scope, hiddenIds, null);
+    }
+
+    /**
+     * 맛집 상세에 쓸 장소 하나입니다. 목록용 load와 같이 모든 기록을 담지만, DETAIL_FULL_RECORDS개(내 기록 먼저, 그다음 최근 기록)를
+     * 넘는 기록은 대표 메뉴·취향 태그를 빼고(partial) 담습니다. 없는 장소면 비어 있습니다.
+     */
+    public Optional<PlaceView> loadDetail(UUID placeId, UUID viewerId, RecordScope scope) {
+        return load(List.of(placeId), viewerId, scope, hiddenTasters.idsExcept(viewerId), DETAIL_FULL_RECORDS).stream()
+                .findFirst();
+    }
+
+    /**
+     * 맛집 상세에서 메뉴·태그를 빼고 보낸(partial) 맛객 한 명의 기록을 다 담아 돌려줍니다. 상세와 같은 범위만 보이므로 다른 사람의 나만
+     * 보기 기록이나 신고로 가려진 맛객의 기록은 비어 있습니다.
+     */
+    public Optional<TasterRecordView> loadRecord(UUID placeId, UUID tasterId, UUID viewerId, RecordScope scope) {
+        if (viewerId == null && scope != RecordScope.PUBLIC_ONLY) {
+            throw new IllegalArgumentException("조회하는 사람이 없으면 공개 기록만 담을 수 있습니다.");
+        }
+        String[] placeIds = JdbcArrays.uuidParam(List.of(placeId));
+        return loadRecords(placeIds, viewerId, scope, hiddenTasters.idsExcept(viewerId), null, tasterId)
+                .getOrDefault(placeId, List.of())
+                .stream()
+                .findFirst();
+    }
+
+    /** fullRecords가 null이면 장소마다 모든 기록을 다 담고, 있으면 (장소 하나일 때만 부름) 그 수를 넘는 기록은 partial로 담습니다. */
+    private List<PlaceView> load(
+            List<UUID> placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds, Integer fullRecords) {
         if (viewerId == null && scope != RecordScope.PUBLIC_ONLY) {
             // 본인 기록을 담는 범위에 조회자가 없으면 "r.account_id = NULL"로 조용히 비게 되므로, 잘못 부른 것으로 막습니다.
             throw new IllegalArgumentException("조회하는 사람이 없으면 공개 기록만 담을 수 있습니다.");
@@ -92,7 +133,8 @@ public class PlaceViewLoader {
                 },
                 placeArgs(placeIdArray, viewerId, scope, hiddenIds));
 
-        Map<UUID, List<TasterRecordView>> authorsByPlace = loadRecords(placeIdArray, viewerId, scope, hiddenIds);
+        Map<UUID, List<TasterRecordView>> authorsByPlace =
+                loadRecords(placeIdArray, viewerId, scope, hiddenIds, fullRecords, null);
         List<PlaceView> result = new ArrayList<>();
         for (UUID placeId : placeIds) {
             PlaceRow place = places.get(placeId);
@@ -121,28 +163,55 @@ public class PlaceViewLoader {
     /**
      * 기록과 하위 데이터(메뉴·태그·방문 조건·사진)를 기록마다 배열로 모아 한 번에 읽습니다. 각 하위 표는 record_id로
      * 시작하는 색인이 있어 기록별 LATERAL 조회가 색인으로 끝납니다. 장소마다 최신 기록부터 담습니다(화면은 첫 기록을 대표로 씀).
+     * fullRecords가 있으면 그 수(내 기록 먼저, 그다음 최근 기록)를 넘는 기록은 메뉴·태그를 읽지 않습니다(is_full이 거짓이면 LATERAL
+     * 안 조건이 바로 거짓이라 색인도 보지 않음). onlyTasterId가 있으면 그 맛객의 기록 하나만 읽습니다(loadRecord).
      */
     private Map<UUID, List<TasterRecordView>> loadRecords(
-            String[] placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds) {
+            String[] placeIds,
+            UUID viewerId,
+            RecordScope scope,
+            String[] hiddenIds,
+            Integer fullRecords,
+            UUID onlyTasterId) {
         Map<UUID, List<TasterRecordView>> authorsByPlace = new LinkedHashMap<>();
+        // 자리표시자는 SQL에 나오는 순서대로: [is_full 순위의 조회자 ID, 수] → 기록 필터 → [맛객 하나].
+        List<Object> args = new ArrayList<>();
+        String isFull = "true";
+        if (fullRecords != null) {
+            // 내 기록이 담기는 범위면 내 기록을 맨 앞에 세워 늘 다 담습니다(내 기록 관리 메뉴가 메뉴·태그를 씀).
+            boolean withOwn = scope != RecordScope.PUBLIC_ONLY;
+            isFull = "row_number() OVER (ORDER BY %sr.reg_dt DESC, r.record_id DESC) <= ?"
+                    .formatted(withOwn ? "(r.account_id = ?) DESC, " : "");
+            if (withOwn) args.add(viewerId);
+            args.add(fullRecords);
+        }
+        args.addAll(Arrays.asList(recordArgs(placeIds, viewerId, scope, hiddenIds)));
+        String onlyTaster = "";
+        if (onlyTasterId != null) {
+            onlyTaster = " AND r.account_id = ?";
+            args.add(onlyTasterId);
+        }
         jdbc.query(
                 """
-                SELECT r.place_id, r.account_id, r.author_name, r.reason, r.visibility, r.reg_dt, r.edited_at,
+                SELECT r.place_id, r.account_id, r.author_name, r.reason, r.visibility, r.reg_dt, r.edited_at, r.is_full,
                        menus.menu_ids, menus.menu_names, menus.prices, menus.checked_ats,
                        tags.tag_names, tags.tag_groups, conditions.condition_names, photos.photo_ids
-                FROM restaurant_records r
+                FROM (
+                    SELECT r.*, %s AS is_full FROM restaurant_records r
+                    WHERE r.place_id = ANY(?::uuid[]) AND %s AND NOT (r.account_id = ANY(?::uuid[]))%s
+                ) r
                 LEFT JOIN LATERAL (
                     SELECT array_agg(m.menu_id ORDER BY m.sort_no) AS menu_ids,
                            array_agg(m.menu_name ORDER BY m.sort_no) AS menu_names,
                            array_agg(m.price_amt ORDER BY m.sort_no) AS prices,
                            array_agg(to_char(m.checked_dt AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                                      ORDER BY m.sort_no) AS checked_ats
-                    FROM restaurant_record_menus m WHERE m.record_id = r.record_id
+                    FROM restaurant_record_menus m WHERE r.is_full AND m.record_id = r.record_id
                 ) menus ON true
                 LEFT JOIN LATERAL (
                     SELECT array_agg(t.tag_name ORDER BY t.tag_name) AS tag_names,
                            array_agg(t.tag_group ORDER BY t.tag_name) AS tag_groups
-                    FROM restaurant_record_tags t WHERE t.record_id = r.record_id
+                    FROM restaurant_record_tags t WHERE r.is_full AND t.record_id = r.record_id
                 ) tags ON true
                 LEFT JOIN LATERAL (
                     SELECT array_agg(c.condition_name ORDER BY c.condition_name) AS condition_names
@@ -152,22 +221,20 @@ public class PlaceViewLoader {
                     SELECT array_agg(ph.photo_id ORDER BY ph.sort_no) AS photo_ids
                     FROM restaurant_record_photos ph WHERE ph.record_id = r.record_id
                 ) photos ON true
-                WHERE r.place_id = ANY(?::uuid[]) AND %s AND NOT (r.account_id = ANY(?::uuid[]))
                 ORDER BY r.reg_dt DESC
                 """
-                        .formatted(recordFilter(scope)),
+                        .formatted(isFull, recordFilter(scope), onlyTaster),
                 rs -> {
                     UUID placeId = rs.getObject("place_id", UUID.class);
                     authorsByPlace
                             .computeIfAbsent(placeId, key -> new ArrayList<>())
                             .add(recordView(rs));
                 },
-                recordArgs(placeIds, viewerId, scope, hiddenIds));
+                args.toArray());
         return authorsByPlace;
     }
 
     private TasterRecordView recordView(ResultSet rs) throws SQLException {
-
         List<UUID> menuIds = JdbcArrays.uuids(rs, "menu_ids");
         List<String> menuNames = JdbcArrays.strings(rs, "menu_names");
         List<Integer> prices = JdbcArrays.integers(rs, "prices");
@@ -205,7 +272,8 @@ public class PlaceViewLoader {
                 rs.getObject("reg_dt", OffsetDateTime.class).toString(),
                 Optional.ofNullable(rs.getObject("edited_at", OffsetDateTime.class))
                         .map(OffsetDateTime::toString)
-                        .orElse(null));
+                        .orElse(null),
+                !rs.getBoolean("is_full"));
     }
 
     private static String recordFilter(RecordScope scope) {

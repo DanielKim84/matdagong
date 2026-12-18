@@ -2,11 +2,15 @@ import { useState, type FormEvent } from "react";
 import { useAppData } from "../../app/AppData";
 import Sheet from "../../components/Sheet";
 import { ApiError } from "../../services/http";
+import { MODERATION_RULES } from "../../models/appRules";
 import { TASTER_REPORT_REASONS, type TasterReportReason } from "../../models/community";
-import { errorMessage } from "../../utils/errorMessage";
+import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 
-/** 신고 설명 최대 글자 수. 커뮤니티 모듈 ReportModels.ReportRequest, DB taster_reports.memo(VARCHAR(500))와 같습니다. */
-const MEMO_MAX = 500;
+/**
+ * 신고 설명 최대 글자 수(shared/app-rules.json moderation.reportMemoMax). 커뮤니티 모듈 ReportModels.ReportRequest,
+ * DB taster_reports.memo(VARCHAR(500))와 같습니다.
+ */
+const MEMO_MAX = MODERATION_RULES.reportMemoMax;
 
 /**
  * 맛객 신고: 프로필이나 맛집 기록에서 엽니다. 기록에서 열었으면 placeId로 어떤 기록이었는지 함께 보냅니다.
@@ -50,7 +54,7 @@ export default function TasterReportSheet({
         onClose();
         return;
       }
-      setError(errorMessage(cause, "신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요."));
+      setError(errorMessage(cause, retryLaterMessage("신고를 보내지 못했어요.")));
       setIsSending(false);
     }
   }

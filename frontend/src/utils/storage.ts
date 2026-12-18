@@ -26,7 +26,7 @@ export const STORAGE_KEYS = {
   /** session: 다른 화면이 기록 화면을 열면서 넘기는 일회성 장소 값 */
   quickPlaceHandoff: "matdagong.quick-place.selected-place",
   placeDetailHandoff: "matdagong.place-detail.record-place",
-  /** session: 내 지도 검색에서 고른, 맛다공에 아직 없는 카카오 가게(상세로 열기) */
+  /** session: 내 지도 장소 검색 · 발견 검색 끝에서 고른, 맛다공에 아직 없는 카카오 가게(상세로 열기, useKakaoResultOpener) */
   kakaoPlaceDetail: "matdagong.place-detail.kakao-place",
   /** session: 로그인 만료 때 보관한 기록 입력과 남은 공간 확인용 값 */
   registerDraft: "matdagong.register.form-draft",

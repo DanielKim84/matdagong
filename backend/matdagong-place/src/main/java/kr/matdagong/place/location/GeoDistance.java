@@ -17,4 +17,21 @@ public final class GeoDistance {
         // 부동소수 오차로 1을 조금 넘으면 asin이 NaN이 되므로 1로 자릅니다.
         return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(Math.min(1, haversine)));
     }
+
+    /**
+     * meters와 같은 계산(같은 반지름·공식)의 PostgreSQL 식입니다. 많은 기록을 DB에서 한 번에 셀 때 씁니다(PlaceBrowseService.tasterStats).
+     * 인자는 코드에 고정된 SQL 식(칼럼 이름 등)이고 값은 넣지 않습니다. 공식을 바꾸면 meters와 함께 바꿉니다.
+     */
+    public static String sql(String fromLatitude, String fromLongitude, String toLatitude, String toLongitude) {
+        return ("2 * %s * asin(sqrt(least(1, power(sin(radians(%s - %s) / 2), 2)"
+                        + " + cos(radians(%s)) * cos(radians(%s)) * power(sin(radians(%s - %s) / 2), 2))))")
+                .formatted(
+                        EARTH_RADIUS_METERS,
+                        toLatitude,
+                        fromLatitude,
+                        fromLatitude,
+                        toLatitude,
+                        toLongitude,
+                        fromLongitude);
+    }
 }

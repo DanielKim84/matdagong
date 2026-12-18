@@ -10,6 +10,7 @@ import kr.matdagong.common.moderation.PhotoModeration.PhotoCursor;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoKind;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.profile.ProfileImageService;
+import kr.matdagong.community.profile.ProfileQueries;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -60,7 +61,7 @@ class ProfilePhotoModerationIntegrationTest extends EmbeddedPostgresTestSupport 
 
         assertThat(photos.seenUntil()).isEqualTo(all.getLast().uploadedPosition());
         assertThat(photos.countNewPhotos(photos.seenUntil())).isZero();
-        assertThat(photos.nicknames(java.util.List.of(TASTER))).containsEntry(TASTER, "맛객 민지");
+        assertThat(ProfileQueries.nicknames(jdbc, java.util.List.of(TASTER))).containsEntry(TASTER, "맛객 민지");
     }
 
     @Test

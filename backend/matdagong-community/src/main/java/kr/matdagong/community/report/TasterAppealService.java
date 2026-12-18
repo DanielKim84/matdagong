@@ -2,7 +2,6 @@ package kr.matdagong.community.report;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -10,6 +9,7 @@ import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.setting.OperationSetting;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileQueries;
@@ -27,7 +27,6 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class TasterAppealService {
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter DOT_DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd");
 
     private final JdbcTemplate jdbc;
@@ -54,9 +53,10 @@ public class TasterAppealService {
         List<ReasonCount> reports = jdbc.query(
                 """
                 SELECT reason, count(*) AS reports FROM taster_reports
-                WHERE target_account_id = ? AND status IN ('PENDING', 'ACTIONED')
+                WHERE target_account_id = ? AND %s
                 GROUP BY reason ORDER BY count(*) DESC, reason
-                """,
+                """
+                        .formatted(ReportThresholds.remainingReports("taster_reports")),
                 (rs, row) -> new ReasonCount(ReportReason.valueOf(rs.getString("reason")), rs.getInt("reports")),
                 accountId);
         // 이번에 가려진 뒤 낸 신청만 봅니다(전에 가려졌다 풀린 때의 신청은 이번 신청을 막지 않음).
@@ -85,7 +85,8 @@ public class TasterAppealService {
         if (!status.canAppeal()) {
             // 날짜는 앱의 날짜 하나 알림 형식(formatDotDate, "2026.12.31")과 같게 씁니다.
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, DOT_DATE.format(status.nextAppealAt().atZone(KOREA)) + "부터 다시 신청할 수 있어요.");
+                    HttpStatus.CONFLICT,
+                    DOT_DATE.format(status.nextAppealAt().atZone(KoreaTime.ZONE)) + "부터 다시 신청할 수 있어요.");
         }
         jdbc.update("INSERT INTO taster_appeals (account_id, message) VALUES (?, ?)", accountId, text);
     }

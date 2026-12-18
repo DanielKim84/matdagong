@@ -6,8 +6,8 @@ import PlaceCard from "../../components/PlaceCard";
 import PlaceTastersLine from "../../components/PlaceTastersLine";
 import { EmptyState, Skeleton } from "../../components/ui";
 import { useListPage } from "../../hooks/useListPage";
-import { placePhoto, type Place } from "../../models/place";
-import { leadTaster, placeSummary, type PlaceContext } from "./discoverModel";
+import { placePhoto, placeRowMeta, type Place } from "../../models/place";
+import { leadTaster, type PlaceContext } from "./discoverModel";
 import PlaceQuote from "./PlaceQuote";
 
 /**
@@ -47,7 +47,7 @@ export default function DiscoverPlaceList({
                   <PlaceCard
                     place={place}
                     photo={placePhoto(place, lead, photoFor(place.id))}
-                    meta={placeSummary(place, ctx)}
+                    meta={placeRowMeta(place, ctx.device)}
                     detail={<PlaceQuote taster={lead} />}
                     status={<PlaceTastersLine place={place} lead={lead} />}
                     onOpen={() => onOpen(place)}

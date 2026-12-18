@@ -7,9 +7,9 @@ import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { useListPage } from "../../hooks/useListPage";
-import { placePhoto, type Place } from "../../models/place";
+import { placePhoto, placeRowMeta, type Place } from "../../models/place";
 import { countByGroup, groupByDay } from "../../utils/dateGroups";
-import { placeQuote, placeRowMeta } from "./placeQuote";
+import { placeQuote } from "./placeQuote";
 
 /**
  * 최근 본 곳(#recent, 보드 14-02): 뒤로 버튼만 있는 바, 큰 제목과 설명, 회색 안내 상자 아래 최근에 연 맛집 줄
@@ -85,7 +85,7 @@ export default function RecentScreen() {
             icon="clock"
             title="최근 본 곳이 없어요"
             message="맛집 상세를 열어 보면 이곳에 차례로 남아요."
-            action={{ label: "맛집 둘러보기", onClick: () => go("home"), variant: "primary" }}
+            action={{ label: "맛집 둘러보기", onClick: () => go("home") }}
           />
         )}
         <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />

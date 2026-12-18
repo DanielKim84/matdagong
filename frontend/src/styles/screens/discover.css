@@ -520,9 +520,13 @@
   flex: none;
   margin-bottom: var(--region-gap);
 }
+/* 본문이 세로 flex라 내 위치 카드 · 밑줄 탭 · 세 칸 버튼이 눌리지 않게 높이를 고정합니다. */
 .r-region-sheet__mine,
 .r-region-sheet .r-segmented,
-/* 지역 목록을 불러오는 중 · 불러오지 못함 한 줄 안내 */
+.r-region-sheet__grid {
+  flex: none;
+}
+/* 지역 목록을 불러오는 중 · 불러오지 못함 한 줄 안내(다시 불러오기 버튼은 그 아래) */
 .r-region-sheet__empty {
   display: grid;
   justify-items: center;
@@ -531,9 +535,6 @@
   color: var(--color-muted);
   font-size: 14px;
   text-align: center;
-}
-.r-region-sheet__grid {
-  flex: none;
 }
 .r-region-sheet__mine {
   display: flex;

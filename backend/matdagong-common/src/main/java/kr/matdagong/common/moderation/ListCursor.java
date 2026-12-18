@@ -8,9 +8,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 다공 관리자 목록의 "더 보기" 위치입니다(사진 말고 맛객 신고·이의 신청처럼 시각과 ID로 줄을 세우는 목록). 앞 묶음 마지막 줄의
- * (시각, ID)를 "마이크로초|UUID" 문자열로 주고받습니다. 쪽 번호 대신 위치를 쓰는 까닭은 처리하는 사이에 목록이 줄어도 자리가
- * 밀리지 않게 하려는 것입니다(2026-12-16 결정). 사진 목록은 종류까지 견주는 PhotoModeration.PhotoCursor를 씁니다.
+ * 시각과 ID로 줄을 세우는 목록의 "더 보기" 위치입니다. 다공 관리자 목록(사진 말고 맛객 신고·이의 신청 등)과 앱 목록(알림함, 나를
+ * 구독한 사람 — 앱 목록 한 묶음 자르기는 ListSlice)이 함께 씁니다. 앞 묶음 마지막 줄의 (시각, ID)를 "마이크로초|UUID" 문자열로
+ * 주고받습니다. 쪽 번호 대신 위치를 쓰는 까닭은 처리하는 사이에(지우기·새 알림) 목록이 바뀌어도 자리가 밀리지 않게 하려는
+ * 것입니다(2026-12-16 결정). 사진 목록은 종류까지 견주는 PhotoModeration.PhotoCursor를 씁니다.
  */
 public record ListCursor(Instant at, UUID id) {
     /** 오래된 것부터 보는 목록의 첫 위치입니다. */

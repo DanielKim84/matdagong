@@ -3,7 +3,7 @@ import { useAppData } from "../../app/AppData";
 import SubScreen from "../../components/SubScreen";
 import { reportPlace, type PlaceReportReason } from "../../services/places";
 import type { Place } from "../../models/place";
-import { errorMessage } from "../../utils/errorMessage";
+import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 
 /**
  * 제보 설명 최대 글자 수(보드 10-04 "0/300"). 장소 모듈 PlaceReportModels.PlaceReportRequest와
@@ -86,7 +86,7 @@ export default function PlaceReportScreen({
       );
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause, "제보를 보내지 못했어요. 잠시 후 다시 시도해 주세요."));
+      setError(errorMessage(cause, retryLaterMessage("제보를 보내지 못했어요.")));
       setIsSending(false);
     }
   }

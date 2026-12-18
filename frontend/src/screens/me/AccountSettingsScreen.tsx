@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAppData } from "../../app/AppData";
+import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
@@ -97,7 +97,7 @@ export default function AccountSettingsScreen() {
       app.actions.notify({
         kind: "error",
         title: "탈퇴를 마치지 못했어요",
-        message: errorMessage(cause, "잠시 후 다시 시도해 주세요. 이미 지운 정보는 다시 지워도 괜찮아요."),
+        message: errorMessage(cause, `${RETRY_LATER_MESSAGE} 이미 지운 정보는 다시 지워도 괜찮아요.`),
       });
       return;
     }

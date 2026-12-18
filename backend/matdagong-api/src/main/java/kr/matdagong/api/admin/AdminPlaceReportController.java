@@ -7,18 +7,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import kr.matdagong.common.moderation.ListCursor;
+import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import kr.matdagong.common.text.Texts;
-import kr.matdagong.community.admin.ProfilePhotoModeration;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.notification.NotificationService.PlaceReportAnswer;
+import kr.matdagong.community.notification.NotificationService.Recipient;
 import kr.matdagong.community.notification.NotificationService.RecordedPlaceChange;
 import kr.matdagong.place.admin.PlaceReportModeration;
 import kr.matdagong.place.admin.PlaceReportModeration.HandledReports;
 import kr.matdagong.place.admin.PlaceReportModeration.PlaceEdit;
 import kr.matdagong.place.admin.PlaceReportModeration.PlaceReportDetail;
 import kr.matdagong.place.admin.PlaceReportModeration.ReceivedReport;
-import kr.matdagong.place.admin.PlaceReportModeration.ReportOwner;
 import kr.matdagong.place.admin.PlaceReportModeration.ReportResult;
 import kr.matdagong.place.admin.PlaceReportModeration.ReportedPlace;
 import kr.matdagong.place.kakao.KakaoAddressLookup;
@@ -42,17 +42,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminPlaceReportController {
     private final PlaceReportModeration reports;
     private final KakaoAddressLookup addresses;
-    private final ProfilePhotoModeration profiles;
+    private final TasterDirectory tasters;
     private final NotificationService notifications;
 
     public AdminPlaceReportController(
             PlaceReportModeration reports,
             KakaoAddressLookup addresses,
-            ProfilePhotoModeration profiles,
+            TasterDirectory tasters,
             NotificationService notifications) {
         this.reports = reports;
         this.addresses = addresses;
-        this.profiles = profiles;
+        this.tasters = tasters;
         this.notifications = notifications;
     }
 
@@ -86,7 +86,7 @@ public class AdminPlaceReportController {
     @GetMapping("/api/v1/admin/place-reports/{placeId}")
     public PlaceReportDetail placeReport(@PathVariable UUID placeId) {
         PlaceReportDetail detail = reports.detail(placeId);
-        Map<UUID, String> names = profiles.nicknames(detail.reports().stream()
+        Map<UUID, String> names = tasters.nicknames(detail.reports().stream()
                 .map(ReceivedReport::accountId)
                 .distinct()
                 .toList());
@@ -114,7 +114,7 @@ public class AdminPlaceReportController {
         HandledReports handled =
                 switch (request.action()) {
                     case APPLY -> reports.apply(
-                            placeId, new PlaceEdit(request.name(), request.address(), request.phone()), found, adminId);
+                            placeId, new PlaceEdit(request.name(), request.phone()), found, adminId);
                     case CLOSE -> reports.close(placeId, adminId);
                     case REJECT -> reports.reject(placeId, adminId);
                 };
@@ -124,24 +124,25 @@ public class AdminPlaceReportController {
                     case CLOSE -> PlaceReportAnswer.CLOSED;
                     case REJECT -> PlaceReportAnswer.KEPT;
                 };
-        for (ReportOwner owner : handled.owners()) {
-            notifications.placeReportAnswered(
-                    owner.accountId(), owner.reportId(), handled.placeId(), handled.placeName(), answer);
-        }
+        notifications.placeReportAnswered(
+                handled.owners().stream()
+                        .map(owner -> new Recipient(owner.accountId(), owner.reportId()))
+                        .toList(),
+                handled.placeId(),
+                handled.placeName(),
+                answer);
         RecordedPlaceChange change = request.action() == Action.CLOSE
                 ? RecordedPlaceChange.CLOSED
                 : found != null ? RecordedPlaceChange.MOVED : null;
         if (change == null) return;
         UUID batchId = handled.owners().getFirst().reportId();
-        for (UUID taster : handled.tasters()) {
-            notifications.recordedPlaceChanged(
-                    taster,
-                    handled.placeId(),
-                    handled.placeName(),
-                    change,
-                    found == null ? null : found.address(),
-                    batchId);
-        }
+        notifications.recordedPlaceChanged(
+                handled.tasters(),
+                handled.placeId(),
+                handled.placeName(),
+                change,
+                found == null ? null : found.address(),
+                batchId);
     }
 
     /** 처리 끝 목록에서 잘못 누른 폐업 표시를 되돌립니다. */

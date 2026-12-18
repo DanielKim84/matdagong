@@ -2,7 +2,11 @@ package kr.matdagong.community.subscription;
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import kr.matdagong.common.moderation.ListCursor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /** 구독 신청·해지·해지 예약, 현재 구독·구독자 API의 요청·응답 자료형입니다. */
 public final class SubscriptionModels {
@@ -14,11 +18,17 @@ public final class SubscriptionModels {
     }
 
     /**
-     * 유료 구독 상품 하나입니다(subscription_plans). 앱 구독 고르기 화면은 판매 중인 상품(onSale)만 받아 기간·가격을 그립니다.
+     * 유료 구독 상품 하나입니다(subscription_plans). 관리자 "운영 설정"이 판매 여부(onSale)까지 받고, 앱에는 판매 중인 상품만
+     * {@link PlanOffer}로 보냅니다.
      *
      * @param priceAmt 한 기간의 가격(원)입니다. 정식 결제 전이라 지금은 받지 않습니다.
      */
     public record SubscriptionPlan(int termMonths, long priceAmt, boolean onSale) {}
+
+    /**
+     * 앱 구독 고르기 화면이 그리는 판매 중인 상품의 기간·가격입니다(공개 API). 판매 중인 것만 보내므로 판매 여부는 넣지 않습니다.
+     */
+    public record PlanOffer(int termMonths, long priceAmt) {}
 
     /**
      * 구독 신청입니다.
@@ -80,6 +90,49 @@ public final class SubscriptionModels {
             Instant subscribedAt,
             boolean autoRenew,
             boolean hiddenByReports) {}
+
+    /**
+     * 나를 구독한 사람 한 묶음입니다(SubscriptionService.subscribers). 유료 구독자부터, 그 안에서 최근에 구독한 사람부터입니다.
+     *
+     * @param nextCursor 다음 묶음 요청의 cursor. 더 없으면 null입니다.
+     * @param paidCount 받은 묶음과 상관없는 전체 유료 구독자 수(화면 "유료 구독자 N명")
+     * @param freeCount 전체 무료 구독자 수. 화면 "총 구독자 N명"·나 탭·내 프로필 구독자 수는 둘을 더합니다.
+     */
+    public record SubscriberPage(
+            List<IncomingSubscriptionView> items, String nextCursor, int paidCount, int freeCount) {}
+
+    /**
+     * 나를 구독한 사람 목록의 "더 보기" 위치입니다. 목록이 구독 종류(유료 먼저)로도 줄을 세우므로 공용 ListCursor(시각, ID) 앞에
+     * 종류를 붙여 "PAID|마이크로초|UUID"로 주고받습니다.
+     */
+    record SubscriberCursor(SubscriptionType type, ListCursor position) {
+        static SubscriberCursor of(IncomingSubscriptionView item) {
+            return new SubscriberCursor(
+                    item.subscriptionType(), new ListCursor(item.subscribedAt(), item.subscriptionId()));
+        }
+
+        /** 비어 있으면 null(첫 묶음)입니다. 형식이 틀리면 400입니다. */
+        static SubscriberCursor parseOrNull(String value) {
+            if (value == null || value.isBlank()) return null;
+            String[] parts = value.split("\\|", 2);
+            if (parts.length < 2) throw invalid();
+            SubscriptionType type;
+            try {
+                type = SubscriptionType.valueOf(parts[0]);
+            } catch (IllegalArgumentException exception) {
+                throw invalid();
+            }
+            return new SubscriberCursor(type, ListCursor.parseOr(parts[1], ListCursor.NEWEST));
+        }
+
+        private static ResponseStatusException invalid() {
+            return new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
+        }
+
+        String encode() {
+            return type.name() + "|" + position.encode();
+        }
+    }
 
     /**
      * 구독 신청 결과입니다. 화면은 신청 뒤 구독 목록을 다시 받으므로 새 구독 내용은 돌려주지 않습니다.

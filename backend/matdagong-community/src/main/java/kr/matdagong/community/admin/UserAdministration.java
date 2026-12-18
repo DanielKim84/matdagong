@@ -16,9 +16,11 @@ import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.jdbc.LikePatterns;
 import kr.matdagong.common.moderation.AdminActionLogs;
 import kr.matdagong.common.moderation.ListCursor;
+import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.activity.UserActivityRecorder;
 import kr.matdagong.community.profile.ProfileQueries;
+import kr.matdagong.community.report.ReportThresholds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,7 +60,7 @@ public class UserAdministration {
             """
             WHERE (?::text = 'ALL' OR (?::text = 'HIDDEN' AND m.hidden_at IS NOT NULL)
                                    OR (?::text = 'BLOCKED' AND m.blocked_at IS NOT NULL))
-              AND (?::text IS NULL OR p.nickname ILIKE ?)
+              AND (?::text IS NULL OR p.nickname ILIKE ? ESCAPE '\\')
               AND (?::uuid[] IS NULL OR p.account_id = ANY(?::uuid[]))
             """;
 
@@ -135,8 +137,7 @@ public class UserAdministration {
                                (SELECT count(*) FROM user_subscriptions s
                                 WHERE s.target_account_id = p.account_id AND s.subscription_st = 'ACTIVE') AS subscribers,
                                (SELECT count(*) FROM taster_reports r
-                                WHERE r.target_account_id = p.account_id AND r.status IN ('PENDING', 'ACTIONED'))
-                                   AS open_reports,
+                                WHERE r.target_account_id = p.account_id AND %s) AS open_reports,
                                (SELECT count(*) FROM taster_appeals ap WHERE ap.account_id = p.account_id) AS appeals,
                                (SELECT ap.appeal_st FROM taster_appeals ap WHERE ap.account_id = p.account_id
                                 ORDER BY ap.reg_dt DESC LIMIT 1) AS last_appeal_st
@@ -144,7 +145,8 @@ public class UserAdministration {
                         LEFT JOIN taster_moderations m ON m.account_id = p.account_id
                         LEFT JOIN user_activity a ON a.account_id = p.account_id
                         WHERE p.account_id = ?
-                        """,
+                        """
+                                .formatted(ReportThresholds.remainingReports("r")),
                         (rs, row) -> new UserDetail(
                                 accountId,
                                 rs.getString("nickname"),
@@ -196,9 +198,8 @@ public class UserAdministration {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public UserStats stats() {
         Instant now = clock.instant();
-        LocalDate today = LocalDate.ofInstant(now, UserActivityRecorder.KOREA);
-        Timestamp todayStart =
-                Timestamp.from(today.atStartOfDay(UserActivityRecorder.KOREA).toInstant());
+        LocalDate today = LocalDate.ofInstant(now, KoreaTime.ZONE);
+        Timestamp todayStart = Timestamp.from(today.atStartOfDay(KoreaTime.ZONE).toInstant());
         Timestamp days7 = Timestamp.from(now.minus(Duration.ofDays(7)));
         Timestamp days30 = Timestamp.from(now.minus(Duration.ofDays(30)));
         Timestamp days90 = Timestamp.from(now.minus(Duration.ofDays(90)));
@@ -265,9 +266,10 @@ public class UserAdministration {
                 """
                 SELECT d::date AS day, count(p.account_id) AS users
                 FROM generate_series(?::date, ?::date, interval '1 day') d
-                LEFT JOIN user_profiles p ON (p.reg_dt AT TIME ZONE 'Asia/Seoul')::date = d::date
+                LEFT JOIN user_profiles p ON (p.reg_dt AT TIME ZONE '%s')::date = d::date
                 GROUP BY d ORDER BY d
-                """,
+                """
+                        .formatted(KoreaTime.ZONE_NAME),
                 (rs, row) -> new DailyCount(rs.getObject("day", LocalDate.class), rs.getInt("users")),
                 today.minusDays(SIGNUP_DAYS - 1),
                 today);
@@ -325,7 +327,7 @@ public class UserAdministration {
     }
 
     private static List<Object> filterArgs(UserFilter filter, String query, List<UUID> ids) {
-        String pattern = query == null || query.isBlank() ? null : LikePatterns.contains(query.strip());
+        String pattern = LikePatterns.containsOrNull(query);
         UUID[] idArray = ids == null ? null : ids.toArray(UUID[]::new);
         List<Object> args = new ArrayList<>();
         args.add(filter.name());

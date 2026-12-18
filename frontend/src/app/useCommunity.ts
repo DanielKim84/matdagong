@@ -13,41 +13,54 @@ import {
 } from "../services/community";
 import { ApiError } from "../services/http";
 import { ensureMyProfile, saveMyProfile } from "../services/profile";
-import type {
-  ActiveSubscription,
-  IncomingSubscription,
-  MyProfile,
-  ProfileChanges,
-  TagRequest,
-  TagRequestInput,
-  TasterReportReason,
+import {
+  EMPTY_INCOMING_SUBSCRIPTIONS,
+  type ActiveSubscription,
+  type IncomingSubscription,
+  type IncomingSubscriptions,
+  type MyProfile,
+  type ProfileChanges,
+  type TagRequest,
+  type TagRequestInput,
+  type TasterReportReason,
 } from "../models/community";
 import type { Taster } from "../models/place";
+import { appendPage, mergeFirstPage } from "../utils/cursorPage";
 import { errorMessage } from "../utils/errorMessage";
 import { formatDotDate } from "../utils/format";
 import { RETRY_LATER_MESSAGE, type AppNotice, type CommunityStatus } from "./AppData";
 
+const subscriptionIdOf = (item: IncomingSubscription) => item.subscriptionId;
+
 /**
  * 커뮤니티 상태(내 프로필, 맛객, 구독, 내가 신고한 맛객)와 그 동작입니다.
  * 처음 그릴 때 한 번 불러오고, 프로필 저장·구독 바꾸기 뒤 다시 맞춥니다. 태그 사전처럼 누구에게나 같은 공통 정보는 여기서 다시 받지
- * 않고 앱을 연 동안 한 번만 받습니다(usePublicInfo).
+ * 않고 앱을 연 동안 한 번만 받습니다(usePublicInfo). 나를 구독한 사람은 서버가 20명씩 나눠 주므로 첫 묶음만 함께 받고, 목록 끝에서
+ * loadMoreIncoming으로 이어 받습니다(다시 맞출 때는 첫 묶음만 받아 이어 받아 둔 뒤쪽을 잇습니다, utils/cursorPage mergeFirstPage).
  */
 export function useCommunity(accessToken: string, displayName: string, notify: (notice: AppNotice) => void) {
   const [communityTasters, setCommunityTasters] = useState<Taster[]>([]);
   const [myProfile, setMyProfile] = useState<MyProfile | null>(null);
   const [subscriptions, setSubscriptions] = useState<ActiveSubscription[]>([]);
-  const [incomingSubscriptions, setIncomingSubscriptions] = useState<IncomingSubscription[]>([]);
+  const [incomingSubscriptions, setIncomingSubscriptions] =
+    useState<IncomingSubscriptions>(EMPTY_INCOMING_SUBSCRIPTIONS);
+  const [isIncomingLoadingMore, setIsIncomingLoadingMore] = useState(false);
+  const isIncomingLoadingMoreRef = useRef(false);
+  const incomingCursor = useRef<string | null>(null);
+  incomingCursor.current = incomingSubscriptions.nextCursor;
   const [reportedTasterIds, setReportedTasterIds] = useState<string[]>([]);
   const [communityStatus, setCommunityStatus] = useState<CommunityStatus>("loading");
   // 목록 새로고침의 요청 순번. 여러 새로고침이 겹치면 늦게 온 옛 응답이 새 값을 덮지 않게, 목록마다 가장 최근 요청의 응답만 반영합니다.
-  // 맛객 목록(reloadTasters)과 구독 목록(reloadSubscriptions)은 따로도 다시 받으므로 순번을 나눠 둡니다.
-  const requestSeq = useRef({ community: 0, tasters: 0, subscriptions: 0 });
+  // 맛객 목록(reloadTasters)과 구독 목록(reloadSubscriptions)은 따로도 다시 받으므로 순번을 나눠 둡니다. 나를 구독한 사람은 첫 묶음을
+  // 다시 받으면 그 전에 보낸 이어 받기 응답을 버리도록 순번을 둡니다.
+  const requestSeq = useRef({ community: 0, tasters: 0, subscriptions: 0, incoming: 0 });
 
   const refreshCommunity = useCallback(async () => {
     const seq = requestSeq.current;
     const communityNo = ++seq.community;
     const tastersNo = ++seq.tasters;
     const subscriptionsNo = ++seq.subscriptions;
+    const incomingNo = ++seq.incoming;
     const isLatest = () => communityNo === seq.community;
     // 처음 불러오기가 실패한 뒤 "다시 불러오기"를 누르면 다시 불러오는 중으로 보입니다. 이미 받은 뒤의 새로고침은 화면을 그대로 둡니다.
     setCommunityStatus((status) => (status === "failed" ? "loading" : status));
@@ -70,7 +83,10 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
       if (subscriptionsResult.status === "fulfilled" && subscriptionsNo === seq.subscriptions) {
         setSubscriptions(subscriptionsResult.value);
       }
-      if (incomingResult.status === "fulfilled") setIncomingSubscriptions(incomingResult.value);
+      if (incomingResult.status === "fulfilled" && incomingNo === seq.incoming) {
+        const first = incomingResult.value;
+        setIncomingSubscriptions((current) => ({ ...first, ...mergeFirstPage(current, first, subscriptionIdOf) }));
+      }
       if (reportedResult.status === "fulfilled") setReportedTasterIds(reportedResult.value);
       setCommunityStatus("loaded");
       const unavailable = results.find((result) => result.status === "rejected");
@@ -125,6 +141,31 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
         if (tastersNo === seq.tasters) setCommunityTasters(tasters);
       })
       .catch(() => {});
+  }, [accessToken]);
+
+  /**
+   * 나를 구독한 사람 다음 묶음을 받아 목록 끝에 붙입니다(IncomingList 끝의 ListMore). 받는 중이거나 더 없으면 무시하고, 그 사이 첫
+   * 묶음을 다시 받았으면 응답을 버립니다. 못 받으면 조용히 두어 "더 보기"를 다시 누를 수 있게 합니다.
+   */
+  const loadMoreIncoming = useCallback(async () => {
+    const cursor = incomingCursor.current;
+    if (!cursor || isIncomingLoadingMoreRef.current) return;
+    const seq = requestSeq.current;
+    const incomingNo = seq.incoming;
+    isIncomingLoadingMoreRef.current = true;
+    setIsIncomingLoadingMore(true);
+    try {
+      const next = await getIncomingSubscriptions(accessToken, cursor);
+      if (incomingNo !== seq.incoming) return;
+      setIncomingSubscriptions((current) =>
+        current.nextCursor === cursor ? { ...next, ...appendPage(current, next, subscriptionIdOf) } : current,
+      );
+    } catch {
+      // 다음 묶음만 못 받은 것이라 받아 둔 목록은 그대로 둡니다.
+    } finally {
+      isIncomingLoadingMoreRef.current = false;
+      setIsIncomingLoadingMore(false);
+    }
   }, [accessToken]);
 
   /** 구독 목록만 다시 받아 반영하고 돌려줍니다(구독 직후 시트를 닫기 전, 무료 구독 교체 확인을 다시 띄우기 전). */
@@ -266,6 +307,8 @@ export function useCommunity(accessToken: string, displayName: string, notify: (
     myProfile,
     subscriptions,
     incomingSubscriptions,
+    isIncomingLoadingMore,
+    loadMoreIncoming,
     reportedTasterIds,
     communityStatus,
     refreshCommunity,
