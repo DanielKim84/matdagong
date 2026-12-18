@@ -26,7 +26,7 @@
                                   └─ 탈퇴 DELETE /api/v1/users/me → 장소 데이터 → 커뮤니티 데이터 순서로 지움
 
 장소 모듈 ──TasterDirectory──→ 커뮤니티 모듈   (기록 작성자 프로필, 신고로 가려진 맛객, 보는 사람의 피하고 싶은 조건)
-장소 모듈 ──RecordNotifier───→ 커뮤니티 모듈   (기록 저장 뒤 등록 완료·새 기록 알림)
+장소 모듈 ──RecordNotifier───→ 커뮤니티 모듈   (기록 저장 뒤 등록 완료·새 기록 알림, 메뉴·가격 제보 알림)
 장소 모듈 ──TasteTagDirectory·OperationSettings──→ 커뮤니티 모듈   (태그 사전·분류별 고를 수, 운영 설정)
 커뮤니티 모듈 ──PlaceDirectory──→ 장소 모듈     (신고한 장소의 공개 기록 확인, 맛객 신뢰 재료)
 ```
@@ -38,7 +38,7 @@
 - 장소 모듈은 장소 DB(`PLACE_DB_*`), 커뮤니티 모듈은 커뮤니티 DB(`COMMUNITY_DB_*`)를 따로 씁니다. 다른 모듈 DB의 테이블은 직접 조회하지 않고 모듈 인터페이스로 묻습니다. 개발 PC는 루트 `.env`에 설정한 공유 Neon DB를 사용합니다([개발 환경 설정](../docs/home-development-setup.md)).
 - DB가 둘이라 Spring Boot의 단일 DB 자동 설정은 끄고(`application.yml`), 모듈마다 연결·트랜잭션·Flyway를 직접 만듭니다(`PlaceDatabaseConfig`·`CommunityDatabaseConfig`). 모듈 코드는 `@PlaceDatabase`·`@CommunityDatabase`가 붙은 `JdbcTemplate`만 주입받고, 트랜잭션도 `@Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)`처럼 자기 DB 것을 엽니다.
 - 사용자의 공통 로그인 ID와 계정 상태는 `dagong-auth`가 소유하고, 맛다공은 공통 계정 UUID를 값으로만 저장합니다(인증 DB와 외래 키 없음).
-- 스키마는 Flyway SQL이 관리합니다: 장소 `backend/matdagong-place/src/main/resources/db/migration/place`, 커뮤니티 `backend/matdagong-community/src/main/resources/db/migration/community`. 한 서버에서 두 폴더가 섞이지 않게 나눠 두었습니다. 2026-12-16 운영 전에 그동안의 마이그레이션(장소 V1~V34, 커뮤니티 V1~V59)을 모듈마다 `V1__initial_*_schema.sql` 하나로 합쳤고(옛 구조와 같은지 테스트 DB에서 비교함), 개발 DB는 데이터를 그대로 두고 적용 기록만 V1로 바꿨습니다. 적용된 마이그레이션은 개발 DB의 체크섬과 맞아야 하므로 고치지 않고, 작은 변경은 `V1_1`·`V1_2`…, 큰 변경은 `V2`로 새 파일을 둡니다. 지금은 관리자 기능(사진 가림·맛객 신고·이의 신청·태그 요청·가게 제보, 커뮤니티 `V1_1`~`V1_3`·장소 `V1_1`~`V1_2`), 매장 이용 하나만 고르기(커뮤니티 `V1_4`), 운영 설정·구독 상품·약관(커뮤니티 `V2`), 태그 분류 순서(커뮤니티 `V2_1`), 사용자 관리의 계정 막기·앱 사용 기록(커뮤니티 `V2_2`)까지 있습니다.
+- 스키마는 Flyway SQL이 관리합니다: 장소 `backend/matdagong-place/src/main/resources/db/migration/place`, 커뮤니티 `backend/matdagong-community/src/main/resources/db/migration/community`. 한 서버에서 두 폴더가 섞이지 않게 나눠 두었습니다. 2026-12-16 운영 전에 그동안의 마이그레이션(장소 V1~V34, 커뮤니티 V1~V59)을 모듈마다 `V1__initial_*_schema.sql` 하나로 합쳤고(옛 구조와 같은지 테스트 DB에서 비교함), 개발 DB는 데이터를 그대로 두고 적용 기록만 V1로 바꿨습니다. 적용된 마이그레이션은 개발 DB의 체크섬과 맞아야 하므로 고치지 않고, 작은 변경은 `V1_1`·`V1_2`…, 큰 변경은 `V2`로 새 파일을 둡니다. 지금은 관리자 기능(사진 가림·맛객 신고·이의 신청·태그 요청·가게 제보, 커뮤니티 `V1_1`~`V1_3`·장소 `V1_1`~`V1_2`), 정보 제보 넓히기(이전·메뉴·가격, 장소 `V1_3`), 매장 이용 하나만 고르기(커뮤니티 `V1_4`), 운영 설정·구독 상품·약관(커뮤니티 `V2`), 태그 분류 순서(커뮤니티 `V2_1`), 사용자 관리의 계정 막기·앱 사용 기록(커뮤니티 `V2_2`)까지 있습니다.
 - 테이블별 역할은 [커뮤니티 DB의 주요 테이블](../docs/api-boundaries.md#커뮤니티-db의-주요-테이블), [장소 DB의 주요 테이블](../docs/api-boundaries.md#장소-db의-주요-테이블)에 한 곳으로 모아 둡니다.
 - 화면 개발용 더미 계정·샘플 장소는 V1로 합치기 전에 모두 지웠고 시드 SQL도 두지 않습니다. 시험용 데이터가 필요하면 실제 사용자처럼 기존 테이블에 넣습니다.
 - 포인트 테이블은 없습니다(V1로 합치기 전에 지움, [포인트 원장 기준](../docs/point-security.md)).
@@ -91,7 +91,7 @@ kr.matdagong.community/            # (matdagong-community)
 ├─ tastetag/        # 취향 태그 목록, 분류별 고를 수(TagGroupLimits), 태그 추가 제안
 ├─ taster/          # 맛객 목록과 취향 일치율(TasteMatch), 경험 신뢰(TasteTrust), 로그인 없이 보는 맛객(PublicTasterController)
 ├─ subscription/    # 구독 API·이용 기간·회차·해지 예약 처리, 구독 상품(SubscriptionPlanCatalog)
-├─ notification/    # 알림함·알림 설정 API, 맛집 등록·새 기록 알림 만들기(RecordNotifierAdapter가 부름)
+├─ notification/    # 알림함·알림 설정 API, 맛집 등록·새 기록·메뉴·가격 제보 알림 만들기(RecordNotifierAdapter가 부름)
 └─ report/          # 맛객 신고, 신고 기준(ReportThresholds, 운영 설정), 가린 맛객 목록, 이의 신청(TasterAppealService)
 
 kr.matdagong.place/                # (matdagong-place)

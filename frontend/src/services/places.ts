@@ -378,21 +378,32 @@ export function deleteMyPlaceRecord(accessToken: string, placeId: string): Promi
 }
 
 /** 맛집 정보 제보 이유입니다. 장소 모듈 PlaceReportReason과 같습니다. */
-export type PlaceReportReason = "CLOSED" | "WRONG_NAME" | "WRONG_ADDRESS" | "WRONG_PHONE" | "WRONG_LOCATION" | "OTHER";
+export type PlaceReportReason =
+  | "CLOSED"
+  | "MOVED"
+  | "WRONG_NAME"
+  | "WRONG_ADDRESS"
+  | "WRONG_PHONE"
+  | "WRONG_LOCATION"
+  | "MENU_CHANGED"
+  | "WRONG_PRICE"
+  | "OTHER";
 
 /**
- * 맛집 기본 정보 오류·폐업을 알립니다. duplicate는 확인 전인 같은 제보가 이미 있었다는 뜻이고, memoUpdated는 그 제보의 설명을
- * 이번에 적은 것으로 바꿨다는 뜻입니다(PlaceReportService).
+ * 맛집 정보 제보를 보냅니다(PlaceReportService). 기본 정보는 관리자가 확인하고, 메뉴·가격(MENU_CHANGED·WRONG_PRICE)은
+ * tasterId(대표 메뉴를 남긴 맛객)에게 바로 알립니다. duplicate는 같은 제보가 이미 있었다는 뜻이고(메뉴·가격은 이미 그 맛객에게
+ * 알림), memoUpdated는 그 제보의 설명을 이번에 적은 것으로 바꿨다는 뜻입니다.
  */
 export function reportPlace(
   accessToken: string,
   placeId: string,
   reason: PlaceReportReason,
   memo: string,
+  tasterId: string | null,
 ): Promise<{ duplicate: boolean; memoUpdated: boolean }> {
   return request(`/${encodeURIComponent(placeId)}/reports`, accessToken, {
     method: "POST",
-    body: JSON.stringify({ reason, memo: memo.trim() || null }),
+    body: JSON.stringify({ reason, memo: memo.trim() || null, tasterId }),
     errorMessage: "제보를 보내지 못했어요.",
   });
 }

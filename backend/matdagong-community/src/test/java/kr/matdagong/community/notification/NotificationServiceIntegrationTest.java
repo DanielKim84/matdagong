@@ -4,6 +4,7 @@ import static kr.matdagong.community.notification.NotificationModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
+import kr.matdagong.common.module.RecordNotifier.MenuReportKind;
 import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.setting.OperationSettingsStore;
@@ -58,6 +59,51 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         service.recordPublished(TASTER, new RecordEvent(UUID.randomUUID(), "p-001", "연남옥"));
 
         assertThat(service.list(SUBSCRIBER).items()).hasSize(2);
+    }
+
+    @Test
+    void 메뉴_가격_제보는_맛객이_기록을_고치기_전까지_종류마다_한_번만_알리고_새_구독자_알림을_꺼도_보낸다() {
+        service.updateSettings(TASTER, new NotificationSettings(false, false, false));
+        RecordEvent record = new RecordEvent(UUID.randomUUID(), "p-001", "연남옥");
+
+        service.menuReported(TASTER, record, MenuReportKind.WRONG_PRICE, "1000");
+        service.menuReported(TASTER, record, MenuReportKind.WRONG_PRICE, "1000");
+        service.menuReported(TASTER, record, MenuReportKind.MENU_CHANGED, "1000");
+        service.menuReported(TASTER, record, MenuReportKind.WRONG_PRICE, "2000");
+
+        assertThat(service.list(TASTER).items())
+                .filteredOn(item -> item.notificationType() == NotificationType.SYSTEM_NOTICE)
+                .extracting(NotificationView::message)
+                .containsExactlyInAnyOrder(
+                        "연남옥 기록의 메뉴 가격을 확인하고, 달라졌으면 고쳐 주세요.",
+                        "연남옥 기록의 메뉴를 확인하고, 달라졌으면 고쳐 주세요.",
+                        "연남옥 기록의 메뉴 가격을 확인하고, 달라졌으면 고쳐 주세요.");
+    }
+
+    @Test
+    void 기록한_가게의_폐업_이전_소식은_처리마다_한_번만_알리고_알림을_꺼도_보낸다() {
+        service.updateSettings(TASTER, new NotificationSettings(false, false, false));
+        UUID placeId = UUID.randomUUID();
+        UUID batch = UUID.randomUUID();
+
+        service.recordedPlaceChanged(
+                TASTER, placeId, "연남옥", NotificationService.RecordedPlaceChange.CLOSED, null, batch);
+        service.recordedPlaceChanged(
+                TASTER, placeId, "연남옥", NotificationService.RecordedPlaceChange.CLOSED, null, batch);
+        service.recordedPlaceChanged(
+                TASTER,
+                placeId,
+                "연남옥",
+                NotificationService.RecordedPlaceChange.MOVED,
+                "서울 마포구 연남로 1",
+                UUID.randomUUID());
+
+        assertThat(service.list(TASTER).items())
+                .filteredOn(item -> item.notificationType() == NotificationType.SYSTEM_NOTICE)
+                .extracting(NotificationView::message)
+                .containsExactlyInAnyOrder(
+                        "연남옥을 폐업한 가게로 표시했어요. 지도·검색에서는 빠지고 내 기록에는 폐업 표시와 함께 남아요.",
+                        "연남옥 주소를 옮긴 곳으로 고쳤어요. 새 주소: 서울 마포구 연남로 1");
     }
 
     @Test

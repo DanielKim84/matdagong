@@ -17,7 +17,14 @@ import PlaceRecordMenu from "./PlaceRecordMenu";
 import PlaceTasterLead from "./PlaceTasterLead";
 import PlaceTasterRecord from "./PlaceTasterRecord";
 import PlaceTasterSwitcher from "./PlaceTasterSwitcher";
-import { collectPhotos, hasCoordinates, placeGalleryPhotos, placeRecords, type PlacePhoto } from "./placeRecords";
+import {
+  collectPhotos,
+  hasCoordinates,
+  placeGalleryPhotos,
+  placeRecords,
+  recordMenus,
+  type PlacePhoto,
+} from "./placeRecords";
 import { usePlaceDetailActions } from "./usePlaceDetailActions";
 import { usePlaceDistance } from "./usePlaceDistance";
 
@@ -274,7 +281,16 @@ function PlaceDetail({ place }: { place: Place }) {
           </section>
         )}
 
-        <PlaceInfo place={place} conditions={selected?.visitConditions ?? []} />
+        <PlaceInfo
+          place={place}
+          conditions={selected?.visitConditions ?? []}
+          // 대표 메뉴가 보이는 남의 기록일 때만 정보 제보에 메뉴·가격을 둡니다(내 기록은 직접 고침, 서버도 받지 않음).
+          menuTaster={
+            selected && !isMyTaster(selected) && recordMenus(selected).length > 0
+              ? { tasterId: selected.tasterId, tasterName: selected.tasterName }
+              : null
+          }
+        />
       </div>
 
       {/* 로그인 없이 보기(공유 링크)일 때만 버튼 줄 위에 가입 안내 띠를 띄웁니다(2026-12-16 시안, 로그인한 앱에서는 그리지 않음). */}

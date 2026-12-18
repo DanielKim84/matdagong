@@ -36,7 +36,8 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li>폐업으로 표시: 발견 지도·검색에서 빼고, 상세·내 기록에는 폐업 표시와 함께 남깁니다(closed_at).
  *   <li>반영 안 함: 가게 정보는 그대로 둡니다.
  * </ul>
- * 제보한 사람에게 보낼 알림은 커뮤니티 모듈이라 matdagong-api AdminPlaceReportController가 처리 결과(HandledReports)로 보냅니다.
+ * 제보한 사람에게 보낼 처리 알림과, 폐업·이전(주소 바꿈)을 반영했을 때 그 가게를 기록한 맛객에게 보낼 알림은 커뮤니티 모듈이라
+ * matdagong-api AdminPlaceReportController가 처리 결과(HandledReports)로 보냅니다.
  */
 @Service
 public class PlaceReportModeration {
@@ -266,7 +267,17 @@ public class PlaceReportModeration {
         AdminActionLogs.write(jdbc, adminId, action, "PLACE", place.placeId(), null, memo);
         String placeName = jdbc.queryForObject(
                 "SELECT place_name FROM restaurant_places WHERE place_id = ?", String.class, place.placeId());
-        return new HandledReports(place.placeId(), placeName, owners);
+        // 이 가게를 기록한 맛객입니다(나만 보기 기록 포함, 폐업 표시는 내 기록에도 보이므로). 제보한 사람은 처리 알림을 따로 받아 뺍니다.
+        List<UUID> reporters = owners.stream().map(ReportOwner::accountId).toList();
+        List<UUID> tasters = jdbc
+                .queryForList(
+                        "SELECT DISTINCT account_id FROM restaurant_records WHERE place_id = ?",
+                        UUID.class,
+                        place.placeId())
+                .stream()
+                .filter(accountId -> !reporters.contains(accountId))
+                .toList();
+        return new HandledReports(place.placeId(), placeName, owners, tasters);
     }
 
     private StoredPlace lock(UUID placeId) {
@@ -415,8 +426,12 @@ public class PlaceReportModeration {
     /** 관리자가 고친 가게 정보입니다. 주소는 바꿨는지만 보고, 바꿨으면 matdagong-api가 그 주소로 위치를 찾아 함께 넘깁니다. */
     public record PlaceEdit(String name, String address, String phone) {}
 
-    /** 처리한 제보와 제보한 사람입니다. 알림(가게 상세로 이동, 글은 처리 방법마다 다름 NotificationService.PlaceReportAnswer)에 씁니다. */
-    public record HandledReports(UUID placeId, String placeName, List<ReportOwner> owners) {}
+    /**
+     * 처리한 제보와 제보한 사람, 이 가게를 기록한 맛객(제보한 사람 빼고)입니다. 제보한 사람에게는 처리 알림
+     * (NotificationService.placeReportAnswered), 맛객에게는 폐업·이전을 반영했을 때만 소식 알림
+     * (NotificationService.recordedPlaceChanged)을 보냅니다. 둘 다 누르면 가게 상세가 열립니다.
+     */
+    public record HandledReports(UUID placeId, String placeName, List<ReportOwner> owners, List<UUID> tasters) {}
 
     public record ReportOwner(UUID reportId, UUID accountId) {}
 

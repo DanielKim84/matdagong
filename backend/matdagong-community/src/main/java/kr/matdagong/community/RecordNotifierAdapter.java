@@ -23,4 +23,9 @@ class RecordNotifierAdapter implements RecordNotifier {
     public void recordPublished(UUID authorId, RecordEvent record) {
         notifications.recordPublished(authorId, record);
     }
+
+    @Override
+    public void menuReported(UUID authorId, RecordEvent record, MenuReportKind kind, String editedKey) {
+        notifications.menuReported(authorId, record, kind, editedKey);
+    }
 }

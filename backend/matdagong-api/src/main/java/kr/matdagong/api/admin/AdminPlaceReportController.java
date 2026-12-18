@@ -12,6 +12,7 @@ import kr.matdagong.common.text.Texts;
 import kr.matdagong.community.admin.ProfilePhotoModeration;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.notification.NotificationService.PlaceReportAnswer;
+import kr.matdagong.community.notification.NotificationService.RecordedPlaceChange;
 import kr.matdagong.place.admin.PlaceReportModeration;
 import kr.matdagong.place.admin.PlaceReportModeration.HandledReports;
 import kr.matdagong.place.admin.PlaceReportModeration.PlaceEdit;
@@ -96,24 +97,24 @@ public class AdminPlaceReportController {
 
     /**
      * action=APPLY는 고친 내용 반영(이름·주소·전화번호), CLOSE는 폐업으로 표시, REJECT는 반영 안 함입니다. 주소를 바꿨으면
-     * 트랜잭션 전에 카카오에서 그 주소의 위치를 찾습니다. 처리한 뒤 제보한 사람마다 알림을 보냅니다.
+     * 트랜잭션 전에 카카오에서 그 주소의 위치를 찾습니다. 처리한 뒤 제보한 사람마다 처리 알림을 보내고, 폐업으로 표시했거나 주소를
+     * 바꿨으면(이전) 그 가게를 기록한 맛객에게도 알립니다(이름·전화번호만 고친 것은 알리지 않음).
      */
     @PostMapping("/api/v1/admin/place-reports/{placeId}/decision")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void decide(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID placeId, @Valid @RequestBody PlaceDecision request) {
         UUID adminId = AuthenticatedAccount.id(jwt);
+        String address = Texts.blankToNull(request.address());
+        FoundAddress found = request.action() == Action.APPLY
+                        && address != null
+                        && !Objects.equals(address.strip(), reports.addressOf(placeId))
+                ? addresses.find(address.strip())
+                : null;
         HandledReports handled =
                 switch (request.action()) {
-                    case APPLY -> {
-                        PlaceEdit edit = new PlaceEdit(request.name(), request.address(), request.phone());
-                        String address = Texts.blankToNull(edit.address());
-                        FoundAddress found =
-                                address != null && !Objects.equals(address.strip(), reports.addressOf(placeId))
-                                        ? addresses.find(address.strip())
-                                        : null;
-                        yield reports.apply(placeId, edit, found, adminId);
-                    }
+                    case APPLY -> reports.apply(
+                            placeId, new PlaceEdit(request.name(), request.address(), request.phone()), found, adminId);
                     case CLOSE -> reports.close(placeId, adminId);
                     case REJECT -> reports.reject(placeId, adminId);
                 };
@@ -126,6 +127,20 @@ public class AdminPlaceReportController {
         for (ReportOwner owner : handled.owners()) {
             notifications.placeReportAnswered(
                     owner.accountId(), owner.reportId(), handled.placeId(), handled.placeName(), answer);
+        }
+        RecordedPlaceChange change = request.action() == Action.CLOSE
+                ? RecordedPlaceChange.CLOSED
+                : found != null ? RecordedPlaceChange.MOVED : null;
+        if (change == null) return;
+        UUID batchId = handled.owners().getFirst().reportId();
+        for (UUID taster : handled.tasters()) {
+            notifications.recordedPlaceChanged(
+                    taster,
+                    handled.placeId(),
+                    handled.placeName(),
+                    change,
+                    found == null ? null : found.address(),
+                    batchId);
         }
     }
 

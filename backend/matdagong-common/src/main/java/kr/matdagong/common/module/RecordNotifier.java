@@ -17,6 +17,19 @@ public interface RecordNotifier {
      */
     void recordPublished(UUID authorId, RecordEvent record);
 
+    /**
+     * 맛집 상세에서 이 기록의 대표 메뉴·가격이 달라졌다는 제보가 왔습니다(장소 PlaceReportService). 기록을 남긴 맛객에게 "확인하고
+     * 고쳐 주세요" 알림을 만듭니다. 메뉴·가격은 맛객 본인의 기록이라 관리자가 대신 고치지 않습니다(2026-12-18 사용자 결정).
+     * editedKey는 그 기록을 마지막으로 고친 때이고, 같은 종류의 제보 알림은 맛객이 기록을 고치기 전까지 한 번만 만듭니다.
+     */
+    void menuReported(UUID authorId, RecordEvent record, MenuReportKind kind, String editedKey);
+
+    /** 메뉴·가격 제보 종류입니다. 장소 DB place_reports.reason의 MENU_CHANGED·WRONG_PRICE와 같습니다. */
+    enum MenuReportKind {
+        MENU_CHANGED,
+        WRONG_PRICE
+    }
+
     /** 알림에 쓸 기록입니다. recordId는 같은 기록의 알림을 한 번만 만드는 키, placeId는 알림을 눌렀을 때 열 장소입니다. */
     record RecordEvent(UUID recordId, String placeId, String placeName) {}
 }

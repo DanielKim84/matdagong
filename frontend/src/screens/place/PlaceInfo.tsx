@@ -7,7 +7,7 @@ import type { Place } from "../../models/place";
 import PlaceMiniMap from "./PlaceMiniMap";
 import { avoidedConditionCounts } from "./placeRecords";
 import { isKakaoOnlyPlaceId } from "./kakaoPlaceDetail";
-import PlaceReportScreen from "./PlaceReportScreen";
+import PlaceReportScreen, { type MenuTaster } from "./PlaceReportScreen";
 
 /**
  * 모든 맛객이 함께 보는 가게 "위치"(보드 09-04): 주소와 복사, 전화와 코랄 동그라미 걸기 버튼, 작은 위치 지도,
@@ -18,7 +18,16 @@ import PlaceReportScreen from "./PlaceReportScreen";
  * 조건이 많으면 카드 모양이 깨짐). 내 지도·최근 본 곳에서 연 맛집은 기준을 넘었어도 열리므로 숫자는 그대로 보여 줍니다.
  * 맛다공에 아직 없는 카카오 가게(kakao:…)는 서버가 제보를 받을 장소가 없어(PlaceReportService 404) 공유 버튼처럼 제보도 숨깁니다.
  */
-export default function PlaceInfo({ place, conditions }: { place: Place; conditions: string[] }) {
+export default function PlaceInfo({
+  place,
+  conditions,
+  menuTaster,
+}: {
+  place: Place;
+  conditions: string[];
+  /** 정보 제보의 메뉴·가격을 받을 맛객(대표 메뉴가 보이는 남의 기록일 때만) */
+  menuTaster: MenuTaster | null;
+}) {
   const { actions, myProfile, avoidRuleText } = useAppData();
   const guest = useGuest();
   const [isReportOpen, setIsReportOpen] = useState(false);
@@ -118,7 +127,9 @@ export default function PlaceInfo({ place, conditions }: { place: Place; conditi
           </button>
         </div>
       )}
-      {isReportOpen && <PlaceReportScreen place={place} onClose={() => setIsReportOpen(false)} />}
+      {isReportOpen && (
+        <PlaceReportScreen place={place} menuTaster={menuTaster} onClose={() => setIsReportOpen(false)} />
+      )}
     </>
   );
 }

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.module.OperationSettings;
+import kr.matdagong.common.module.RecordNotifier.MenuReportKind;
 import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.setting.OperationSetting;
@@ -227,6 +228,26 @@ public class NotificationService {
         insert(recipientId, NotificationType.SYSTEM_NOTICE, title, message, null, null, "tag-request:" + requestId);
     }
 
+    /**
+     * 맛집 상세에서 이 기록의 대표 메뉴·가격이 달라졌다는 제보를 맛객에게 알립니다(장소 PlaceReportService → RecordNotifier). 운영
+     * 안내라 알림 설정과 관계없이 보내고, 알림을 누르면 그 가게 상세가 열립니다. 제보한 사람이 적은 설명은 넣지 않습니다(누가 쓴 글인지
+     * 모르는 글이 그대로 가면 괴롭힘에 쓰일 수 있어, 설명은 관리자만 봄). eventKey에 기록을 마지막으로 고친 때(editedKey)를 넣어
+     * 여러 사람이 제보해도 맛객이 기록을 고치기 전까지는 종류마다 한 번만 만듭니다.
+     */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void menuReported(UUID authorId, RecordEvent record, MenuReportKind kind, String editedKey) {
+        deleteExpired();
+        boolean price = kind == MenuReportKind.WRONG_PRICE;
+        insert(
+                authorId,
+                NotificationType.SYSTEM_NOTICE,
+                price ? "대표 메뉴 가격이 달라졌다는 제보가 있어요." : "대표 메뉴가 바뀌었다는 제보가 있어요.",
+                record.placeName().trim() + " 기록의 " + (price ? "메뉴 가격을" : "메뉴를") + " 확인하고, 달라졌으면 고쳐 주세요.",
+                PLACE_TARGET,
+                record.placeId(),
+                "menu-report:" + record.recordId() + ":" + kind + ":" + editedKey);
+    }
+
     /** 관리자 가게 제보 처리 결과입니다(관리자 화면의 고친 내용 반영 · 폐업으로 표시 · 반영 안 함, AdminPlaceReportController). */
     public enum PlaceReportAnswer {
         FIXED,
@@ -253,6 +274,43 @@ public class NotificationService {
                 PLACE_TARGET,
                 placeId.toString(),
                 "place-report:" + reportId);
+    }
+
+    /** 관리자가 반영한 가게 정보 중 그 가게를 기록한 맛객에게도 알리는 것입니다(AdminPlaceReportController). */
+    public enum RecordedPlaceChange {
+        /** 폐업으로 표시함 */
+        CLOSED,
+        /** 주소를 고침(이전) */
+        MOVED
+    }
+
+    /**
+     * 기록한 가게가 폐업으로 표시됐거나 주소가 바뀌었다고 맛객에게 알립니다. 맛객이 고칠 것은 없는 소식이고, 운영 안내라 알림 설정과
+     * 관계없이 보냅니다. 알림을 누르면 그 가게 상세가 열립니다. 한 번의 처리(batchId, 처리한 제보 하나의 ID)마다 한 번만 만듭니다.
+     *
+     * @param newAddress MOVED일 때 바뀐 주소이고, CLOSED면 null입니다.
+     */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void recordedPlaceChanged(
+            UUID recipientId,
+            UUID placeId,
+            String placeName,
+            RecordedPlaceChange change,
+            String newAddress,
+            UUID batchId) {
+        deleteExpired();
+        boolean closed = change == RecordedPlaceChange.CLOSED;
+        insert(
+                recipientId,
+                NotificationType.SYSTEM_NOTICE,
+                closed ? "기록하신 가게가 폐업으로 표시됐어요." : "기록하신 가게의 주소가 바뀌었어요.",
+                closed
+                        ? placeName + Texts.objectParticle(placeName)
+                                + " 폐업한 가게로 표시했어요. 지도·검색에서는 빠지고 내 기록에는 폐업 표시와 함께 남아요."
+                        : placeName + " 주소를 옮긴 곳으로 고쳤어요. 새 주소: " + newAddress,
+                PLACE_TARGET,
+                placeId.toString(),
+                "place-change:" + batchId + ":" + change);
     }
 
     /**

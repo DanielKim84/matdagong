@@ -27,6 +27,8 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID ADMIN = UUID.fromString("99999999-9999-9999-9999-999999999999");
     private static final UUID FIRST = UUID.fromString("60000000-0000-0000-0000-000000000001");
     private static final UUID SECOND = UUID.fromString("60000000-0000-0000-0000-000000000002");
+    private static final UUID TASTER = UUID.fromString("60000000-0000-0000-0000-000000000003");
+    private static final UUID PRIVATE_TASTER = UUID.fromString("60000000-0000-0000-0000-000000000004");
 
     private PlaceReportModeration moderation;
     private UUID ramen;
@@ -34,7 +36,7 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
 
     @BeforeEach
     void setUp() {
-        truncate("admin_action_logs, place_reports, restaurant_places");
+        truncate("admin_action_logs, place_reports, restaurant_records, restaurant_places");
         moderation = new PlaceReportModeration(jdbc);
         ramen = place("2001", "멘야하나비 홍대점", "02-334-9876");
         soup = place("2002", "순대국 명가", null);
@@ -45,6 +47,7 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
         report(ramen, FIRST, PlaceReportReason.WRONG_PHONE, "02-333-1234로 바뀌었어요.");
         report(ramen, SECOND, PlaceReportReason.WRONG_PHONE, null);
         report(soup, FIRST, PlaceReportReason.CLOSED, null);
+        record(ramen, TASTER, "PUBLIC");
 
         assertThat(moderation.open(ListCursor.OLDEST, 20)).first().satisfies(row -> {
             assertThat(row.placeId()).isEqualTo(ramen);
@@ -61,6 +64,7 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
 
         assertThat(handled.placeName()).isEqualTo("멘야하나비 홍대본점");
         assertThat(handled.owners()).extracting(owner -> owner.accountId()).containsExactlyInAnyOrder(FIRST, SECOND);
+        assertThat(handled.tasters()).containsExactly(TASTER);
         var detail = moderation.detail(ramen);
         assertThat(detail.phone()).isEqualTo("02-333-1234");
         assertThat(detail.address()).isEqualTo("서울 마포구 와우산로21길 31");
@@ -95,8 +99,14 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
     void 폐업으로_표시하면_되돌릴_수_있고_반영_안_함은_가게를_그대로_둔다() {
         report(soup, FIRST, PlaceReportReason.CLOSED, null);
         report(ramen, SECOND, PlaceReportReason.OTHER, "월요일 휴무예요.");
+        record(soup, FIRST, "PUBLIC");
+        record(soup, TASTER, "PUBLIC");
+        record(soup, PRIVATE_TASTER, "PRIVATE");
 
-        assertThat(moderation.close(soup, ADMIN).owners()).hasSize(1);
+        HandledReports closed = moderation.close(soup, ADMIN);
+        assertThat(closed.owners()).hasSize(1);
+        // 기록한 맛객에게도 알리되(나만 보기 포함), 처리 알림을 받는 제보한 사람은 뺍니다.
+        assertThat(closed.tasters()).containsExactlyInAnyOrder(TASTER, PRIVATE_TASTER);
         assertThat(moderation.detail(soup).closedAt()).isNotNull();
         assertThat(moderation.reject(ramen, ADMIN).owners())
                 .extracting(owner -> owner.accountId())
@@ -124,6 +134,18 @@ class PlaceReportModerationIntegrationTest extends EmbeddedPostgresTestSupport {
                 name,
                 phone);
         return placeId;
+    }
+
+    private static void record(UUID placeId, UUID accountId, String visibility) {
+        jdbc.update(
+                """
+                INSERT INTO restaurant_records (record_id, place_id, account_id, author_name, reason, visibility)
+                VALUES (?, ?, ?, '맛객', '맛있어요', ?)
+                """,
+                UUID.randomUUID(),
+                placeId,
+                accountId,
+                visibility);
     }
 
     private static void report(UUID placeId, UUID accountId, PlaceReportReason reason, String memo) {

@@ -52,7 +52,7 @@ class AccountDataServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 placeId);
         jdbc.update("INSERT INTO user_recent_places (account_id, place_id) VALUES (?, ?)", FIRST, placeId);
         new PlaceReportService(jdbc)
-                .report(FIRST, placeId.toString(), new PlaceReportRequest(PlaceReportReason.CLOSED, null));
+                .report(FIRST, placeId.toString(), new PlaceReportRequest(PlaceReportReason.CLOSED, null, null));
 
         new AccountDataService(jdbc).deleteAll(FIRST);
         new AccountDataService(jdbc).deleteAll(FIRST);
