@@ -6,7 +6,7 @@
  * 서버는 로그인 없이 여는 공개 주소(/api/v1/public/**)만 부르며, 공개 기록만 받고 보는 사람 기준 값(하트 · 다녀온 곳 · 취향 % ·
  * 신뢰)은 오지 않습니다. 그래서 상세의 내 상태 알약과 프로필의 취향 · 신뢰 칸은 값이 없어 그려지지 않습니다.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { GuestJoinSheet } from "../components/GuestJoin";
 import { NotificationDialogProvider, useNotificationDialog } from "../components/NotificationDialog";
 import { EMPTY_INCOMING_SUBSCRIPTIONS, EMPTY_NOTIFICATION_FEED } from "../models/community";
@@ -244,7 +244,10 @@ function GuestContent() {
       <AppDataContext.Provider value={appData}>
         <div className="app-view is-guest">
           <div className="screen-content" key={route.screen}>
-            <ScreenView routeId={route.id} />
+            {/* 화면 파일을 받는 동안(app/screenViews)은 잠깐 빈 화면입니다. */}
+            <Suspense fallback={null}>
+              <ScreenView routeId={route.id} />
+            </Suspense>
           </div>
           {isJoinOpen && (
             <GuestJoinSheet tasterName={featuredTasterName} onJoin={startSignIn} onClose={() => setIsJoinOpen(false)} />

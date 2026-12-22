@@ -51,6 +51,14 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), contentSecurityPolicy(authServerUrl)],
+    build: {
+      rollupOptions: {
+        output: {
+          // React는 앱 코드와 따로 묶어, 앱을 새로 배포해도 이미 받은 React 파일은 다시 받지 않게 합니다.
+          manualChunks: (id) => (/node_modules[\/](react|react-dom|scheduler)[\/]/.test(id) ? "react" : undefined),
+        },
+      },
+    },
     server: {
       // 맛다공 화면은 5845에서 제공하며 API 경로를 맛다공 서버(4845)·인증 서버(4840)로 전달합니다.
       port: 5845,

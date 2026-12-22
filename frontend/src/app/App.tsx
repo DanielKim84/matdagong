@@ -2,7 +2,7 @@
  * 로그인한 앱의 뿌리입니다. 서버 상태를 모아 useAppData()로 화면에 넘기고, 주소(#화면)에 맞는 화면과 하단 탭을 그립니다.
  * 상태 묶음은 같은 폴더의 훅(useCommunity, useMyPlaces, usePlaceSearch …)이 맡습니다.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { NotificationDialogProvider, useNotificationDialog } from "../components/NotificationDialog";
 import TabBar, { tabForScreen } from "../components/TabBar";
 import SubscriptionOfferSheet from "../screens/SubscriptionOfferSheet";
@@ -33,7 +33,7 @@ import { placePreviewOf, rememberPlacePreviews } from "./placePreviews";
 import { useRoute } from "./navigation";
 import { useSubscriptionChanged } from "./subscriptionChanges";
 import { recordActions } from "./recordActions";
-import { SCREEN_VIEWS } from "./screenViews";
+import { preloadTabScreens, SCREEN_VIEWS } from "./screenViews";
 import { useCommunity } from "./useCommunity";
 import { usePublicInfo } from "./usePublicInfo";
 import { useLikeChoice } from "./useLikeChoice";
@@ -63,6 +63,12 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   // 응답 전에 "찾을 수 없어요"가 잠깐 보이고, 네트워크 실패도 "없는 맛집"으로 보이던 것을 나눕니다(404만 없는 맛집).
   const [detailState, setDetailState] = useState<{ id: string; status: PlaceDetailStatus } | null>(null);
   const [detailRetryCount, setDetailRetryCount] = useState(0);
+
+  // 첫 화면을 그린 뒤 하단 탭 화면들을 미리 받아, 탭을 처음 눌러도 빈 화면이 비치지 않게 합니다.
+  useEffect(() => {
+    const timer = window.setTimeout(preloadTabScreens, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const notify = useCallback(
     (notice: AppNotice) => {
@@ -324,7 +330,10 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     <AppDataContext.Provider value={appData}>
       <div className={`app-view ${activeTab ? "has-tabbar" : ""}`}>
         <div className="screen-content" key={route.screen}>
-          <ScreenView routeId={route.id} />
+          {/* 화면 파일을 받는 동안(app/screenViews)은 잠깐 빈 화면입니다. */}
+          <Suspense fallback={null}>
+            <ScreenView routeId={route.id} />
+          </Suspense>
         </div>
         {activeTab && <TabBar active={activeTab} />}
         {subscriptionTarget && <SubscriptionOfferSheet />}

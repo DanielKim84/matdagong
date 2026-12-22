@@ -11,3 +11,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     runtimeOnly 'org.postgresql:postgresql'
 }
+
+// 배포 이미지(루트 Dockerfile)가 버전과 상관없이 같은 이름으로 가져가도록 실행 jar 이름을 고정합니다.
+tasks.named('bootJar') {
+    archiveFileName = 'matdagong.jar'
+}

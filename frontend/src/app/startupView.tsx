@@ -4,8 +4,6 @@
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import IntroScreen from "../screens/onboarding/IntroScreen";
-import SignupScreen from "../screens/onboarding/SignupScreen";
 import type { MembershipStatus } from "../services/auth";
 import { accountIdFromAccessToken } from "../utils/accessToken";
 import { onboardingCompletedKey, readStorage, writeStorage } from "../utils/storage";
@@ -105,7 +103,11 @@ export function renderGuest(root: HTMLElement): void {
   );
 }
 
-export function renderMatdagong(root: HTMLElement, accessToken: string, membership: MembershipStatus): void {
+export async function renderMatdagong(
+  root: HTMLElement,
+  accessToken: string,
+  membership: MembershipStatus,
+): Promise<void> {
   const reactRoot = createRoot(root);
   // 가입을 마치면 가입 화면에서 정한 닉네임으로 앱을 그립니다(가입 전 계정 이름은 비어 있을 수 있음).
   const renderApp = (displayName = membership.displayName ?? "") =>
@@ -123,6 +125,11 @@ export function renderMatdagong(root: HTMLElement, accessToken: string, membersh
     renderApp();
     return;
   }
+  // 소개·가입 화면은 가입하지 않은 계정만 보므로 그때만 받습니다(받는 동안은 접속 중 화면 그대로, 실패하면 main.tsx가 로그인 오류 화면).
+  const [{ default: IntroScreen }, { default: SignupScreen }] = await Promise.all([
+    import("../screens/onboarding/IntroScreen"),
+    import("../screens/onboarding/SignupScreen"),
+  ]);
   // 소개·가입 단계는 주소를 바꾸지 않고 이동 기록만 쌓습니다(소개 쪽·가입 단계는 useHistoryStep, 소개 → 가입은 여기).
   // 가입 기록 칸에서 뒤로 가면 소개를 다시 그리고, 앞으로 가기로 가입에 다시 들어오면 소개로 되돌립니다.
   let isSignupShown = false;

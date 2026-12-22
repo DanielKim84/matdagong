@@ -60,6 +60,13 @@ Java 21과 Node.js 24.22.1 이상(24 LTS 계열)을 사용합니다. 프런트 �
 
 경로·모듈 구성과 요청 크기 한도는 [백엔드](backend/README.md)에 있습니다.
 
+## 배포
+
+아직 운영 서버를 정하지 않아 준비된 것만 적습니다(남은 일은 [할 일 목록](docs/roadmap.md) 출시 준비).
+
+- **API 서버**: 루트에서 `.gradlew.bat :matdagong-api:bootJar`를 실행하면 `backend/matdagong-api/build/libs/matdagong.jar`가 만들어지고, 루트 `Dockerfile`이 이 jar로 이미지를 만듭니다. DB·인증 서버 주소는 실행할 때 환경 변수로 줍니다(이름은 `.env.example`).
+- **화면**: `frontend`에서 `npm run build`를 실행하면 `frontend/dist`에 정적 파일이 만들어집니다. 화면 코드는 화면마다 따로 받도록 나뉘어 있습니다. 이 파일을 내줄 웹 서버는 `/api`·`/media`를 맛다공 서버로, `/oauth2`·`/auth-api`를 인증 서버로 넘기고(개발 서버 `frontend/vite.config.ts`의 proxy와 같게), 공유 주소 `/place/<id>`·`/taster/<id>`에도 `index.html`을 돌려줘야 합니다.
+
 ## 기능 상태
 
 - 지도 화면은 장소 모듈의 인증된 검색·상세 API를 사용합니다. 화면 개발용 샘플 장소·더미 계정은 두지 않으며, 카카오 장소를 선택해 저장한 장소와 맛객별 추천 이유·메뉴·태그·방문 조건·사진은 장소 DB에 저장합니다. 한 장소에 여러 맛객의 기록을 연결하고 공개 기록은 지도와 상세에 함께 표시합니다.
