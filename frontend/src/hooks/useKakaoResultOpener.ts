@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { useAppData } from "../app/AppData";
 import { findKakaoPlace } from "../services/places";
-import type { Place } from "../models/place";
 import { prepareMapReturn } from "../utils/mapCamera";
 import { openKakaoPlace } from "../screens/place/kakaoPlaceDetail";
 
@@ -11,11 +10,11 @@ import { openKakaoPlace } from "../screens/place/kakaoPlaceDetail";
  * 카카오 가게 상세(kakao:…)로 엽니다. 묻는 동안 다른 곳을 누르면 마지막 것만 엽니다. mapKey를 주면 카카오 상세에서 돌아올 때
  * 그 지도 자리를 되살립니다.
  */
-export function useKakaoResultOpener(onOpenPlace: (place: Place) => void, mapKey?: string) {
+export function useKakaoResultOpener(onOpenPlace: (place: { id: string }) => void, mapKey?: string) {
   const app = useAppData();
   const request = useRef(0);
-  return async (result: KakaoPlaceResult, known?: Place) => {
-    // 이미 받아 둔 내 장소(knownPlaceOf)면 묻지 않고 바로 맛다공 상세로 엽니다.
+  return async (result: KakaoPlaceResult, known?: { id: string }) => {
+    // 이미 맛다공에서 찾은 가게(screens/me/myPlaceCollection useKakaoMatches)면 묻지 않고 바로 맛다공 상세로 엽니다.
     if (known) {
       request.current++;
       onOpenPlace(known);

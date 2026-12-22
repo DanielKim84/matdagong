@@ -34,7 +34,7 @@ export default function FeedCard({ record }: { record: FeedRecord }) {
           {
             icon: "heart" as const,
             label: isLiked ? "가볼 곳에서 빼기" : "가볼 곳에 저장",
-            onPick: () => void actions.chooseLike(place.id),
+            onPick: () => void actions.chooseLike(place.id, place),
           },
         ]),
     { icon: "user", label: `${author.name} 프로필 보기`, onPick: () => go("profile", author.id) },

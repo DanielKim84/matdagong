@@ -9,7 +9,7 @@ import PlaceThumb from "../../components/PlaceThumb";
 import { useModalLock } from "../../hooks/useModalLock";
 import { formatRelativeTime } from "../../utils/format";
 import { sharePlaceWithNotice } from "../../utils/placeLinks";
-import { type StoryGroup } from "./feedRecords";
+import { type FeedRecord, type StoryGroup } from "./feedRecords";
 
 /** 사진이 화면보다 이 비율 넘게 가로로 넓으면(가로·정사각 사진) 꽉 채우지 않고 전체를 보여 줍니다. */
 const WHOLE_PHOTO_RATIO = 1.25;
@@ -26,27 +26,41 @@ function shouldShowWhole(image: HTMLImageElement): boolean {
 
 /**
  * 전체 화면 스토리 뷰어입니다. 진행 막대가 다 차면 다음 기록으로 넘어가고,
- * 화면 왼쪽을 누르면 이전, 오른쪽을 누르면 다음 기록입니다. 마지막 맛객 다음엔 닫힙니다.
+ * 화면 왼쪽을 누르면 이전, 오른쪽을 누르면 다음 기록입니다. 받은 마지막 맛객 다음엔 서버에서 다음 묶음을 받아 이어 보고(hasMore),
+ * 더 없으면 닫힙니다. groups는 피드 화면이 받아 둔 스토리 줄(넘겨 볼 기록이 있는 맛객)이고 보는 동안에는 뒤에 붙기만 합니다.
  */
 export default function StoryViewer({
   groups,
   startGroup,
+  hasMore,
+  isLoadingMore,
+  onLoadMore,
   onSeen,
   onClose,
 }: {
   groups: StoryGroup[];
   startGroup: number;
-  onSeen: (tasterId: string, recordKey: string) => void;
+  /** 서버에 넘겨 볼 맛객이 더 있을 수 있는지(FeedScreen hasMorePlayable) */
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  /** 다음 묶음(20명)을 받아 groups 뒤에 붙입니다(useStoryGroups loadMore). */
+  onLoadMore: () => void;
+  /** 기록을 띄울 때마다 한 번 부릅니다(서버에 본 기록으로 남김). */
+  onSeen: (record: FeedRecord) => void;
   onClose: () => void;
 }) {
   const { likedPlaceIds, actions } = useAppData();
   const myRecordIds = useMyRecordIds();
   const [position, setPosition] = useState({ group: startGroup, item: 0 });
   const [isPaused, setIsPaused] = useState(false);
+  // 받은 마지막 맛객을 다 봤고 다음 묶음을 기다리는 중인지
+  const [isWaitingForMore, setIsWaitingForMore] = useState(false);
   // 지금 사진을 잘리지 않게 전체로 보여 줄지(shouldShowWhole). 사진을 불러온 뒤 비율로 정합니다.
   const [isPhotoWhole, setIsPhotoWhole] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const pressedAt = useRef(0);
+  const lastSeenKey = useRef<string | null>(null);
+  const requestedAtCount = useRef(-1);
   const group = groups[position.group];
   const record = group?.records[position.item];
 
@@ -54,8 +68,25 @@ export default function StoryViewer({
     if (!group) return onClose();
     if (position.item + 1 < group.records.length) setPosition({ group: position.group, item: position.item + 1 });
     else if (position.group + 1 < groups.length) setPosition({ group: position.group + 1, item: 0 });
+    else if (hasMore) setIsWaitingForMore(true);
     else onClose();
   }
+
+  // 받은 마지막 맛객을 열면 다음 묶음을 미리 받습니다(받은 개수마다 한 번, 실패하면 다시 묻지 않고 끝에서 닫음).
+  useEffect(() => {
+    if (!hasMore || position.group < groups.length - 1 || requestedAtCount.current === groups.length) return;
+    requestedAtCount.current = groups.length;
+    onLoadMore();
+  }, [hasMore, position.group, groups.length, onLoadMore]);
+
+  // 마지막 맛객을 다 봤을 때 다음 묶음이 붙으면 이어 보고, 받기가 끝났는데 더 볼 맛객이 없으면(실패 포함) 닫습니다.
+  useEffect(() => {
+    if (!isWaitingForMore) return;
+    if (position.group + 1 < groups.length) {
+      setIsWaitingForMore(false);
+      setPosition({ group: position.group + 1, item: 0 });
+    } else if (!isLoadingMore) onClose();
+  }, [isWaitingForMore, position.group, groups.length, isLoadingMore, onClose]);
 
   function previous() {
     if (position.item > 0) setPosition({ group: position.group, item: position.item - 1 });
@@ -74,12 +105,15 @@ export default function StoryViewer({
     },
   });
 
-  // 본 기록은 맛객별로 기억합니다. 다음에 열면 안 본 기록만 이어서 보이고, 다 보면 링이 꺼집니다.
+  // 띄운 기록은 서버에 본 기록으로 남깁니다. 닫으면 피드가 스토리 줄을 다시 받아, 안 본 기록만 이어서 보이고 다 보면 링이 꺼집니다.
+  // 맛객 프로필이 도착해 묶음이 새로 만들어져도 같은 기록을 두 번 남기지 않게 마지막으로 남긴 기록을 기억합니다.
   useEffect(() => {
-    if (group && record) onSeen(group.tasterId, record.key);
-  }, [group, record, onSeen]);
+    if (!record || lastSeenKey.current === record.key) return;
+    lastSeenKey.current = record.key;
+    onSeen(record);
+  }, [record, onSeen]);
 
-  // 묶음은 열 때 고정하므로(FeedScreen) 위치가 사라지는 일은 없지만, 빈 묶음이 넘어오면 빈 화면 대신 닫습니다.
+  // 보는 동안 묶음은 뒤에 붙기만 하므로(FeedScreen) 위치가 사라지는 일은 없지만, 빈 묶음이 넘어오면 빈 화면 대신 닫습니다.
   useEffect(() => {
     if (!record) onClose();
   }, [record, onClose]);
@@ -118,7 +152,7 @@ export default function StoryViewer({
     // 하트 선택 시트가 떠 있고 저장하는 동안에는 넘김을 멈춥니다.
     setIsPaused(true);
     try {
-      await actions.chooseLike(place.id);
+      await actions.chooseLike(place.id, place);
     } finally {
       setIsPaused(false);
     }

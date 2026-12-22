@@ -6,35 +6,45 @@ import Icon from "../../components/Icon";
 import MapCanvas from "../../components/MapCanvas";
 import RecordMenuButton from "../../components/RecordMenuButton";
 import { EmptyState } from "../../components/ui";
-import type { FitRequest, MapMe } from "../../models/map";
-import type { Place } from "../../models/place";
+import type { FitRequest, MapMarker, MapMe } from "../../models/map";
+import type { PlaceSummary } from "../../models/place";
+import type { MapArea, MyPlaceCounts } from "../../services/places";
 import type { Coordinates } from "../../utils/geo";
 import { clearMapReturn, prepareMapReturn, readMapReturn } from "../../utils/mapCamera";
 import MarkerGuideScreen from "../discover/MarkerGuideScreen";
-import { isInBounds, type VisibleBounds } from "../discover/discoverModel";
-import { usePlaceContext } from "../discover/usePlaceContext";
+import { isInBounds } from "../discover/discoverModel";
 import { mapBoundsOf, markerVisibleBounds } from "../discover/mapBounds";
-import { useMyPlaceSources } from "../me/myPlaceCollection";
+import { useMyPlaceCounts } from "../me/useMyPlaceCounts";
+import { useMyPlaceList } from "../me/useMyPlaceList";
 import MyMapPlaceCard from "./MyMapPlaceCard";
 import MyPlacesScreen from "./MyPlacesScreen";
 import {
   MY_MAP_SCOPES,
   MY_PLACE_CATEGORY_ICONS,
   MY_PLACE_CATEGORY_LABELS,
-  categoryOf,
-  isInScope,
-  myMapPlaces,
+  categoryOfServer,
+  markerKindOf,
   openCategoryList,
-  type MyMapKind,
+  serverScopeOf,
   type MyMapScope,
   type MyPlaceCategory,
 } from "./myMapModel";
+import { useMyPins } from "./useMyPins";
+
+/** 갈래별 수(서버 MyPlaceService.counts)입니다. 다녀온 곳 갈래는 나 탭 "기록할 곳"과 같은 수입니다. */
+function categoryCount(counts: MyPlaceCounts | null, category: MyPlaceCategory): number {
+  if (!counts) return 0;
+  if (category === "record") return counts.record;
+  return category === "visited" ? counts.toRecord : counts.wish;
+}
 
 /**
  * 내 지도 탭(#mymap, 보드 06-03): 나와 관련된 맛집만 보는 지도입니다. 내 기록, 다녀온 곳, 가볼 곳을 마커로 나눠 보여 줍니다.
  * 큰 제목과 기록하기 버튼 · 범위 칩 아래 둥근 지도 카드, 그 아래 가볼 곳·다녀온 곳·내 기록 수(누르면 내 맛집 모음의 그 칩)와
  * "전체 장소 보기 N곳"(장소 검색 화면, 보드 06-04: 내 장소 전부와 카카오맵처럼 지역과 상관없는 가게 검색)이 이어집니다.
  * 마커를 누르면 그 맛집을 지도 바로 아래 한 줄로 보여 주고, 같은 마커를 한 번 더 누르거나 그 줄을 누르면 맛집 상세로 갑니다.
+ * 핀·묶음·지도 안 수·"내 장소 모두 보기" 범위는 서버가 정하고(MyPlaceService.pins, useMyPins), 세 칸 수는 MyPlaceService.counts,
+ * 고른 곳의 카드는 그 장소 한 줄(MyPlaceService.list placeId)로 받습니다(2026-12-22 점검 7번).
  */
 export default function MyMapScreen() {
   const app = useAppData();
@@ -42,8 +52,9 @@ export default function MyMapScreen() {
   useEffect(() => clearMapReturn("mymap"), []);
   const [scope, setScope] = useState<MyMapScope>("all");
   const [device, setDevice] = useState<Coordinates | null>(null);
-  // 지금 지도에 보이는 범위입니다. 이 지역에 내 장소가 없으면 "내 장소 모두 보기"를 띄웁니다.
-  const [bounds, setBounds] = useState<VisibleBounds | null>(null);
+  // 지금 지도 범위(핀 요청)와 마커가 2/3 이상 보이는 범위(지도 안 수)·배율입니다. 이 지역에 내 장소가 없으면 "내 장소 모두 보기"를 띄웁니다.
+  const [mapView, setMapView] = useState<{ area: MapArea; visibleArea: MapArea; zoomLevel: number } | null>(null);
+  const bounds = mapView?.visibleArea ?? null;
   const [focusedId, setFocusedId] = useState<string | null>(mapReturn?.placeId ?? null);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isPlacesOpen, setIsPlacesOpen] = useState(false);
@@ -51,22 +62,45 @@ export default function MyMapScreen() {
   // 지금 보는 지역에 내 장소가 없을 때 "내 장소 모두 보기"로 지도를 내 장소 전체에 맞춥니다(발견의 검색 맞추기와 같은 방식).
   const [fitMine, setFitMine] = useState<FitRequest | null>(null);
 
-  // 나 탭 · 기록할 곳과 같은 재료로 모읍니다(별로였던 곳은 빠짐, me/myPlaceCollection).
-  const sources = useMyPlaceSources();
-  const entries = useMemo(() => myMapPlaces(sources), [sources]);
-  // 지도 마커는 장소 배열이 바뀔 때마다 다시 그려지므로, 칩이 바뀔 때만 새 배열을 만듭니다.
-  // kinds는 마커 모양(내 기록 얼굴 핀 · 다녀온 곳 발바닥 · 가볼 곳 하트), categories는 화면에서 부르는 세 갈래입니다.
-  const { visiblePlaces, kinds, categories } = useMemo(() => {
-    const visible = entries.filter((entry) => isInScope(entry, scope));
-    return {
-      visiblePlaces: visible.map((entry) => entry.place),
-      kinds: new Map<string, MyMapKind>(visible.map((entry) => [entry.place.id, entry.kind])),
-      categories: new Map<string, MyPlaceCategory>(visible.map((entry) => [entry.place.id, categoryOf(entry)])),
+  // 세 칸 수(별로였던 곳은 빠짐)와 지도 핀입니다. 나 탭 · 기록할 곳과 같은 서버 갈래입니다.
+  const { counts, status: countsStatus, retry: retryCounts } = useMyPlaceCounts();
+  const myPins = useMyPins({
+    scope: serverScopeOf(scope),
+    area: mapView?.area ?? null,
+    visibleArea: mapView?.visibleArea ?? null,
+    zoomLevel: mapView?.zoomLevel ?? 0,
+  });
+  const { pins } = myPins;
+  const myProfile = app.myProfile;
+  // 지도 마커는 마커 배열이 바뀔 때마다 다시 그려지므로, 받은 핀·내 프로필이 바뀔 때만 새 배열을 만듭니다.
+  // 마커 모양은 갈래대로(내 기록 내 얼굴 핀 · 다녀온 곳 발바닥 · 가볼 곳 하트)입니다.
+  const markers = useMemo(() => {
+    const face = {
+      name: myProfile?.nickname ?? "나",
+      avatar: myProfile?.profileImgUrl ?? "",
+      avatarVariant: myProfile?.avatarVariant ?? 1,
     };
-  }, [entries, scope]);
-  const ctx = usePlaceContext(device);
-  const focusedPlace = focusedId ? visiblePlaces.find((place) => place.id === focusedId) : undefined;
-  const areaCount = bounds ? visiblePlaces.filter((place) => isInBounds(place, bounds)).length : 0;
+    return pins.pins.map((pin): MapMarker => {
+      const kind = markerKindOf(categoryOfServer(pin.category));
+      return {
+        id: pin.id,
+        name: pin.name,
+        latitude: pin.latitude,
+        longitude: pin.longitude,
+        kind,
+        face: kind === "own" ? face : undefined,
+        isPrivate: pin.privateRecord,
+      };
+    });
+  }, [pins, myProfile]);
+  // 고른 곳의 카드는 그 장소 한 줄을 서버에 묻고(내 장소가 바뀌면 그 줄도 다시 받음), 받기 전에는 핀 좌표로 지도만 옮깁니다.
+  const card = useMyPlaceList(focusedId ? { kind: "ALL", placeId: focusedId } : null);
+  const cardItem = focusedId ? card.items.find((item) => item.place.id === focusedId) : undefined;
+  const focusedPin = focusedId ? pins.pins.find((pin) => pin.id === focusedId) : undefined;
+  const focusedPlace = cardItem?.place;
+  const focusedPoint = focusedPlace ?? focusedPin ?? null;
+  const areaCount = pins.visibleCount;
+  const totalCount = counts ? counts.wish + counts.toRecord + counts.record : 0;
 
   const me: MapMe | undefined = app.myProfile
     ? { name: app.myProfile.nickname, variant: app.myProfile.avatarVariant }
@@ -75,49 +109,55 @@ export default function MyMapScreen() {
   const stats = (["wish", "visited", "record"] as const).map((category) => ({
     category,
     label: MY_PLACE_CATEGORY_LABELS[category],
-    count: entries.filter((entry) => isInScope(entry, category)).length,
+    count: categoryCount(counts, category),
     icon: MY_PLACE_CATEGORY_ICONS[category],
   }));
 
-  function selectFromMap(place: Place) {
+  function selectFromMap(placeId: string) {
     // 이미 고른 마커를 다시 누르면 상세로, 처음 누르면 지도 아래에 그 장소 카드를 보여 줍니다.
-    if (focusedId === place.id) {
-      prepareMapReturn("mymap", place.id);
-      go("place", place.id);
+    if (focusedId === placeId) {
+      prepareMapReturn("mymap", placeId);
+      go("place", placeId);
       return;
     }
-    setFocusedId(place.id);
+    setFocusedId(placeId);
   }
-  function openPlace(place: Place) {
+  function openPlace(place: Pick<PlaceSummary, "id">) {
     prepareMapReturn("mymap", place.id);
     go("place", place.id);
   }
-  function changeBounds(next: MapBounds, isFocusMove: boolean, isUserMove: boolean) {
-    // 고른 마커로 지도가 따라간 경우는 선택을 유지합니다. 지도 범위 안 수는 마커가 2/3 이상 보이는 곳만 셉니다.
-    const card = mapCard.current;
+  function changeBounds(next: MapBounds, isFocusMove: boolean, isUserMove: boolean, zoomLevel: number) {
+    // 고른 마커로 지도가 따라간 경우는 선택을 유지합니다. 지도 범위 안 수는 마커가 2/3 이상 보이는 곳만 셉니다(서버가 셈).
+    const element = mapCard.current;
+    const area = mapBoundsOf(next);
     const visible = markerVisibleBounds(
-      mapBoundsOf(next),
-      card ? { width: card.clientWidth, height: card.clientHeight } : null,
+      area,
+      element ? { width: element.clientWidth, height: element.clientHeight } : null,
     );
-    setBounds(visible);
+    setMapView({ area, visibleArea: visible, zoomLevel });
     if (isFocusMove) return;
-    if (isUserMove || (focusedPlace && !isInBounds(focusedPlace, visible))) setFocusedId(null);
+    if (isUserMove || (focusedPoint && !isInBounds(focusedPoint, visible))) setFocusedId(null);
   }
   function changeScope(next: MyMapScope) {
     setScope(next);
     setFocusedId(null);
   }
   function fitAllMine() {
-    setFitMine((current) => ({ places: visiblePlaces, requestId: (current?.requestId ?? 0) + 1 }));
+    // 서버가 고른 갈래 모든 장소를 감싸는 범위를 줍니다(MyPins.bounds). 두 모서리가 보이게 맞춥니다.
+    const all = pins.bounds;
+    if (!all) return;
+    const points = [
+      { latitude: all.south, longitude: all.west },
+      { latitude: all.north, longitude: all.east },
+    ];
+    setFitMine((current) => ({ points, requestId: (current?.requestId ?? 0) + 1 }));
   }
 
-  // 내 맛집 상태(내 기록 · 하트 · 다녀온 곳과 그 가게 정보 /places/marked)를 받아야 빈 화면인지 알 수 있습니다(내 맛집 모음
-  // CollectionsScreen과 같은 기준). 발견 지도의 장소 목록은 기다리지 않습니다(내 지도는 내가 표시한 곳만 받음).
-  const isWaitingPlaces = app.myPlacesStatus === "loading";
-  const isLoadFailed = app.myPlacesStatus === "failed";
-  const isEmpty = !entries.length && app.myPlacesStatus === "loaded" && !isWaitingPlaces && !isLoadFailed;
+  // 세 칸 수를 받아야 빈 화면인지 알 수 있습니다(내 맛집 모음 CollectionsScreen과 같은 서버 수).
+  const isLoadFailed = countsStatus === "failed" && !counts;
+  const isEmpty = !!counts && !totalCount;
   // 고른 갈래(가볼 곳 등)에만 장소가 없으면 "모두 보기"로 맞출 곳이 없으므로 버튼 없이 알립니다.
-  const isScopeEmpty = !!entries.length && !visiblePlaces.length;
+  const isScopeEmpty = !!totalCount && scope !== "all" && !categoryCount(counts, scope);
 
   return (
     <main className="r-screen r-discover r-mymap">
@@ -155,10 +195,9 @@ export default function MyMapScreen() {
         <MapCanvas
           cameraKey="mymap"
           restoreCamera={!!mapReturn}
-          places={visiblePlaces}
-          subscriptions={[]}
-          markerKindOf={(place) => kinds.get(place.id) ?? "liked"}
-          focusedPlaceId={focusedId}
+          markers={markers}
+          clusters={pins.clusters}
+          focused={focusedPoint}
           fitRequest={fitMine}
           me={me}
           onPositionChange={setDevice}
@@ -172,13 +211,13 @@ export default function MyMapScreen() {
         <section className="r-discover__list" aria-label="지도에서 고른 곳">
           <MyMapPlaceCard
             place={focusedPlace}
-            category={categories.get(focusedPlace.id) ?? "wish"}
-            ctx={ctx}
+            category={categoryOfServer(cardItem?.category ?? "WISH")}
+            device={device}
             onOpen={openPlace}
           />
         </section>
       )}
-      {isLoadFailed && !entries.length ? (
+      {isLoadFailed ? (
         <EmptyState
           tone="error"
           title="내 장소를 불러오지 못했어요"
@@ -186,8 +225,8 @@ export default function MyMapScreen() {
           action={{
             label: "다시 불러오기",
             onClick: () => {
-              if (app.myPlacesStatus === "failed") app.actions.reloadMyPlaces();
-              if (app.error) app.actions.retry();
+              retryCounts();
+              myPins.retry();
             },
           }}
         />
@@ -201,8 +240,9 @@ export default function MyMapScreen() {
         <p className="r-mymap__empty-area">{MY_PLACE_CATEGORY_LABELS[scope as MyPlaceCategory]}이 아직 없어요.</p>
       ) : (
         bounds &&
+        myPins.isReady &&
         !areaCount &&
-        !focusedPlace && (
+        !focusedPoint && (
           // 지도 아래 수 줄이 밀려나지 않게 큰 빈 화면 대신 한 줄로 알립니다.
           <p className="r-mymap__empty-area">
             이 지역엔 표시할 내 장소가 없어요.
@@ -232,7 +272,7 @@ export default function MyMapScreen() {
       <button type="button" className="r-mymap__all" onClick={() => setIsPlacesOpen(true)}>
         <Icon name="list" />
         <b>전체 장소 보기</b>
-        <span>{entries.length}곳</span>
+        <span>{totalCount}곳</span>
         <Icon name="chevron" />
       </button>
 

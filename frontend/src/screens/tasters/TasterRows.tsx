@@ -1,7 +1,8 @@
 import { go } from "../../app/navigation";
 import type { Taster } from "../../models/place";
 import TasterCard from "./TasterCard";
-import { introOf, type BrowseSort } from "./tasterData";
+import type { BrowseSort } from "../../models/community";
+import { introOf } from "./tasterData";
 
 /**
  * 맛객 목록 줄(맛객 탭 추천 아래 줄 08-01, 검색 결과 08-02)입니다. 공통 사람 카드(TasterCard)에 마지막 줄로 소개 한마디 한 줄(…)을

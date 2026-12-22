@@ -1,7 +1,8 @@
 import type { IconName } from "../../components/Icon";
 import SelectChip from "../../components/SelectChip";
 import { regionLabel } from "../../models/region";
-import { NEARBY_RADIUS_KM, type TasterFocusFilter, type TasterScope } from "./tasterData";
+import type { TasterFocusFilter, TasterScope } from "../../models/community";
+import { NEARBY_RADIUS_KM } from "./tasterData";
 import type { OnDemandLocation } from "./useOnDemandLocation";
 
 const FOCUS_OPTIONS: { value: TasterFocusFilter; label: string }[] = [
@@ -73,7 +74,7 @@ export function TasterRegionChip({
   onScopeChange: (scope: TasterScope) => void;
   location: OnDemandLocation;
   myArea: string | null;
-  /** 내 활동 지역 목록(ScopeContext.myAreas). 이름표 글자(myArea)를 쪼개 세지 않고 이 목록으로 "○○ 외 N"을 만듭니다. */
+  /** 내 활동 지역 목록(맛객 탭이 넘김). 이름표 글자(myArea)를 쪼개 세지 않고 이 목록으로 "○○ 외 N"을 만듭니다. */
   myAreas: string[];
   hasTravel: boolean;
   action?: ResetAction;

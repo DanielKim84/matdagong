@@ -1,5 +1,5 @@
 /**
- * 카카오 지도 위에 맛집 마커·묶음 마커·내 위치를 그립니다. 발견·내 지도 화면과 맛객 프로필 지도가 함께 씁니다.
+ * 카카오 지도 위에 맛집 마커·묶음 마커·내 위치를 그립니다. 발견(서버가 정한 핀·묶음)과 내 지도(내 장소 마커)가 함께 씁니다.
  * 마커 DOM은 mapMarkers.ts, 범위 계산은 mapFit.ts, 내 위치 확인은 useMyLocation이 맡고, 이 부품은 지도 상태(배율·강조·범위 맞추기)를 맡습니다.
  */
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +9,6 @@ import { useMapPositionCamera } from "../hooks/useMapPositionCamera";
 import { useMyLocation } from "../hooks/useMyLocation";
 import { loadMapSdk } from "../services/kakao";
 import type { MapCanvasProps } from "../models/map";
-import type { Place } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
 import type { Coordinates } from "../utils/geo";
 import { readMapCamera, saveMapCamera } from "../utils/mapCamera";
@@ -32,20 +31,17 @@ const FOCUS_MOVE_HOLD_MS = 1000;
 const USER_MAP_MOVE_HOLD_MS = 1500;
 
 export default function MapCanvas({
-  places,
-  subscriptions,
+  markers,
+  clusters,
   onSelect,
   onBoundsChange,
   onPositionChange,
   onManualLocate,
-  focusedPlaceId = null,
-  shouldFitToPlaces = false,
-  fitPlaces,
+  focused = null,
   radiusView = null,
   fitRequest = null,
   centerRequest = null,
   me,
-  markerKindOf,
   cameraKey,
   restoreCamera = true,
   centerOffsetY = 0,
@@ -54,7 +50,7 @@ export default function MapCanvas({
   const instance = useRef<MapInstance | null>(null);
   const boundsCallback = useRef(onBoundsChange);
   boundsCallback.current = onBoundsChange;
-  const focusedPlace = focusedPlaceId ? places.find((place) => place.id === focusedPlaceId) : undefined;
+  const focusedPlaceId = focused?.id ?? null;
   // 강조 장소로 지도를 옮기는 중인지. 이때의 범위 변경은 사용자가 지역을 바꾼 것이 아니라고 알립니다.
   const isFocusMove = useRef(false);
   const isUserMapMove = useRef(false);
@@ -91,7 +87,6 @@ export default function MapCanvas({
     centerOffsetY,
     hasRestoredCamera,
     manualLocateRequest,
-    shouldFitToPlaces,
     onBoundsChange,
   });
 
@@ -143,7 +138,7 @@ export default function MapCanvas({
           }
           const center = map.getCenter();
           saveMapCamera(cameraKey, { latitude: center.getLat(), longitude: center.getLng(), level: map.getLevel() });
-          boundsCallback.current?.(map.getBounds(), isFocusMove.current, isUserMapMove.current);
+          boundsCallback.current?.(map.getBounds(), isFocusMove.current, isUserMapMove.current, map.getLevel());
           isUserMapMove.current = false;
           window.clearTimeout(userMapMoveTimer.current);
           setZoomLevel(map.getLevel());
@@ -156,7 +151,7 @@ export default function MapCanvas({
         layoutFrame = requestAnimationFrame(() => {
           if (!active) return;
           map.relayout();
-          boundsCallback.current?.(map.getBounds(), false, false);
+          boundsCallback.current?.(map.getBounds(), false, false, map.getLevel());
         });
         setIsReady(true);
       })
@@ -189,16 +184,15 @@ export default function MapCanvas({
     return () => observer.disconnect();
   }, [isReady]);
 
-  useMapMarkers({ map, maps, places, subscriptions, onSelect, focusedPlaceId, markerKindOf, zoomLevel, isReady });
+  useMapMarkers({ map, maps, markers, clusters, onSelect, focusedPlaceId, zoomLevel, isReady });
 
   useEffect(() => {
-    if (!isReady || !map || !maps || !focusedPlaceId) return;
-    if (!focusedPlace) return;
+    if (!isReady || !map || !maps || !focused) return;
     // 옮기는 동안 idle이 여러 번 올 수 있어 잠시 동안(또는 사용자가 지도를 끌 때까지) 표시를 유지합니다.
     isFocusMove.current = true;
     window.clearTimeout(focusMoveTimer.current);
     focusMoveTimer.current = window.setTimeout(() => (isFocusMove.current = false), FOCUS_MOVE_HOLD_MS);
-    const center = new maps.LatLng(focusedPlace.latitude, focusedPlace.longitude);
+    const center = new maps.LatLng(focused.latitude, focused.longitude);
     pendingCenterOffset.current = null;
     // 묶음 마커로 보이는 배율이면 고른 곳의 핀이 숫자 묶음에 숨으므로, 핀이 따로 보이는 배율까지 당겨 가운데 둡니다(목록에서 고를 때).
     if (map.getLevel() >= CLUSTER_LEVEL) {
@@ -207,23 +201,16 @@ export default function MapCanvas({
       return;
     }
     map.panTo(center);
-  }, [focusedPlaceId, isReady, focusedPlace?.latitude, focusedPlace?.longitude]);
-
-  // 장소 구성이 바뀔 때만 모두 보이게 맞춥니다(사용자가 옮긴 지도를 다시 그릴 때마다 되돌리지 않음). 한 곳뿐이면 그곳을 가운데 둡니다.
-  const fitTargets = fitPlaces ?? places;
-  const fitTargetsRef = useRef(fitTargets);
-  fitTargetsRef.current = fitTargets;
-  const fitKey = shouldFitToPlaces ? fitTargets.map((place) => place.id).join(",") : "";
-  useEffect(() => {
-    if (shouldFitToPlaces && isReady) fitAll(fitTargetsRef.current);
-  }, [shouldFitToPlaces, fitKey, isReady]);
+  }, [focusedPlaceId, isReady, focused?.latitude, focused?.longitude]);
 
   const fitRequestId = fitRequest?.requestId;
   useEffect(() => {
     if (!fitRequest || !isReady) return;
     // 숨겨 두었다가 막 보인 지도(발견 검색 결과의 "지도 보기")는 크기를 아직 모르므로 먼저 다시 잽니다.
     instance.current?.relayout();
-    fitAll(fitRequest.places);
+    const map = instance.current,
+      maps = window.kakao?.maps;
+    if (map && maps) fitMapToPlaces(map, maps, fitRequest.points, DEFAULT_LEVEL);
     // 요청 번호가 바뀔 때만 맞춥니다. 같은 결과로 다시 그릴 때마다 사용자가 옮긴 지도를 되돌리지 않습니다.
   }, [fitRequestId, isReady]);
 
@@ -236,15 +223,6 @@ export default function MapCanvas({
     map.setLevel(centerRequest.level);
     map.setCenter(new maps.LatLng(centerRequest.center.latitude, centerRequest.center.longitude));
   }, [centerRequestId, isReady]);
-
-  /** places가 모두 보이게 맞춥니다. 한 곳뿐이면 동네가 보이는 기본 배율로 가까이 가져갑니다. */
-  function fitAll(places: Place[]) {
-    const map = instance.current,
-      maps = window.kakao?.maps;
-    if (map && maps) {
-      fitMapToPlaces(map, maps, places, DEFAULT_LEVEL);
-    }
-  }
 
   useEffect(() => {
     const map = instance.current,

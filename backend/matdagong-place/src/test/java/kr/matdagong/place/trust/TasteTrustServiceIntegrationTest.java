@@ -7,17 +7,21 @@ import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.module.PlaceDirectory.TrustStats;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
-import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
+import kr.matdagong.place.mine.MyPlaceService;
+import kr.matdagong.place.mine.TestMyPlaces;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 하트·별로였던 곳·기록을 실제 스키마에 저장하고 맛객 사이 경험 신뢰 재료를 검증합니다. */
+/**
+ * 하트·별로였던 곳·기록을 실제 스키마에 저장하고 맛객 사이 경험 신뢰 재료를 검증합니다. 기록은 SQL로 넣은 뒤 실제 저장처럼
+ * TasteTrustService.refresh를 부릅니다(PlaceRecordService가 저장 트랜잭션 안에서 부름).
+ */
 class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID ME = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID TASTER = UUID.fromString("22222222-2222-2222-2222-222222222222");
@@ -27,11 +31,14 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private PlaceLikeService likes;
     private TasteTrustService trust;
 
+    private MyPlaceService mine;
+
     @BeforeEach
     void setUp() {
+        mine = TestMyPlaces.create(jdbc);
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
-        likes = new PlaceLikeService(jdbc, new NearbyPlaceGuard(jdbc));
         trust = new TasteTrustService(jdbc);
+        likes = new PlaceLikeService(jdbc, new NearbyPlaceGuard(jdbc), trust);
     }
 
     @Test
@@ -104,12 +111,12 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         likes.setLiked(ME, placeId, true);
 
         likes.setDisliked(ME, placeId, true, NO_LOCATION);
-        assertThat(likes.likedPlaces(ME)).isEmpty();
-        assertThat(likes.dislikedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(placeId);
+        assertThat(mine.marks(ME).liked()).isEmpty();
+        assertThat(mine.marks(ME).disliked()).containsExactly(placeId);
 
         likes.setLiked(ME, placeId, true);
-        assertThat(likes.dislikedPlaces(ME)).isEmpty();
-        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(placeId);
+        assertThat(mine.marks(ME).disliked()).isEmpty();
+        assertThat(mine.marks(ME).liked()).containsExactly(placeId);
     }
 
     @Test
@@ -121,10 +128,10 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertVisitProofRequired(() -> likes.setDisliked(ME, unvisitedPlace, true, NO_LOCATION));
         likes.setLiked(ME, unvisitedPlace, true);
 
-        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(unvisitedPlace);
+        assertThat(mine.marks(ME).liked()).containsExactly(unvisitedPlace);
         // 빠른 저장한 곳은 다녀온 곳이 되어 위치 없이 별로였어요를 고를 수 있습니다.
         likes.setDisliked(ME, visitedPlace, true, NO_LOCATION);
-        assertThat(likes.dislikedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(visitedPlace);
+        assertThat(mine.marks(ME).disliked()).containsExactly(visitedPlace);
     }
 
     @Test
@@ -137,8 +144,8 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         likes.setDisliked(ME, placeId, true, new DeviceLocation(37.5665, 126.9915));
 
-        assertThat(likes.likedPlaces(ME)).isEmpty();
-        assertThat(likes.dislikedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(placeId);
+        assertThat(mine.marks(ME).liked()).isEmpty();
+        assertThat(mine.marks(ME).disliked()).containsExactly(placeId);
     }
 
     @Test
@@ -167,7 +174,7 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 assertThat(exception.getReason()).isEqualTo("저장할 맛집을 확인해 주세요.");
             });
         }
-        assertThat(likes.likedPlaces(ME)).isEmpty();
+        assertThat(mine.marks(ME).liked()).isEmpty();
     }
 
     @Test
@@ -184,6 +191,62 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         record(OTHER, unrelated, "PUBLIC");
 
         assertThat(trust.statsFor(ME)).containsExactly(new TrustStats(TASTER, 1, 1, null));
+    }
+
+    @Test
+    void 기록을_지우거나_태그를_고치거나_별로였어요를_지우면_그_맛집의_재료만_다시_센다() {
+        UUID first = place("1");
+        UUID second = place("2");
+        UUID mine = record(ME, first, "PUBLIC", "국물이 진한");
+        record(TASTER, first, "PUBLIC", "국물이 진한", "혼자 가기 좋은");
+        record(TASTER, second, "PUBLIC");
+        quickSave(ME, "2");
+        likes.setDisliked(ME, second.toString(), true, NO_LOCATION);
+        assertThat(trust.statsFor(ME)).containsExactly(new TrustStats(TASTER, 1, 1, 50));
+
+        // 내 기록의 태그를 고치면 같은 맛집 태그 일치가 바뀝니다.
+        jdbc.update(
+                "INSERT INTO restaurant_record_tags(record_id, tag_name, tag_group) VALUES (?, '혼자 가기 좋은', 'TASTE')",
+                mine);
+        trust.refresh(ME, first);
+        assertThat(trust.statsFor(TASTER)).containsExactly(new TrustStats(ME, 1, 1, 100));
+
+        // 별로였어요를 지우면 엇갈림이, 기록을 지우면 인정이 빠지고 상대 쪽에서 물어도 같습니다.
+        likes.setDisliked(ME, second.toString(), false, NO_LOCATION);
+        assertThat(trust.statsFor(ME)).containsExactly(new TrustStats(TASTER, 1, 0, 100));
+        jdbc.update("DELETE FROM restaurant_records WHERE record_id = ?", mine);
+        trust.refresh(ME, first);
+        assertThat(trust.statsFor(ME)).isEmpty();
+        assertThat(trust.statsFor(TASTER)).isEmpty();
+    }
+
+    @Test
+    void 처음_값_채우기는_저장할_때마다_센_값과_같다() throws Exception {
+        UUID first = place("1");
+        UUID second = place("2");
+        UUID third = place("3");
+        record(ME, first, "PUBLIC", "국물이 진한", "혼자 가기 좋은");
+        record(TASTER, first, "PRIVATE", "국물이 진한");
+        record(OTHER, first, "PUBLIC");
+        record(TASTER, second, "PUBLIC", "커피 맛집");
+        record(OTHER, second, "PUBLIC", "커피 맛집", "디저트·케이크");
+        record(ME, third, "PUBLIC");
+        quickSave(TASTER, "3");
+        likes.setDisliked(TASTER, third.toString(), true, NO_LOCATION);
+        String rows =
+                "SELECT account_id, place_id, other_account_id, agreed, conflict_count, tag_similarity FROM taster_trust_places"
+                        + " ORDER BY account_id, place_id, other_account_id";
+        var refreshed = jdbc.queryForList(rows);
+
+        jdbc.execute("TRUNCATE taster_trust_places");
+        String migration;
+        try (var in = getClass().getResourceAsStream("/db/migration/place/V1_5__taster_trust_places.sql")) {
+            migration = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        jdbc.execute(migration.substring(migration.indexOf("WITH reactions AS")));
+
+        assertThat(refreshed).hasSize(10);
+        assertThat(jdbc.queryForList(rows)).isEqualTo(refreshed);
     }
 
     private static UUID place(String providerPlaceId) {
@@ -224,7 +287,8 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 providerPlaceId);
     }
 
-    private static void record(UUID accountId, UUID placeId, String visibility, String... labels) {
+    /** 기록을 넣고 실제 저장처럼 그 맛집의 신뢰 재료를 다시 셉니다. 기록 ID를 돌려줍니다. */
+    private static UUID record(UUID accountId, UUID placeId, String visibility, String... labels) {
         UUID recordId = UUID.randomUUID();
         jdbc.update(
                 """
@@ -241,5 +305,7 @@ class TasteTrustServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                     recordId,
                     label);
         }
+        new TasteTrustService(jdbc).refresh(accountId, placeId);
+        return recordId;
     }
 }

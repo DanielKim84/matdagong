@@ -42,7 +42,10 @@ export default function SubscriptionManageSheet({
   const isReserved = isEndReserved(subscription);
 
   async function end() {
-    const choice = await askEndSubscription(dialog, taster.tasterName, subscription, app.subscriptions);
+    const choice = await askEndSubscription(dialog, taster.tasterName, subscription, {
+      free: app.freeSubscription,
+      freeAfterEnd: app.freeAfterEndSubscription,
+    });
     if (choice) await whileBusy(() => app.actions.endSubscription(subscription, choice.freeAfterEnd));
   }
 

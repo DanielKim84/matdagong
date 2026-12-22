@@ -3,8 +3,11 @@ package kr.matdagong.place.draft;
 import static kr.matdagong.place.draft.QuickDraftModels.*;
 
 import java.time.OffsetDateTime;
-import java.util.List;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
 import kr.matdagong.place.catalog.PlaceUpserts;
@@ -14,6 +17,7 @@ import kr.matdagong.place.visit.PlaceVisitService;
 import kr.matdagong.place.visit.PlaceVisitService.VisitSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,22 +73,36 @@ public class QuickDraftService {
         this.visits = visits;
     }
 
-    /** 로그인 계정별 임시 장소를 최근 저장 순으로 반환합니다. */
+    /**
+     * 그 장소들의 내 빠른 저장입니다(장소 ID → 빠른 저장). 빠른 저장은 따로 목록으로 보내지 않고 내 장소 목록의 다녀온 곳 줄에 붙입니다
+     * (MyPlaceService, 2026-12-22 점검 7번). 빠른 저장은 늘 장소 행과 다녀온 곳을 함께 남기므로(saveDraft) 다녀온 곳 목록에 빠지는 빠른
+     * 저장은 없습니다.
+     */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<QuickPlaceDraftView> findDrafts(UUID accountId) {
-        return jdbc.query(
-                "SELECT " + DRAFT_COLUMNS + " FROM place_quick_drafts WHERE account_id = ? ORDER BY reg_dt DESC",
-                DRAFT_MAPPER,
-                accountId);
+    public Map<String, QuickPlaceDraftView> draftsOf(UUID accountId, Collection<UUID> placeIds) {
+        if (placeIds.isEmpty()) return Map.of();
+        Map<String, QuickPlaceDraftView> drafts = new HashMap<>();
+        jdbc.query(
+                "SELECT " + DRAFT_COLUMNS + " FROM place_quick_drafts WHERE account_id = ?"
+                        + " AND (provider_code, provider_place_id) IN (SELECT p.provider_code, p.provider_place_id"
+                        + " FROM restaurant_places p WHERE p.place_id = ANY(?::uuid[]))",
+                (RowCallbackHandler) rs -> {
+                    QuickPlaceDraftView draft = DRAFT_MAPPER.mapRow(rs, 0);
+                    if (draft.placeId() != null) drafts.put(draft.placeId(), draft);
+                },
+                accountId,
+                JdbcArrays.uuidParam(placeIds));
+        return drafts;
     }
 
     /**
      * 같은 장소를 다시 임시 저장하면 한 행을 갱신해 중복 목록을 방지합니다. 빠른 저장은 그 가게에 들른 근거가 되므로 기기
      * 위치가 가게 1km 안일 때만 저장하고, 가게 정보는 호출하는 쪽이 카카오로 확인한 값(place)을 씁니다.
-     * 저장한 가게는 맛다공 장소로도 저장해 다녀온 곳으로 남깁니다(기록이 없으면 저장한 사람의 지도에만 보임).
+     * 저장한 가게는 맛다공 장소로도 저장해 다녀온 곳으로 남깁니다(기록이 없으면 저장한 사람의 지도에만 보임). 돌려준 장소 ID로 화면이
+     * 다녀온 곳 표시와 기록할 곳 한 줄만 고칩니다(목록 전체를 다시 받지 않음).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
-    public void saveDraft(UUID accountId, PlaceInfo place, QuickPlaceDraftRequest request) {
+    public QuickDraftSaved saveDraft(UUID accountId, PlaceInfo place, QuickPlaceDraftRequest request) {
         String provider = PlaceIdentifiers.providerCode(request.providerCode());
         // 겹치는지는 저장할 때 한 번만 봅니다(화면이 미리 묻는 확인 요청은 2026-12-11에 뺌). 409 문구를 화면이 그대로 보여 줍니다.
         Duplicate duplicate = duplicateState(accountId, provider, request.providerPlaceId());
@@ -122,6 +140,7 @@ public class QuickDraftService {
                 place.url(),
                 place.roadAddress(),
                 place.lotAddress());
+        return new QuickDraftSaved(placeId.toString());
     }
 
     /** 사용자가 빠른 기록을 지웁니다. 빠른 저장으로만 다녀온 곳이 된 가게는 다녀온 곳에서도 뺍니다(기록한 적이 있으면 남김). */

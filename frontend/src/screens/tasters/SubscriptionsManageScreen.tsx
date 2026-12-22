@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import type { IconName } from "../../components/Icon";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
+import { subscriptionCounts } from "../../models/community";
 import IncomingList from "./IncomingList";
 import SubscribedList from "./SubscribedList";
 
@@ -30,8 +31,8 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
   const app = useAppData();
   const tab: Tab = routeId === "incoming" ? "incoming" : "subscribed";
   const [filter, setFilter] = useState<SubscriptionFilter>("all");
-  const countOf = (value: SubscriptionFilter) =>
-    app.subscriptions.filter((item) => value === "all" || item.subscriptionType === value).length;
+  // 칩의 수는 구독 ID 묶음으로 셉니다(목록과 서버 조건이 같고, 무료는 한 명뿐). 목록은 칩마다 서버가 20명씩 나눠 줍니다.
+  const counts = subscriptionCounts(app.subscriptionIds, app.freeSubscription);
 
   return (
     <main className="r-screen r-tasters-manage">
@@ -39,7 +40,7 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
       <div className="r-tasters-body">
         <PageIntro title={INTRO[tab].title} message={INTRO[tab].message} icon={INTRO[tab].icon} />
 
-        {/* 구독 목록은 커뮤니티 정보와 함께 받으므로 그 처음 불러오기 상태를 봅니다(지도 검색의 isLoading과 따로). */}
+        {/* 칩의 수(구독 ID 묶음)·나를 구독한 사람은 커뮤니티 정보와 함께 받으므로 그 처음 불러오기 상태를 봅니다. 내가 구독한 맛객 목록의 불러오는 중·실패는 SubscribedList가 그립니다. */}
         {app.communityStatus === "loading" ? (
           <Skeleton shape="row" count={3} label="구독 정보를 불러오고 있어요…" />
         ) : app.communityStatus === "failed" ? (
@@ -64,7 +65,7 @@ export default function SubscriptionsManageScreen({ routeId }: { routeId: string
                   aria-pressed={filter === option.value}
                   onClick={() => setFilter(option.value)}
                 >
-                  {option.label} ({countOf(option.value)})
+                  {option.label} ({counts[option.value]})
                 </button>
               ))}
             </div>

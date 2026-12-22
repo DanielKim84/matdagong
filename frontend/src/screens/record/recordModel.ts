@@ -94,7 +94,7 @@ export function menuRowsFromRecord(record?: Taster): MenuRow[] {
 
 /**
  * 기록하기 3단계에서 보여 줄 태그 묶음의 가게 종류(식당·카페)입니다. 가게 분류만 봅니다: 카페 계열이면(models/place의
- * isCafeCategory, 빠른 장소 기록의 그림·맛객 분야 표시와 같은 기준) 카페·디저트, 아니면 음식 종류·맛 묶음의 식당입니다.
+ * isCafeCategory, 빠른 장소 기록의 그림·서버가 정하는 맛객 분야와 같은 기준) 카페·디저트, 아니면 음식 종류·맛 묶음의 식당입니다.
  */
 export function initialFoodKind(category: string | undefined): FoodKind {
   return isCafeCategory(category) ? "CAFE_DESSERT" : "RESTAURANT";

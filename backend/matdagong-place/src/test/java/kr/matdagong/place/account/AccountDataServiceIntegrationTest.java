@@ -8,6 +8,7 @@ import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.report.PlaceReportModels.PlaceReportReason;
 import kr.matdagong.place.report.PlaceReportModels.PlaceReportRequest;
 import kr.matdagong.place.report.PlaceReportService;
+import kr.matdagong.place.trust.TasteTrustService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -53,9 +54,24 @@ class AccountDataServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         jdbc.update("INSERT INTO user_recent_places (account_id, place_id) VALUES (?, ?)", FIRST, placeId);
         new PlaceReportService(jdbc)
                 .report(FIRST, placeId.toString(), new PlaceReportRequest(PlaceReportReason.CLOSED, null, null));
+        // 다른 맛객도 같은 가게를 기록해 두 사람 사이 신뢰 재료(두 방향)가 생깁니다.
+        UUID secondRecord = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO restaurant_records (record_id, place_id, account_id, author_name, reason, visibility)
+                VALUES (?, ?, ?, '둘맛객', '국물이 진하고 맛있어요.', 'PUBLIC')
+                """,
+                secondRecord,
+                placeId,
+                SECOND);
+        // 첫 맛객이 스토리에서 둘째 맛객의 기록을 봤습니다.
+        jdbc.update("INSERT INTO story_seen_records (account_id, record_id) VALUES (?, ?)", FIRST, secondRecord);
+        TasteTrustService trust = new TasteTrustService(jdbc);
+        trust.refresh(SECOND, placeId);
+        assertThat(trust.statsFor(SECOND)).hasSize(1);
 
-        new AccountDataService(jdbc).deleteAll(FIRST);
-        new AccountDataService(jdbc).deleteAll(FIRST);
+        new AccountDataService(jdbc, trust).deleteAll(FIRST);
+        new AccountDataService(jdbc, trust).deleteAll(FIRST);
 
         for (String table : List.of(
                 "restaurant_records",
@@ -63,7 +79,8 @@ class AccountDataServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 "user_place_dislikes",
                 "user_place_visits",
                 "user_recent_places",
-                "place_reports")) {
+                "place_reports",
+                "story_seen_records")) {
             assertThat(jdbc.queryForObject(
                             "SELECT count(*) FROM " + table + " WHERE account_id = ?", Integer.class, FIRST))
                     .as(table)
@@ -74,5 +91,8 @@ class AccountDataServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 .containsExactly(placeId.toString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_places", Integer.class))
                 .isEqualTo(1);
+        // 신뢰 재료는 상대 쪽 줄까지 지워집니다.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM taster_trust_places", Integer.class))
+                .isZero();
     }
 }

@@ -1,158 +1,64 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  MY_ACTIVITY_CHANGED_EVENT,
-  getDislikedPlaces,
-  getLikedPlaces,
-  getMarkedPlaces,
-  getMyPlaceRecords,
-  getRecentPlaces,
-  getVisitedPlaces,
-  type PlaceMarks,
-} from "../services/places";
-import type { Place, RecentPlaces, Screen } from "../models/place";
+import { useEffect, useMemo, useState } from "react";
+import { getMyMarks, type MyMarks } from "../services/places";
 import { errorMessage } from "../utils/errorMessage";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
+import { useMyPlaceChanged, type MarkPatch } from "./myPlaceChanges";
 
-/** 내 요약(기록·하트·다녀온 곳·별로였던 곳·최근 본 곳)을 다시 읽을 화면입니다. */
-const MY_SUMMARY_SCREENS: Screen[] = ["my", "recent", "saved", "disliked"];
-
-type Options = {
-  accessToken: string;
-  screen: Screen;
-  notify: (notice: AppNotice) => void;
-  /** 내 요약을 다시 읽은 뒤 커뮤니티 정보(맛객 신뢰 % 등)도 맞춥니다. */
-  refreshCommunity: () => Promise<void>;
-};
-
-/** 하트한 날 · 다녀온 곳이 된 날 · 별로라고 한 날입니다(장소 ID → ISO-8601). AppData.markedAt으로 화면에 넘깁니다. */
-export type MarkedAt = {
-  liked: Record<string, string>;
-  visited: Record<string, string>;
-  disliked: Record<string, string>;
-};
+const NO_MARKS: MyMarks = { liked: [], visited: [], disliked: [], recorded: [] };
 
 /**
- * 내 맛집 상태를 처음 불러온 결과: 불러오는 중 · 못 받음 · 받음입니다. AppData.myPlacesStatus로 넘겨 나 탭 목록(모음 · 별로였던 곳 ·
- * 최근 본 곳)과 기록 수정(#register/<id>)이 봅니다. 지도 검색 상태(AppData.isLoading)와 따로입니다.
+ * 화면 표시용 내 장소 ID 묶음(하트 · 다녀온 곳 · 별로였던 곳 · 내 기록이 있는 곳)입니다(서버 MyPlaceService.marks, 2026-12-22 점검 7번).
+ * 로그인할 때 한 번 받고, 그 뒤에는 활동이 알려 주는 바뀐 표시(app/myPlaceChanges의 marks)만 고칩니다. 그동안처럼 화면에 들어올
+ * 때·활동마다 내 기록·하트·다녀온 곳·별로였던 곳·최근 본 곳을 모두 다시 받지 않습니다. 장소 내용(목록)은 화면마다 나눠 받고 받기
+ * 실패도 그 화면이 다시 불러오기로 보여 줍니다(screens/me/useMyPlaceList). 이 ID 묶음을 못 받으면 안내창을 한 번 띄우고, 하트·별로였어요는
+ * 서버가 다시 확인합니다(PlaceLikeService).
  */
-export type MyPlacesStatus = "loading" | "failed" | "loaded";
-
-/**
- * 내 요약(기록 · 하트 · 다녀온 곳 · 별로였던 곳 · 최근 본 곳 · 표시한 장소 정보)을 한꺼번에 받습니다. 하나가 실패해도 나머지는 받습니다.
- * 표시한 장소 정보(/places/marked)는 하트·다녀온 곳·별로였던 곳의 장소 내용이라 내 지도·나 탭·별로였던 곳이 씁니다(발견 지도
- * 범위와 상관없이 내가 고른 곳만 받음, 2026-12-14 모든 장소를 한 번에 받던 것을 나눔).
- */
-function fetchMySummary(accessToken: string) {
-  return Promise.allSettled([
-    getMyPlaceRecords(accessToken),
-    getLikedPlaces(accessToken),
-    // 빠른 저장·기록을 하면 다녀온 곳이 되므로 함께 다시 읽어, 그 가게를 바로 기록하거나 '별로였어요'를 고를 수 있게 합니다.
-    getVisitedPlaces(accessToken),
-    getDislikedPlaces(accessToken),
-    getRecentPlaces(accessToken),
-    getMarkedPlaces(accessToken),
-  ] as const);
-}
-
-/**
- * 내 맛집 상태(내 기록, 최근 본 곳, 하트, 다녀온 곳, 별로였던 곳, 가게에 들른 근거)입니다.
- * 처음 그릴 때 불러오고(status · 실패하면 reload), 나 탭·모음·별로였던 곳 화면에 들어오거나 빠른 저장 같은 활동이 끝나면
- * (MY_ACTIVITY_CHANGED_EVENT) 다시 읽습니다.
- * 바꾸는 동작은 돌려준 setter로 App과 하트 선택이 맞춥니다.
- */
-export function useMyPlaces({ accessToken, screen, notify, refreshCommunity }: Options) {
-  const [myPlaceRecords, setMyPlaceRecords] = useState<Place[]>([]);
-  const [markedPlaces, setMarkedPlaces] = useState<Place[]>([]);
-  const [recent, setRecentPlaces] = useState<RecentPlaces>({ places: [], viewedAt: {} });
-  const [likedPlaceIds, setLikedPlaceIds] = useState<string[]>([]);
-  const [visitedPlaceIds, setVisitedPlaceIds] = useState<string[]>([]);
-  const [dislikedPlaceIds, setDislikedPlaceIds] = useState<string[]>([]);
-  // 하트한 날 · 다녀온 곳이 된 날 · 별로라고 한 날(장소 ID별). 내 목록(가볼 곳 · 기록할 곳 · 별로였던 곳)의 날짜 띠에 씁니다.
-  // 방금 하트한 곳처럼 아직 다시 받지 않은 곳은 시각이 없어, 목록이 "지금"으로 칩니다.
-  const [markedAt, setMarkedAt] = useState<MarkedAt>({ liked: {}, visited: {}, disliked: {} });
-  const applyMarks = useCallback((kind: keyof MarkedAt, marks: PlaceMarks) => {
-    const setIds = { liked: setLikedPlaceIds, visited: setVisitedPlaceIds, disliked: setDislikedPlaceIds }[kind];
-    setIds(marks.ids);
-    setMarkedAt((current) => ({ ...current, [kind]: marks.markedAt }));
-  }, []);
-  // 가게에 들른 근거: 다녀온 곳(빠른 저장·기록이 늘 함께 남김)과 별로였던 곳입니다.
-  // 장소 모듈 PlaceLikeService.requireVisitProof가 같은 두 목록으로 다시 확인합니다.
-  const visitProofPlaceIds = useMemo(
-    () => [...new Set([...visitedPlaceIds, ...dislikedPlaceIds])],
-    [visitedPlaceIds, dislikedPlaceIds],
-  );
-
-  const [status, setStatus] = useState<MyPlacesStatus>("loading");
-  // 화면의 "다시 불러오기"가 늘리는 횟수입니다. 0이면 앱을 처음 연 불러오기입니다.
-  const [loadRound, setLoadRound] = useState(0);
-
-  /** 받은 내 요약 가운데 받은 것만 반영하고, 못 받은 것이 있으면 그 실패를 돌려줍니다(다른 목록은 그대로 보이게). */
-  const applyMySummary = useCallback(
-    (summary: Awaited<ReturnType<typeof fetchMySummary>>): PromiseRejectedResult | undefined => {
-      const [records, likedIds, visitedIds, dislikedIds, recentItems, marked] = summary;
-      if (records.status === "fulfilled") setMyPlaceRecords(records.value);
-      if (likedIds.status === "fulfilled") applyMarks("liked", likedIds.value);
-      if (visitedIds.status === "fulfilled") applyMarks("visited", visitedIds.value);
-      if (dislikedIds.status === "fulfilled") applyMarks("disliked", dislikedIds.value);
-      if (recentItems.status === "fulfilled") setRecentPlaces(recentItems.value);
-      if (marked.status === "fulfilled") setMarkedPlaces(marked.value);
-      return summary.find((result): result is PromiseRejectedResult => result.status === "rejected");
-    },
-    [applyMarks],
-  );
+export function useMyPlaces({ accessToken, notify }: { accessToken: string; notify: (notice: AppNotice) => void }) {
+  const [marks, setMarks] = useState<MyMarks>(NO_MARKS);
 
   useEffect(() => {
     let active = true;
-    setStatus("loading");
-    void fetchMySummary(accessToken).then((summary) => {
-      if (!active) return;
-      const failure = applyMySummary(summary);
-      setStatus(failure ? "failed" : "loaded");
-      // 안내창은 앱을 처음 열 때만 띄웁니다. 화면의 "다시 불러오기"가 또 실패하면 그 화면의 오류 안내만 둡니다.
-      if (failure && loadRound === 0)
-        notify({
-          kind: "error",
-          title: "내 장소를 불러오지 못했어요",
-          message: errorMessage(failure.reason, RETRY_LATER_MESSAGE),
-        });
-    });
+    getMyMarks(accessToken)
+      .then((next) => {
+        if (active) setMarks(next);
+      })
+      .catch((cause: unknown) => {
+        if (active)
+          notify({
+            kind: "error",
+            title: "내 장소를 불러오지 못했어요",
+            message: errorMessage(cause, RETRY_LATER_MESSAGE),
+          });
+      });
     return () => {
       active = false;
     };
-  }, [accessToken, notify, applyMySummary, loadRound]);
+  }, [accessToken, notify]);
 
-  const refreshMySummary = useCallback(async () => {
-    const summary = await fetchMySummary(accessToken);
-    // 처음 불러오기가 실패했어도 나 탭 화면에 들어와 다시 읽은 것이 모두 받아지면 오류 안내를 거둡니다.
-    if (!applyMySummary(summary)) setStatus("loaded");
-    await refreshCommunity();
-  }, [accessToken, refreshCommunity, applyMySummary]);
+  // 활동이 알려 준 바뀐 표시만 고칩니다(하트·별로였어요·기록·빠른 저장·다녀온 곳에서 빼기).
+  useMyPlaceChanged(({ placeId, marks: patch }) => setMarks((current) => applyPatch(current, placeId, patch)));
 
-  useEffect(() => {
-    if (MY_SUMMARY_SCREENS.includes(screen)) void refreshMySummary().catch(() => {});
-    const refreshAfterActivityChange = () => void refreshMySummary().catch(() => {});
-    window.addEventListener(MY_ACTIVITY_CHANGED_EVENT, refreshAfterActivityChange);
-    return () => window.removeEventListener(MY_ACTIVITY_CHANGED_EVENT, refreshAfterActivityChange);
-  }, [screen, refreshMySummary]);
-
-  const reload = useCallback(() => setLoadRound((round) => round + 1), []);
+  // 가게에 들른 근거: 다녀온 곳(빠른 저장·기록이 늘 함께 남김)과 별로였던 곳입니다.
+  // 장소 모듈 PlaceLikeService.requireVisitProof가 같은 두 목록으로 다시 확인합니다.
+  const visitProofPlaceIds = useMemo(
+    () => [...new Set([...marks.visited, ...marks.disliked])],
+    [marks.visited, marks.disliked],
+  );
 
   return {
-    status,
-    reload,
-    myPlaceRecords,
-    setMyPlaceRecords,
-    markedPlaces,
-    recentPlaces: recent.places,
-    recentViewedAt: recent.viewedAt,
-    likedPlaceIds,
-    setLikedPlaceIds,
-    visitedPlaceIds,
-    setVisitedPlaceIds,
-    dislikedPlaceIds,
-    setDislikedPlaceIds,
-    markedAt,
-    applyMarks,
+    likedPlaceIds: marks.liked,
+    visitedPlaceIds: marks.visited,
+    dislikedPlaceIds: marks.disliked,
+    recordedPlaceIds: marks.recorded,
     visitProofPlaceIds,
   };
+}
+
+function applyPatch(current: MyMarks, placeId: string, patch: MarkPatch): MyMarks {
+  const next = { ...current };
+  (Object.keys(patch) as (keyof MarkPatch)[]).forEach((kind) => {
+    const ids = current[kind].filter((id) => id !== placeId);
+    next[kind] = patch[kind] ? [placeId, ...ids] : ids;
+  });
+  return next;
 }

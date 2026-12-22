@@ -1,4 +1,3 @@
-import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState } from "../../components/ui";
@@ -13,16 +12,19 @@ import type { TasterRecord } from "./tasterData";
 const PICKS_MAX = 10;
 
 export default function TasterRecords({ records, isOwn }: { records: TasterRecord[]; isOwn: boolean }) {
-  const app = useAppData();
   if (!records.length) return <EmptyRecords isOwn={isOwn} />;
   return (
     <ul className="r-tasters-picks">
       {records.slice(0, PICKS_MAX).map(({ place, entry }) => {
-        const photo = entry.photos?.[0] ?? (isOwn ? app.photoFor(place.id) : undefined);
         return (
           <li key={place.id}>
             <button type="button" onClick={() => go("place", place.id)} aria-label={`${place.name} 맛집 보기`}>
-              <PlaceThumb place={place} photo={photo} fallback="icon" className="r-tasters-picks__photo" />
+              <PlaceThumb
+                place={place}
+                photo={entry.photo ?? undefined}
+                fallback="icon"
+                className="r-tasters-picks__photo"
+              />
               <span>{place.name}</span>
               {isOwn && entry.visibility === "PRIVATE" && <small>나만 보기</small>}
             </button>

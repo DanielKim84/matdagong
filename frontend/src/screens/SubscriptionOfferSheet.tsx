@@ -6,7 +6,7 @@ import SubScreen from "../components/SubScreen";
 import { ApiError } from "../services/http";
 import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/tasterData";
 import { formatNumber, withDirectionParticle } from "../utils/format";
-import type { ActiveSubscription } from "../models/community";
+import type { SubscriptionSlot } from "../models/community";
 import { errorMessage } from "../utils/errorMessage";
 
 /**
@@ -21,7 +21,7 @@ import { errorMessage } from "../utils/errorMessage";
  *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 상품을 못 받았으면 유료 버튼을 막습니다.
  */
 export default function SubscriptionOfferSheet() {
-  const { subscriptionTarget, subscriptions, currentFreeSubscription, subscriptionPlans, actions } = useAppData();
+  const { subscriptionTarget, freeSubscription, freeAfterEndSubscription, subscriptionPlans, actions } = useAppData();
   const { confirm } = useNotificationDialog();
   const [submitting, setSubmitting] = useState<"FREE" | "PAID" | null>(null);
   const [error, setError] = useState("");
@@ -30,13 +30,13 @@ export default function SubscriptionOfferSheet() {
 
   if (!subscriptionTarget) return null;
   const taster = subscriptionTarget;
-  const isOtherFree = (subscription?: ActiveSubscription): subscription is ActiveSubscription =>
-    subscription?.subscriptionType === "FREE" && subscription.targetAccountId !== taster.tasterId;
+  const isOtherFree = (slot: SubscriptionSlot | null | undefined): slot is SubscriptionSlot =>
+    !!slot && slot.targetAccountId !== taster.tasterId;
 
   /** 다른 맛객의 무료 구독을 풀고 이 맛객으로 바꿀지 묻습니다. */
-  function confirmReplacement(currentFree: ActiveSubscription) {
+  function confirmReplacement(currentFree: SubscriptionSlot) {
     const freeName = currentFree.targetNickname;
-    const reserved = reservedFreeAfterEnd(subscriptions);
+    const reserved = reservedFreeAfterEnd(freeAfterEndSubscription);
     return confirm({
       title: "무료 구독은 한 명만 할 수 있어요",
       message: [
@@ -58,7 +58,7 @@ export default function SubscriptionOfferSheet() {
    * 무료 자리가 비어 있어도, 다른 유료 구독(A)에 "끝나면 무료로 이어 가기"를 걸어 뒀으면 먼저 묻습니다. 이 맛객을 무료로 구독하면
    * A의 예약이 풀리므로 두 이름으로 무엇이 바뀌는지 말합니다(2026-12-14 사용자 결정).
    */
-  function confirmReleaseFreeAfterEnd(reserved: ActiveSubscription) {
+  function confirmReleaseFreeAfterEnd(reserved: SubscriptionSlot) {
     return confirm({
       title: "무료로 구독할 맛객을 바꿀까요?",
       message: `지금은 ${reserved.targetNickname} 맛객 유료 구독이 끝나면 무료로 이어 가기로 해 뒀어요. 무료는 한 명만이라 ${taster.tasterName} 맛객을 지금 무료로 구독하면 ${reservedFreeAfterEndEnds(reserved)}`,
@@ -69,9 +69,9 @@ export default function SubscriptionOfferSheet() {
   }
 
   async function subscribe(type: "FREE" | "PAID") {
-    const needsReplacement = type === "FREE" && isOtherFree(currentFreeSubscription);
-    if (needsReplacement && !(await confirmReplacement(currentFreeSubscription))) return;
-    const reserved = type === "FREE" && !needsReplacement ? reservedFreeAfterEnd(subscriptions) : undefined;
+    const needsReplacement = type === "FREE" && isOtherFree(freeSubscription);
+    if (needsReplacement && !(await confirmReplacement(freeSubscription))) return;
+    const reserved = type === "FREE" && !needsReplacement ? reservedFreeAfterEnd(freeAfterEndSubscription) : undefined;
     if (reserved && !(await confirmReleaseFreeAfterEnd(reserved))) return;
     await submit(type, needsReplacement);
   }
@@ -80,7 +80,7 @@ export default function SubscriptionOfferSheet() {
     setSubmitting(type);
     setError("");
     try {
-      // 새 구독 목록을 반영한 뒤 돌아오므로, 시트가 닫힌 뒤 같은 맛객을 바로 또 구독하지 않습니다(useCommunity.subscribe).
+      // 그 맛객의 구독을 ID 묶음에 반영한 뒤 돌아오므로, 시트가 닫힌 뒤 같은 맛객을 바로 또 구독하지 않습니다(useCommunity.subscribe).
       const result = await actions.subscribe(
         taster.tasterId,
         type,
@@ -105,11 +105,11 @@ export default function SubscriptionOfferSheet() {
       );
     } catch (cause) {
       setSubmitting(null);
-      // 화면의 구독 목록이 늦어 다른 맛객의 무료 구독을 몰랐으면 서버가 409("기존 무료 구독 변경을 확인해 주세요")로 막습니다.
-      // 409는 "이미 구독 중"도 같아 상태 코드만으로 나누지 않고, 구독 목록을 다시 받아 다른 무료 구독이 있으면 교체 확인을 다시 띄웁니다.
+      // 화면의 구독 ID 묶음이 늦어 다른 맛객의 무료 구독을 몰랐으면 서버가 409("기존 무료 구독 변경을 확인해 주세요")로 막습니다.
+      // 409는 "이미 구독 중"도 같아 상태 코드만으로 나누지 않고, 이 맛객의 구독과 무료 자리를 다시 물어 다른 무료 구독이 있으면 교체 확인을 다시 띄웁니다.
       if (type === "FREE" && !isReplacementConfirmed && cause instanceof ApiError && cause.status === 409) {
-        const latestFree = (await actions.reloadSubscriptions().catch(() => [])).find(isOtherFree);
-        if (latestFree) {
+        const latestFree = (await actions.refreshSubscriptionOf(taster.tasterId).catch(() => null))?.free;
+        if (isOtherFree(latestFree)) {
           if (await confirmReplacement(latestFree)) await submit("FREE", true);
           return;
         }

@@ -57,6 +57,13 @@ class OperationSettingsIntegrationTest extends EmbeddedPostgresTestSupport {
                 () -> settings.update(Map.of(OperationSetting.AVOID_SHARE_NUMERATOR, "4"), ADMIN),
                 "비율의 분자는 분모보다 클 수 없어요.");
         assertThat(settings.number(OperationSetting.REPORT_HIDE_REPORTERS)).isEqualTo(5);
+        // 맛객 신뢰 기준(처음 값은 그동안 코드에 있던 값): 입맛 다름은 믿고 가는 맛객보다 낮아야 합니다.
+        assertThat(settings.number(OperationSetting.TRUST_MIN_SHARED_PLACES)).isEqualTo(5);
+        assertThat(settings.number(OperationSetting.TRUST_TRUSTED_PERCENT)).isEqualTo(80);
+        assertStatus(
+                () -> settings.update(Map.of(OperationSetting.TRUST_DIFFERENT_PERCENT, "80"), ADMIN),
+                "'입맛 다름' 기준은 '믿고 가는 맛객' 기준보다 낮아야 해요.");
+        assertThat(settings.number(OperationSetting.TRUST_DIFFERENT_PERCENT)).isEqualTo(10);
     }
 
     @Test

@@ -2,10 +2,10 @@ import { useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import PlaceCard from "../../components/PlaceCard";
 import PlaceTastersLine from "../../components/PlaceTastersLine";
-import { placePhoto, placeRowMeta, type Place } from "../../models/place";
-import type { PlaceContext } from "../discover/discoverModel";
+import { placePhoto, placeRowMeta, type PlaceSummary } from "../../models/place";
+import type { Coordinates } from "../../utils/geo";
 import PlaceQuote from "../discover/PlaceQuote";
-import { MY_PLACE_CATEGORY_LABELS, myLeadTaster, type MyPlaceCategory } from "./myMapModel";
+import { MY_PLACE_CATEGORY_LABELS, type MyPlaceCategory } from "./myMapModel";
 
 /**
  * 내 지도에서 마커를 고르면 지도 아래에 보이는 그 장소 카드입니다(발견 목록과 같은 PlaceCard·한마디).
@@ -15,25 +15,24 @@ import { MY_PLACE_CATEGORY_LABELS, myLeadTaster, type MyPlaceCategory } from "./
 export default function MyMapPlaceCard({
   place,
   category,
-  ctx,
+  device,
   onOpen,
 }: {
-  place: Place;
+  place: PlaceSummary;
   category: MyPlaceCategory;
-  ctx: PlaceContext;
-  onOpen: (place: Place) => void;
+  device: Coordinates | null;
+  onOpen: (place: PlaceSummary) => void;
 }) {
-  const { photoFor, actions } = useAppData();
-  const lead = myLeadTaster(place, ctx);
+  const { actions } = useAppData();
   return (
     <ul className="r-place-cards">
       <li className="is-focused">
         <PlaceCard
           place={place}
-          photo={placePhoto(place, lead, photoFor(place.id))}
-          meta={placeRowMeta(place, ctx.device)}
-          detail={<PlaceQuote taster={lead} />}
-          status={<PlaceTastersLine place={place} lead={lead} />}
+          photo={placePhoto(place)}
+          meta={placeRowMeta(place, device)}
+          detail={<PlaceQuote place={place} />}
+          status={<PlaceTastersLine place={place} />}
           onOpen={() => onOpen(place)}
           trailing={
             category === "wish" ? (

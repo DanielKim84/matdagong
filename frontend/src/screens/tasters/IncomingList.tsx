@@ -12,7 +12,8 @@ import { cardStatsOf } from "./tasterData";
  * 나를 구독한 사람(보드 16-02): 연한 코랄 "유료 구독자 N명" · 회색 "무료 구독자 N명" 상자, "총 구독자 N명",
  * 공통 사람 카드(TasterCard: 닉네임 · 점수 / 구독자·기록 / 활동 지역)에 마지막 줄로 "유료 구독/무료 구독" 알약(해지 예약한 유료면
  * 노란 "해지 예약"도)과 "N부터 구독"을 둡니다. 유료 구독은 수익과 바로 이어지므로 위에 모읍니다.
- * 맛객 프로필이 있는 사람만 눌러서 프로필로 갑니다. 구독자가 없어도 두 상자(0명)와 "총 구독자 0명"은 그대로 두고, 그 아래에만
+ * 이름·사진·구독자·기록 수는 보이는 구독자만 서버에 물어 받아 둔 맛객 프로필(app/useTasterProfiles)로 채우고, 프로필을 받은 사람만
+ * 눌러서 프로필로 갑니다. 구독자가 없어도 두 상자(0명)와 "총 구독자 0명"은 그대로 두고, 그 아래에만
  * 빈 목록 안내를 둡니다(보드 16-02 모양이 늘 보이게). 서버가 유료 구독자부터 20명씩 나눠 주므로(SubscriptionService.subscribers)
  * 목록 끝(ListMore)에 닿으면 다음 묶음을 받아 붙이고, 위 수는 받은 만큼이 아니라 서버가 센 전체 수입니다.
  */
@@ -20,7 +21,6 @@ export default function IncomingList() {
   const app = useAppData();
   const { items: subscriptions, nextCursor, paidCount, freeCount } = app.incomingSubscriptions;
   const total = incomingTotalOf(app.incomingSubscriptions);
-  const stats = app.tasterStats;
 
   return (
     <>
@@ -65,7 +65,7 @@ export default function IncomingList() {
                     note: "",
                   }
                 }
-                stats={cardStatsOf(known, stats)}
+                stats={cardStatsOf(known)}
                 footer={
                   <SubscriptionPlan subscription={subscription}>
                     {/* 무료·유료 모두 같은 "N부터 구독"(며칠째인지는 날짜로 알 수 있고, 다음 연장일은 구독한 사람이 볼 정보라 뺌, 2026-12-03) */}

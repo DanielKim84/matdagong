@@ -21,11 +21,12 @@ import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
 import kr.matdagong.place.media.PlacePhotoService;
-import kr.matdagong.place.profile.AvoidedPlaces;
+import kr.matdagong.place.mine.MyPlaceModels.MyPlaceList;
+import kr.matdagong.place.mine.MyPlaceService;
+import kr.matdagong.place.mine.TestMyPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
-import kr.matdagong.place.profile.TestOperationSettings;
 import kr.matdagong.place.profile.TestTasteTagDirectory;
-import kr.matdagong.place.profile.TestTasterDirectory;
+import kr.matdagong.place.trust.TasteTrustService;
 import kr.matdagong.place.visit.PlaceVisitService;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,27 +55,25 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     private PlaceRecordService records;
     private PlaceVisitService visits;
 
+    private MyPlaceService mine;
+
     @BeforeEach
     void setUp() {
+        mine = TestMyPlaces.create(jdbc);
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
-        PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
-        PlaceQueryService places = new PlaceQueryService(
-                jdbc,
-                loader,
-                TestHiddenTasters.none(),
-                new AvoidedPlaces(jdbc, TestTasterDirectory.empty(), TestOperationSettings.standard()));
+        PlaceQueryService places = new PlaceQueryService(jdbc, new PlaceViewLoader(jdbc, TestHiddenTasters.none()));
         NearbyPlaceGuard nearby = new NearbyPlaceGuard(jdbc);
         visits = new PlaceVisitService(jdbc);
         drafts = new QuickDraftService(jdbc, nearby, visits);
         records = new PlaceRecordService(
                 jdbc,
                 places,
-                loader,
                 new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc), TestTasteTagDirectory.standard()),
                 drafts,
-                new PlaceLikeService(jdbc, nearby),
+                new PlaceLikeService(jdbc, nearby, new TasteTrustService(jdbc)),
                 nearby,
-                visits);
+                visits,
+                new TasteTrustService(jdbc));
     }
 
     @Test
@@ -83,8 +82,9 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         saveDraft("1001", NEAR);
 
-        assertThat(drafts.findDrafts(FIRST)).singleElement().satisfies(draft -> assertThat(draft.providerPlaceId())
-                .isEqualTo("1001"));
+        assertThat(TestMyPlaces.drafts(mine, FIRST))
+                .singleElement()
+                .satisfies(draft -> assertThat(draft.providerPlaceId()).isEqualTo("1001"));
     }
 
     @Test
@@ -99,7 +99,7 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
         QuickPlaceDraftRequest near = draftRequest("1001", 37.0, 127.0, NEAR);
         drafts.saveDraft(FIRST, place(37.566, 126.991, true), near);
 
-        assertThat(drafts.findDrafts(FIRST)).singleElement().satisfies(draft -> {
+        assertThat(TestMyPlaces.drafts(mine, FIRST)).singleElement().satisfies(draft -> {
             assertThat(draft.latitude()).isEqualTo(37.566);
             assertThat(draft.longitude()).isEqualTo(126.991);
         });
@@ -112,7 +112,7 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         createRecord("1001", NEAR);
 
-        assertThat(records.findMine(FIRST)).hasSize(1);
+        assertThat(TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD)).hasSize(1);
     }
 
     @Test
@@ -135,8 +135,8 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
         saveDraft("2002", NEAR);
         createRecord("2002", null);
 
-        assertThat(records.findMine(FIRST)).hasSize(2);
-        assertThat(drafts.findDrafts(FIRST)).isEmpty();
+        assertThat(TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD)).hasSize(2);
+        assertThat(TestMyPlaces.drafts(mine, FIRST)).isEmpty();
     }
 
     @Test
@@ -155,42 +155,42 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 빠른_저장한_곳은_다녀온_곳이_되고_빠른_저장을_지우면_빠진다() {
         saveDraft("1001", NEAR);
-        assertThat(visits.visitedPlaces(FIRST)).hasSize(1);
+        assertThat(mine.marks(FIRST).visited()).hasSize(1);
 
         drafts.discardDraft(FIRST, "KAKAO", "1001");
 
-        assertThat(visits.visitedPlaces(FIRST)).isEmpty();
+        assertThat(mine.marks(FIRST).visited()).isEmpty();
     }
 
     @Test
     void 기록한_곳은_기록을_지워도_다녀온_곳으로_남고_위치_없이_다시_기록할_수_있다() {
         saveDraft("1001", NEAR);
         createRecord("1001", null);
-        String placeId = records.findMine(FIRST).getFirst().id();
+        String placeId =
+                TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD).getFirst().id();
 
         records.deleteRecord(FIRST, placeId);
 
-        assertThat(visits.visitedPlaces(FIRST))
-                .extracting(PlaceMarkView::placeId)
-                .containsExactly(placeId);
+        assertThat(mine.marks(FIRST).visited()).containsExactly(placeId);
         createRecord("1001", FAR);
-        assertThat(records.findMine(FIRST)).hasSize(1);
+        assertThat(TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD)).hasSize(1);
     }
 
     @Test
-    void 다녀온_곳_목록은_표시한_시각을_ISO_8601로_함께_준다() {
+    void 기록할_곳_목록은_빠른_저장한_시각을_ISO_8601로_함께_준다() {
         saveDraft("1001", NEAR);
 
-        assertThat(visits.visitedPlaces(FIRST)).singleElement().satisfies(visit -> assertThat(
-                        Instant.parse(visit.markedAt()))
-                .isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES)));
+        assertThat(TestMyPlaces.rows(mine, FIRST, MyPlaceList.TO_RECORD))
+                .singleElement()
+                .satisfies(row ->
+                        assertThat(Instant.parse(row.at())).isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES)));
     }
 
     @Test
     void 다녀온_곳에서_빼면_같은_가게의_빠른_기록도_지우고_별로였던_곳은_남긴다() {
         saveDraft("1001", NEAR);
         saveDraft("2002", NEAR);
-        String placeId = drafts.findDrafts(FIRST).stream()
+        String placeId = TestMyPlaces.drafts(mine, FIRST).stream()
                 .filter(draft -> draft.providerPlaceId().equals("1001"))
                 .findFirst()
                 .orElseThrow()
@@ -200,11 +200,9 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
         visits.forgetVisit(FIRST, placeId);
         visits.forgetVisit(FIRST, placeId);
 
-        assertThat(visits.visitedPlaces(FIRST))
-                .extracting(PlaceMarkView::placeId)
-                .doesNotContain(placeId);
-        assertThat(visits.visitedPlaces(FIRST)).hasSize(1);
-        assertThat(drafts.findDrafts(FIRST))
+        assertThat(mine.marks(FIRST).visited()).doesNotContain(placeId);
+        assertThat(mine.marks(FIRST).visited()).hasSize(1);
+        assertThat(TestMyPlaces.drafts(mine, FIRST))
                 .extracting(draft -> draft.providerPlaceId())
                 .containsExactly("2002");
         assertThat(jdbc.queryForObject(
@@ -215,12 +213,11 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     @Test
     void 내_기록이_있는_곳은_다녀온_곳에서_뺄_수_없다() {
         createRecord("1001", NEAR);
-        String placeId = records.findMine(FIRST).getFirst().id();
+        String placeId =
+                TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD).getFirst().id();
 
         assertStatus(() -> visits.forgetVisit(FIRST, placeId), HttpStatus.CONFLICT, "내 기록이 있는 곳은 기록을 먼저 지워 주세요.");
-        assertThat(visits.visitedPlaces(FIRST))
-                .extracting(PlaceMarkView::placeId)
-                .containsExactly(placeId);
+        assertThat(mine.marks(FIRST).visited()).containsExactly(placeId);
     }
 
     @Test

@@ -1,8 +1,6 @@
-import { useAppData } from "../app/AppData";
-import { kakaoRowMeta, placePhoto, type Place } from "../models/place";
-import type { PlaceContext } from "../screens/discover/discoverModel";
+import { kakaoRowMeta, placePhoto, type PlaceSummary } from "../models/place";
 import { placeQuote } from "../screens/me/placeQuote";
-import { myLeadTaster, type MyPlaceCategory } from "../screens/mymap/myMapModel";
+import type { MyPlaceCategory } from "../screens/mymap/myMapModel";
 import { formatNumber } from "../utils/format";
 import type { Coordinates } from "../utils/geo";
 import Icon from "./Icon";
@@ -15,7 +13,7 @@ import PlaceThumb from "./PlaceThumb";
 export type PlaceSearchRow = {
   key: string;
   name: string;
-  place?: Place;
+  place?: PlaceSummary;
   /** 사진 없는 칸 아이콘을 고를 가게 분류 */
   category: string | null;
   meta: string;
@@ -29,7 +27,7 @@ export type PlaceSearchRow = {
 /** 카카오 검색 결과 한 곳을 장소 검색 줄로 만듭니다. known은 이미 아는 맛다공 장소(내 장소 등)이면 그 장소입니다. */
 export function kakaoResultRow(
   result: KakaoPlaceResult,
-  known: Place | undefined,
+  known: PlaceSummary | undefined,
   device: Coordinates | null,
   onSelect: () => void,
 ): PlaceSearchRow {
@@ -40,17 +38,22 @@ export function kakaoResultRow(
     category: result.category_name,
     meta: kakaoRowMeta(result, device),
     quote: known ? placeQuote(known) : "",
-    badge: { label: known?.recordCount ? `맛다공 기록 ${formatNumber(known.recordCount)}건` : "맛다공 기록 없음" },
+    badge: { label: recordLabel(known) },
     onSelect,
   };
+}
+
+/** 맛다공 기록 수 알약입니다. 목록 줄의 recordCount는 나를 뺀 다른 맛객 수라 내 기록이 있으면 하나 더합니다. */
+function recordLabel(known: Pick<PlaceSummary, "recordCount" | "mine"> | undefined): string {
+  const count = known ? known.recordCount + (known.mine ? 1 : 0) : 0;
+  return count ? `맛다공 기록 ${formatNumber(count)}건` : "맛다공 기록 없음";
 }
 
 /**
  * 장소 검색 줄 목록: 사진 · 이름 · "분류 · 거리 · 동네" · 한 줄 추천 · 알약 · 오른쪽 코랄 "선택"(보드 06-04).
  * 카카오 가게를 여는 동작은 hooks/useKakaoResultOpener입니다.
  */
-export default function PlaceSearchList({ rows, ctx }: { rows: PlaceSearchRow[]; ctx: PlaceContext }) {
-  const { photoFor } = useAppData();
+export default function PlaceSearchList({ rows }: { rows: PlaceSearchRow[] }) {
   return (
     <ul className="r-my-places__list">
       {rows.map((row) => (
@@ -58,7 +61,7 @@ export default function PlaceSearchList({ rows, ctx }: { rows: PlaceSearchRow[];
           {row.place ? (
             <PlaceThumb
               place={row.place}
-              photo={placePhoto(row.place, myLeadTaster(row.place, ctx), photoFor(row.place.id))}
+              photo={placePhoto(row.place)}
               fallback="icon"
               className="r-my-places__thumb"
             />

@@ -3,19 +3,17 @@ package kr.matdagong.place.recent;
 import static kr.matdagong.place.recent.RecentPlaceModels.*;
 
 import jakarta.validation.Valid;
-import java.util.List;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 최근 본 장소의 조회·기록 API를 제공합니다. */
+/** 최근 본 장소를 남기는 API입니다. 목록은 내 장소 목록(GET /places/mine/list?kind=RECENT)으로 받습니다. */
 @RestController
 @RequestMapping("/api/v1/places/recent")
 public class RecentPlaceController {
@@ -23,11 +21,6 @@ public class RecentPlaceController {
 
     public RecentPlaceController(RecentPlaceService recentPlaces) {
         this.recentPlaces = recentPlaces;
-    }
-
-    @GetMapping
-    public List<RecentPlaceView> recent(@AuthenticationPrincipal Jwt jwt) {
-        return recentPlaces.findRecent(AuthenticatedAccount.id(jwt));
     }
 
     @PostMapping

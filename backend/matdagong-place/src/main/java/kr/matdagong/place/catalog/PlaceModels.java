@@ -1,17 +1,12 @@
 package kr.matdagong.place.catalog;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import kr.matdagong.common.jdbc.JdbcTimes;
-import org.springframework.jdbc.core.RowMapper;
+import java.util.stream.Stream;
 
 /** 장소 모듈이 화면에 제공하는 장소 정보와 맛객별 방문 기록의 응답 자료형입니다. */
 public final class PlaceModels {
@@ -24,9 +19,10 @@ public final class PlaceModels {
     }
 
     /**
-     * 장소 하나와 그 장소의 맛객별 기록(최신순)입니다.
+     * 맛집 상세의 장소 하나와 그 장소의 맛객별 기록(최신순)입니다(PlaceViewLoader.loadDetail). 목록은 그리는 것만 담은
+     * {@link PlaceSummaryView}를 씁니다.
      *
-     * @param recordCount 보이는 기록 수입니다. 내 기록함(OWN_ONLY)에서도 다른 맛객의 공개 기록까지 셉니다.
+     * @param recordCount 보이는 기록 수(공개 기록과 내 기록)입니다.
      * @param providerCode 지도 제공자(KAKAO 등)입니다.
      * @param closed 관리자가 폐업으로 표시한 가게면 true입니다. 발견 지도·검색에는 나오지 않고, 상세·내 기록에서 "폐업한 가게예요"로
      *     보여 줍니다(restaurant_places.closed_at).
@@ -55,7 +51,7 @@ public final class PlaceModels {
      * @param recordedAt 기록을 남긴 시각(ISO-8601)입니다. 피드 최신순, 기록 일기 달력, 모음과 맛객 프로필의 기록 정렬에 씁니다.
      * @param editedAt 기록 내용을 마지막으로 고친 시각(ISO-8601)입니다. 고친 적 없으면 null이고, 피드 카드 "수정됨"에 씁니다.
      * @param partial 맛집 상세에서 맛객이 많아 대표 메뉴·취향 태그를 빼고 보낸 기록이면 true입니다(PlaceViewLoader.DETAIL_FULL_RECORDS).
-     *     화면은 그 맛객을 고를 때 GET /places/{id}/records/{tasterId}로 전체 기록을 받습니다. 목록 응답은 늘 false입니다.
+     *     화면은 그 맛객을 고를 때 GET /places/{id}/records/{tasterId}로 전체 기록을 받습니다.
      */
     public record TasterRecordView(
             String tasterId,
@@ -81,18 +77,6 @@ public final class PlaceModels {
     public record MenuView(String name, int price, String photo, String checkedAt) {}
 
     /**
-     * 내가 표시한 장소(하트·별로였어요·다녀온 곳)와 표시한 시각(ISO-8601)입니다. 화면이 목록을 날짜 띠로 나눌 때 씁니다.
-     *
-     * @param markedAt 각 표시 테이블의 reg_dt입니다. 목록도 이 시각의 최신순입니다.
-     */
-    public record PlaceMarkView(String placeId, String markedAt) {
-        /** place_id·reg_dt 칼럼을 읽습니다. 하트·별로였어요(PlaceLikeService)와 다녀온 곳(PlaceVisitService)이 함께 씁니다. */
-        public static final RowMapper<PlaceMarkView> ROW_MAPPER = (rs, row) -> new PlaceMarkView(
-                rs.getObject("place_id", UUID.class).toString(),
-                JdbcTimes.instant(rs, "reg_dt").toString());
-    }
-
-    /**
      * 발견 지도에 지금 보이는 범위(위도 south~north, 경도 west~east)입니다. 화면이 지도를 움직일 때마다 보냅니다.
      * 네 값 중 하나라도 없으면 범위 없이(null) 봅니다.
      */
@@ -105,39 +89,198 @@ public final class PlaceModels {
     }
 
     /**
-     * 피드 요청입니다(PlaceBrowseService.feed). tasterIds가 null이면 모든 맛객(전체 탭), 있으면 그 맛객들(구독 탭)만입니다.
-     * before는 앞 묶음 응답의 nextBefore입니다. 스토리는 StoryRequest로 따로 받습니다.
+     * 목록 카드에 그리는 기록 하나입니다(맛집 상세의 TasterRecordView에서 카드가 쓰는 것만). 작성자 사진·점수는 담지 않고 화면이 보이는
+     * 맛객만 맛객 정보(GET /tasters?ids=)로 채웁니다.
+     *
+     * @param note 추천 이유(한마디)
+     * @param photo 그 기록의 첫 사진 주소. 없으면 null
+     * @param recordedAt 기록을 남긴 시각(ISO-8601)
+     * @param editedAt 기록 내용을 마지막으로 고친 시각(ISO-8601). 고친 적 없으면 null(피드 카드 "수정됨")
      */
-    public record FeedRequest(@Size(max = 1000) List<String> tasterIds, String before, @Min(1) @Max(200) int limit) {}
+    public record RecordSummaryView(
+            String tasterId,
+            String tasterName,
+            String note,
+            String photo,
+            RecordVisibility visibility,
+            String recordedAt,
+            String editedAt) {}
 
-    /** 구독한 맛객 스토리 요청입니다(PlaceBrowseService.stories). since는 새 기록으로 치는 기간의 시작(ISO-8601)입니다. */
-    public record StoryRequest(@NotNull @Size(max = 1000) List<String> tasterIds, @NotBlank String since) {}
+    /**
+     * 목록 한 줄의 장소입니다(발견·피드·스토리·맛객 추천 맛집·내 지도·최근 본 곳·내 기록, 2026-12-22 점검 4번). 그동안은 장소마다 모든
+     * 기록(메뉴·태그·사진 포함)을 담아 보냈고, 이제 카드가 그리는 것만 담습니다(PlaceSummaryLoader). 상세는 {@link PlaceView}입니다.
+     *
+     * @param recordCount 보는 사람을 뺀 다른 맛객의 보이는 공개 기록 수입니다(카드 "맛객 민지 외 N명"). 발견은 고른 맛객 관계(구독·구독
+     *     안 한) 안의 수입니다. 계정마다 장소 하나에 기록은 하나라 맛객 수와 같습니다.
+     * @param photo 카드 대표 사진: 대표 기록 사진 → 내 기록 사진 → 그 장소의 다른 보이는 기록 사진(최신, 내 기록은 맨 뒤). 없으면 null
+     * @param lead 카드의 대표 맛객 기록(한마디·점수 칩). 발견·내 지도·최근 본 곳은 서버 추천 순서(믿고 가는 맛객 → 구독 → 취향 % → 최신,
+     *     TasterAffinity.leadOrder) 첫 기록, 피드·스토리·맛객 추천 맛집은 그 카드의 기록입니다. 다른 맛객 기록이 없으면 null
+     * @param mine 내 기록(최근 본 곳·내 기록 목록만 담음). 없으면 null
+     */
+    public record PlaceSummaryView(
+            String id,
+            String name,
+            String category,
+            String address,
+            double latitude,
+            double longitude,
+            int recordCount,
+            String photo,
+            RecordSummaryView lead,
+            RecordSummaryView mine,
+            String providerCode,
+            String providerPlaceId,
+            String providerPhone,
+            String providerUrl,
+            String roadAddress,
+            String lotAddress,
+            boolean closed) {}
 
-    /** 피드 카드 하나: 장소(공개 기록 전부)와 카드에 쓸 기록의 맛객 ID입니다. */
-    public record FeedItem(PlaceView place, String tasterId) {}
+    /** 발견의 맛객 관계 칩(전체·구독·구독 안 한)입니다. */
+    public enum DiscoverScope {
+        ALL,
+        SUBSCRIBED,
+        UNSUBSCRIBED
+    }
 
-    /** 피드 한 묶음입니다. nextBefore가 null이면 더 받을 기록이 없습니다. */
-    public record FeedPage(List<FeedItem> items, String nextBefore) {}
+    /** 발견 목록 정렬: 추천순, 가까운 순(내 위치를 모르면 추천순)입니다. */
+    public enum DiscoverSort {
+        RECOMMENDED,
+        DISTANCE
+    }
 
-    /** 맛객 탭 숫자 요청입니다. 위치·지역을 모르면 비워 보내고, 그 숫자(nearbyCount·areaCount)는 0입니다. */
-    public record TasterStatsRequest(Double latitude, Double longitude, @Size(max = 10) List<@Valid AreaMatch> areas) {
-        public List<AreaMatch> areasOrEmpty() {
-            return areas == null ? List.of() : areas;
+    /**
+     * 발견 지도 목록·검색 결과(POST /places/discover)와 지도 핀(POST /places/discover/pins) 요청입니다. 거르기는 둘이 같습니다.
+     *
+     * @param query 검색어. 있으면 목록은 지역과 상관없이 찾고, 핀은 그래도 보이는 지도 범위 안만 보냅니다.
+     * @param south 지도 범위(목록은 마커가 2/3 이상 보이는 범위, 핀은 지도 전체 범위). 검색어가 없을 때 목록에, 핀에는 늘 필요합니다.
+     * @param cuisine 음식 종류 태그 하나(빈 값이면 전체)
+     * @param tags 탐색 태그(여행·나들이·뷰·분위기). 고른 관계의 기록이 모두 가져야 맞습니다.
+     * @param conditions 매장 이용 정보. 고른 관계의 기록이 모두 가져야 맞습니다.
+     * @param latitude 내 위치(가까운 순, 추천순의 같은 단계 안 거리). 모르면 null
+     * @param cursor 앞 묶음 응답의 nextCursor(목록만)
+     * @param placeId 지도에서 고른 핀 하나의 카드만 받을 때(목록만, 같은 거르기·대표 맛객)
+     * @param zoomLevel 지도 배율(카카오 level, 핀만). 클수록 넓게 봅니다.
+     */
+    public record DiscoverRequest(
+            @Size(max = 100) String query,
+            Double south,
+            Double west,
+            Double north,
+            Double east,
+            DiscoverScope scope,
+            @Size(max = 30) String cuisine,
+            @Size(max = 30) List<@Size(max = 30) String> tags,
+            @Size(max = 30) List<@Size(max = 30) String> conditions,
+            DiscoverSort sort,
+            Double latitude,
+            Double longitude,
+            @Size(max = 200) String cursor,
+            @Size(max = 40) String placeId,
+            @Min(1) @Max(14) Integer zoomLevel) {
+        public MapArea area() {
+            return MapArea.of(south, west, north, east);
+        }
+
+        public DiscoverScope scopeOrDefault() {
+            return scope == null ? DiscoverScope.ALL : scope;
+        }
+
+        public boolean hasPosition() {
+            return latitude != null && longitude != null;
+        }
+
+        /** 정렬입니다. 가까운 순인데 내 위치를 모르면 추천순입니다(화면 칩도 추천순으로 보임). */
+        public DiscoverSort sortOrDefault() {
+            return sort == DiscoverSort.DISTANCE && hasPosition() ? DiscoverSort.DISTANCE : DiscoverSort.RECOMMENDED;
+        }
+
+        /** 음식 종류와 탐색 태그를 합친, 고른 관계의 기록이 모두 가져야 하는 태그 이름입니다. */
+        public String[] tagNames() {
+            Stream<String> cuisinePick = cuisine == null ? Stream.empty() : Stream.of(cuisine);
+            Stream<String> tagPicks = tags == null ? Stream.empty() : tags.stream();
+            return Stream.concat(cuisinePick, tagPicks)
+                    .map(String::trim)
+                    .filter(tag -> !tag.isEmpty())
+                    .distinct()
+                    .toArray(String[]::new);
+        }
+
+        public String[] conditionNames() {
+            if (conditions == null) return new String[0];
+            return conditions.stream()
+                    .map(String::trim)
+                    .filter(name -> !name.isEmpty())
+                    .distinct()
+                    .toArray(String[]::new);
         }
     }
 
     /**
-     * 활동 지역 하나를 주소와 견줄 모양입니다. 화면이 models/region regionContains와 같은 기준으로 만들어 보냅니다. 견주기는 DB가
-     * 합니다(PlaceBrowseService.tasterStats의 area_count).
+     * 발견 목록 한 묶음입니다(20곳).
      *
-     * @param sidoNames 시·도의 짧은 이름과 공식 이름("서울", "서울특별시"). 주소 첫 낱말이 이 중 하나여야 합니다.
-     * @param parts 시·도 아래 이름("마포구", "연남동"). 주소 낱말에 모두 있어야 합니다. 비었으면 시·도만 봅니다.
+     * @param totalCount 조건에 맞는 전체 장소 수("검색 결과 N곳"·"지도에 보이는 곳 N곳")
+     * @param bounds 조건에 맞는 모든 장소를 감싸는 범위(첫 묶음만, 검색 결과에 지도를 맞출 때). 다른 때·결과가 없으면 null
+     * @param tagCounts 탐색 태그(여행·나들이·뷰·분위기)마다 그 태그가 기록된 장소 수(첫 묶음·검색어 없을 때만, 필터 화면 태그 순서). 다른
+     *     때는 빈 값
      */
-    public record AreaMatch(@NotEmpty @Size(max = 4) List<String> sidoNames, @Size(max = 4) List<String> parts) {}
+    public record DiscoverPage(
+            List<PlaceSummaryView> items,
+            String nextCursor,
+            int totalCount,
+            MapArea bounds,
+            Map<String, Integer> tagCounts) {}
+
+    /** 지도 핀 종류: 구독한 맛객의 기록이 있는 곳, 그 밖의 맛객 기록만 있는 곳입니다. */
+    public enum PinKind {
+        SUBSCRIBED,
+        OTHER
+    }
 
     /**
-     * 맛객 한 명의 공개 기록 숫자입니다. recordCount는 "기록 N곳"과 기록 많은 순, cafeCount는 분야(카페·디저트·식당),
-     * nearbyCount·areaCount는 내 주변·내 지역 거르기와 그 안 기록 수입니다.
+     * 지도 핀 하나입니다. 핀 가운데 얼굴(tasterId·tasterName·avatar·avatarVariant)은 구독 핀이면 구독한 맛객 중 믿고 가는 맛객 → 최신, 그
+     * 밖이면 믿고 가는 맛객 → 최신 기록의 맛객입니다(TasterAffinity.faceOrder).
+     *
+     * @param name 가게 이름(핀의 화면 읽기용 이름)
+     * @param trusted 믿고 가는 맛객의 기록이 있는 곳(별 표식)
+     * @param avatar 맛객 사진 주소. 없으면 null(화면이 기본 캐릭터를 그림)
      */
-    public record TasterRecordStats(String tasterId, int recordCount, int cafeCount, int nearbyCount, int areaCount) {}
+    public record DiscoverPin(
+            String id,
+            String name,
+            double latitude,
+            double longitude,
+            PinKind kind,
+            boolean trusted,
+            String tasterId,
+            String tasterName,
+            String avatar,
+            int avatarVariant) {}
+
+    /** 묶음 마커 하나: 묶인 장소들의 평균 위치와 수입니다. */
+    public record DiscoverCluster(double latitude, double longitude, int count) {}
+
+    /** 지도에 그릴 핀과 묶음 마커입니다. 조건에 맞는 모든 장소가 핀이나 묶음 중 하나에 들어갑니다(PlaceDiscoverService.pins). */
+    public record DiscoverPins(List<DiscoverPin> pins, List<DiscoverCluster> clusters) {}
+
+    /**
+     * 피드 갈래입니다(GET /places/feed?scope=, PlaceBrowseService.feed). SUBSCRIBED는 보는 사람이 지금 이용 중인 구독의 맛객 기록만(서버가
+     * TasterDirectory.subscriptions로 구함, 화면 피드 "구독" 칩), ALL은 모든 맛객 기록(화면 "전체" 칩)입니다.
+     */
+    public enum FeedScope {
+        SUBSCRIBED,
+        ALL
+    }
+
+    /**
+     * 스토리 줄의 맛객 한 명입니다(PlaceBrowseService.stories). records는 스토리 뷰어가 넘겨 볼 기록으로, 안 본 새 기록이 있으면 그것만
+     * 오래된 것부터(최대 story.limit개), 없으면 가장 최근 기록 story.latestPerTaster개를 최신부터 담습니다(카드 모양, lead가 그 기록).
+     * 기록이 하나도 없는 구독 맛객은 records가 비어 있고 화면은 링을 누르면 프로필로 보냅니다.
+     *
+     * @param unseenCount 아직 보지 않은 최근 story.windowDays일 기록 수(링을 코랄로 켜고 "안 본 새 기록 N개"로 읽어 줌)
+     */
+    public record StoryGroupView(String tasterId, int unseenCount, List<PlaceSummaryView> records) {}
+
+    /** 스토리에서 본 기록입니다(POST /places/stories/seen). 기록은 가게와 맛객으로 정해집니다(한 맛객은 가게마다 기록 하나). */
+    public record StorySeenRequest(@NotBlank String placeId, @NotBlank String tasterId) {}
 }

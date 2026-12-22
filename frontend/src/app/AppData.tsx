@@ -7,25 +7,24 @@ import type {
   NotificationFeed,
   ProfileChanges,
   SubscribeResult,
+  SubscriptionSlot,
   TagRequest,
   TagRequestInput,
   TasteTag,
   TasterReportReason,
+  TasterSubscription,
   UserNotification,
   SubscriptionPlan,
 } from "../models/community";
 import type { IconName } from "../components/Icon";
-import type { NewPlace, Place, RecordVisibility, Taster } from "../models/place";
+import type { NewPlace, Place, PlaceSummary, RecordVisibility, Taster } from "../models/place";
 import type { TagLimits } from "../models/tasteTags";
-import type { MapArea } from "../services/places";
-import type { MarkedAt, MyPlacesStatus } from "./useMyPlaces";
-import type { TasterStatsMap, TasterStatsStatus } from "./useTasterStats";
 
 /** 안내창 종류입니다. 확인창 tone으로 같은 이름 그대로 띄웁니다(실패는 느낌표, 안내는 i, 끝남은 체크). icon으로 뜻에 맞는 아이콘을 고릅니다. */
 type NoticeKind = "info" | "success" | "error";
 /** 맛집 상세 요청 상태: 불러오는 중 · 받음 · 없는 맛집(404, 지웠거나 볼 수 없음) · 그 밖의 실패 */
 export type PlaceDetailStatus = "loading" | "loaded" | "missing" | "failed";
-/** 커뮤니티 정보(내 프로필·맛객·구독) 처음 불러오기 상태: 불러오는 중 · 받음 · 실패. 한 번 받은 뒤의 새로고침 실패는 받음 그대로입니다(useCommunity). */
+/** 커뮤니티 정보(내 프로필·구독) 처음 불러오기 상태: 불러오는 중 · 받음 · 실패. 한 번 받은 뒤의 새로고침 실패는 받음 그대로입니다(useCommunity). */
 export type CommunityStatus = "loading" | "loaded" | "failed";
 
 export type AppNotice = { kind: NoticeKind; title: string; message: string; icon?: IconName };
@@ -51,42 +50,37 @@ export type AppData = {
   nickname: string;
 
   /**
-   * 발견 지도·목록에 보일 장소: 검색어가 있으면 검색 결과, 없으면 지도에 보이는 범위(setSearchArea) 안의 장소입니다(피하고 싶은
-   * 조건이 있는 곳은 서버가 뺌). 앱 전체 장소가 아니므로 다른 화면은 자기 장소를 따로 받습니다(피드·맛객 프로필·내 지도의 markedPlaces).
-   * 작성자 정보는 커뮤니티 프로필로 맞춰져 있습니다.
+   * 화면 표시용 내 장소 ID 묶음입니다(app/useMyPlaces, 로그인할 때 한 번 받고 활동마다 바뀐 곳만 고침). 장소 내용(목록)은 화면마다 서버에서
+   * 나눠 받습니다(screens/me/useMyPlaceList, 2026-12-22 점검 7번).
    */
-  places: Place[];
-  /** 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소(공개 기록 담음). 내 지도·나 탭·별로였던 곳이 장소 정보를 찾을 때 씁니다. */
-  markedPlaces: Place[];
-  /** 화면이 따로 받은 장소(피드·맛객 프로필 등)의 작성자 프로필을 places와 같게 채웁니다(피하고 싶은 조건은 서버가 이미 뺌). */
-  preparePlaces: (places: Place[]) => Place[];
-  /** 내 비공개 기록 장소 */
-  privatePlaces: Place[];
-  /** 내가 기록한 장소(공개·비공개) */
-  myRecords: Place[];
-  recentPlaces: Place[];
-  /** 최근 본 곳의 장소 ID별 마지막으로 본 시각(ISO-8601). 최근 본 곳 화면의 날짜 띠에 씁니다. */
-  recentViewedAt: Record<string, string>;
   likedPlaceIds: string[];
   /** 다녀온 곳(빠른 저장·기록한 적 있는 곳). 기록을 지워도 남아 내 지도의 다녀온 곳·나 탭의 기록할 곳에 보입니다. */
   visitedPlaceIds: string[];
   /** 다녀왔지만 별로였던 곳(하트 아님). 지도에서 빠지고 맛객 신뢰에 반영됩니다. */
   dislikedPlaceIds: string[];
-  /** 하트한 날 · 다녀온 곳이 된 날 · 별로라고 한 날(장소 ID → ISO-8601). 내 목록의 날짜 띠에 씁니다. */
-  markedAt: MarkedAt;
+  /** 내 기록(공개·나만 보기)이 있는 곳. 이곳은 하트 대신 "내 기록"을 보여 주거나 하트를 숨깁니다(app/useMyRecordIds). */
+  recordedPlaceIds: string[];
   /**
    * 그 가게에 들른 근거(다녀온 곳, 별로였던 곳)가 있는 장소. 이곳은 위치 확인 없이 별로였어요를 고를 수 있습니다.
    * 기록은 다녀온 곳만 위치 확인 없이 남길 수 있습니다(장소 모듈 PlaceRecordService).
    */
   visitProofPlaceIds: string[];
-  /** 지금 보고 있는 맛집 상세(#place/<id>)의 장소. 없으면 불러오는 중이거나 찾을 수 없음 */
+  /**
+   * 지금 보고 있는 맛집 상세(#place/<id>)의 장소. 상세 응답 전에는 목록 줄로 잠깐 그린 장소(models/place previewPlace)이고, 없으면
+   * 불러오는 중이거나 찾을 수 없음입니다.
+   */
   activePlace?: Place;
-  /** 수정할 내 기록(#register/<id>)을 찾습니다. */
-  editablePlace: (id: string) => Place | undefined;
 
-  subscriptions: ActiveSubscription[];
+  /**
+   * 구독 중인 맛객 ID(최근에 구독한 것부터)입니다. 화면 곳곳의 "구독 중인지"·나 탭 수·구독 관리 칩 수가 씁니다. 아래 셋과 함께 서버의
+   * 구독 ID 묶음(GET /subscriptions/marks)을 로그인할 때 한 번 받고, 구독을 바꾸면 바뀐 한 명만 다시 물어 고칩니다(app/useCommunity,
+   * app/subscriptionChanges). 구독 내용(회차·만료일·자동 연장)은 구독 관리 목록이 20명씩, 맛객 프로필이 그 맛객 한 건만 받습니다.
+   */
   subscriptionIds: string[];
-  currentFreeSubscription?: ActiveSubscription;
+  /** 지금 무료로 구독 중인 맛객(무료 구독은 한 명뿐). 없으면 null */
+  freeSubscription: SubscriptionSlot | null;
+  /** "끝나면 무료로 이어 가기"를 걸어 둔 유료 구독(한 건뿐). 없으면 null */
+  freeAfterEndSubscription: SubscriptionSlot | null;
   /**
    * 나를 구독한 사람(서버가 유료 먼저 20명씩 나눠 줌, 받은 만큼 이어 붙임)과 전체 유료·무료 수. 더 받기는
    * actions.loadMoreIncomingSubscriptions입니다.
@@ -98,16 +92,11 @@ export type AppData = {
   /** 커뮤니티 정보 처음 불러오기 상태. 프로필 편집·구독 관리가 불러오는 중·실패(다시 불러오기는 actions.refreshCommunity)를 그립니다. */
   communityStatus: CommunityStatus;
 
-  /** 장소 작성자와 커뮤니티 맛객을 합친 목록(구독 관계만 있는 계정 포함, 프로필 열기용) */
-  tasters: Taster[];
-  /** 공개 기록을 남긴 맛객만(맛객 탭 둘러보기·검색) */
-  browseTasters: Taster[];
-  tasterById: Map<string, Taster>;
-  /** 맛객별 공개 기록 숫자(서버가 셈, app/useTasterStats). "기록 N곳"·분야와 공개 기록이 있는 맛객인지에 씁니다. */
-  tasterStats: TasterStatsMap;
-  tasterStatsStatus: TasterStatsStatus;
-  /** 취향 점수나 신뢰 등급이 있고 아직 구독하지 않은 맛객(models/trust compareByTrust 순) */
-  recommendedTasters: Taster[];
+  /**
+   * 받아 둔 맛객 프로필(app/useTasterProfiles): 화면에 보이는 맛객(기록 작성자·구독한 맛객·나를 구독한 사람)만 서버에 물어 모읍니다.
+   * 맛객 전체 명단이 아니라 여기에 없다고 없는 맛객이 아닙니다(맛객 프로필은 actions.loadTaster로 한 명을 받음).
+   */
+  tasterById: ReadonlyMap<string, Taster>;
   /** 태그 사전(공통 정보, 앱을 연 동안 한 번만 받음, app/usePublicInfo). */
   tasteTags: TasteTag[];
   /** 분류별 고를 수 있는 수(관리자가 정함, models/tasteTags tagLimitOf). */
@@ -126,41 +115,38 @@ export type AppData = {
   notificationError: string;
   hasUnread: boolean;
 
-  /**
-   * 내 맛집 상태(내 기록 · 하트 · 다녀온 곳 · 별로였던 곳 · 최근 본 곳)를 처음 불러온 결과. 나 탭 목록과 기록 수정은 지도 검색의
-   * isLoading 대신 이것을 보고, 못 받았으면 actions.reloadMyPlaces로 다시 불러옵니다.
-   */
-  myPlacesStatus: MyPlacesStatus;
-  /** 발견 장소(places: 보이는 지도 범위·검색어)를 불러오는 중인지와 그 오류 문구. 발견 화면만 봅니다. */
-  isLoading: boolean;
-  error: string;
-  /** 지금 주소의 맛집 상세 요청 상태(지도 검색 상태와 따로). 상세 화면이 목록에 없는 곳을 기다리거나 실패를 알릴 때 씁니다. */
+  /** 지금 주소의 맛집 상세 요청 상태. 상세 화면이 목록에 없는 곳을 기다리거나 실패를 알릴 때 씁니다. */
   placeDetailStatus: PlaceDetailStatus;
-  /** 지도 검색어 */
+  /** 발견 검색어 */
   query: string;
-  /** places를 받은 검색어(다듬은 값, 아직 못 받았으면 null). 지금 검색어와 다르면 places는 이전 검색의 결과입니다. */
-  placesQuery: string | null;
   setQuery: (query: string) => void;
-  /** 발견 지도에 지금 보이는 범위를 알립니다. 검색어가 없으면 이 범위 안의 장소를 받습니다(app/usePlaceSearch). */
-  setSearchArea: (area: MapArea) => void;
+  /**
+   * 발견 목록·지도 핀을 다시 받을 차례입니다(app/usePlaceSearch). 기록을 저장·수정하거나 actions.retry를 부르면 바뀌고, 발견 화면은
+   * 이 값이 바뀌면 지금 조건으로 처음 묶음부터 다시 받습니다.
+   */
+  discoverRound: number;
 
   isMyTasterId: (tasterId: string) => boolean;
-  /** 목록 타일에 쓸 내 사진(있으면) */
-  photoFor: (placeId: string) => string | undefined;
 
   actions: {
+    /** 발견 목록·지도 핀을 지금 조건으로 다시 받습니다(discoverRound를 올림). */
     retry: () => void;
     /** 맛집 상세를 다시 불러옵니다(상세 요청이 실패했을 때). */
     retryPlaceDetail: () => void;
     /** 맛집 상세에서 메뉴·태그를 빼고 받은(partial) 맛객의 전체 기록을 받아 상세에 채웁니다. 실패하면 오류를 던집니다. */
     loadPlaceRecord: (placeId: string, tasterId: string) => Promise<void>;
-    /** 내 맛집 상태를 다시 불러옵니다(myPlacesStatus가 failed일 때). */
-    reloadMyPlaces: () => void;
-    /** 맛객 숫자를 다시 받습니다(tasterStatsStatus가 failed일 때). */
-    reloadTasterStats: () => void;
+    /** 화면이 따로 받은 장소(피드·스토리)의 작성자처럼 보이는 맛객의 프로필을 받아 둡니다. 이미 받은 맛객은 다시 묻지 않습니다. */
+    requestTasters: (tasterIds: string[]) => void;
+    /** 다른 길로 받은 맛객(맛객 탭 한 묶음)을 받아 둔 프로필에 담습니다. */
+    rememberTasters: (tasters: Taster[]) => void;
+    /** 맛객 한 명을 새로 받아 담고 돌려줍니다(맛객 프로필). 없거나 가려졌으면 null, 그 밖의 실패는 오류를 던집니다. */
+    loadTaster: (tasterId: string) => Promise<Taster | null>;
     notify: (notice: AppNotice) => void;
-    /** 하트 버튼: 빈 하트는 바로 가볼 곳으로 저장하고, 찬 하트는 고르는 시트를 열어 저장이 끝날 때까지 기다립니다. */
-    chooseLike: (placeId: string) => Promise<void>;
+    /**
+     * 하트 버튼: 빈 하트는 바로 가볼 곳으로 저장하고, 찬 하트는 고르는 시트를 열어 저장이 끝날 때까지 기다립니다. place는 누른 목록
+     * 줄(발견·피드)로, 주면 별로였어요 거리 확인·상세 미리 보기에 쓰도록 기억합니다(app/useLikeChoice).
+     */
+    chooseLike: (placeId: string, place?: PlaceSummary) => Promise<void>;
     undoDislike: (placeId: string) => Promise<void>;
     /** "다녀왔는데 별로였어요"로 남깁니다(들른 근거가 없으면 가게 근처인지 확인). 남겼으면 true입니다. */
     markDisliked: (placeId: string) => Promise<boolean>;
@@ -172,7 +158,7 @@ export type AppData = {
     openSubscription: (tasterId: string) => void;
     closeSubscription: () => void;
     /**
-     * 맛객을 구독하고 새 구독 목록을 반영한 뒤 돌아옵니다(구독 선택 시트). 유료는 고른 상품의 기간(termMonths), 무료는 null입니다.
+     * 맛객을 구독하고 그 맛객의 구독 한 건을 다시 물어 ID 묶음에 반영한 뒤 돌아옵니다(구독 선택 시트). 유료는 고른 상품의 기간(termMonths), 무료는 null입니다.
      * 실패하면 오류를 던집니다.
      */
     subscribe: (
@@ -181,8 +167,8 @@ export type AppData = {
       isFreeReplacementConfirmed: boolean,
       termMonths: number | null,
     ) => Promise<SubscribeResult>;
-    /** 구독 목록만 다시 받아 반영하고 돌려줍니다. 실패하면 오류를 던집니다. */
-    reloadSubscriptions: () => Promise<ActiveSubscription[]>;
+    /** 그 맛객에 대한 내 구독 한 건(과 무료 자리 둘)을 다시 물어 ID 묶음을 고치고 돌려줍니다. 실패하면 오류를 던집니다. */
+    refreshSubscriptionOf: (tasterId: string) => Promise<TasterSubscription>;
     /**
      * 무료 구독은 바로 해지하고, 유료 구독은 해지 예약합니다(freeAfterEnd면 끝나고 무료로 이어 감). 묻는 창은 tasterData의 askEndSubscription입니다.
      * 아래 구독 바꾸기 셋은 실패를 스스로 알리고 false를 돌려줘, 구독 관리 시트가 저장된 때만 닫습니다.
@@ -202,7 +188,7 @@ export type AppData = {
     /** 내 기록의 공개 범위만 바꿉니다. 기록 내용은 그대로 남습니다. */
     changeOwnRecordVisibility: (place: Place, visibility: RecordVisibility) => Promise<void>;
     /** 이 장소의 내 기록을 지웁니다. 이미 지워진 기록(404)이면 화면을 맞추고 알립니다. */
-    deleteOwnRecord: (place: Place) => Promise<void>;
+    deleteOwnRecord: (place: Pick<Place, "id">) => Promise<void>;
     refreshCommunity: () => Promise<void>;
     refreshNotifications: (shouldShowLoading?: boolean) => Promise<NotificationFeed | null>;
     /** 알림함 다음 묶음을 받아 붙입니다(목록 끝 ListMore). */
@@ -217,7 +203,7 @@ export type AppData = {
     /** 그 종류의 내 제안 최근 20건입니다(서버가 종류별로 셈). */
     loadTagRequests: (requestType: TagRequest["requestType"]) => Promise<TagRequest[]>;
     /**
-     * 프로필 설정을 저장하고 화면 상태와 맛객 목록을 새로 맞춘 뒤 완료 안내를 띄웁니다. 실패하면 서버 값을 다시 받아 맞추고 오류를 던집니다
+     * 프로필 설정을 저장하고 화면 상태와 맛객 정보(취향 %)를 새로 맞춘 뒤 완료 안내를 띄웁니다. 실패하면 서버 값을 다시 받아 맞추고 오류를 던집니다
      * (글·태그만 저장되고 사진에서 실패하면 services/profile의 ProfilePartlySavedError).
      */
     saveProfile: (changes: ProfileChanges) => Promise<void>;

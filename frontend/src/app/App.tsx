@@ -7,16 +7,16 @@ import { NotificationDialogProvider, useNotificationDialog } from "../components
 import TabBar, { tabForScreen } from "../components/TabBar";
 import SubscriptionOfferSheet from "../screens/SubscriptionOfferSheet";
 import { isKakaoOnlyPlaceId, kakaoPlaceForRoute } from "../screens/place/kakaoPlaceDetail";
+import { getTaster, getTastersByIds } from "../services/community";
 import { ApiError, isSessionExpiring } from "../services/http";
 import {
   getPlace,
   getPlaceRecord,
-  getVisitedPlaces,
   rememberRecentPlace,
   saveWishPlace as requestWishPlace,
   withFullRecord,
 } from "../services/places";
-import { MY_TASTER_ID, type Place, type Taster } from "../models/place";
+import { MY_TASTER_ID, summaryOfPlace, type Place, type Taster } from "../models/place";
 import { accountIdFromAccessToken } from "../utils/accessToken";
 import {
   AppDataContext,
@@ -26,9 +26,12 @@ import {
   NOTICE_TONES,
   type PlaceDetailStatus,
 } from "./AppData";
-import { enrichPlaces } from "./enrichPlaces";
+import { authorIdsOf, enrichPlaces } from "./enrichPlaces";
 import LikeChoiceSheet from "./LikeChoiceSheet";
+import { notifyMyPlaceChanged } from "./myPlaceChanges";
+import { placePreviewOf, rememberPlacePreviews } from "./placePreviews";
 import { useRoute } from "./navigation";
+import { useSubscriptionChanged } from "./subscriptionChanges";
 import { recordActions } from "./recordActions";
 import { SCREEN_VIEWS } from "./screenViews";
 import { useCommunity } from "./useCommunity";
@@ -38,7 +41,7 @@ import { useMyPlaces } from "./useMyPlaces";
 import { useNotifications } from "./useNotifications";
 import { useSignedInDeviceCheck } from "./useSignedInDeviceCheck";
 import { usePlaceSearch } from "./usePlaceSearch";
-import { useTasterStats } from "./useTasterStats";
+import { useTasterProfiles } from "./useTasterProfiles";
 
 type Props = { accessToken: string; displayName: string; loginProviders: string[]; onLogout: () => void };
 
@@ -71,29 +74,33 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   );
   const notifications = useNotifications(accessToken, route.screen, notify);
   useSignedInDeviceCheck(accessToken);
-  const community = useCommunity(accessToken, displayName, notify);
+  // 화면에 보이는 맛객의 프로필만 받아 둡니다(작성자 얼굴·신뢰·취향 %, 구독 관리 목록 줄·피드 스토리 줄). 프로필을 바꾸면 커뮤니티 새로고침이 다시 받게
+  // 하고(useCommunity onRefreshed), 구독을 바꾸면 그 맛객만 다시 받습니다(아래 useSubscriptionChanged).
+  const fetchTasters = useCallback((ids: string[]) => getTastersByIds(accessToken, ids), [accessToken]);
+  const tasterProfiles = useTasterProfiles(fetchTasters);
+  const {
+    invalidate: invalidateTasters,
+    request: requestTasters,
+    remember: rememberTasters,
+    forget: forgetTaster,
+  } = tasterProfiles;
+  const community = useCommunity(accessToken, displayName, notify, invalidateTasters);
   const publicInfo = usePublicInfo();
-  const { myProfile, refreshCommunity, reloadTasters } = community;
-  const search = usePlaceSearch(accessToken, route.screen, myProfile?.excludedTags.join(",") ?? "");
-  const { setPlaces } = search;
-  const myPlaces = useMyPlaces({ accessToken, screen: route.screen, notify, refreshCommunity });
-  const tasterStats = useTasterStats(accessToken, route.screen);
-  const publicTasterIds = useMemo(() => new Set(tasterStats.stats.keys()), [tasterStats.stats]);
-  const { setMyPlaceRecords, setLikedPlaceIds, setDislikedPlaceIds, applyMarks } = myPlaces;
+  const { myProfile, refreshCommunity, subscriptionMarks } = community;
+  const search = usePlaceSearch(route.screen);
+  const myPlaces = useMyPlaces({ accessToken, notify });
+  const myAccountId = myProfile?.accountId;
   /** 장소 응답의 작성자가 나인지 확인합니다. 프로필 응답 전에도 JWT subject로 알아봅니다. */
-  const isMyTasterId = (tasterId: string) =>
-    tasterId === MY_TASTER_ID || tasterId === authenticatedAccountId || tasterId === myProfile?.accountId;
+  const isMyTasterId = useCallback(
+    (tasterId: string) => tasterId === MY_TASTER_ID || tasterId === authenticatedAccountId || tasterId === myAccountId,
+    [authenticatedAccountId, myAccountId],
+  );
 
   /**
-   * 하트·기록이 바뀌면 같은 맛집을 둔 맛객 신뢰 %와 다녀온 곳(가게에 들른 근거)이 달라지므로 그 둘만 다시 받습니다.
-   * 실패해도 다음 새로고침에 맞춰집니다.
+   * 별로였어요·기록이 바뀌면 같은 맛집을 둔 맛객 신뢰 %가 달라지므로 받아 둔 맛객 프로필만 다시 받습니다. 다녀온 곳(가게에 들른 근거)은
+   * 활동이 알려 준 바뀐 표시로 고칩니다(app/myPlaceChanges).
    */
-  const refreshTasters = useCallback(() => {
-    reloadTasters();
-    getVisitedPlaces(accessToken)
-      .then((visited) => applyMarks("visited", visited))
-      .catch(() => {});
-  }, [accessToken, reloadTasters, applyMarks]);
+  const refreshTasters = invalidateTasters;
 
   useEffect(() => {
     let active = true;
@@ -127,28 +134,62 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     () => (route.screen === "place" && isKakaoOnlyPlaceId(route.id) ? kakaoPlaceForRoute(route.id) : null),
     [route.screen, route.id],
   );
-  const views = enrichPlaces({
-    places: search.places,
-    markedPlaces: myPlaces.markedPlaces,
-    myPlaceRecords: myPlaces.myPlaceRecords,
-    recentPlaces: myPlaces.recentPlaces,
-    detail: kakaoDetail ?? detail,
-    routeId: route.id,
-    communityTasters: community.communityTasters,
-    subscriptions: community.subscriptions,
-    incomingSubscriptions: community.incomingSubscriptions.items,
-    myProfile,
-    displayName,
-    query: search.query,
-    isMyTasterId,
-    publicTasterIds,
+  // 화면에 넘길 장소 묶음은 입력이 바뀔 때만 다시 만듭니다(2026-12-22 점검 11번: 그릴 때마다 새 배열·함수가 되어 목록·지도가 다시
+  // 그려지던 것). 받아 둔 맛객 프로필(tasterById)은 새 맛객을 받을 때만 바뀝니다.
+  const activeDetail = kakaoDetail ?? detail;
+  const views = useMemo(
+    () =>
+      enrichPlaces({
+        detail: activeDetail,
+        routeId: route.id,
+        tasterById: tasterProfiles.tasterById,
+        myProfile,
+        displayName,
+        isMyTasterId,
+      }),
+    [activeDetail, route.id, tasterProfiles.tasterById, myProfile, displayName, isMyTasterId],
+  );
+
+  // 상세의 기록 작성자, 나를 구독한 사람의 프로필을 받습니다(이미 받은 맛객은 다시 묻지 않음). 발견·피드·내 장소 목록·맛객 프로필처럼
+  // 화면이 따로 받은 장소의 대표 맛객과 구독 관리 목록 줄·피드 스토리 줄의 구독한 맛객은 그 화면이 actions.requestTasters로 묻습니다.
+  const visibleTasterIds = [
+    ...authorIdsOf([detail], isMyTasterId),
+    ...community.incomingSubscriptions.items.map((subscription) => subscription.subscriberAccountId),
+  ];
+  const visibleTasterKey = [...new Set(visibleTasterIds)].sort().join(",");
+  useEffect(() => {
+    if (visibleTasterKey) requestTasters(visibleTasterKey.split(","));
+  }, [visibleTasterKey, requestTasters]);
+
+  /** 맛객 한 명을 새로 받아 둡니다(맛객 프로필·구독 시트). 없거나 가려졌으면(404) null입니다. */
+  const loadTaster = useCallback(
+    async (tasterId: string) => {
+      try {
+        const taster = await getTaster(accessToken, tasterId);
+        rememberTasters([taster]);
+        return taster;
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 404) {
+          forgetTaster(tasterId);
+          return null;
+        }
+        throw cause;
+      }
+    },
+    [accessToken, rememberTasters, forgetTaster],
+  );
+
+  // 구독을 바꾸면 그 맛객의 구독자 수가 달라지므로 그 맛객 프로필만 다시 받습니다(받아 둔 맛객 전체를 다시 받지 않음).
+  useSubscriptionChanged(({ tasterId }) => {
+    loadTaster(tasterId).catch(() => {
+      // 구독자 수만 늦게 맞는 것이라 다음에 그 맛객을 받을 때 맞춰집니다.
+    });
   });
 
   const hasActivePlace = !!views.activePlace;
   useEffect(() => {
     if (route.screen !== "place" || !hasActivePlace || isKakaoOnlyPlaceId(route.id)) return;
-    // 본 곳만 서버에 남기고 목록은 다시 받지 않습니다. 최근 본 곳 목록은 그 화면(#recent)이나 나 탭에 들어갈 때
-    // useMyPlaces가 내 요약과 함께 다시 읽습니다(MY_SUMMARY_SCREENS). 상세를 열 때마다 최대 30곳을 다시 받지 않기 위해서입니다.
+    // 본 곳만 서버에 남기고 목록은 다시 받지 않습니다. 최근 본 곳 목록·수는 그 화면(#recent)·나 탭을 열 때 받습니다.
     rememberRecentPlace(accessToken, route.id).catch(() => {
       // 장소 상세 화면은 열람 기록 저장 실패와 관계없이 계속 사용할 수 있습니다.
     });
@@ -158,16 +199,9 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     accessToken,
     likedPlaceIds: myPlaces.likedPlaceIds,
     visitProofPlaceIds: myPlaces.visitProofPlaceIds,
-    setLikedPlaceIds,
-    setDislikedPlaceIds,
-    placeOf: (id) =>
-      [...views.places, ...views.markedPlaces, ...views.recentPlaces, ...views.myRecords, detail].find(
-        (place) => place?.id === id,
-      ) ?? undefined,
-    isOwnRecord: (id) =>
-      myPlaces.myPlaceRecords.some(
-        (place) => place.id === id && place.tasters.some((taster) => isMyTasterId(taster.tasterId)),
-      ),
+    // 상세를 보고 있으면 그 장소, 아니면 최근에 목록에서 받은 줄(app/placePreviews)입니다.
+    placeOf: (id) => (detail?.id === id ? detail : placePreviewOf(id)),
+    isOwnRecord: (id) => myPlaces.recordedPlaceIds.includes(id),
     notify,
     onTrustChanged: refreshTasters,
   });
@@ -180,38 +214,30 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     checkNotifications: notifications.checkNew,
     refreshTasters,
     retryPlaces: search.retry,
-    setPlaces,
     setDetail,
-    setMyPlaceRecords,
-    setLikedPlaceIds,
-    setDislikedPlaceIds,
   });
 
   /**
-   * 카카오에서 고른 가게를 가볼 곳으로 저장하고, 지도 목록과 하트 상태에 바로 넣습니다.
-   * 내 기록이 있는 가게는 서버가 하트하지 않으므로 하트 목록에도 넣지 않습니다.
+   * 카카오에서 고른 가게를 가볼 곳으로 저장하고 그 한 곳만 알립니다(하트 표시·열린 내 장소 목록·내 지도 핀, app/myPlaceChanges).
+   * 내 기록이 있는 가게는 서버가 하트하지 않으므로 하트 표시도 바꾸지 않습니다.
    */
   async function saveWishPlace(result: KakaoPlaceResult): Promise<{ place: Place; isOwnRecord: boolean }> {
     const saved = await requestWishPlace(accessToken, result);
-    setPlaces((list) => [...list.filter((place) => place.id !== saved.id), saved]);
+    rememberPlacePreviews([summaryOfPlace(saved, isMyTasterId)]);
     // 내 기록이 있는 가게는 서버가 하트를 넣지 않습니다(WishService). 하트가 들어가면 서버가 별로였던 곳 표시를 지우므로 화면도 같이 뺍니다.
     const isOwnRecord = saved.tasters.some((taster) => isMyTasterId(taster.tasterId));
-    if (!isOwnRecord) {
-      setLikedPlaceIds((ids) => (ids.includes(saved.id) ? ids : [...ids, saved.id]));
-      setDislikedPlaceIds((ids) => ids.filter((id) => id !== saved.id));
-    }
+    notifyMyPlaceChanged(saved.id, isOwnRecord ? {} : { liked: true, disliked: false });
     return { place: saved, isOwnRecord };
   }
 
-  function openSubscription(tasterId: string) {
-    // 화면에 보이는 맛객은 장소 기록과 커뮤니티 API 응답을 합친 목록에서 찾습니다.
-    // API 응답보다 장소 목록이 먼저 도착해도, 장소 기록으로 이미 알게 된 맛객의 구독을 막지 않습니다.
-    const target = views.tasters.find((taster) => taster.tasterId === tasterId);
+  async function openSubscription(tasterId: string) {
+    if (subscriptionMarks.tasterIds.includes(tasterId)) return;
+    // 받아 둔 프로필에 없으면(맛객 탭 · 피드 추천에서 바로 누름) 그 맛객 한 명을 받아 시트를 엽니다.
+    const target = tasterProfiles.tasterById.get(tasterId) ?? (await loadTaster(tasterId).catch(() => null));
     if (!target) {
       notify({ kind: "info", title: "맛객 정보를 확인할 수 없어요", message: RETRY_LATER_MESSAGE });
       return;
     }
-    if (views.subscriptionIds.includes(tasterId)) return;
     setSubscriptionTarget(target);
   }
 
@@ -220,33 +246,20 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     loginProviders,
     myProfile,
     nickname: myProfile?.nickname ?? displayName,
-    places: views.places,
-    markedPlaces: views.markedPlaces,
-    preparePlaces: views.preparePlaces,
-    privatePlaces: views.privatePlaces,
-    myRecords: views.myRecords,
-    recentPlaces: views.recentPlaces,
-    recentViewedAt: myPlaces.recentViewedAt,
     likedPlaceIds: myPlaces.likedPlaceIds,
     visitedPlaceIds: myPlaces.visitedPlaceIds,
     dislikedPlaceIds: myPlaces.dislikedPlaceIds,
-    markedAt: myPlaces.markedAt,
+    recordedPlaceIds: myPlaces.recordedPlaceIds,
     visitProofPlaceIds: myPlaces.visitProofPlaceIds,
     activePlace: views.activePlace,
-    editablePlace: views.editablePlace,
-    subscriptions: community.subscriptions,
-    subscriptionIds: views.subscriptionIds,
-    currentFreeSubscription: community.subscriptions.find((subscription) => subscription.subscriptionType === "FREE"),
+    subscriptionIds: subscriptionMarks.tasterIds,
+    freeSubscription: subscriptionMarks.free,
+    freeAfterEndSubscription: subscriptionMarks.freeAfterEnd,
     incomingSubscriptions: community.incomingSubscriptions,
     isIncomingLoadingMore: community.isIncomingLoadingMore,
     reportedTasterIds: community.reportedTasterIds,
     communityStatus: community.communityStatus,
-    tasters: views.tasters,
-    browseTasters: views.browseTasters,
-    tasterById: views.tasterById,
-    tasterStats: tasterStats.stats,
-    tasterStatsStatus: tasterStats.status,
-    recommendedTasters: views.recommendedTasters,
+    tasterById: tasterProfiles.tasterById,
     tasteTags: publicInfo.tasteTags,
     tagLimits: publicInfo.tagLimits,
     avoidRuleText: publicInfo.avoidRuleText,
@@ -257,16 +270,11 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     isNotificationLoadingMore: notifications.isLoadingMore,
     notificationError: notifications.error,
     hasUnread: notifications.feed.unreadCount > 0,
-    myPlacesStatus: myPlaces.status,
-    isLoading: search.isLoading,
-    error: search.error,
     placeDetailStatus,
     query: search.query,
-    placesQuery: search.placesQuery,
     setQuery: search.setQuery,
-    setSearchArea: search.setArea,
+    discoverRound: search.round,
     isMyTasterId,
-    photoFor: views.photoFor,
     actions: {
       retry: search.retry,
       retryPlaceDetail: () => setDetailRetryCount((count) => count + 1),
@@ -274,17 +282,18 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
         const record = await getPlaceRecord(accessToken, placeId, tasterId);
         setDetail((current) => (current ? withFullRecord(current, placeId, record) : current));
       },
-      reloadMyPlaces: myPlaces.reload,
-      reloadTasterStats: tasterStats.reload,
+      requestTasters,
+      rememberTasters,
+      loadTaster,
       notify,
       chooseLike: likeChoice.chooseLike,
       saveWishPlace,
       undoDislike: likeChoice.undoDislike,
       markDisliked: likeChoice.markDisliked,
-      openSubscription,
+      openSubscription: (tasterId) => void openSubscription(tasterId),
       closeSubscription: () => setSubscriptionTarget(null),
       subscribe: community.subscribe,
-      reloadSubscriptions: community.reloadSubscriptions,
+      refreshSubscriptionOf: community.refreshSubscriptionOf,
       endSubscription: community.endSubscription,
       resumeSubscription: community.resumeSubscription,
       upgradeToPaid: community.upgradeToPaid,

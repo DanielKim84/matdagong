@@ -39,8 +39,6 @@ export const STORAGE_KEYS = {
   mapCamera: "matdagong.map.camera",
   /** session: 맛집 상세에서 돌아올 때 복원할 지도 카드 선택 */
   mapReturn: "matdagong.map.return",
-  /** local: 맛객별로 마지막으로 본 스토리 기록 시각 */
-  feedStorySeen: "matdagong.feed.story-seen",
 } as const;
 
 /** local: 계정별 첫 소개·가입 완료 표시 */

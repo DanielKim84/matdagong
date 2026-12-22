@@ -18,11 +18,12 @@ import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
 import kr.matdagong.place.media.PlacePhotoService;
-import kr.matdagong.place.profile.AvoidedPlaces;
+import kr.matdagong.place.mine.MyPlaceModels.MyPlaceList;
+import kr.matdagong.place.mine.MyPlaceService;
+import kr.matdagong.place.mine.TestMyPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
-import kr.matdagong.place.profile.TestOperationSettings;
 import kr.matdagong.place.profile.TestTasteTagDirectory;
-import kr.matdagong.place.profile.TestTasterDirectory;
+import kr.matdagong.place.trust.TasteTrustService;
 import kr.matdagong.place.visit.PlaceVisitService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,28 +46,26 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private QuickDraftService drafts;
     private PlaceRecordService service;
 
+    private MyPlaceService mine;
+
     @BeforeEach
     void setUp() {
+        mine = TestMyPlaces.create(jdbc);
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits, place_quick_drafts");
-        PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
-        places = new PlaceQueryService(
-                jdbc,
-                loader,
-                TestHiddenTasters.none(),
-                new AvoidedPlaces(jdbc, TestTasterDirectory.empty(), TestOperationSettings.standard()));
+        places = new PlaceQueryService(jdbc, new PlaceViewLoader(jdbc, TestHiddenTasters.none()));
         NearbyPlaceGuard nearby = new NearbyPlaceGuard(jdbc);
-        likes = new PlaceLikeService(jdbc, nearby);
+        likes = new PlaceLikeService(jdbc, nearby, new TasteTrustService(jdbc));
         PlaceVisitService visits = new PlaceVisitService(jdbc);
         drafts = new QuickDraftService(jdbc, nearby, visits);
         service = new PlaceRecordService(
                 jdbc,
                 places,
-                loader,
                 new PlaceRecordContentWriter(jdbc, new PlacePhotoService(jdbc), TestTasteTagDirectory.standard()),
                 drafts,
                 likes,
                 nearby,
-                visits);
+                visits,
+                new TasteTrustService(jdbc));
     }
 
     @Test
@@ -78,14 +77,21 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         request("국밥집", RecordVisibility.PRIVATE, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)))
                 .place();
 
-        TasterRecordView mine = service.findMine(FIRST).get(0).tasters().get(0);
+        // 내 기록 목록은 목록 줄 모양(내 기록 mine만)입니다.
+        assertThat(TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD))
+                .singleElement()
+                .satisfies(row -> {
+                    assertThat(row.mine().visibility()).isEqualTo(RecordVisibility.PRIVATE);
+                    assertThat(row.mine().photo()).matches("^/media/place-record-photos/[0-9a-f-]{36}$");
+                    assertThat(row.lead()).isNull();
+                    assertThat(row.recordCount()).isZero();
+                });
+        TasterRecordView mine = mineFull(FIRST);
         assertThat(mine.tasterName()).isEqualTo("첫맛객");
         assertThat(mine.visibility()).isEqualTo(RecordVisibility.PRIVATE);
         assertThat(mine.photos()).singleElement().asString().matches("^/media/place-record-photos/[0-9a-f-]{36}$");
         assertThat(mine.menus().get(0).photo()).matches("^/media/place-menu-photos/[0-9a-f-]{36}$");
 
-        assertThat(places.search("국밥집", null, SECOND))
-                .noneMatch(place -> place.id().equals(created.id()));
         assertThat(places.findById(created.id(), SECOND).orElseThrow().tasters())
                 .isEmpty();
     }
@@ -97,7 +103,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 FIRST_AUTHOR,
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PRIVATE, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)));
-        TasterRecordView before = service.findMine(FIRST).get(0).tasters().get(0);
+        TasterRecordView before = mineFull(FIRST);
 
         // 화면은 기존 사진을 받은 주소 그대로 다시 보냅니다.
         service.updateRecord(
@@ -112,7 +118,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                                 new MenuInput("국밥", 9500, before.menus().get(0).photo())),
                         before.photos()));
 
-        TasterRecordView after = service.findMine(FIRST).get(0).tasters().get(0);
+        TasterRecordView after = mineFull(FIRST);
         assertThat(after.menus()).extracting(MenuView::name).containsExactly("만두", "국밥");
         assertThat(after.menus().get(1).photo()).matches("^/media/place-menu-photos/[0-9a-f-]{36}$");
         assertThat(after.photos()).singleElement().asString().matches("^/media/place-record-photos/[0-9a-f-]{36}$");
@@ -132,7 +138,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         List.of(new MenuInput("국밥", 9000, PNG), new MenuInput("수육", 15000, PNG)),
                         List.of(PNG)));
         jdbc.update("UPDATE restaurant_record_menus SET checked_dt = TIMESTAMPTZ '2026-01-02 03:04:05+00'");
-        TasterRecordView before = service.findMine(FIRST).get(0).tasters().get(0);
+        TasterRecordView before = mineFull(FIRST);
         assertThat(before.menus()).extracting(MenuView::checkedAt).containsOnly("2026-01-02T03:04:05Z");
 
         // 순서를 바꾸고 공개로 돌리면서 수육 가격만 올립니다.
@@ -148,7 +154,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                                 new MenuInput("국밥", 9000, before.menus().get(0).photo())),
                         before.photos()));
 
-        TasterRecordView after = service.findMine(FIRST).get(0).tasters().get(0);
+        TasterRecordView after = mineFull(FIRST);
         assertThat(after.menus()).extracting(MenuView::name).containsExactly("수육", "국밥");
         assertThat(after.menus().get(0).checkedAt()).isNotEqualTo("2026-01-02T03:04:05Z");
         assertThat(after.menus().get(1).checkedAt()).isEqualTo("2026-01-02T03:04:05Z");
@@ -167,7 +173,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                                 new MenuInput("국밥", 9000, PNG)),
                         after.photos()));
 
-        TasterRecordView photoChanged = service.findMine(FIRST).get(0).tasters().get(0);
+        TasterRecordView photoChanged = mineFull(FIRST);
         assertThat(photoChanged.menus().get(1).photo())
                 .isNotEqualTo(after.menus().get(1).photo());
         assertThat(photoChanged.menus()).extracting(MenuView::checkedAt).containsOnly("2026-01-02T03:04:05Z");
@@ -199,10 +205,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 SECOND_AUTHOR,
                 verified("국밥집 본점"),
                 request("국밥집 본점", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
-        PlaceView afterVerified = places.search("국밥집", null, FIRST).stream()
-                .filter(place -> place.id().equals(created.id()))
-                .findFirst()
-                .orElseThrow();
+        PlaceView afterVerified = places.findById(created.id(), FIRST).orElseThrow();
         assertThat(afterVerified.name()).isEqualTo("국밥집 본점");
         assertThat(afterVerified.recordCount()).isEqualTo(2);
     }
@@ -225,9 +228,9 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 FIRST_AUTHOR,
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
-        assertThat(drafts.findDrafts(FIRST)).isEmpty();
-        assertThat(likes.likedPlaces(FIRST)).isEmpty();
-        assertThat(service.findMine(FIRST)).hasSize(1);
+        assertThat(TestMyPlaces.drafts(mine, FIRST)).isEmpty();
+        assertThat(mine.marks(FIRST).liked()).isEmpty();
+        assertThat(TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD)).hasSize(1);
         assertThatThrownBy(() -> likes.setLiked(FIRST, place.id(), true))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
@@ -262,15 +265,13 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(service.changeVisibility(FIRST, List.of(created.id()), RecordVisibility.PUBLIC)
                         .firstPublished())
                 .isEmpty();
-        TasterRecordView changedRecord =
-                service.findMine(FIRST).get(0).tasters().get(0);
+        TasterRecordView changedRecord = mineFull(FIRST);
         assertThat(changedRecord.visibility()).isEqualTo(RecordVisibility.PUBLIC);
         // 공개 범위만 바뀌고 사진·태그·매장 정보는 그대로 남습니다.
         assertThat(changedRecord.photos()).hasSize(1);
         assertThat(changedRecord.tags()).containsExactly("국물이 진한");
         assertThat(changedRecord.visitConditions()).containsExactly("주차 편리");
-        assertThat(service.findMine(SECOND).get(0).tasters().get(0).visibility())
-                .isEqualTo(RecordVisibility.PRIVATE);
+        assertThat(mineFull(SECOND).visibility()).isEqualTo(RecordVisibility.PRIVATE);
         assertThat(places.findById(created.id(), SECOND).orElseThrow().tasters())
                 .extracting(TasterRecordView::tasterName)
                 .contains("첫맛객");
@@ -327,7 +328,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(service.deleteRecord(FIRST, created.id())).isTrue();
         assertThat(service.deleteRecord(FIRST, created.id())).isFalse();
 
-        assertThat(service.findMine(FIRST)).isEmpty();
+        assertThat(TestMyPlaces.places(mine, FIRST, MyPlaceList.RECORD)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_record_photos", Integer.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_record_menus", Integer.class))
@@ -357,7 +358,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(exception.getReason()).isEqualTo(PlaceRecordService.ALREADY_RECORDED);
                 });
-        TasterRecordView kept = service.findMine(FIRST).get(0).tasters().get(0);
+        TasterRecordView kept = mineFull(FIRST);
         assertThat(kept.menus()).hasSize(1);
         assertThat(kept.visibility()).isEqualTo(RecordVisibility.PUBLIC);
     }
@@ -394,7 +395,6 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         PlaceRecordService limited = new PlaceRecordService(
                 jdbc,
                 places,
-                new PlaceViewLoader(jdbc, TestHiddenTasters.none()),
                 new PlaceRecordContentWriter(
                         jdbc,
                         new PlacePhotoService(jdbc),
@@ -402,7 +402,8 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 drafts,
                 likes,
                 new NearbyPlaceGuard(jdbc),
-                new PlaceVisitService(jdbc));
+                new PlaceVisitService(jdbc),
+                new TasteTrustService(jdbc));
 
         assertThatThrownBy(() -> limited.createRecord(
                         FIRST,
@@ -441,8 +442,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG)),
                         List.of(" 웨이팅 있는 곳 ", "", "주차 편리")));
 
-        assertThat(service.findMine(FIRST).get(0).tasters().get(0).visitConditions())
-                .containsExactly("웨이팅 있는 곳", "주차 편리");
+        assertThat(mineFull(FIRST).visitConditions()).containsExactly("웨이팅 있는 곳", "주차 편리");
     }
 
     @Test
@@ -452,7 +452,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 SECOND_AUTHOR,
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PUBLIC, List.of(new MenuInput("국밥", 9000, PNG)), List.of(PNG)));
-        TasterRecordView others = service.findMine(SECOND).get(0).tasters().get(0);
+        TasterRecordView others = mineFull(SECOND);
         service.createRecord(
                 FIRST,
                 FIRST_AUTHOR,
@@ -478,7 +478,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                                 List.of(PNG))))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> assertThat(exception.getReason())
                         .isEqualTo("다른 맛집의 메뉴 사진은 수정 기록에 넣을 수 없어요."));
-        assertThat(service.findMine(SECOND).get(0).tasters().get(0).photos()).hasSize(1);
+        assertThat(mineFull(SECOND).photos()).hasSize(1);
     }
 
     @Test
@@ -488,7 +488,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 FIRST_AUTHOR,
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(PNG, PNG, PNG)));
-        List<String> before = service.findMine(FIRST).get(0).tasters().get(0).photos();
+        List<String> before = mineFull(FIRST).photos();
 
         service.updateRecord(
                 FIRST,
@@ -496,13 +496,23 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(before.get(2), PNG, before.get(0))));
 
-        List<String> after = service.findMine(FIRST).get(0).tasters().get(0).photos();
+        List<String> after = mineFull(FIRST).photos();
         assertThat(after).hasSize(3);
         assertThat(after.get(0)).isEqualTo(before.get(2));
         assertThat(after.get(2)).isEqualTo(before.get(0));
         assertThat(after).doesNotContain(before.get(1));
         assertThat(jdbc.queryForList("SELECT sort_no FROM restaurant_record_photos ORDER BY sort_no", Integer.class))
                 .containsExactly(0, 1, 2);
+    }
+
+    /** 내 기록 하나의 전체 내용입니다. 내 기록 목록은 목록 줄 모양이라 화면이 기록을 고칠 때처럼 상세로 받습니다. */
+    private TasterRecordView mineFull(UUID accountId) {
+        String placeId =
+                TestMyPlaces.places(mine, accountId, MyPlaceList.RECORD).get(0).id();
+        return places.findById(placeId, accountId).orElseThrow().tasters().stream()
+                .filter(record -> record.tasterId().equals(accountId.toString()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static CreatePlaceRecordRequest withVisitConditions(

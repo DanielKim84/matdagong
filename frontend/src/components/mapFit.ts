@@ -1,5 +1,4 @@
 /** 지도(MapCanvas)의 보이는 범위를 장소 목록이나 반경에 맞추는 계산입니다. */
-import type { Place } from "../models/place";
 import { boundsForRadius, type Coordinates } from "../utils/geo";
 
 type KakaoMaps = Kakao["maps"];
@@ -13,8 +12,13 @@ export function offsetKakaoMapForVisibleArea(map: MapInstance, offsetY: number):
 // 위는 핀 높이보다 조금 더, 양옆은 핀 폭의 절반보다 조금 더 둡니다(screens/discover/mapBounds.ts의 2/3 기준과 함께).
 const PIN_FIT_PADDING = { top: 64, side: 32, bottom: 16 };
 
-/** places가 모두 보이게 지도 범위를 맞춥니다. 한 곳뿐이면 넓은 배율 그대로 두지 않고 singlePlaceLevel로 가까이 가져갑니다. */
-export function fitMapToPlaces(map: MapInstance, maps: KakaoMaps, places: Place[], singlePlaceLevel: number): void {
+/** 좌표들이 모두 보이게 지도 범위를 맞춥니다. 한 곳뿐이면 넓은 배율 그대로 두지 않고 singlePlaceLevel로 가까이 가져갑니다. */
+export function fitMapToPlaces(
+  map: MapInstance,
+  maps: KakaoMaps,
+  places: Coordinates[],
+  singlePlaceLevel: number,
+): void {
   if (!places.length) return;
   if (places.length === 1) {
     map.setLevel(singlePlaceLevel);

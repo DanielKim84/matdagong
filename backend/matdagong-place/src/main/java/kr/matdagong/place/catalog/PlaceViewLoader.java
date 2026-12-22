@@ -21,7 +21,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * DB에 저장된 장소와 맛객별 기록을 화면 응답으로 조립합니다.
+ * 맛집 상세에 쓸 장소와 맛객별 기록(메뉴·태그·방문 조건·사진)을 화면 응답으로 조립합니다. 목록은 카드가 그리는 것만 담는
+ * PlaceSummaryLoader가 맡습니다(2026-12-22 점검 4번, 그동안 목록도 이 클래스로 모든 기록을 담았음).
  * DB가 멀리 있어 쿼리를 오가는 횟수가 응답 시간을 좌우하므로, 장소(기록 수 포함) 한 번, 기록(메뉴·태그·방문 조건·사진
  * 포함) 한 번, 모두 두 번만 조회합니다. 사진 바이트는 읽지 않고 고정 주소(PlaceMediaUrls)만 응답에 담습니다.
  * 사진 주소는 열면 누구에게나 사진을 돌려주므로, 누가 어떤 사진을 볼 수 있는지는 여기서 어떤 기록을 담느냐로 정합니다.
@@ -35,8 +36,7 @@ public class PlaceViewLoader {
      */
     public enum RecordScope {
         PUBLIC_ONLY,
-        PUBLIC_AND_OWN,
-        OWN_ONLY
+        PUBLIC_AND_OWN
     }
 
     /**
@@ -57,19 +57,9 @@ public class PlaceViewLoader {
         this.hiddenTasters = hiddenTasters;
     }
 
-    /** 요청한 순서를 유지해 장소 목록을 반환하며, 없는 장소 ID는 결과에서 빠집니다. */
-    public List<PlaceView> load(List<UUID> placeIds, UUID viewerId, RecordScope scope) {
-        return placeIds.isEmpty() ? List.of() : load(placeIds, viewerId, scope, hiddenTasters.idsExcept(viewerId));
-    }
-
-    /** 가려진 맛객 ID(HiddenTasters.idsExcept)를 이미 읽은 호출자가 커뮤니티 모듈을 한 번 더 부르지 않도록 넘겨받습니다. */
-    public List<PlaceView> load(List<UUID> placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds) {
-        return load(placeIds, viewerId, scope, hiddenIds, null);
-    }
-
     /**
-     * 맛집 상세에 쓸 장소 하나입니다. 목록용 load와 같이 모든 기록을 담지만, DETAIL_FULL_RECORDS개(내 기록 먼저, 그다음 최근 기록)를
-     * 넘는 기록은 대표 메뉴·취향 태그를 빼고(partial) 담습니다. 없는 장소면 비어 있습니다.
+     * 맛집 상세에 쓸 장소 하나입니다. 모든 기록을 담지만, DETAIL_FULL_RECORDS개(내 기록 먼저, 그다음 최근 기록)를 넘는 기록은 대표
+     * 메뉴·취향 태그를 빼고(partial) 담습니다. 없는 장소면 비어 있습니다.
      */
     public Optional<PlaceView> loadDetail(UUID placeId, UUID viewerId, RecordScope scope) {
         return load(List.of(placeId), viewerId, scope, hiddenTasters.idsExcept(viewerId), DETAIL_FULL_RECORDS).stream()
@@ -91,7 +81,7 @@ public class PlaceViewLoader {
                 .findFirst();
     }
 
-    /** fullRecords가 null이면 장소마다 모든 기록을 다 담고, 있으면 (장소 하나일 때만 부름) 그 수를 넘는 기록은 partial로 담습니다. */
+    /** fullRecords가 있으면 그 수를 넘는 기록은 partial로 담습니다(loadDetail, 장소 하나). */
     private List<PlaceView> load(
             List<UUID> placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds, Integer fullRecords) {
         if (viewerId == null && scope != RecordScope.PUBLIC_ONLY) {
@@ -110,7 +100,7 @@ public class PlaceViewLoader {
                         WHERE r.place_id = p.place_id AND %s AND NOT (r.account_id = ANY(?::uuid[]))) AS record_count
                 FROM restaurant_places p WHERE p.place_id = ANY(?::uuid[])
                 """
-                        .formatted(countFilter(scope)),
+                        .formatted(recordFilter(scope)),
                 rs -> {
                     UUID placeId = rs.getObject("place_id", UUID.class);
                     places.put(
@@ -162,7 +152,8 @@ public class PlaceViewLoader {
 
     /**
      * 기록과 하위 데이터(메뉴·태그·방문 조건·사진)를 기록마다 배열로 모아 한 번에 읽습니다. 각 하위 표는 record_id로
-     * 시작하는 색인이 있어 기록별 LATERAL 조회가 색인으로 끝납니다. 장소마다 최신 기록부터 담습니다(화면은 첫 기록을 대표로 씀).
+     * 시작하는 색인이 있어 기록별 LATERAL 조회가 색인으로 끝납니다. 최신 기록부터 담고, 상세의 기록 순서는 화면이 정합니다
+     * (screens/place/placeRecords).
      * fullRecords가 있으면 그 수(내 기록 먼저, 그다음 최근 기록)를 넘는 기록은 메뉴·태그를 읽지 않습니다(is_full이 거짓이면 LATERAL
      * 안 조건이 바로 거짓이라 색인도 보지 않음). onlyTasterId가 있으면 그 맛객의 기록 하나만 읽습니다(loadRecord).
      */
@@ -280,18 +271,7 @@ public class PlaceViewLoader {
         return switch (scope) {
             case PUBLIC_ONLY -> "r.visibility = 'PUBLIC'";
             case PUBLIC_AND_OWN -> "(r.visibility = 'PUBLIC' OR r.account_id = ?)";
-            case OWN_ONLY -> "r.account_id = ?";
         };
-    }
-
-    /**
-     * 장소별 기록 수는 공개 기록만, 또는 공개 기록과 본인 기록을 셉니다.
-     * 내 기록함(OWN_ONLY)에서도 다른 맛객의 공개 기록 수까지 보여주므로 기록 필터와 다릅니다.
-     */
-    private static String countFilter(RecordScope scope) {
-        return scope == RecordScope.PUBLIC_ONLY
-                ? "r.visibility = 'PUBLIC'"
-                : "(r.visibility = 'PUBLIC' OR r.account_id = ?)";
     }
 
     /** 장소 쿼리 자리표시자: [기록 수 필터의 조회자 ID], 가려진 맛객 ID, 장소 ID. PUBLIC_ONLY만 조회자 ID가 없습니다. */

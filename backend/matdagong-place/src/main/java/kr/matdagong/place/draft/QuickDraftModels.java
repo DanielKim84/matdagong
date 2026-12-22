@@ -42,8 +42,11 @@ public final class QuickDraftModels {
             @NotNull(message = NearbyPlaceGuard.LOCATION_REQUIRED) @Valid DeviceLocation deviceLocation)
             implements SubmittedPlaceRequest {}
 
+    /** 빠른 저장 결과입니다. placeId는 저장하며 함께 만든(이미 있으면 그) 맛다공 장소 ID입니다. */
+    public record QuickDraftSaved(String placeId) {}
+
     /**
-     * 로그인 사용자가 저장한 임시 장소의 검색 결과와 저장 시각입니다.
+     * 로그인 사용자가 저장한 임시 장소의 검색 결과와 저장 시각입니다. 내 장소 목록의 다녀온 곳 줄(MyPlaceView.draft)에 붙습니다.
      *
      * @param placeId 저장할 때 함께 만든 맛다공 장소 ID입니다. 빠른 기록을 "별로였어요"로 바꿀 때 씁니다.
      */

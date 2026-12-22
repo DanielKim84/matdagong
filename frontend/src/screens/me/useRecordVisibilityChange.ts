@@ -2,14 +2,16 @@ import { useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { ALREADY_DELETED_NOTICE, visibilityChangedNotice } from "../../app/recordActions";
 import { useNotificationDialog } from "../../components/NotificationDialog";
-import { MY_ACTIVITY_CHANGED_EVENT, changeRecordVisibility } from "../../services/places";
+import { notifyMyPlaceChanged } from "../../app/myPlaceChanges";
+import { changeRecordVisibility } from "../../services/places";
 import { errorMessage } from "../../utils/errorMessage";
 
 /**
  * 내 맛집 모음에서 내 기록 한 곳의 공개 범위를 바꿉니다(공개 추천 ↔ 나만 보기, 맛집 상세와 같은 말).
  * 공개 범위 칩은 한 번 누르면 바로 바뀌므로 무엇이 달라지는지 알리고 확인을 받습니다. 지우기 시트의 "나만 보기로 변경하기"처럼
  * 그 버튼이 이미 확인인 곳은 askFirst: false로 다시 묻지 않습니다(맛집 상세의 공개 범위 시트도 시트의 확인 버튼이 확인).
- * changed는 저장 직후 내 기록을 다시 받기 전까지 먼저 반영해 둘 공개 범위입니다(true = 공개).
+ * changed는 저장 직후 그 줄을 다시 받기 전까지 먼저 반영해 둘 공개 범위입니다(true = 공개). 바꾸면 그 한 곳만 알려(app/myPlaceChanges)
+ * 열린 내 기록 목록의 그 줄·공개 범위 칩 수를 고칩니다.
  */
 export function useRecordVisibilityChange() {
   const app = useAppData();
@@ -42,7 +44,7 @@ export function useRecordVisibilityChange() {
     setIsSaving(true);
     try {
       const result = await changeRecordVisibility(app.accessToken, [placeId], visibility);
-      window.dispatchEvent(new Event(MY_ACTIVITY_CHANGED_EVENT));
+      notifyMyPlaceChanged(placeId);
       // 다른 기기에서 이미 지운 기록이면 바뀐 기록이 없습니다(recordActions.changeOwnRecordVisibility와 같은 안내).
       if (result.changed === 0) {
         app.actions.notify(ALREADY_DELETED_NOTICE);

@@ -1,11 +1,10 @@
-import { isSameKakaoPlace, type Place } from "../../models/place";
 import type { Coordinates } from "../../utils/geo";
 import { HEADLINE_MIN, isMenuStarted, type MenuRow, type RecordStep } from "./recordModel";
 
 type RecordCheckInput = {
   isEditing: boolean;
-  /** 내가 기록한 장소(공개·비공개). 같은 가게를 새 기록으로 또 고르지 않게 확인합니다(공개 지도 목록은 비공개 기록이 빠짐). */
-  myRecords: Place[];
+  /** 고른 가게에 이미 내 기록(공개·나만 보기)이 있는지. 같은 가게를 새 기록으로 또 고르지 않게 확인합니다(useRecordPlace). */
+  isSelectedRecorded: boolean;
   selectedPlace: KakaoPlaceResult | null;
   address: string;
   coordinates: Coordinates | null;
@@ -51,7 +50,7 @@ function menuStepError(menus: MenuRow[]): string {
 
 function placeStepError({
   isEditing,
-  myRecords,
+  isSelectedRecorded,
   selectedPlace,
   address,
   coordinates,
@@ -59,7 +58,7 @@ function placeStepError({
   isVisitConfirmed,
 }: RecordCheckInput): string {
   if (!selectedPlace || !address.trim() || !coordinates) return "카카오 지도에서 실제 장소를 검색해 선택해 주세요.";
-  if (!isEditing && myRecords.some((place) => isSameKakaoPlace(place, selectedPlace.id))) {
+  if (!isEditing && isSelectedRecorded) {
     return "이미 내 맛집으로 등록한 장소예요. 다른 카카오 장소를 선택해 주세요.";
   }
   if (hasSelectedLikedPlace && !isVisitConfirmed) {

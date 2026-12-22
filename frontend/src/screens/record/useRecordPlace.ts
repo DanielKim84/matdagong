@@ -3,10 +3,11 @@ import { useAppData } from "../../app/AppData";
 import { useCurrentLocation } from "../../hooks/useCurrentLocation";
 import { kakaoPlaceFromPlace, kakaoPlaceFromQuickDraft, type QuickPlaceDraft } from "../../services/places";
 import { clearRegisterDraft, type RegisterDraftForm } from "../../services/registerDraft";
-import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS, isSameKakaoPlace, type Place } from "../../models/place";
+import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS, type Place } from "../../models/place";
 import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../../utils/geo";
 import { hasPlaceHandoff, takePlaceDetailHandoff, takeQuickPlaceHandoff } from "./recordHandoff";
 import { usePlaceSearch } from "./usePlaceSearch";
+import { useKakaoMatches } from "../me/myPlaceCollection";
 import { useQuickDrafts } from "./useQuickDrafts";
 
 /**
@@ -24,9 +25,7 @@ export function useRecordPlace({
   isEditing: boolean;
   setError: (message: string) => void;
 }) {
-  const { places, markedPlaces, likedPlaceIds, accessToken } = useAppData();
-  // 하트한 곳의 장소 정보는 내가 표시한 장소에 있고, 방금 하트해 아직 다시 받지 않은 곳은 발견에서 받은 장소에 있습니다.
-  const knownPlaces = [...markedPlaces, ...places];
+  const { likedPlaceIds, recordedPlaceIds } = useAppData();
 
   const [selectedPlace, setSelectedPlace] = useState<KakaoPlaceResult | null>(() =>
     draft ? draft.selectedPlace : editPlace ? kakaoPlaceFromPlace(editPlace) : null,
@@ -48,13 +47,16 @@ export function useRecordPlace({
     hasPlaceStep,
   );
   const search = usePlaceSearch({ location, setError });
-  const { drafts } = useQuickDrafts({ accessToken, isEnabled: !isEditing });
+  const quickDrafts = useQuickDrafts({ isEnabled: !isEditing });
 
-  const selectedLikedPlace = selectedPlace
-    ? knownPlaces.find((place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, selectedPlace.id))
-    : undefined;
+  // 고른 카카오 가게가 맛다공에 있으면 그 장소입니다(서버 MyPlaceService.lookup). 하트했는지·이미 내 기록이 있는지를 이것으로 봅니다.
+  const selectedMatch = useKakaoMatches(selectedPlace ? [selectedPlace.id] : []).get(selectedPlace?.id ?? "");
+  const selectedLikedPlace =
+    selectedMatch && likedPlaceIds.includes(selectedMatch.place.id) ? selectedMatch.place : undefined;
+  const isSelectedRecorded =
+    !!selectedMatch && (selectedMatch.category === "RECORD" || recordedPlaceIds.includes(selectedMatch.place.id));
 
-  // 하트로 저장만 한 장소를 고르면 직접 방문했는지 먼저 확인합니다.
+  // 하트로 저장만 한 장소를 고르면 직접 방문했는지 먼저 확인합니다(맛다공 장소를 찾은 뒤 열림).
   const selectedLikedPlaceId = selectedLikedPlace?.id;
   useEffect(() => {
     if (selectedLikedPlaceId && !isVisitConfirmed) setIsVisitPromptOpen(true);
@@ -96,13 +98,11 @@ export function useRecordPlace({
       setError(`현재 위치에서 ${VISIT_RADIUS_LABEL} 안에 있는 장소만 등록할 수 있어요.`);
       return false;
     }
-    const likedPlace = knownPlaces.find(
-      (place) => likedPlaceIds.includes(place.id) && isSameKakaoPlace(place, result.id),
-    );
     search.resetSearch();
     setSelectedPlace(result);
     setIsVisitConfirmed(isVisitAlreadyConfirmed);
-    setIsVisitPromptOpen(!!likedPlace && !isVisitAlreadyConfirmed);
+    // 하트한 곳이면 맛다공 장소를 찾은 뒤 위 효과가 방문 확인을 엽니다.
+    setIsVisitPromptOpen(false);
     setName(result.place_name);
     setAddress(kakaoPlaceAddress(result));
     setCoordinates(kakaoPlaceCoordinates(result));
@@ -152,8 +152,10 @@ export function useRecordPlace({
     name,
     address,
     coordinates,
-    drafts,
+    drafts: quickDrafts.drafts,
+    quickDrafts,
     selectedLikedPlace,
+    isSelectedRecorded,
     isVisitConfirmed,
     isVisitPromptOpen,
     shouldSkipPlaceStep,

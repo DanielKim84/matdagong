@@ -46,13 +46,17 @@ public class AdminPhotoController {
     /** 한 번에 불러오는 사진 수입니다(관리자 시안 "40장씩 불러와요"). */
     static final int PAGE_SIZE = 40;
 
-    /** 가린 사진 목록의 첫 위치입니다(가린 시각 최신순이라 아주 먼 미래에서 시작). */
-    private static final PhotoCursor BLOCKED_FIRST =
+    /**
+     * 최근 것부터 보는 사진 목록(가린 사진, 맛객 신고 "이 맛객의 사진" AdminTasterReportController)의 첫 위치입니다(아주 먼 미래에서
+     * 시작).
+     */
+    static final PhotoCursor LATEST_FIRST =
             new PhotoCursor(Instant.parse("9999-01-01T00:00:00Z"), PhotoKind.RECORD, new UUID(-1, -1));
 
-    // 두 DB 목록을 DB와 같은 순서로 합칩니다. UUID는 Java compareTo(부호 있는 비교)가 PostgreSQL(바이트 순)과 달라, 같은 시각에 함께
-    // 올린 사진(한 기록의 여러 장)이 섞이지 않도록 글자 순서(소문자 16진수 = 바이트 순)로 비교합니다.
-    private static final Comparator<ModeratedPhoto> UPLOADED_ORDER = Comparator.comparing(
+    // 두 DB 목록을 DB와 같은 순서로 합칩니다(UPLOADED_ORDER는 맛객 신고 "이 맛객의 사진"도 뒤집어 씀). UUID는 Java
+    // compareTo(부호 있는 비교)가 PostgreSQL(바이트 순)과 달라, 같은 시각에 함께 올린 사진(한 기록의 여러 장)이 섞이지 않도록
+    // 글자 순서(소문자 16진수 = 바이트 순)로 비교합니다.
+    static final Comparator<ModeratedPhoto> UPLOADED_ORDER = Comparator.comparing(
                     (ModeratedPhoto photo) -> photo.uploadedAt())
             .thenComparing(photo -> photo.kind().name())
             .thenComparing(photo -> photo.id().toString());
@@ -82,7 +86,7 @@ public class AdminPhotoController {
             @RequestParam(defaultValue = "NEW") PhotoStatus status, @RequestParam(required = false) String cursor) {
         PhotoCursor seenUntil = profilePhotos.seenUntil();
         boolean isNew = status == PhotoStatus.NEW;
-        PhotoCursor from = cursor != null ? PhotoCursor.parse(cursor) : isNew ? seenUntil : BLOCKED_FIRST;
+        PhotoCursor from = cursor != null ? PhotoCursor.parse(cursor) : isNew ? seenUntil : LATEST_FIRST;
 
         List<ModeratedPhoto> merged = new ArrayList<>();
         if (isNew) {

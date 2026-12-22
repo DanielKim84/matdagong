@@ -28,6 +28,50 @@ export type ActiveSubscription = {
   hiddenByReports: boolean;
 };
 /**
+ * 구독 관리 목록 한 묶음입니다. 서버가 구독 종류로 거르고 최근에 구독한 것부터 20명씩 나눠 줍니다(SubscriptionService.subscriptions,
+ * screens/tasters/useSubscribedList).
+ */
+export type SubscriptionPage = CursorPage<ActiveSubscription>;
+/**
+ * 무료 구독 자리 하나(지금 무료로 구독 중인 맛객, "끝나면 무료로 이어 가기"를 건 유료 구독)입니다. 구독자마다 많아야 한 건이라
+ * 확인창이 이름을 말할 수 있게 ID 묶음과 함께 옵니다(서버 SubscriptionSlot).
+ */
+export type SubscriptionSlot = Pick<ActiveSubscription, "subscriptionId" | "targetAccountId" | "targetNickname">;
+/**
+ * 화면 곳곳의 "구독 중인지"(피드 · 맛집 상세 구독 표시 · 맛객 프로필 구독 버튼 · 나 탭 수 · 구독 관리 칩 수)에 쓰는 내 구독 ID 묶음입니다
+ * (서버 SubscriptionService.marks). 로그인할 때 한 번 받고, 구독을 바꾸면 바뀐 한 명만 다시 물어 고칩니다(app/subscriptionChanges).
+ * tasterIds는 최근에 구독한 것부터입니다. 피드·스토리는 이 묶음을 서버로 보내지 않고 서버가 같은 조건으로 구독 맛객을 구합니다(바뀐 것을
+ * 알아 다시 받는 데만 씀).
+ */
+export type SubscriptionMarks = {
+  tasterIds: string[];
+  free: SubscriptionSlot | null;
+  freeAfterEnd: SubscriptionSlot | null;
+};
+/** 아직 받지 않았거나 구독이 없는 ID 묶음입니다(둘러보기 앱도 씀). */
+export const EMPTY_SUBSCRIPTION_MARKS: SubscriptionMarks = {
+  tasterIds: [],
+  free: null,
+  freeAfterEnd: null,
+};
+/**
+ * 맛객 한 명에 대한 내 구독(구독 중이 아니면 null)과 무료 자리 둘입니다(서버 SubscriptionService.ofTaster). 맛객 프로필이 그 맛객만
+ * 묻고(screens/tasters/useTasterSubscription), 구독을 바꾼 뒤에도 이 응답으로 ID 묶음을 고칩니다.
+ */
+export type TasterSubscription = {
+  subscription: ActiveSubscription | null;
+  free: SubscriptionSlot | null;
+  freeAfterEnd: SubscriptionSlot | null;
+};
+/** 구독 관리 칩(전체 · 무료 · 유료)의 수입니다. 무료는 한 명뿐이라 ID 묶음만으로 셉니다(목록과 서버 조건이 같음). */
+export function subscriptionCounts(
+  tasterIds: string[],
+  free: SubscriptionSlot | null,
+): Record<"all" | "FREE" | "PAID", number> {
+  const freeCount = free ? 1 : 0;
+  return { all: tasterIds.length, FREE: freeCount, PAID: tasterIds.length - freeCount };
+}
+/**
  * 판매 중인 유료 구독 상품입니다(커뮤니티 SubscriptionPlanCatalog, 공개 API). 기간(1·3·6·12개월)마다 관리자 "운영 설정"에서 판매를
  * 켜고 가격(priceAmt, 원)을 정합니다. 정식 결제 전이라 가격과 상관없이 지금은 받지 않습니다. 구독 선택 화면은 이 목록에서만 고릅니다.
  */
@@ -35,7 +79,7 @@ export type SubscriptionPlan = {
   termMonths: number;
   priceAmt: number;
 };
-/** 구독 신청 결과입니다. 새 구독 내용은 신청 뒤 구독 목록을 다시 받아 씁니다. */
+/** 구독 신청 결과입니다. 새 구독 내용은 신청 뒤 그 맛객의 구독 한 건만 다시 물어 씁니다(app/useCommunity). */
 export type SubscribeResult = {
   replacedFreeNickname: string | null;
 };
@@ -201,6 +245,27 @@ export type ModerationStatus = {
 };
 
 export type ActivityScope = "LOCAL" | "TRAVEL" | "BOTH";
+
+/**
+ * 맛객의 분야: 공개 기록의 가게 분류로 서버가 정한 식당 · 카페·디저트 · 둘 다(반반)입니다(서버 TasterView.kind). 스스로 고르게 하지
+ * 않는 것은 스스로 정한 값보다 실제 기록이 정확하기 때문입니다(2026-12-11 사용자 결정).
+ */
+export type TasterKind = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
+
+/** 맛객 탭 정렬(서버 TasterSort): 추천순(믿고 가는 맛객 → 신뢰 % → 취향 % → 입맛 다름) · 구독자 많은 순 · 기록 많은 순 */
+export type BrowseSort = "TASTE" | "SUBSCRIBERS" | "RECORDS";
+
+/** 맛객 탭 분야 거르기(서버 TasterFocus). 둘 다(반반)인 맛객은 어느 분야에도 듭니다. */
+export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
+
+/**
+ * 맛객 탭의 지역 조건(서버 TasterScope): 전체 지역 · 내 주변(지금 위치 가까이에 기록) · 내 지역(프로필에 등록한 내 활동 지역) ·
+ * 여행·드라이브 맛객
+ */
+export type TasterScope = "ALL" | "NEARBY" | "MY_AREA" | "TRAVEL";
+
+/** 맛객 탭 구독 여부 거르기(서버 SubscriptionFilter) */
+export type TasterSubscriptionFilter = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
 export type TasteTag = {
   name: string;
   /**

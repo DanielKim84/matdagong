@@ -1,7 +1,8 @@
 /** 맛객 탭에서 고른 지역을 아직 거를 수 없을 때(위치를 모르거나 내 지역이 없음) 맛객 목록 대신 띄우는 안내입니다. */
 import { go } from "../../app/navigation";
 import { EmptyState } from "../../components/ui";
-import { NEARBY_RADIUS_KM, type TasterScope } from "./tasterData";
+import type { TasterScope } from "../../models/community";
+import { NEARBY_RADIUS_KM } from "./tasterData";
 import type { OnDemandLocation } from "./useOnDemandLocation";
 
 /** 고른 범위로 지금 거를 수 있는지. 내 주변은 위치, 내 지역은 등록한 내 지역이 있어야 합니다. */

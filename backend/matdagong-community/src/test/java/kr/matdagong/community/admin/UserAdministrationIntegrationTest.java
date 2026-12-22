@@ -34,7 +34,7 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
 
     @BeforeEach
     void setUp() {
-        truncate("user_profiles, admin_action_logs");
+        truncate("user_profiles, admin_action_logs, taster_moderations");
         users = new UserAdministration(jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
         OperationSettingsStore settings = new OperationSettingsStore(jdbc);
         reports = new TasterReportService(
@@ -54,7 +54,7 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
                 .extracting(UserRow::accountId)
                 .containsExactly(TASTER);
         assertThat(users.counts(null, null)).containsEntry("ALL", 2).containsEntry("BLOCKED", 1);
-        List<HistoryItem> history = users.detail(TASTER).history();
+        List<HistoryItem> history = history(HistoryCursor.FIRST);
         assertThat(history).singleElement().satisfies(item -> {
             assertThat(item.type()).isEqualTo("BLOCK");
             assertThat(item.reason()).isEqualTo("MATDAGONG");
@@ -66,9 +66,62 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
 
         assertThat(reports.hiddenTasters()).isEmpty();
         assertThat(users.detail(TASTER).blockedAt()).isNull();
-        assertThat(users.detail(TASTER).history())
-                .extracting(HistoryItem::action)
-                .containsExactly("UNBLOCK", "BLOCK");
+        assertThat(history(HistoryCursor.FIRST)).extracting(HistoryItem::action).containsExactly("UNBLOCK", "BLOCK");
+    }
+
+    @Test
+    void 처리_내역은_자동_가림까지_최근_순서로_이어_읽고_같은_시각이면_출처_ID_순서다() {
+        // 관리 기록 25줄(1분 간격)과, 그 가운데 한 줄과 같은 시각의 자동 가림입니다.
+        Instant newest = NOW.minus(Duration.ofMinutes(1));
+        List<UUID> logIds = new java.util.ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            UUID logId = new UUID(0, i + 1);
+            logIds.add(logId);
+            jdbc.update(
+                    """
+                    INSERT INTO admin_action_logs (log_id, admin_id, action_cd, target_type, target_id, reg_dt)
+                    VALUES (?, ?, 'USER_BLOCK', 'TASTER', ?, ?)
+                    """,
+                    logId,
+                    ADMIN,
+                    TASTER.toString(),
+                    java.sql.Timestamp.from(newest.minus(Duration.ofMinutes(i))));
+        }
+        Instant hiddenAt = newest.minus(Duration.ofMinutes(10));
+        jdbc.update(
+                "INSERT INTO taster_moderations (account_id, hidden_at) VALUES (?, ?)",
+                TASTER,
+                java.sql.Timestamp.from(hiddenAt));
+
+        List<HistoryEntry> first = users.history(TASTER, HistoryCursor.FIRST, 11);
+        // 같은 시각이면 출처 이름의 내림차순이라 관리 기록(LOG)이 자동 가림(HIDE)보다 앞입니다.
+        assertThat(first).hasSize(11);
+        assertThat(first.get(10).item().type()).isEqualTo("BLOCK");
+        assertThat(first.get(10).item().at()).isEqualTo(hiddenAt);
+        List<HistoryEntry> second = users.history(TASTER, first.get(10).position(), 11);
+        assertThat(second.getFirst().item().type()).isEqualTo("HIDE");
+        assertThat(second.getFirst().position().encode()).startsWith("HIDE|");
+        List<HistoryEntry> rest = users.history(
+                TASTER, HistoryCursor.parseOr(second.getLast().position().encode()), 11);
+
+        // 이어 읽은 세 묶음을 붙이면 26줄이 빠지거나 겹치지 않고 최근 순서입니다. 마지막 묶음은 남은 4줄뿐입니다.
+        assertThat(rest).hasSize(4);
+        List<HistoryEntry> all = new java.util.ArrayList<>(first);
+        all.addAll(second);
+        all.addAll(rest);
+        assertThat(all).hasSize(26).isSortedAccordingTo(HistoryCursor.LATEST_FIRST);
+        assertThat(all.stream()
+                        .filter(entry -> entry.position().source().equals(HistoryCursor.LOG))
+                        .map(entry -> entry.position().id()))
+                .containsExactlyElementsOf(logIds);
+        assertThat(users.history(TASTER, rest.getLast().position(), 11)).isEmpty();
+    }
+
+    @Test
+    void 처리_내역_위치가_틀리면_막는다() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> HistoryCursor.parseOr("NOPE|1|" + TASTER))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThat(HistoryCursor.parseOr(null)).isEqualTo(HistoryCursor.FIRST);
     }
 
     @Test
@@ -141,6 +194,12 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
                 .containsEntry("WITHIN_30", 1)
                 .containsEntry("OVER_90", 1);
         assertThat(stats.inactiveOver30Days()).isEqualTo(1);
+    }
+
+    private List<HistoryItem> history(HistoryCursor before) {
+        return users.history(TASTER, before, 30).stream()
+                .map(HistoryEntry::item)
+                .toList();
     }
 
     private static void profile(UUID accountId, String nickname, Instant joinedAt) {

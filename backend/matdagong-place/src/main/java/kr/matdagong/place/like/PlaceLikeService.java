@@ -1,13 +1,12 @@
 package kr.matdagong.place.like;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
-import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import kr.matdagong.place.location.DeviceLocation;
 import kr.matdagong.place.location.NearbyPlaceGuard;
+import kr.matdagong.place.trust.TasteTrustService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -16,7 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 계정별 하트(가볼 곳)와 별로였던 곳을 저장합니다. 한 장소는 하트와 별로였던 곳 중 하나만 되고, 내 기록이 있는 장소는
- * 둘 다 남기지 않으므로 기록을 남길 때도(PlaceRecordService) 이 목록을 갱신합니다.
+ * 둘 다 남기지 않으므로 기록을 남길 때도(PlaceRecordService) 이 목록을 갱신합니다. 별로였던 곳은 맛객 신뢰의 엇갈림 재료라
+ * 남기거나 지우면 그 맛집의 신뢰 재료를 다시 셉니다(TasteTrustService.refresh). 하트는 신뢰에 들지 않습니다.
  */
 @Service
 public class PlaceLikeService {
@@ -26,28 +26,12 @@ public class PlaceLikeService {
 
     private final JdbcTemplate jdbc;
     private final NearbyPlaceGuard nearby;
+    private final TasteTrustService trust;
 
-    public PlaceLikeService(@PlaceDatabase JdbcTemplate jdbc, NearbyPlaceGuard nearby) {
+    public PlaceLikeService(@PlaceDatabase JdbcTemplate jdbc, NearbyPlaceGuard nearby, TasteTrustService trust) {
         this.jdbc = jdbc;
         this.nearby = nearby;
-    }
-
-    /** 내 가볼 곳(하트) 목록입니다. 하트한 시각의 최신순입니다. */
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<PlaceMarkView> likedPlaces(UUID accountId) {
-        return jdbc.query(
-                "SELECT place_id, reg_dt FROM user_place_likes WHERE account_id = ? ORDER BY reg_dt DESC",
-                PlaceMarkView.ROW_MAPPER,
-                accountId);
-    }
-
-    /** 내 별로였던 곳 목록입니다. 남긴 시각의 최신순입니다. */
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<PlaceMarkView> dislikedPlaces(UUID accountId) {
-        return jdbc.query(
-                "SELECT place_id, reg_dt FROM user_place_dislikes WHERE account_id = ? ORDER BY reg_dt DESC",
-                PlaceMarkView.ROW_MAPPER,
-                accountId);
+        this.trust = trust;
     }
 
     /**
@@ -87,16 +71,20 @@ public class PlaceLikeService {
         }
         requireVisitProof(accountId, placeId, device);
         removeLike(accountId, placeId);
-        jdbc.update(
+        int added = jdbc.update(
                 "INSERT INTO user_place_dislikes(account_id, place_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
                 accountId,
                 placeId);
+        if (added > 0) trust.refresh(accountId, placeId);
     }
 
-    /** 다시 하트하거나 기록을 남긴 장소는 더 이상 별로였던 곳이 아니므로 표시를 지웁니다. */
+    /** 다시 하트하거나 기록을 남긴 장소는 더 이상 별로였던 곳이 아니므로 표시를 지웁니다. 지웠으면 신뢰 재료도 다시 셉니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public void removeDislike(UUID accountId, UUID placeId) {
-        jdbc.update("DELETE FROM user_place_dislikes WHERE account_id = ? AND place_id = ?", accountId, placeId);
+        if (jdbc.update("DELETE FROM user_place_dislikes WHERE account_id = ? AND place_id = ?", accountId, placeId)
+                > 0) {
+            trust.refresh(accountId, placeId);
+        }
     }
 
     /** 하트를 풀거나, 별로였던 곳·내 기록으로 남긴 장소는 가볼 곳에서 뺍니다. */

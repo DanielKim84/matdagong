@@ -189,24 +189,37 @@ public class ProfilePhotoModeration {
         return counts;
     }
 
-    /** 맛객 한 명의 사진을 최근에 올린 것부터 limit장까지 줍니다(맛객 신고 화면 "이 맛객의 사진"). */
+    /**
+     * 맛객 한 명의 사진을 before보다 뒤(올린 시각 최신순, 종류, ID)부터 limit장까지 줍니다(맛객 신고 화면 "이 맛객의 사진", 장소·
+     * 프로필 사진을 matdagong-api AdminTasterReportController가 같은 순서로 합쳐 나눠 줌).
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
-    public List<ModeratedPhoto> photosOf(UUID accountId, int limit) {
+    public List<ModeratedPhoto> photosOf(UUID accountId, PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? ORDER BY uploaded_at DESC, kind, id LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND (uploaded_at, kind, id) < (?, ?, ?)"
+                        + " ORDER BY uploaded_at DESC, kind DESC, id DESC LIMIT ?",
                 PHOTO_MAPPER,
                 accountId,
+                before.atUtc(),
+                before.kind().name(),
+                before.id(),
                 limit);
     }
 
-    /** 이 맛객의 가린 사진(최근 가린 순서)입니다. 관리자 "사용자 관리" 처리 내역에 씁니다(AdminUserController). */
+    /**
+     * 이 맛객의 가린 사진을 before보다 뒤(가린 시각 최신순, 종류, ID)부터 limit장까지 줍니다. 관리자 "사용자 관리" 처리 내역에
+     * 씁니다(matdagong-api AdminUserController가 관리 기록과 합쳐 나눠 줌, UserAdminModels.HistoryCursor).
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
-    public List<ModeratedPhoto> blockedPhotosOf(UUID accountId, int limit) {
+    public List<ModeratedPhoto> blockedPhotosOf(UUID accountId, PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS
-                        + ") x WHERE account_id = ? AND blocked_at IS NOT NULL ORDER BY blocked_at DESC, kind, id LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND blocked_at IS NOT NULL"
+                        + " AND (blocked_at, kind, id) < (?, ?, ?) ORDER BY blocked_at DESC, kind DESC, id DESC LIMIT ?",
                 PHOTO_MAPPER,
                 accountId,
+                before.atUtc(),
+                before.kind().name(),
+                before.id(),
                 limit);
     }
 

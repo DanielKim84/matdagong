@@ -1,18 +1,18 @@
-/** 장소 모듈(맛집 목록·내 기록·빠른 저장·하트·다녀온 곳·별로였던 곳) API 요청입니다. */
+/** 장소 모듈(맛집 목록·내 장소·내 기록·빠른 저장·하트·다녀온 곳·별로였던 곳) API 요청입니다. */
+import type { CursorPage } from "../utils/cursorPage";
 import {
   KAKAO_PROVIDER_CODE,
   type NewPlace,
   type Place,
-  type RecentPlaces,
+  type PlaceInfo,
+  type PlaceSummary,
   type RecordVisibility,
   type Taster,
 } from "../models/place";
+import { deviceTimeZone } from "../utils/dateGroups";
 import { retryLaterMessage } from "../utils/errorMessage";
 import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
 import { API_BASE_URL, ApiError, apiRequest, publicApiRequest, type ApiRequestOptions } from "./http";
-
-/** 빠른 저장처럼 나 탭 숫자가 바뀌는 저장을 마친 뒤 window에 알리는 이벤트입니다. */
-export const MY_ACTIVITY_CHANGED_EVENT = "matdagong:my-activity-changed";
 
 export type QuickPlaceDraft = {
   providerCode: string;
@@ -75,10 +75,6 @@ async function requestPlace(path: string, accessToken: string, init?: ApiRequest
   return toPlace(await request<PlaceResponse>(path, accessToken, init));
 }
 
-async function requestPlaces(path: string, accessToken: string, init?: ApiRequestOptions): Promise<Place[]> {
-  return (await request<PlaceResponse[]>(path, accessToken, init)).map(toPlace);
-}
-
 /** 빠른 저장을 등록 화면이 쓰는 카카오 검색 결과 형식으로 바꿉니다. */
 export function kakaoPlaceFromQuickDraft(draft: QuickPlaceDraft): KakaoPlaceResult {
   return {
@@ -96,7 +92,7 @@ export function kakaoPlaceFromQuickDraft(draft: QuickPlaceDraft): KakaoPlaceResu
 }
 
 /** 카카오 장소인 맛집을 등록 화면의 선택 장소 형식으로 바꿉니다. 다른 제공처 장소면 null입니다. */
-export function kakaoPlaceFromPlace(place: Place): KakaoPlaceResult | null {
+export function kakaoPlaceFromPlace(place: PlaceInfo): KakaoPlaceResult | null {
   if (place.providerCode !== KAKAO_PROVIDER_CODE) return null;
   return {
     id: place.providerPlaceId,
@@ -114,110 +110,183 @@ export function kakaoPlaceFromPlace(place: Place): KakaoPlaceResult | null {
 /** 발견 지도에 지금 보이는 범위입니다(위도 south~north, 경도 west~east). */
 export type MapArea = { south: number; west: number; north: number; east: number };
 
+/** 발견의 맛객 관계 칩(서버 DiscoverScope)입니다. */
+export type DiscoverScope = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
+
 /**
- * 발견 지도·목록의 장소입니다(서버 PlaceQueryService.search). 검색어가 있으면 지역과 상관없이 찾고, 없으면 area 안만 받습니다.
- * 둘 다 없으면 서버가 빈 목록을 줍니다(모든 장소를 한 번에 받지 않음). 검색어·지도가 바뀌면 이전 요청을 취소해 늦게 도착한
- * 응답이 최신 결과를 덮지 않게 합니다.
+ * 발견 목록·지도 핀 요청입니다(서버 PlaceModels.DiscoverRequest). 거르기(맛객 관계·음식 종류·탐색 태그·매장 이용)와 정렬은 서버 SQL이
+ * 합니다(2026-12-22 점검 3번). 목록은 query가 있으면 지역과 상관없이, 없으면 area 안을 봅니다. 핀은 늘 area(지도 전체 범위)와 zoomLevel이
+ * 필요합니다.
  */
-export function getPlaces(
+export type DiscoverQuery = {
+  query?: string;
+  area?: MapArea | null;
+  scope: DiscoverScope;
+  cuisine: string;
+  tags: string[];
+  conditions: string[];
+  sort?: "RECOMMENDED" | "DISTANCE";
+  position?: Coordinates | null;
+  cursor?: string | null;
+  /** 지도에서 고른 핀 하나의 카드만 받을 때 */
+  placeId?: string;
+  zoomLevel?: number;
+};
+
+/** 발견 목록 한 묶음입니다(서버 DiscoverPage). totalCount는 조건에 맞는 전체 수, bounds는 첫 묶음의 모든 결과를 감싸는 범위입니다. */
+export type DiscoverPage = CursorPage<PlaceSummary> & {
+  totalCount: number;
+  bounds: MapArea | null;
+  /** 탐색 태그마다 그 태그가 기록된 장소 수(첫 묶음·검색어 없을 때만, 필터 화면 태그 순서) */
+  tagCounts: Record<string, number>;
+};
+
+/** 지도 핀 하나(서버 DiscoverPin): 좌표와 핀 가운데 얼굴입니다. 얼굴은 서버가 골랐습니다(구독 → 믿고 가는 맛객 → 최신). */
+export type DiscoverPin = {
+  id: string;
+  /** 가게 이름(핀의 화면 읽기용 이름) */
+  name: string;
+  latitude: number;
+  longitude: number;
+  kind: "SUBSCRIBED" | "OTHER";
+  /** 믿고 가는 맛객의 기록이 있는 곳(별 표식) */
+  trusted: boolean;
+  tasterId: string | null;
+  tasterName: string | null;
+  avatar: string | null;
+  avatarVariant: number;
+};
+/** 묶음 마커(서버 DiscoverCluster): 묶인 장소들의 평균 위치와 수입니다. */
+export type DiscoverCluster = { latitude: number; longitude: number; count: number };
+/** 지도에 그릴 핀과 묶음입니다. 조건에 맞는 모든 장소가 둘 중 하나에 들어갑니다(서버가 배율에 맞춰 묶음). */
+export type DiscoverPins = { pins: DiscoverPin[]; clusters: DiscoverCluster[] };
+
+function discoverBody(discover: DiscoverQuery) {
+  const query = discover.query?.trim() || null;
+  const area = discover.area;
+  return {
+    query,
+    south: area?.south ?? null,
+    west: area?.west ?? null,
+    north: area?.north ?? null,
+    east: area?.east ?? null,
+    scope: discover.scope,
+    cuisine: discover.cuisine || null,
+    tags: discover.tags,
+    conditions: discover.conditions,
+    sort: discover.sort ?? "RECOMMENDED",
+    latitude: discover.position?.latitude ?? null,
+    longitude: discover.position?.longitude ?? null,
+    cursor: discover.cursor ?? null,
+    placeId: discover.placeId ?? null,
+    zoomLevel: discover.zoomLevel ?? null,
+  };
+}
+
+/**
+ * 발견 목록·검색 결과 한 묶음(20곳)입니다(서버 PlaceDiscoverService.list). 거르기가 길어 POST 본문으로 보냅니다(조회만 함).
+ * 검색어·지도·조건이 바뀌면 부르는 쪽이 이전 요청을 취소합니다.
+ */
+export function discoverPlaces(
   accessToken: string,
-  search: string,
-  area: MapArea | null,
+  discover: DiscoverQuery,
   signal?: AbortSignal,
-): Promise<Place[]> {
-  const params = new URLSearchParams();
-  if (search) params.set("q", search);
-  else if (area) Object.entries(area).forEach(([key, value]) => params.set(key, value.toFixed(6)));
-  const query = params.toString();
-  return requestPlaces(query ? `?${query}` : "", accessToken, {
+): Promise<DiscoverPage> {
+  return request<DiscoverPage>("/discover", accessToken, {
+    method: "POST",
+    body: JSON.stringify(discoverBody(discover)),
     signal,
     errorMessage: retryLaterMessage("맛집을 불러오지 못했어요."),
   });
 }
 
-/** 피드 카드 하나: 장소(공개 기록 전부)와 카드에 쓸 기록의 맛객 ID입니다(서버 PlaceModels.FeedItem). */
-export type FeedItem = { place: Place; tasterId: string };
-/** 피드 한 묶음입니다. nextBefore가 null이면 더 받을 기록이 없습니다. */
-type FeedPage = { items: FeedItem[]; nextBefore: string | null };
+/** 발견 지도 핀과 묶음 마커입니다(서버 PlaceDiscoverService.pins, 목록과 같은 거르기). */
+export function discoverPins(
+  accessToken: string,
+  discover: DiscoverQuery,
+  signal?: AbortSignal,
+): Promise<DiscoverPins> {
+  return request<DiscoverPins>("/discover/pins", accessToken, {
+    method: "POST",
+    body: JSON.stringify(discoverBody(discover)),
+    signal,
+    errorMessage: retryLaterMessage("지도를 불러오지 못했어요."),
+  });
+}
+
+/** 피드 갈래입니다(서버 PlaceModels.FeedScope): 구독한 맛객 기록만(피드 "구독" 칩) · 모든 맛객 기록("전체" 칩). */
+export type FeedScope = "SUBSCRIBED" | "ALL";
 
 /**
- * 다른 맛객의 공개 기록을 최신순으로 한 묶음 받습니다(서버 PlaceBrowseService.feed). tasterIds가 있으면 그 맛객들만(구독 탭·스토리),
- * since가 있으면 그 뒤 기록만(스토리 기간), before는 앞 묶음의 nextBefore입니다. 구독 목록이 길 수 있어 POST로 보냅니다(조회만 함).
+ * 다른 맛객의 공개 기록을 최신순으로 한 묶음 받습니다(서버 PlaceBrowseService.feed, 카드 하나가 기록 하나이고 lead가 그 기록). 한 묶음
+ * 수(10개)와 구독한 맛객은 서버가 정하므로 화면은 갈래와 앞 묶음의 nextCursor만 보냅니다(2026-12-22: 그동안 구독 ID를 본문에 담아 보냄).
  */
-export async function getFeedPage(
+export function getFeedPage(
   accessToken: string,
-  feedRequest: { tasterIds?: string[]; before?: string | null; limit: number },
+  scope: FeedScope,
+  cursor: string | null,
   signal?: AbortSignal,
-): Promise<FeedPage> {
-  const page = await request<{ items: { place: PlaceResponse; tasterId: string }[]; nextBefore: string | null }>(
-    "/feed",
+): Promise<CursorPage<PlaceSummary>> {
+  const query = new URLSearchParams({ scope });
+  if (cursor) query.set("cursor", cursor);
+  return request<CursorPage<PlaceSummary>>(`/feed?${query}`, accessToken, {
+    signal,
+    errorMessage: "피드를 불러오지 못했어요.",
+  });
+}
+
+/**
+ * 스토리 줄의 맛객 한 명입니다(서버 PlaceModels.StoryGroupView). records는 스토리 뷰어가 넘겨 볼 기록으로, 안 본 새 기록이 있으면 그것만
+ * 오래된 것부터(최대 story.limit개), 없으면 가장 최근 기록 몇 개를 최신부터 담습니다. 기록이 없는 구독 맛객은 records가 비어 있습니다.
+ */
+export type StoryGroupItem = { tasterId: string; unseenCount: number; records: PlaceSummary[] };
+
+/**
+ * 피드 스토리 줄을 구독한 맛객 20명씩 받습니다(서버 PlaceBrowseService.stories). 안 본 새 기록이 있는 맛객이 앞에 오도록 서버가 줄 세우고,
+ * cursor는 앞 묶음의 nextCursor입니다.
+ */
+export function getStoryPage(
+  accessToken: string,
+  cursor: string | null,
+  signal?: AbortSignal,
+): Promise<CursorPage<StoryGroupItem>> {
+  return request<CursorPage<StoryGroupItem>>(
+    `/stories${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
     accessToken,
-    { method: "POST", body: JSON.stringify(feedRequest), signal, errorMessage: "피드를 불러오지 못했어요." },
+    {
+      signal,
+      errorMessage: "스토리를 불러오지 못했어요.",
+    },
   );
-  return {
-    items: page.items.map((item) => ({ place: toPlace(item.place), tasterId: item.tasterId })),
-    nextBefore: page.nextBefore,
-  };
+}
+
+/** 스토리 뷰어가 띄운 기록을 본 기록으로 남깁니다(서버 PlaceBrowseService.markStorySeen, 다음 스토리 줄의 순서·안 본 수에 씀). */
+export function markStorySeen(accessToken: string, placeId: string, tasterId: string): Promise<void> {
+  return request("/stories/seen", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ placeId, tasterId }),
+    errorMessage: "본 기록을 남기지 못했어요.",
+  });
 }
 
 /**
- * 구독한 맛객 스토리 재료입니다(서버 PlaceBrowseService.stories): 맛객마다 since 뒤 공개 기록과, 기간과 상관없이 가장 최근 몇 개입니다.
+ * 그 맛객이 공개로 기록한 장소를 최신순으로 20곳씩 받습니다(맛객 프로필·추천 맛객 미리 보기, 서버 PlaceBrowseService.byTaster).
+ * cursor는 앞 묶음의 nextCursor입니다. 토큰이 없으면(둘러보기) 공개 주소로 받습니다.
  */
-export async function getStoryItems(
+export function getTasterPlaces(
   accessToken: string,
-  tasterIds: string[],
-  since: string,
+  tasterId: string,
+  cursor: string | null,
   signal?: AbortSignal,
-): Promise<FeedItem[]> {
-  const items = await request<{ place: PlaceResponse; tasterId: string }[]>("/stories", accessToken, {
-    method: "POST",
-    body: JSON.stringify({ tasterIds, since }),
-    signal,
-    errorMessage: "스토리를 불러오지 못했어요.",
-  });
-  return items.map((item) => ({ place: toPlace(item.place), tasterId: item.tasterId }));
-}
-
-/** 그 맛객이 공개로 기록한 장소입니다(맛객 프로필·추천 맛객 미리 보기, 서버 PlaceBrowseService.byTaster). */
-export function getTasterPlaces(accessToken: string, tasterId: string, signal?: AbortSignal): Promise<Place[]> {
-  return requestPlaces(`/tasters/${encodeURIComponent(tasterId)}`, accessToken, {
-    signal,
-    errorMessage: "맛객 기록을 불러오지 못했어요.",
-  });
-}
-
-/** 내가 하트했거나 다녀왔거나 별로였다고 남긴 장소입니다(내 지도·별로였던 곳, 서버 PlaceBrowseService.marked). */
-export function getMarkedPlaces(accessToken: string): Promise<Place[]> {
-  return requestPlaces("/marked", accessToken);
-}
-
-/**
- * 맛객 한 명의 공개 기록 숫자입니다(서버 PlaceModels.TasterRecordStats). recordCount는 "기록 N곳", cafeCount는 분야 정하기,
- * nearbyCount·areaCount는 맛객 탭 내 주변·내 지역(요청에 위치·지역을 넣었을 때만 셈)입니다.
- */
-export type TasterRecordStats = {
-  tasterId: string;
-  recordCount: number;
-  cafeCount: number;
-  nearbyCount: number;
-  areaCount: number;
-};
-
-/** 활동 지역 한 곳을 주소와 견줄 모양입니다(서버 PlaceModels.AreaMatch, models/region areaMatchOf가 만듦). */
-export type AreaMatch = { sidoNames: string[]; parts: string[] };
-
-/** 맛객별 공개 기록 숫자를 서버에서 받습니다(서버 PlaceBrowseService.tasterStats). 조회만 하지만 지역 목록을 본문으로 보냅니다. */
-export function getTasterStats(
-  accessToken: string,
-  scope: { latitude?: number; longitude?: number; areas?: AreaMatch[] } = {},
-  signal?: AbortSignal,
-): Promise<TasterRecordStats[]> {
-  return request<TasterRecordStats[]>("/taster-stats", accessToken, {
-    method: "POST",
-    body: JSON.stringify(scope),
-    signal,
-    errorMessage: "맛객 정보를 불러오지 못했어요.",
-  });
+): Promise<CursorPage<PlaceSummary>> {
+  const path = `/tasters/${encodeURIComponent(tasterId)}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`;
+  const errorMessage = "맛객 기록을 불러오지 못했어요.";
+  if (!accessToken)
+    return publicApiRequest<CursorPage<PlaceSummary>>(`${API_BASE_URL}/v1/public/places${path}`, {
+      signal,
+      errorMessage,
+    });
+  return request<CursorPage<PlaceSummary>>(path, accessToken, { signal, errorMessage });
 }
 
 export function getPlace(accessToken: string, id: string): Promise<Place> {
@@ -253,15 +322,6 @@ export async function getPublicPlace(id: string): Promise<Place> {
   );
 }
 
-/** 로그인 없이 보는 맛객의 공개 기록 장소입니다(공유 링크로 연 맛객 프로필, 서버 /api/v1/public/places/tasters/{id}). */
-export async function getPublicTasterPlaces(tasterId: string, signal?: AbortSignal): Promise<Place[]> {
-  const places = await publicApiRequest<PlaceResponse[]>(
-    `${API_BASE_URL}/v1/public/places/tasters/${encodeURIComponent(tasterId)}`,
-    { signal, errorMessage: "맛객 기록을 불러오지 못했어요." },
-  );
-  return places.map(toPlace);
-}
-
 /**
  * 카카오 검색에서 고른 가게가 이미 맛다공에 있으면 그 장소를 돌려줍니다(다른 맛객 기록이 보이는 상세로 열기 위해).
  * 맛다공에 없는 가게(404)면 null입니다. 서버 PlaceController.getByProvider.
@@ -283,28 +343,180 @@ function request<T>(path: string, accessToken: string, init: ApiRequestOptions =
   });
 }
 
-export function getMyPlaceRecords(accessToken: string): Promise<Place[]> {
-  return requestPlaces("/records/mine", accessToken);
-}
-
-/**
- * 최근 본 곳(최근 15일, 마지막으로 본 순서)과 장소마다 마지막으로 본 시각입니다. 최근 본 곳 화면이 날짜 띠로 나눌 때 씁니다.
- * 서버 응답은 장소 모듈 RecentPlaceModels.RecentPlaceView(viewedAt, place) 목록입니다.
- */
-export async function getRecentPlaces(accessToken: string): Promise<RecentPlaces> {
-  const items = await request<{ viewedAt: string; place: PlaceResponse }[]>("/recent", accessToken);
-  return {
-    places: items.map((item) => toPlace(item.place)),
-    viewedAt: Object.fromEntries(items.map((item) => [item.place.id, item.viewedAt])),
-  };
-}
-
 export function rememberRecentPlace(accessToken: string, placeId: string): Promise<void> {
   return request("/recent", accessToken, { method: "POST", body: JSON.stringify({ placeId }) });
 }
 
-export function getQuickPlaceDrafts(accessToken: string): Promise<QuickPlaceDraft[]> {
-  return request("/drafts", accessToken);
+/**
+ * 화면 표시(하트 · 다녀온 곳 · 별로였던 곳 · 내 기록이 있는 곳)에 쓰는 장소 ID 묶음입니다(서버 MyPlaceService.marks). 로그인할 때 한 번
+ * 받고 활동마다 그 ID만 고칩니다(app/useMyPlaces). 장소 내용은 목록 화면마다 getMyPlacePage로 나눠 받습니다.
+ */
+export type MyMarks = { liked: string[]; visited: string[]; disliked: string[]; recorded: string[] };
+
+export function getMyMarks(accessToken: string): Promise<MyMarks> {
+  return request<MyMarks>("/mine/marks", accessToken, { errorMessage: "내 장소를 불러오지 못했어요." });
+}
+
+/** 나 탭 숫자 칸·바로 가기 줄과 내 지도 세 칸의 수입니다(서버 MyPlaceService.counts). */
+export type MyPlaceCounts = { wish: number; toRecord: number; record: number; disliked: number; recent: number };
+
+export function getMyPlaceCounts(accessToken: string, signal?: AbortSignal): Promise<MyPlaceCounts> {
+  return request<MyPlaceCounts>("/mine/counts", accessToken, {
+    signal,
+    errorMessage: "내 장소 수를 불러오지 못했어요.",
+  });
+}
+
+/**
+ * 내 장소 목록 종류입니다(서버 MyPlaceModels.MyPlaceList). TO_RECORD는 다녀온 곳 갈래(나 탭 "기록할 곳"), DRAFTS는 그 가운데 빠른
+ * 저장이 있는 곳(기록하기 1단계 "빠른 저장한 곳 이어서 쓰기"), ALL은 세 갈래 모두(내 지도 "전체 장소 보기", 내 기록 → 다녀온 곳 →
+ * 가볼 곳 순)입니다.
+ */
+export type MyPlaceListKind = "WISH" | "RECORD" | "TO_RECORD" | "DRAFTS" | "DISLIKED" | "RECENT" | "ALL";
+/** 서버가 부르는 내 장소 갈래입니다. 화면 이름(screens/mymap/myMapModel MyPlaceCategory)으로는 categoryOfServer로 바꿉니다. */
+export type ServerPlaceCategory = "RECORD" | "VISITED" | "WISH";
+
+/**
+ * 내 장소 목록 한 줄입니다(서버 MyPlaceView). at은 줄 세우고 날짜 띠로 나누는 시각(하트한 때 · 기록한 때 · 빠른 저장한 때 · 별로라고 한
+ * 때 · 마지막으로 본 때), category는 이 장소의 내 갈래(없으면 null), draft는 기록할 곳 줄의 빠른 저장입니다.
+ */
+export type MyPlaceItem = {
+  at: string;
+  category: ServerPlaceCategory | null;
+  place: PlaceSummary;
+  draft: QuickPlaceDraft | null;
+};
+
+/**
+ * 내 장소 목록 한 묶음(20곳)입니다. 아래 값은 첫 묶음에만 맞게 오고 조건 전체 기준입니다: totalCount(고른 칩·기간에 맞는 수),
+ * allCount(그 목록 전체 수), dayCounts(기기 시간대 날마다 수, 최근 LIST_RULES.dayBandPastDays일만), cuisines(가볼 곳 분류 칩),
+ * publicCount · privateCount(내 기록 칩).
+ */
+export type MyPlacePage = CursorPage<MyPlaceItem> & {
+  totalCount: number;
+  allCount: number;
+  dayCounts: { day: string; count: number }[];
+  cuisines: string[];
+  publicCount: number;
+  privateCount: number;
+};
+
+/** 내 장소 목록 조건입니다. from·to는 기록 달력의 그 달·그날(ISO-8601), placeId는 그 장소 한 줄만(한 줄 고치기·내 지도 카드)입니다. */
+export type MyPlaceQuery = {
+  kind: MyPlaceListKind;
+  cuisine?: string | null;
+  visibility?: RecordVisibility | null;
+  from?: string | null;
+  to?: string | null;
+  placeId?: string | null;
+};
+
+/** 내 장소 목록 한 묶음입니다(서버 MyPlaceService.list). cursor는 앞 묶음의 nextCursor(첫 묶음은 null)입니다. */
+export function getMyPlacePage(
+  accessToken: string,
+  query: MyPlaceQuery,
+  cursor: string | null,
+  signal?: AbortSignal,
+): Promise<MyPlacePage> {
+  const params = new URLSearchParams({ kind: query.kind, zone: deviceTimeZone() });
+  if (query.cuisine) params.set("cuisine", query.cuisine);
+  if (query.visibility) params.set("visibility", query.visibility);
+  if (query.from) params.set("from", query.from);
+  if (query.to) params.set("to", query.to);
+  if (query.placeId) params.set("placeId", query.placeId);
+  if (cursor) params.set("cursor", cursor);
+  return request<MyPlacePage>(`/mine/list?${params}`, accessToken, {
+    signal,
+    errorMessage: "내 장소를 불러오지 못했어요.",
+  });
+}
+
+/** 내 지도 범위 칩(서버 MyMapScope)입니다. */
+export type MyMapScopeQuery = "ALL" | ServerPlaceCategory;
+/** 내 지도 핀 하나(서버 MyPin)입니다. privateRecord는 내 기록이 나만 보기인 곳(자물쇠)입니다. */
+export type MyPin = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  category: ServerPlaceCategory;
+  privateRecord: boolean;
+};
+/**
+ * 내 지도에 그릴 핀과 묶음입니다(서버 MyPlaceService.pins). visibleCount는 마커가 2/3 이상 보이는 범위 안 수, bounds는 고른 갈래 모든
+ * 장소를 감싸는 범위("내 장소 모두 보기")입니다.
+ */
+export type MyPins = { pins: MyPin[]; clusters: DiscoverCluster[]; visibleCount: number; bounds: MapArea | null };
+
+export function getMyPins(
+  accessToken: string,
+  pinsRequest: { scope: MyMapScopeQuery; area: MapArea | null; visibleArea: MapArea | null; zoomLevel: number },
+  signal?: AbortSignal,
+): Promise<MyPins> {
+  const { scope, area, visibleArea, zoomLevel } = pinsRequest;
+  return request<MyPins>("/mine/pins", accessToken, {
+    method: "POST",
+    body: JSON.stringify({
+      scope,
+      south: area?.south ?? null,
+      west: area?.west ?? null,
+      north: area?.north ?? null,
+      east: area?.east ?? null,
+      visibleSouth: visibleArea?.south ?? null,
+      visibleWest: visibleArea?.west ?? null,
+      visibleNorth: visibleArea?.north ?? null,
+      visibleEast: visibleArea?.east ?? null,
+      zoomLevel,
+    }),
+    signal,
+    errorMessage: retryLaterMessage("내 지도를 불러오지 못했어요."),
+  });
+}
+
+/** 기록 달력·나 탭 이번 주의 날마다 내 기록 수입니다(서버 MyPlaceService.recordDays, from 이상 to 미만, 45일까지). */
+export function getRecordDays(
+  accessToken: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): Promise<{ day: string; count: number }[]> {
+  const params = new URLSearchParams({ from, to, zone: deviceTimeZone() });
+  return request(`/mine/record-days?${params}`, accessToken, {
+    signal,
+    errorMessage: "기록 달력을 불러오지 못했어요.",
+  });
+}
+
+/** 맛다공에 있는 카카오 가게 하나입니다(서버 ProviderMatch). category는 내 갈래(없으면 null)입니다. */
+export type ProviderMatch = { providerPlaceId: string; category: ServerPlaceCategory | null; place: PlaceSummary };
+
+/** 한 번에 물을 수 있는 카카오 가게 수입니다(서버 ProviderLookupRequest의 최대 30과 같음). */
+const LOOKUP_MAX = 30;
+
+/**
+ * 카카오 가게 ID들로 맛다공 장소와 내 갈래를 찾습니다(서버 MyPlaceService.lookup). 카카오 가게 목록(기록하기·빠른 저장의 가게 고르기,
+ * 내 지도·발견의 가게 검색)이 내 갈래 이름표·맛다공 기록 수를 붙이고 맛다공 상세로 잇는 데 씁니다. 카카오가 한 번에 15곳씩 주므로
+ * 보통 한 번에 묻고, 많으면 30곳씩 나눠 묻습니다.
+ */
+export async function lookupKakaoPlaces(
+  accessToken: string,
+  kakaoPlaceIds: string[],
+  signal?: AbortSignal,
+): Promise<ProviderMatch[]> {
+  const ids = [...new Set(kakaoPlaceIds)];
+  const chunks: string[][] = [];
+  for (let index = 0; index < ids.length; index += LOOKUP_MAX) chunks.push(ids.slice(index, index + LOOKUP_MAX));
+  const results = await Promise.all(
+    chunks.map((chunk) =>
+      request<ProviderMatch[]>("/mine/providers/lookup", accessToken, {
+        method: "POST",
+        body: JSON.stringify({ providerCode: KAKAO_PROVIDER_CODE, providerPlaceIds: chunk }),
+        signal,
+        errorMessage: "가게 정보를 불러오지 못했어요.",
+      }),
+    ),
+  );
+  return results.flat();
 }
 
 /** 빠른 저장과 가볼 곳 저장이 함께 보내는 카카오 가게 기본 정보입니다. */
@@ -323,13 +535,15 @@ function kakaoPlaceBody(place: KakaoPlaceResult) {
   };
 }
 
-/** 가게에서 빠른 저장을 합니다. deviceLocation은 지금 기기 위치로, 장소 모듈이 가게와 VISIT_RADIUS_METERS 안인지 다시 확인합니다. */
+/**
+ * 가게에서 빠른 저장을 합니다. deviceLocation은 지금 기기 위치로, 장소 모듈이 가게와 VISIT_RADIUS_METERS 안인지 다시 확인합니다.
+ * 저장한 맛다공 장소 ID를 돌려줘, 부르는 쪽이 다녀온 곳 표시와 그 한 줄만 고칩니다(app/myPlaceChanges).
+ */
 export function saveQuickPlaceDraft(
   accessToken: string,
   place: KakaoPlaceResult,
   deviceLocation: Coordinates | null,
-): Promise<void> {
-  // 서버는 204로 답합니다. 저장한 뒤 목록은 MY_ACTIVITY_CHANGED_EVENT로 다시 읽습니다.
+): Promise<{ placeId: string }> {
   return request("/drafts", accessToken, {
     method: "POST",
     body: JSON.stringify({ ...kakaoPlaceBody(place), deviceLocation }),
@@ -450,39 +664,12 @@ export function reportPlace(
   });
 }
 
-/**
- * 내가 표시한 장소(하트·다녀온 곳·별로였어요)의 ID 목록(최신순)과 장소 ID별 표시한 시각(ISO-8601)입니다. 내 목록을 날짜 띠로
- * 나눌 때 시각을 씁니다. 서버 응답은 장소 모듈 PlaceModels.PlaceMarkView(placeId, markedAt) 목록입니다.
- */
-export type PlaceMarks = { ids: string[]; markedAt: Record<string, string> };
-
-async function requestMarks(path: string, accessToken: string): Promise<PlaceMarks> {
-  const items = await request<{ placeId: string; markedAt: string }[]>(path, accessToken);
-  return {
-    ids: items.map((item) => item.placeId),
-    markedAt: Object.fromEntries(items.map((item) => [item.placeId, item.markedAt])),
-  };
-}
-
-/** 하트(가볼 곳)한 장소와 하트한 시각입니다. */
-export function getLikedPlaces(accessToken: string): Promise<PlaceMarks> {
-  return requestMarks("/likes", accessToken);
-}
-
 /** 하트를 가볼 곳(가 보고 싶어요)으로 저장하거나 지웁니다. */
 export function setPlaceLiked(accessToken: string, placeId: string, isLiked: boolean): Promise<void> {
   return request(`/${encodeURIComponent(placeId)}/like`, accessToken, {
     method: "PUT",
     body: JSON.stringify({ liked: isLiked }),
   });
-}
-
-/**
- * 다녀온 곳: 빠른 저장했거나 기록한 적이 있는 장소입니다. 기록을 지워도 남고, 빠른 저장을 지우면 빠집니다(기록한 적이 없을 때).
- * 이 장소는 위치 확인 없이 언제든 기록할 수 있고, 별로였던 곳과 함께 '별로였어요'의 방문 근거가 됩니다(useMyPlaces).
- */
-export function getVisitedPlaces(accessToken: string): Promise<PlaceMarks> {
-  return requestMarks("/visits", accessToken);
 }
 
 /**
@@ -494,11 +681,6 @@ export function forgetVisitedPlace(accessToken: string, placeId: string): Promis
     method: "DELETE",
     errorMessage: "다녀온 곳에서 빼지 못했어요.",
   });
-}
-
-/** 다녀왔지만 별로였던 곳과 별로라고 한 시각입니다. 발견·내 지도의 지도 마커에서 빠지고 맛객 신뢰에 엇갈림으로 반영됩니다(피드에는 그대로). */
-export function getDislikedPlaces(accessToken: string): Promise<PlaceMarks> {
-  return requestMarks("/dislikes", accessToken);
 }
 
 /** deviceLocation은 방문 근거(다녀온 곳 등)가 없을 때 보내는 지금 위치로, 서버가 가게 VISIT_RADIUS_METERS 안인지 다시 확인합니다. */

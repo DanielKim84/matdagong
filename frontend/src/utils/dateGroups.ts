@@ -38,11 +38,11 @@ export function groupByDay<T>(
 }
 
 /**
- * 띠(key)마다 항목 수입니다. 목록은 20개씩(useListPage) 보여 줘도 띠의 "N곳"은 전체 수로 세도록, 보여 준 만큼이 아니라 전체 목록을
- * 같은 함수(groupByPeriod·groupByDay)로 나눈 띠를 넘깁니다. 기록할 곳 · 내 맛집 모음 · 별로였던 곳 · 최근 본 곳이 씁니다.
+ * 기기 시간대 이름(IANA, 예: Asia/Seoul)입니다. 서버가 날마다 수(dayCounts)를 기기 자정으로 나누도록 목록 요청에 함께 보냅니다(알림함
+ * services/community, 내 장소 목록·기록 달력 services/places).
  */
-export function countByGroup<T>(groups: DateGroup<T>[]): Record<string, number> {
-  return Object.fromEntries(groups.map((group) => [group.key, group.items.length]));
+export function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** 기기 시간대의 날짜 글자("2026-12-18")입니다. 서버가 기기 시간대로 센 날마다 수(알림함 dayCounts)와 짝을 맞출 때 씁니다. */
@@ -55,23 +55,31 @@ export function localDayKey(value: string | null | undefined): string | null {
 }
 
 /**
- * 서버가 센 날마다 수(기기 시간대 날짜 → 수)를 groupByDay와 같은 띠(key)로 모아 더합니다. 서버가 목록을 나눠 줘도(알림함 20개씩) 띠의
- * "N개"·"지난 알림 N개"를 받은 만큼이 아니라 전체 수로 보여 주려고 씁니다(받아 둔 전체 목록을 세는 countByGroup과 같은 역할).
+ * 서버가 센 날마다 수(기기 시간대 날짜 → 수)를 groupByDay와 같은 띠(key)로 모아 더합니다. 서버가 목록을 나눠 줘도(알림함 · 최근 본 곳
+ * 20개씩) 띠의 "N개"·"지난 알림 N개"를 받은 만큼이 아니라 전체 수로 보여 주려고 씁니다. totalCount를 주면 오래된 띠(older)는 전체 수에서
+ * 날마다 띠를 뺀 수입니다.
  */
 export function countByDayGroups(
   dayCounts: { day: string; count: number }[],
   options: { dailyPastDays: number; olderLabel: string },
+  totalCount?: number,
 ): Record<string, number> {
   // "2026-12-18T00:00:00"처럼 시차 없는 글자는 기기 시간대의 그날 자정으로 읽힙니다.
   const groups = groupByDay(dayCounts, (entry) => `${entry.day}T00:00:00`, options);
-  return Object.fromEntries(
+  const counts: Record<string, number> = Object.fromEntries(
     groups.map((group) => [group.key, group.items.reduce((sum, entry) => sum + entry.count, 0)]),
   );
+  // 서버가 날마다 수를 최근 기간만 보내는 목록(내 장소, LIST_RULES.dayBandPastDays)은 오래된 띠를 전체 수에서 뺀 수로 셉니다.
+  if (totalCount !== undefined) {
+    const daily = groups.filter((group) => !group.isOlder).reduce((sum, group) => sum + counts[group.key], 0);
+    counts.older = Math.max(0, totalCount - daily);
+  }
+  return counts;
 }
 
 /** 내 장소 목록(가볼 곳 · 내 기록 · 기록할 곳 · 별로였던 곳)의 기간입니다(보드 13-03 "오늘 | 최근 7일 | 그 전"). */
 export const PERIODS = ["오늘", "최근 7일", "그 전"] as const;
-type Period = (typeof PERIODS)[number];
+export type Period = (typeof PERIODS)[number];
 
 /**
  * 기기 시간대의 자정으로 나눈 기간입니다. 최근 7일은 오늘을 포함한 7일 가운데 오늘(따로 묶음)을 뺀 6일입니다.
@@ -82,6 +90,19 @@ export function periodOf(value: string | null | undefined, now = new Date()): Pe
   const today = startOfDay(now);
   if (time === null || time >= today) return "오늘";
   return time >= today - 6 * DAY_MS ? "최근 7일" : "그 전";
+}
+
+/**
+ * 기간의 시작·끝 시각(ISO-8601, from 이상 to 미만, 없으면 끝없음)입니다. 서버 목록이 기간 탭(기록할 곳 "오늘 | 최근 7일 | 그 전")으로
+ * 거를 때 씁니다(MyPlaceService.list from·to). periodOf와 같은 경계입니다.
+ */
+export function periodRange(period: Period, now = new Date()): { from: string | null; to: string | null } {
+  const today = startOfDay(now);
+  const weekStart = today - 6 * DAY_MS;
+  const iso = (time: number) => new Date(time).toISOString();
+  if (period === "오늘") return { from: iso(today), to: null };
+  if (period === "최근 7일") return { from: iso(weekStart), to: iso(today) };
+  return { from: null, to: iso(weekStart) };
 }
 
 /**
@@ -96,4 +117,23 @@ export function groupByPeriod<T>(items: T[], timeOf: (item: T) => string | null 
     isOlder: period === "그 전",
     items: items.filter((item) => periodOf(timeOf(item)) === period),
   })).filter((group) => group.items.length > 0);
+}
+
+/**
+ * 서버가 센 날마다 수(dayCounts, 최근 LIST_RULES.dayBandPastDays일)를 기간 띠(groupByPeriod의 key: 오늘 · 최근 7일 · 그 전)로 더합니다.
+ * 내 장소 목록(가볼 곳 · 내 기록 · 기록할 곳 · 별로였던 곳)을 서버가 20곳씩 나눠 줘도 띠의 "N곳"을 전체 수로 보여 주려고 씁니다.
+ * "그 전"은 날마다 수에 없는 오래된 줄이라 전체 수(totalCount)에서 뺍니다.
+ */
+export function countByPeriodGroups(
+  dayCounts: { day: string; count: number }[],
+  totalCount: number,
+): Record<Period, number> {
+  const counts: Record<Period, number> = { 오늘: 0, "최근 7일": 0, "그 전": 0 };
+  // "2026-12-18T00:00:00"처럼 시차 없는 글자는 기기 시간대의 그날 자정으로 읽힙니다.
+  dayCounts.forEach((entry) => {
+    const period = periodOf(`${entry.day}T00:00:00`);
+    if (period !== "그 전") counts[period] += entry.count;
+  });
+  counts["그 전"] = Math.max(0, totalCount - counts["오늘"] - counts["최근 7일"]);
+  return counts;
 }

@@ -1,37 +1,56 @@
 package kr.matdagong.community.taster;
 
+import static kr.matdagong.community.taster.TasterModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
+import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.module.PlaceDirectory.TrustStats;
+import kr.matdagong.common.module.PublicRecordCounts;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
-import kr.matdagong.community.notification.NotificationService;
-import kr.matdagong.community.setting.OperationSettingsStore;
-import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
-import kr.matdagong.community.subscription.SubscriptionService;
+import kr.matdagong.community.taster.TasterService.Viewer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 맛객 목록이 DB의 태그 재료로 분류별 취향 일치율을 계산하고, 일치율 순서로 정렬하는지, 로그인 없는 공개 보기가 같은 모양에서
- * 비교값만 비우고 가려진 맛객을 빼는지 확인합니다.
+ * 맛객 목록을 실제 스키마로 확인합니다: 서버가 SQL로 취향 %·신뢰 %·등급(운영 설정 기준)·기록 수·분야를 계산하고, 맛객 탭은 기록 있는
+ * 맛객 중에서 조건대로 거르고 정렬해 20명씩 이어 주며(전체 수 포함), 화면에 보이는 맛객만 묻기와 공개 보기는 요청한 맛객만 순서대로
+ * 줍니다. 가려진 맛객과 나는 맛객 탭에서 빠집니다.
  */
 class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
+    private final Map<OperationSetting, Integer> numbers = new EnumMap<>(OperationSetting.class);
     private TasterService service;
 
     @BeforeEach
     void setUp() {
         truncate("user_profiles, user_subscriptions, user_notifications, taster_moderations");
-        service = new TasterService(
-                jdbc,
-                new SubscriptionService(
-                        jdbc,
-                        new NotificationService(jdbc, new OperationSettingsStore(jdbc)),
-                        new SubscriptionPlanCatalog(jdbc)));
+        numbers.putAll(Map.of(
+                OperationSetting.TRUST_EXPERIENCE_WEIGHT, 50,
+                OperationSetting.TRUST_TAG_WEIGHT, 30,
+                OperationSetting.TRUST_TASTE_WEIGHT, 20,
+                OperationSetting.TRUST_MIN_SHARED_PLACES, 5,
+                OperationSetting.TRUST_TRUSTED_PERCENT, 80,
+                OperationSetting.TRUST_DIFFERENT_PERCENT, 10));
+        OperationSettings settings = new OperationSettings() {
+            @Override
+            public int number(OperationSetting setting) {
+                return numbers.get(setting);
+            }
+
+            @Override
+            public String text(OperationSetting setting) {
+                return "";
+            }
+        };
+        service = new TasterService(jdbc, settings);
     }
 
     @Test
@@ -43,129 +62,319 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         avoid(me, "주차 어려움");
         profileTags(taster, "한식", "매콤·얼큰");
 
-        TasterModels.TasterView view = viewOf(service.tasters(me, Map.of()), taster);
+        TasterView view = one(viewer(me), taster);
 
         // (1/2 + 1/1 + 0/1) / 3
         assertThat(view.matchScore()).isEqualTo(50);
         assertThat(view.trustScore()).isNull();
         assertThat(view.trustLevel()).isNull();
+        assertThat(one(viewer(me), profile("겹침없음")).matchScore()).isZero();
     }
 
     @Test
-    void 일치율_순서로_앞에_온다() {
-        UUID me = profile("나");
-        UUID cafe = profile("카페맛객");
-        UUID restaurant = profile("식당맛객");
-        profileTags(me, "한식", "일식", "커피 맛집");
-        profileTags(cafe, "커피 맛집");
-        profileTags(restaurant, "한식");
-
-        List<TasterModels.TasterView> views = service.tasters(me, Map.of());
-
-        // 카페맛객: 음식 종류 0/2, 카페·디저트 1/1 → 50. 식당맛객: 음식 종류 1/2, 카페·디저트 0/1 → 25
-        assertThat(viewOf(views, cafe).matchScore()).isEqualTo(50);
-        assertThat(viewOf(views, restaurant).matchScore()).isEqualTo(25);
-        assertThat(views)
-                .extracting(TasterModels.TasterView::tasterId)
-                .containsExactly(cafe.toString(), restaurant.toString());
-    }
-
-    @Test
-    void 같은_맛집_경험이_있으면_취향_일치와_합쳐_신뢰를_붙인다() {
+    void 같은_맛집_경험이_있으면_운영_설정_비중으로_취향_일치와_합쳐_신뢰와_등급을_붙인다() {
         UUID me = profile("나");
         UUID taster = profile("맛객");
         profileTags(me, "한식");
         profileTags(taster, "한식");
+        Viewer trusting = new Viewer(me, Map.of(taster, new TrustStats(taster, 6, 4, 50)), Map.of());
 
-        TasterModels.TasterView view =
-                viewOf(service.tasters(me, Map.of(taster, new TrustStats(taster, 10, 0, 100))), taster);
+        // (50 × 60 + 30 × 50 + 20 × 100) / 100 = 65, 함께 다녀온 곳 10곳이라 등급을 매깁니다.
+        TasterView view = one(trusting, taster);
+        assertThat(view.trustScore()).isEqualTo(65);
+        assertThat(view.trustLevel()).isEqualTo(TrustLevel.NORMAL);
 
-        assertThat(view.matchScore()).isEqualTo(100);
-        assertThat(view.trustScore()).isEqualTo(100);
-        assertThat(view.trustLevel()).isEqualTo(TasterModels.TrustLevel.TRUSTED);
+        // 관리자가 기준을 바꾸면 같은 재료로 등급이 바뀝니다.
+        numbers.put(OperationSetting.TRUST_TRUSTED_PERCENT, 60);
+        assertThat(one(trusting, taster).trustLevel()).isEqualTo(TrustLevel.TRUSTED);
+        numbers.put(OperationSetting.TRUST_MIN_SHARED_PLACES, 11);
+        assertThat(one(trusting, taster).trustLevel()).isEqualTo(TrustLevel.LEARNING);
+        numbers.put(OperationSetting.TRUST_EXPERIENCE_WEIGHT, 100);
+        numbers.put(OperationSetting.TRUST_TAG_WEIGHT, 0);
+        numbers.put(OperationSetting.TRUST_TASTE_WEIGHT, 0);
+        assertThat(one(trusting, taster).trustScore()).isEqualTo(60);
     }
 
     @Test
-    void 비교할_취향이_없으면_일치율은_null이고_신뢰는_경험만으로_낸다() {
+    void 비교할_취향이_없거나_같은_맛집_태그가_없으면_그_비중을_빼고_신뢰를_낸다() {
         UUID me = profile("나");
         UUID taster = profile("맛객");
         profileTags(taster, "한식");
 
-        TasterModels.TasterView view =
-                viewOf(service.tasters(me, Map.of(taster, new TrustStats(taster, 10, 0, null))), taster);
+        TasterView view = one(new Viewer(me, Map.of(taster, new TrustStats(taster, 10, 0, null)), Map.of()), taster);
 
         assertThat(view.matchScore()).isNull();
         assertThat(view.trustScore()).isEqualTo(100);
+        assertThat(view.trustLevel()).isEqualTo(TrustLevel.TRUSTED);
+        assertThat(one(new Viewer(me, Map.of(taster, new TrustStats(taster, 0, 6, null)), Map.of()), taster)
+                        .trustLevel())
+                .isEqualTo(TrustLevel.DIFFERENT);
     }
 
     @Test
-    void 쉼표가_든_태그_이름도_나뉘지_않고_프로필이_없으면_일치율은_null이다() {
-        jdbc.update("INSERT INTO taste_tags (tag_name, tag_group, sort_order) VALUES ('국밥, 순대', 'CUISINE', 199)");
+    void 기록_수와_분야는_집계_표에서_보는_사람이_피하는_장소의_기록을_뺀_값이다() {
         UUID me = profile("나");
         UUID taster = profile("맛객");
-        profileTags(me, "국밥, 순대");
-        profileTags(taster, "국밥, 순대", "한식");
+        records(taster, 4, 2);
 
-        TasterModels.TasterView view = viewOf(service.tasters(me, Map.of()), taster);
-        TasterModels.TasterView withoutProfile = viewOf(service.tasters(UUID.randomUUID(), Map.of()), taster);
-
-        // 프로필 태그는 내 프로필 화면과 같은 태그 사전 순서(sort_order)입니다.
-        assertThat(view.profileTags()).containsExactly("한식", "국밥, 순대");
-        assertThat(view.matchScore()).isEqualTo(100);
-        assertThat(withoutProfile.matchScore()).isNull();
+        assertThat(one(viewer(me), taster)).satisfies(view -> {
+            assertThat(view.recordCount()).isEqualTo(4);
+            assertThat(view.kind()).isEqualTo(TasterKind.BOTH);
+        });
+        Viewer avoiding = new Viewer(me, Map.of(), Map.of(taster, new PublicRecordCounts(1, 1)));
+        assertThat(one(avoiding, taster)).satisfies(view -> {
+            assertThat(view.recordCount()).isEqualTo(3);
+            assertThat(view.kind()).isEqualTo(TasterKind.RESTAURANT);
+        });
+        // 기록이 없는 맛객도 화면에 보이면 물을 수 있고, 기록 0곳·분야 없음입니다.
+        assertThat(one(viewer(me), profile("새맛객"))).satisfies(view -> {
+            assertThat(view.recordCount()).isZero();
+            assertThat(view.kind()).isNull();
+        });
     }
 
     @Test
-    void 로그인_없는_공개_보기는_요청한_맛객만_순서대로_주고_비교값은_null이며_가려진_맛객과_없는_계정은_뺀다() {
+    void 보이는_맛객만_묻기와_공개_보기는_요청한_순서대로_주고_가려진_맛객과_없는_계정은_뺀다() {
+        UUID me = profile("나");
         UUID first = profile("첫맛객");
         UUID second = profile("둘맛객");
         UUID hidden = profile("가린맛객");
-        profile("안물은맛객");
+        profileTags(me, "한식");
         profileTags(first, "한식");
-        jdbc.update("INSERT INTO taster_moderations (account_id, hidden_at) VALUES (?, now())", hidden);
+        hide(hidden);
+        List<UUID> asked = List.of(second, UUID.randomUUID(), hidden, first, second);
 
-        List<TasterModels.TasterView> views =
-                service.publicTasters(new LinkedHashSet<>(List.of(second, UUID.randomUUID(), hidden, first)));
-
-        assertThat(views)
-                .extracting(TasterModels.TasterView::tasterId)
+        assertThat(service.tasters(viewer(me), asked))
+                .extracting(TasterView::tasterId)
                 .containsExactly(second.toString(), first.toString());
-        assertThat(viewOf(views, first)).satisfies(view -> {
+        List<TasterView> views = service.publicTasters(asked);
+        assertThat(views).extracting(TasterView::tasterId).containsExactly(second.toString(), first.toString());
+        assertThat(views.get(1)).satisfies(view -> {
             assertThat(view.tasterName()).isEqualTo("첫맛객");
             assertThat(view.profileTags()).containsExactly("한식");
             assertThat(view.matchScore()).isNull();
             assertThat(view.trustScore()).isNull();
             assertThat(view.trustLevel()).isNull();
         });
-        assertThat(service.publicTasters(Set.of())).isEmpty();
+        assertThat(service.taster(viewer(me), first)).isPresent();
+        assertThat(service.taster(viewer(me), hidden)).isEmpty();
+        assertThat(service.publicTasters(List.of())).isEmpty();
     }
 
     @Test
-    void 맛객_목록은_상한까지_구독자_많은_맛객을_담고_내가_구독_중인_맛객은_상한과_상관없이_담는다() {
+    void 맛객_탭은_기록_있는_맛객만_스무_명씩_이어_주고_전체_수를_준다() {
         UUID me = profile("나");
-        UUID popular = profile("인기맛객");
-        UUID second = profile("두번째맛객");
-        UUID quiet = profile("조용한맛객");
-        UUID mine = profile("내구독맛객");
+        records(me, 3, 0);
         UUID hidden = profile("가린맛객");
-        // 무료 구독은 한 사람이 한 맛객만이라 구독자마다 프로필을 따로 둡니다(구독자 8명).
-        List<UUID> targets = List.of(popular, popular, popular, second, second, hidden, hidden, hidden);
-        for (int index = 0; index < targets.size(); index++) {
-            subscribe(profile("구독자" + index), targets.get(index));
+        records(hidden, 9, 0);
+        hide(hidden);
+        profile("기록없는맛객");
+        List<String> expected = new ArrayList<>();
+        for (int index = 0; index < 45; index++) {
+            UUID taster = profile("맛객" + index);
+            records(taster, index + 1, 0);
+            expected.addFirst(taster.toString());
         }
-        subscribe(me, mine);
-        jdbc.update("INSERT INTO taster_moderations (account_id, hidden_at) VALUES (?, now())", hidden);
 
-        // 상한 2명: 구독자가 많은 인기맛객(3명)·두번째맛객(2명)이고, 가린 맛객(3명)은 세지 않습니다. 구독자 1명(나)인
-        // 내구독맛객은 상한 밖이지만 내가 구독 중이라 담깁니다.
-        List<TasterModels.TasterView> views = service.tasters(me, Map.of(), 2);
+        List<String> seen = new ArrayList<>();
+        List<Integer> sizes = new ArrayList<>();
+        String cursor = null;
+        do {
+            BrowsePage page =
+                    service.browse(viewer(me), request(TasterSort.RECORDS, null, null, null, cursor), Map.of());
+            assertThat(page.totalCount()).isEqualTo(45);
+            page.items().forEach(view -> seen.add(view.tasterId()));
+            sizes.add(page.items().size());
+            cursor = page.nextCursor();
+        } while (cursor != null);
 
-        assertThat(views)
-                .extracting(TasterModels.TasterView::tasterId)
-                .containsExactlyInAnyOrder(popular.toString(), second.toString(), mine.toString())
-                .doesNotContain(quiet.toString(), hidden.toString(), me.toString());
-        // 상한 안이면 모두 담깁니다(구독자 프로필 여덟 포함 12명).
-        assertThat(service.tasters(me, Map.of())).hasSize(12);
+        // 기록 많은 순으로 20 · 20 · 5명이고, 나·가린 맛객·기록 없는 맛객은 빠집니다.
+        assertThat(sizes).containsExactly(20, 20, 5);
+        assertThat(seen).isEqualTo(expected);
+        assertThatThrownBy(() ->
+                        service.browse(viewer(me), request(TasterSort.TASTE, null, null, null, "1,2,x"), Map.of()))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void 추천순은_믿고_가는_맛객_신뢰_취향_순이고_입맛_다름은_맨_뒤다() {
+        UUID me = profile("나");
+        profileTags(me, "한식");
+        UUID trusted = profile("믿는맛객");
+        UUID settled = profile("쌓인맛객");
+        UUID taste = profile("취향맛객");
+        UUID plain = profile("그냥맛객");
+        UUID different = profile("다른맛객");
+        UUID learning = profile("배우는맛객");
+        for (UUID taster : List.of(trusted, settled, taste, plain, different, learning)) records(taster, 1, 0);
+        profileTags(taste, "한식");
+        subscribe(profile("구독자"), plain);
+        Viewer viewer = new Viewer(
+                me,
+                Map.of(
+                        trusted, new TrustStats(trusted, 10, 0, 100),
+                        settled, new TrustStats(settled, 4, 4, null),
+                        different, new TrustStats(different, 0, 10, null),
+                        learning, new TrustStats(learning, 1, 0, null)),
+                Map.of());
+
+        BrowsePage page = service.browse(viewer, request(null, null, null, null, null), Map.of());
+
+        // 배우는맛객은 신뢰가 쌓이지 않아 취향 %(0)로 서고, 취향이 같으면 구독자가 많은 쪽이 앞입니다.
+        assertThat(page.items())
+                .extracting(TasterView::tasterName)
+                .containsExactly("믿는맛객", "쌓인맛객", "취향맛객", "그냥맛객", "배우는맛객", "다른맛객");
+    }
+
+    @Test
+    void 취향이_겹치거나_믿고_가는_맛객만_고르면_구독하지_않은_그_맛객만_추천순으로_준다() {
+        UUID me = profile("나");
+        profileTags(me, "한식");
+        UUID trusted = profile("믿는맛객");
+        UUID taste = profile("취향맛객");
+        UUID subscribedTaste = profile("구독한취향맛객");
+        UUID settled = profile("쌓인맛객");
+        UUID plain = profile("그냥맛객");
+        UUID noRecords = profile("기록없는취향맛객");
+        for (UUID taster : List.of(trusted, taste, subscribedTaste, settled, plain)) records(taster, 1, 0);
+        profileTags(taste, "한식");
+        profileTags(subscribedTaste, "한식");
+        profileTags(noRecords, "한식");
+        subscribe(me, subscribedTaste);
+        Viewer viewer = new Viewer(
+                me,
+                Map.of(
+                        trusted, new TrustStats(trusted, 10, 0, 100),
+                        settled, new TrustStats(settled, 4, 4, null)),
+                Map.of());
+        BrowseRequest picks = new BrowseRequest(
+                null, null, null, SubscriptionFilter.UNSUBSCRIBED, null, null, null, null, true, null);
+
+        // 신뢰만 쌓이고 믿고 가는 등급이 아닌 맛객·취향도 신뢰도 없는 맛객·기록 없는 맛객·구독한 맛객은 빠집니다.
+        BrowsePage page = service.browse(viewer, picks, Map.of());
+        assertThat(page.items()).extracting(TasterView::tasterName).containsExactly("믿는맛객", "취향맛객");
+        assertThat(page.totalCount()).isEqualTo(2);
+        // 겹치는 맛객이 없으면 빈 목록이라 화면이 그 칸을 숨깁니다.
+        assertThat(service.browse(viewer(profile("취향없는나")), picks, Map.of()).items())
+                .isEmpty();
+    }
+
+    @Test
+    void 분야_지역_구독_여부로_거르고_내_주변_내_지역은_범위_안_기록_수를_쓴다() {
+        UUID me = profile("나");
+        UUID cafe = profile("카페맛객");
+        UUID food = profile("식당맛객");
+        UUID both = profile("반반맛객");
+        UUID traveler = profile("여행맛객");
+        records(cafe, 3, 3);
+        records(food, 3, 0);
+        records(both, 2, 1);
+        records(traveler, 1, 0);
+        region(food, "LOCAL", "서울특별시 마포구 연남동");
+        region(both, "LOCAL", "서울특별시");
+        region(traveler, "TRAVEL");
+        subscribe(me, food);
+        AreaRequest mapo = new AreaRequest(List.of("서울", "서울특별시"), List.of("마포구"));
+
+        assertThat(names(request(TasterSort.SUBSCRIBERS, TasterFocus.CAFE_DESSERT, null, null, null), Map.of()))
+                .containsExactlyInAnyOrder("카페맛객", "반반맛객");
+        assertThat(names(request(null, null, TasterScope.TRAVEL, null, null), Map.of()))
+                .containsExactly("여행맛객");
+        // 내 지역: 지역 안에 기록이 있거나(카페맛객) 활동 지역이 겹치는(연남동은 마포구 안, 서울은 마포구를 품음) 맛객입니다.
+        BrowseRequest myArea = new BrowseRequest(
+                TasterSort.RECORDS, null, TasterScope.MY_AREA, null, null, null, null, List.of(mapo), null, null);
+        BrowsePage area = service.browse(viewer(me), myArea, Map.of(cafe, 1));
+        assertThat(area.items()).extracting(TasterView::tasterName).containsExactly("카페맛객", "식당맛객", "반반맛객");
+        assertThat(area.items().getFirst().scopeRecordCount()).isEqualTo(1);
+        assertThat(area.hasTravelers()).isTrue();
+        BrowseRequest nearby =
+                new BrowseRequest(null, null, TasterScope.NEARBY, null, null, 37.5, 126.9, List.of(), null, null);
+        assertThat(service.browse(viewer(me), nearby, Map.of(traveler, 2)).items())
+                .extracting(TasterView::tasterName)
+                .containsExactly("여행맛객");
+        assertThat(names(request(null, null, null, SubscriptionFilter.SUBSCRIBED, null), Map.of()))
+                .containsExactly("식당맛객");
+        assertThat(names(request(null, null, null, SubscriptionFilter.UNSUBSCRIBED, null), Map.of()))
+                .containsExactlyInAnyOrder("카페맛객", "반반맛객", "여행맛객");
+    }
+
+    @Test
+    void 회차가_끝난_구독은_예약_작업이_정리하기_전이어도_구독자_수와_구독_거르기에서_빠진다() {
+        UUID me = profile("나");
+        UUID ended = profile("끝난구독맛객");
+        UUID current = profile("구독중맛객");
+        records(ended, 1, 0);
+        records(current, 1, 0);
+        // 끝난 회차는 이어 갈 구독(기본 자동 연장)이어도 봐주는 2시간(SubscriptionQueries.RENEWAL_GRACE)이 지난 것으로 둡니다.
+        // 무료 구독은 한 사람이 하나뿐이라, 끝난 쪽을 먼저 유료로 바꾸고 무료 구독을 넣습니다.
+        subscribe(me, ended);
+        jdbc.update("UPDATE user_subscriptions SET subscription_type = 'PAID' WHERE target_account_id = ?", ended);
+        jdbc.update(
+                """
+                UPDATE user_subscription_history SET subscription_type = 'PAID', term_months = 1, price_amt = 0,
+                       start_dt = now() - INTERVAL '2 months', end_dt = now() - INTERVAL '3 hours'
+                WHERE subscription_id = (SELECT subscription_id FROM user_subscriptions WHERE target_account_id = ?)
+                """,
+                ended);
+        subscribe(me, current);
+
+        assertThat(names(request(null, null, null, SubscriptionFilter.SUBSCRIBED, null), Map.of()))
+                .containsExactly("구독중맛객");
+        assertThat(service.tasters(viewer(me), List.of(ended, current)))
+                .extracting(TasterView::tasterName, TasterView::subscriberCount)
+                .containsExactlyInAnyOrder(tuple("끝난구독맛객", 0), tuple("구독중맛객", 1));
+    }
+
+    @Test
+    void 검색은_닉네임_소개_지역_태그에서_찾고_닉네임이_맞는_맛객이_먼저다() {
+        UUID me = profile("나");
+        UUID byName = profile("서울국밥");
+        UUID byRegion = profile("동네맛객");
+        UUID byTag = profile("태그맛객");
+        profile("서울새맛객");
+        records(byName, 1, 0);
+        records(byRegion, 1, 0);
+        records(byTag, 1, 0);
+        region(byRegion, "BOTH", "충청북도");
+        profileTags(byTag, "국밥·찌개");
+        profileTags(byRegion, "한식");
+        profileTags(me, "한식");
+
+        BrowsePage found = service.browse(viewer(me), search("국밥"), Map.of());
+        assertThat(found.items()).extracting(TasterView::tasterName).containsExactly("서울국밥", "태그맛객");
+        assertThat(found.totalCount()).isEqualTo(2);
+        // 시·도만 고른 지역은 짧은 이름(충북)으로, 활동 범위는 카드 이름표(여행)로도 찾습니다. 기록 없는 맛객은 찾지 않습니다.
+        assertThat(service.browse(viewer(me), search("충북 여행"), Map.of()).items())
+                .extracting(TasterView::tasterName)
+                .containsExactly("동네맛객");
+        assertThat(service.browse(viewer(me), search("서울"), Map.of()).items())
+                .extracting(TasterView::tasterName)
+                .containsExactly("서울국밥");
+        assertThat(service.browse(viewer(me), search("100%"), Map.of()).items()).isEmpty();
+    }
+
+    private List<String> names(BrowseRequest request, Map<UUID, Integer> scopeCounts) {
+        UUID me = jdbc.queryForObject("SELECT account_id FROM user_profiles WHERE nickname = '나'", UUID.class);
+        return service.browse(viewer(me), request, scopeCounts).items().stream()
+                .map(TasterView::tasterName)
+                .toList();
+    }
+
+    private TasterView one(Viewer viewer, UUID taster) {
+        return service.taster(viewer, taster).orElseThrow();
+    }
+
+    private static Viewer viewer(UUID me) {
+        return new Viewer(me, Map.of(), Map.of());
+    }
+
+    private static BrowseRequest request(
+            TasterSort sort, TasterFocus focus, TasterScope scope, SubscriptionFilter subscription, String cursor) {
+        return new BrowseRequest(sort, focus, scope, subscription, null, null, null, null, null, cursor);
+    }
+
+    private static BrowseRequest search(String query) {
+        return new BrowseRequest(null, null, null, null, query, null, null, null, null, null);
     }
 
     private static UUID profile(String nickname) {
@@ -175,6 +384,27 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 accountId,
                 nickname);
         return accountId;
+    }
+
+    private static void region(UUID accountId, String scope, String... regions) {
+        jdbc.update(
+                "UPDATE user_profiles SET activity_scope = ?, activity_regions = ? WHERE account_id = ?",
+                scope,
+                regions,
+                accountId);
+    }
+
+    /** 장소 모듈이 적어 두는 공개 기록 수 집계(taster_record_stats)를 넣습니다. */
+    private static void records(UUID accountId, int recordCount, int cafeCount) {
+        jdbc.update(
+                "INSERT INTO taster_record_stats (account_id, public_record_count, public_cafe_count) VALUES (?, ?, ?)",
+                accountId,
+                recordCount,
+                cafeCount);
+    }
+
+    private static void hide(UUID accountId) {
+        jdbc.update("INSERT INTO taster_moderations (account_id, hidden_at) VALUES (?, now())", accountId);
     }
 
     private static void avoid(UUID accountId, String... tagNames) {
@@ -211,12 +441,5 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 """,
                 UUID.randomUUID(),
                 subscriptionId);
-    }
-
-    private static TasterModels.TasterView viewOf(List<TasterModels.TasterView> views, UUID taster) {
-        return views.stream()
-                .filter(item -> item.tasterId().equals(taster.toString()))
-                .findFirst()
-                .orElseThrow();
     }
 }

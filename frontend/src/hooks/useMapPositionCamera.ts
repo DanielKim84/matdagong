@@ -16,7 +16,6 @@ export function useMapPositionCamera({
   centerOffsetY,
   hasRestoredCamera,
   manualLocateRequest,
-  shouldFitToPlaces,
   onBoundsChange,
 }: {
   map: MapInstance | null;
@@ -27,8 +26,7 @@ export function useMapPositionCamera({
   centerOffsetY: number;
   hasRestoredCamera: { current: boolean };
   manualLocateRequest: { current: Coordinates | null };
-  shouldFitToPlaces: boolean;
-  onBoundsChange?: (bounds: MapBounds, isFocusMove: boolean, isUserMove: boolean) => void;
+  onBoundsChange?: (bounds: MapBounds, isFocusMove: boolean, isUserMove: boolean, zoomLevel: number) => void;
 }) {
   const pendingCenterOffset = useRef<number | null>(null);
   const centerOffsetRef = useRef(centerOffsetY);
@@ -77,13 +75,13 @@ export function useMapPositionCamera({
   }, [radiusRequestId, isReady, position, map, maps]);
 
   useEffect(() => {
-    if (!isReady || !position || !map || !maps || shouldFitToPlaces || hasRestoredCamera.current || radiusView) return;
+    if (!isReady || !position || !map || !maps || hasRestoredCamera.current || radiusView) return;
     if (manualLocateRequest.current === position || hasInitialPositionCamera.current) return;
     hasInitialPositionCamera.current = true;
     pendingCenterOffset.current = centerOffsetRef.current;
     map.setCenter(new maps.LatLng(position.latitude, position.longitude));
-    boundsCallback.current?.(map.getBounds(), false, false);
-  }, [isReady, position, map, maps, shouldFitToPlaces, radiusView]);
+    boundsCallback.current?.(map.getBounds(), false, false, map.getLevel());
+  }, [isReady, position, map, maps, radiusView]);
 
   return { pendingCenterOffset };
 }

@@ -1,28 +1,32 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { RETRY_LATER_MESSAGE } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceSearchList, { kakaoResultRow, type PlaceSearchRow } from "../../components/PlaceSearchList";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState } from "../../components/ui";
 import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
-import { useListPage } from "../../hooks/useListPage";
 import { usePlacePager } from "../../hooks/usePlacePager";
 import { eateryKeywordPager } from "../../services/kakao";
-import { placeRowMeta, type Place } from "../../models/place";
+import type { MyPlaceQuery } from "../../services/places";
+import { placeRowMeta } from "../../models/place";
 import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 import type { Coordinates } from "../../utils/geo";
-import { usePlaceContext } from "../discover/usePlaceContext";
-import { useMyPlaceSources } from "../me/myPlaceCollection";
+import { useKakaoMatches } from "../me/myPlaceCollection";
 import { placeQuote } from "../me/placeQuote";
-import { categoryOf, knownPlaceOf, MY_PLACE_CATEGORY_LABELS, myMapPlaces } from "./myMapModel";
+import { useMyPlaceList } from "../me/useMyPlaceList";
+import { categoryOfServer, MY_PLACE_CATEGORY_LABELS } from "./myMapModel";
 
 const SEARCH_MIN_LENGTH = 2;
+/** 내 장소 전부(내 기록 → 다녀온 곳 → 가볼 곳 순, 별로였던 곳은 빠짐)입니다. */
+const ALL_QUERY: MyPlaceQuery = { kind: "ALL" };
 
 /**
  * 내 지도 전체 장소(보드 06-04, 전체 화면 "장소 검색"): 회색 검색창 아래 가게 줄(사진 · 이름 · "분류 · 거리 · 동네" ·
  * "맛다공 기록 N건 / 맛다공 기록 없음" · 오른쪽 코랄 "선택")입니다. 검색어가 없으면 내 장소 전부(가볼 곳·다녀온 곳·내 기록)를,
  * 검색하면 카카오맵처럼 지역과 상관없이 음식점·카페를 20곳씩 보여 주고(끝에 닿으면 더 받음), 고르면 맛집 상세를 엽니다
- * (맛다공에 없는 가게는 카카오 가게 정보로). 내 지도의 "전체 장소 보기"가 엽니다. 줄 모양과 카카오 가게 열기는 발견 검색 끝의
+ * (맛다공에 없는 가게는 카카오 가게 정보로). 내 장소는 서버가 20곳씩 나눠 주고(MyPlaceService.list ALL), 검색 결과의 맛다공 기록 수는
+ * 받은 가게만 서버에 묻습니다(MyPlaceService.lookup). 내 지도의 "전체 장소 보기"가 엽니다. 줄 모양과 카카오 가게 열기는 발견 검색 끝의
  * "맛객 기록 없는 가게"(DiscoverStoreResults)와 같이 씁니다(components/PlaceSearchList).
  */
 export default function MyPlacesScreen({
@@ -35,17 +39,16 @@ export default function MyPlacesScreen({
   device: Coordinates | null;
   /** 연 화면의 지도 자리 키("mymap"). 카카오 가게 상세에서 돌아올 때 그 지도 자리를 되살립니다. */
   mapKey: string;
-  onOpenPlace: (place: Place) => void;
+  onOpenPlace: (place: { id: string }) => void;
   /** 막대 오른쪽 ⓘ(지도 마커 안내) */
   onMarkerGuide: () => void;
   onClose: () => void;
 }) {
-  // 나 탭 · 내 지도와 같은 재료입니다(별로였던 곳은 빠짐, me/myPlaceCollection).
-  const sources = useMyPlaceSources();
-  const entries = useMemo(() => myMapPlaces(sources), [sources]);
-  const ctx = usePlaceContext(device);
+  // 나 탭 · 내 지도와 같은 서버 갈래입니다.
+  const mine = useMyPlaceList(ALL_QUERY);
   const [query, setQuery] = useState("");
   const kakao = usePlacePager();
+  const matches = useKakaoMatches(kakao.places.map((result) => result.id));
   // 지금 결과를 보여 주는 검색어입니다. null이면 검색 전(내 장소 목록)입니다. 빈 결과 제목도 입력 중인 글자 대신 이것을 씁니다.
   const [searchedWord, setSearchedWord] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -83,12 +86,13 @@ export default function MyPlacesScreen({
 
   const rows: PlaceSearchRow[] = isSearchResult
     ? kakao.places.map((result) => {
-        const known = knownPlaceOf(result, sources.knownPlaces);
+        const known = matches.get(result.id)?.place;
         return kakaoResultRow(result, known, device, () => void openKakaoResult(result, known));
       })
-    : entries.map((entry) => {
-        const { place } = entry;
-        const category = categoryOf(entry);
+    : mine.items.map((item) => {
+        const { place } = item;
+        // ALL 목록 줄은 늘 세 갈래 중 하나입니다.
+        const category = categoryOfServer(item.category ?? "WISH");
         return {
           key: place.id,
           name: place.name,
@@ -101,9 +105,9 @@ export default function MyPlacesScreen({
         };
       });
 
-  // 내 장소는 받아 둔 목록을 20곳씩 그리고, 검색 결과는 카카오에서 20곳씩 이어 받습니다(usePlacePager).
-  const page = useListPage(rows, searchedWord);
-  const shownRows = isSearchResult ? rows : page.shown;
+  // 내 장소는 서버에서, 검색 결과는 카카오에서 20곳씩 이어 받습니다(useMyPlaceList · usePlacePager).
+  const isMineLoading = !isSearchResult && mine.status === "loading";
+  const isMineFailed = !isSearchResult && mine.status === "failed" && !rows.length;
 
   return (
     <SubScreen
@@ -143,11 +147,11 @@ export default function MyPlacesScreen({
 
       <p className="r-my-places__count">
         <span>
-          {isSearching
+          {isSearching || isMineLoading
             ? "찾고 있어요…"
             : isSearchResult
               ? `전체 장소 결과 ${rows.length}곳${kakao.hasMore ? " 이상" : ""}`
-              : `내 장소 ${rows.length}곳`}
+              : `내 장소 ${mine.first?.totalCount ?? rows.length}곳`}
         </span>
       </p>
       {error && (
@@ -155,10 +159,18 @@ export default function MyPlacesScreen({
           {error}
         </p>
       )}
+      {isMineFailed && (
+        <EmptyState
+          tone="error"
+          title="내 장소를 불러오지 못했어요"
+          message={RETRY_LATER_MESSAGE}
+          action={{ label: "다시 불러오기", onClick: mine.retry }}
+        />
+      )}
 
       {rows.length ? (
         <>
-          <PlaceSearchList rows={shownRows} ctx={ctx} />
+          <PlaceSearchList rows={rows} />
           {isSearchResult ? (
             <ListMore
               hasMore={kakao.hasMore}
@@ -167,11 +179,18 @@ export default function MyPlacesScreen({
               isLoading={kakao.isLoadingMore}
             />
           ) : (
-            <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
+            <ListMore
+              hasMore={mine.hasMore}
+              onMore={mine.loadMore}
+              itemCount={rows.length}
+              isLoading={mine.isLoadingMore}
+            />
           )}
         </>
       ) : (
-        !isSearching && (
+        !isSearching &&
+        !isMineLoading &&
+        !isMineFailed && (
           <EmptyState
             icon="pin"
             title={isSearchResult ? `‘${searchedWord}’에 맞는 가게가 없어요` : "아직 내 지도에 표시할 곳이 없어요"}

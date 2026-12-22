@@ -1,9 +1,11 @@
-import { useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState } from "react";
 import { setPlaceDisliked, setPlaceLiked } from "../services/places";
-import type { Place } from "../models/place";
+import type { PlaceInfo, PlaceSummary } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
 import { checkVisitNow, visitCheckMessage } from "../utils/visitCheck";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
+import { notifyMyPlaceChanged } from "./myPlaceChanges";
+import { rememberPlacePreviews } from "./placePreviews";
 
 /** 하트를 풀 때 고르는 것: 다녀왔는데 별로였어요, 그냥 빼기 */
 export type LikeChoice = "disliked" | "remove";
@@ -23,19 +25,14 @@ type Options = {
   accessToken: string;
   likedPlaceIds: string[];
   visitProofPlaceIds: string[];
-  setLikedPlaceIds: Dispatch<SetStateAction<string[]>>;
-  setDislikedPlaceIds: Dispatch<SetStateAction<string[]>>;
   /** 시트 제목과 별로였어요의 거리 확인에 쓸 장소입니다. 찾지 못하면 undefined입니다. */
-  placeOf: (placeId: string) => Place | undefined;
+  placeOf: (placeId: string) => PlaceInfo | undefined;
   /** 내 기록이 있는 장소는 이미 내 맛집이라 하트를 쓰지 않습니다(공개 범위는 상세의 기록 카드나 내 맛집 모음에서 바꿈). */
   isOwnRecord: (placeId: string) => boolean;
   notify: (notice: AppNotice) => void;
-  /** 신뢰 재료가 바뀌었을 때 맛객 목록(신뢰 %)과 방문 근거를 다시 받습니다. */
+  /** 신뢰 재료가 바뀌었을 때 받아 둔 맛객 프로필(신뢰 %)을 다시 받습니다. */
   onTrustChanged: () => void;
 };
-
-const withId = (id: string) => (current: string[]) => (current.includes(id) ? current : [id, ...current]);
-const withoutId = (id: string) => (current: string[]) => current.filter((item) => item !== id);
 
 /**
  * 하트 버튼: 빈 하트를 누르면 바로 가볼 곳(가 보고 싶어요)으로 저장하고, 찬 하트를 누르면
@@ -66,12 +63,13 @@ export function useLikeChoice(options: Options) {
     settle.current = null;
   }
 
-  async function saveWish(placeId: string) {
+  async function saveWish(placeId: string, place?: PlaceSummary) {
     await once(placeId, undefined, async () => {
       try {
         await setPlaceLiked(accessToken, placeId, true);
-        options.setLikedPlaceIds(withId(placeId));
-        options.setDislikedPlaceIds(withoutId(placeId));
+        // 누른 목록 줄은 별로였어요 거리 확인·상세 미리 보기에 쓰도록 기억합니다. 서버는 하트하면 별로였던 곳 표시를 지웁니다.
+        if (place) rememberPlacePreviews([place]);
+        notifyMyPlaceChanged(placeId, { liked: true, disliked: false });
         notify({
           kind: "success",
           title: "가볼 곳에 저장했어요",
@@ -88,7 +86,8 @@ export function useLikeChoice(options: Options) {
     });
   }
 
-  function chooseLike(placeId: string): Promise<void> {
+  /** place는 누른 목록 줄입니다(있으면 별로였어요 거리 확인·상세 미리 보기에 쓰도록 기억함). */
+  function chooseLike(placeId: string, place?: PlaceSummary): Promise<void> {
     if (options.isOwnRecord(placeId)) {
       notify({
         kind: "info",
@@ -98,7 +97,7 @@ export function useLikeChoice(options: Options) {
       return Promise.resolve();
     }
     if (pendingIds.current.has(placeId)) return Promise.resolve();
-    if (!options.likedPlaceIds.includes(placeId)) return saveWish(placeId);
+    if (!options.likedPlaceIds.includes(placeId)) return saveWish(placeId, place);
     finish();
     setPrompt({ placeId });
     return new Promise((resolve) => {
@@ -122,7 +121,7 @@ export function useLikeChoice(options: Options) {
       }
       await once(placeId, undefined, async () => {
         await setPlaceLiked(accessToken, placeId, false);
-        options.setLikedPlaceIds(withoutId(placeId));
+        notifyMyPlaceChanged(placeId, { liked: false });
         notify({ kind: "success", ...CHOICE_NOTICES.remove });
       });
     } catch (cause) {
@@ -161,8 +160,7 @@ export function useLikeChoice(options: Options) {
         return false;
       }
       await setPlaceDisliked(accessToken, placeId, true, check?.device ?? null);
-      options.setLikedPlaceIds(withoutId(placeId));
-      options.setDislikedPlaceIds(withId(placeId));
+      notifyMyPlaceChanged(placeId, { liked: false, disliked: true });
       notify({ kind: "success", ...CHOICE_NOTICES.disliked });
       onTrustChanged();
       return true;
@@ -179,7 +177,7 @@ export function useLikeChoice(options: Options) {
   async function undoDislike(placeId: string) {
     try {
       await setPlaceDisliked(accessToken, placeId, false);
-      options.setDislikedPlaceIds(withoutId(placeId));
+      notifyMyPlaceChanged(placeId, { disliked: false });
       notify({
         kind: "success",
         title: "별로였던 곳에서 뺐어요",

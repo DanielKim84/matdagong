@@ -5,23 +5,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
-import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import kr.matdagong.place.catalog.PlaceQueryService;
 import kr.matdagong.place.catalog.PlaceViewLoader;
 import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.NearbyPlaceGuard;
-import kr.matdagong.place.profile.AvoidedPlaces;
+import kr.matdagong.place.mine.MyPlaceService;
+import kr.matdagong.place.mine.TestMyPlaces;
 import kr.matdagong.place.profile.TestHiddenTasters;
-import kr.matdagong.place.profile.TestOperationSettings;
-import kr.matdagong.place.profile.TestTasterDirectory;
+import kr.matdagong.place.trust.TasteTrustService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** 맛객 기록이 없는 가게도 가볼 곳으로 저장되고, 저장한 사람에게만 보이는지 실제 스키마로 확인합니다. */
 class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID ME = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID OTHER = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final WishPlaceRequest JEJU = new WishPlaceRequest(
             "KAKAO",
             "kakao-jeju-1",
@@ -39,16 +37,14 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     private PlaceLikeService likes;
     private WishService wishes;
 
+    private MyPlaceService mine;
+
     @BeforeEach
     void setUp() {
+        mine = TestMyPlaces.create(jdbc);
         truncate("restaurant_places, user_place_likes, user_place_dislikes, user_place_visits");
-        PlaceViewLoader loader = new PlaceViewLoader(jdbc, TestHiddenTasters.none());
-        places = new PlaceQueryService(
-                jdbc,
-                loader,
-                TestHiddenTasters.none(),
-                new AvoidedPlaces(jdbc, TestTasterDirectory.empty(), TestOperationSettings.standard()));
-        likes = new PlaceLikeService(jdbc, new NearbyPlaceGuard(jdbc));
+        places = new PlaceQueryService(jdbc, new PlaceViewLoader(jdbc, TestHiddenTasters.none()));
+        likes = new PlaceLikeService(jdbc, new NearbyPlaceGuard(jdbc), new TasteTrustService(jdbc));
         wishes = new WishService(jdbc, places, likes);
     }
 
@@ -58,13 +54,10 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         assertThat(saved.name()).isEqualTo("제주 고기국수");
         assertThat(saved.tasters()).isEmpty();
-        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(saved.id());
-        assertThat(places.search("제주 고기국수", null, ME))
-                .extracting(view -> view.id())
-                .contains(saved.id());
-        assertThat(places.search("제주 고기국수", null, OTHER))
-                .extracting(view -> view.id())
-                .doesNotContain(saved.id());
+        assertThat(mine.marks(ME).liked()).containsExactly(saved.id());
+        // 기록이 없어도 상세는 열립니다(가볼 곳은 내 지도에서만 보이고, 발견에는 기록 있는 곳만 나옴).
+        assertThat(places.findById(saved.id(), ME))
+                .hasValueSatisfying(view -> assertThat(view.tasters()).isEmpty());
     }
 
     @Test
@@ -74,7 +67,7 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         var again = wishes.save(ME, verified(), JEJU);
 
         assertThat(again.id()).isEqualTo(saved.id());
-        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(saved.id());
+        assertThat(mine.marks(ME).liked()).containsExactly(saved.id());
     }
 
     @Test
@@ -85,8 +78,8 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         wishes.save(ME, verified(), JEJU);
 
-        assertThat(likes.likedPlaces(ME)).extracting(PlaceMarkView::placeId).containsExactly(saved.id());
-        assertThat(likes.dislikedPlaces(ME)).isEmpty();
+        assertThat(mine.marks(ME).liked()).containsExactly(saved.id());
+        assertThat(mine.marks(ME).disliked()).isEmpty();
     }
 
     @Test
@@ -104,7 +97,7 @@ class WishServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         wishes.save(ME, verified(), JEJU);
 
-        assertThat(likes.likedPlaces(ME)).isEmpty();
+        assertThat(mine.marks(ME).liked()).isEmpty();
     }
 
     private static PlaceInfo verified() {

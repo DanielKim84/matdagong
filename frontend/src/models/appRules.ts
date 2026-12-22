@@ -10,6 +10,7 @@ export const RECORD_RULES = rules.record;
 export const TAG_RULES = rules.tag;
 export const PHOTO_RULES = rules.photo;
 export const PLACE_RULES = rules.place;
+export const REGION_RULES = rules.region;
 export const STORY_RULES = rules.story;
 export const LIST_RULES = rules.list;
 export const MODERATION_RULES = rules.moderation;

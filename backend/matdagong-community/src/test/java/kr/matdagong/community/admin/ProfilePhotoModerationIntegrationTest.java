@@ -51,6 +51,27 @@ class ProfilePhotoModerationIntegrationTest extends EmbeddedPostgresTestSupport 
     }
 
     @Test
+    void 맛객_한_명의_사진과_가린_사진은_최근_것부터_위치_뒤로_이어_읽는다() {
+        PhotoCursor latest = new PhotoCursor(Instant.parse("9999-01-01T00:00:00Z"), PhotoKind.RECORD, new UUID(-1, -1));
+
+        var newest = photos.photosOf(TASTER, latest, 1);
+        assertThat(newest).extracting(ModeratedPhoto::kind).containsExactly(PhotoKind.COVER);
+        var next = photos.photosOf(TASTER, newest.getFirst().uploadedPosition(), 1);
+        assertThat(next).extracting(ModeratedPhoto::kind).containsExactly(PhotoKind.AVATAR);
+        assertThat(photos.photosOf(TASTER, next.getFirst().uploadedPosition(), 1))
+                .isEmpty();
+
+        photos.block(PhotoKind.AVATAR, avatarId, PhotoBlockReason.ADVERTISING, null, ADMIN);
+        photos.block(PhotoKind.COVER, coverId, PhotoBlockReason.ADVERTISING, null, ADMIN);
+        var lastBlocked = photos.blockedPhotosOf(TASTER, latest, 1);
+        assertThat(lastBlocked).extracting(ModeratedPhoto::kind).containsExactly(PhotoKind.COVER);
+        var firstBlocked = photos.blockedPhotosOf(TASTER, lastBlocked.getFirst().blockedPosition(), 1);
+        assertThat(firstBlocked).extracting(ModeratedPhoto::kind).containsExactly(PhotoKind.AVATAR);
+        assertThat(photos.blockedPhotosOf(TASTER, firstBlocked.getFirst().blockedPosition(), 1))
+                .isEmpty();
+    }
+
+    @Test
     void 여기까지_다_봤어요를_누르면_그_뒤_사진만_새_사진이고_다른_관리자가_앞으로_되돌리지_못한다() {
         var all = photos.newPhotos(ProfilePhotoModeration.FIRST, 10);
         assertThat(all).extracting(ModeratedPhoto::kind).containsExactly(PhotoKind.AVATAR, PhotoKind.COVER);

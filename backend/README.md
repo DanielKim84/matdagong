@@ -40,8 +40,8 @@ matdagong-api(관리자 가게 제보 처리) ──NotificationService──→
 - DB가 둘이라 Spring Boot의 단일 DB 자동 설정은 끄고(`application.yml`), 모듈마다 연결·트랜잭션·Flyway를 직접 만듭니다(`PlaceDatabaseConfig`·`CommunityDatabaseConfig`). 모듈 코드는 `@PlaceDatabase`·`@CommunityDatabase`가 붙은 `JdbcTemplate`만 주입받고, 트랜잭션도 `@Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)`처럼 자기 DB 것을 엽니다.
 - 사용자의 공통 로그인 ID와 계정 상태는 `dagong-auth`가 소유하고, 맛다공은 공통 계정 UUID를 값으로만 저장합니다(인증 DB와 외래 키 없음).
 - 스키마는 Flyway SQL이 관리합니다: 장소 `backend/matdagong-place/src/main/resources/db/migration/place`, 커뮤니티 `backend/matdagong-community/src/main/resources/db/migration/community`. 한 서버에서 두 폴더가 섞이지 않게 나눠 두었습니다. 2026-12-16 운영 전에 그동안의 마이그레이션(장소 V1~V34, 커뮤니티 V1~V59)을 모듈마다 `V1__initial_*_schema.sql` 하나로 합쳤고(옛 구조와 같은지 테스트 DB에서 비교함), 개발 DB는 데이터를 그대로 두고 적용 기록만 V1로 바꿨습니다. 새 파일 번호 규칙은 [코딩 스타일 · Flyway](../docs/coding-style.md#5-java-backend)에 있고, 어느 변경이 어느 파일인지는 이 목록 한 곳에만 번호로 적습니다.
-  - 장소: 관리자 기능(사진 가림·가게 제보, `V1_1`·`V1_2`), 정보 제보 넓히기(이전·메뉴·가격 이유, 어느 기록의 메뉴인지 `record_id`, 맛객에게 전달함 FORWARDED, `V1_3`), 메뉴·가격 제보를 맛객이 기록을 고친 뒤 다시 받기(`record_edited_at`)·매장 이용 조건 이름 색인·설명 정리(`V1_4`).
-  - 커뮤니티: 관리자 기능(사진 가림·맛객 신고·이의 신청·태그 요청, `V1_1`~`V1_3`), 매장 이용 하나만 고르기(`V1_4`), 운영 설정·구독 상품·약관(`V2`), 태그 분류 순서(`V2_1`), 사용자 관리의 계정 막기·앱 사용 기록(`V2_2`), 구독 회차의 쓰지 않던 결제 대기·실패 상태 빼기·사용자 목록 색인·설명 정리(`V2_3`), 알림함·구독자 목록 나눠 받기 색인(`V2_4`).
+  - 장소: 관리자 기능(사진 가림·가게 제보, `V1_1`·`V1_2`), 정보 제보 넓히기(이전·메뉴·가격 이유, 어느 기록의 메뉴인지 `record_id`, 맛객에게 전달함 FORWARDED, `V1_3`), 메뉴·가격 제보를 맛객이 기록을 고친 뒤 다시 받기(`record_edited_at`)·매장 이용 조건 이름 색인·설명 정리(`V1_4`), 맛객 신뢰 재료를 맛집마다 미리 계산해 두는 `taster_trust_places`(`V1_5`), 발견 서버 나눠 받기의 프로필 취향 태그 복사본 `taster_profile_tags`·검색 trigram 색인(`V1_6`), 내 기록 목록을 계정·기록한 때 순으로 나눠 읽는 색인(`V1_7`, 내 장소 목록 서버 나눠 받기).
+  - 커뮤니티: 관리자 기능(사진 가림·맛객 신고·이의 신청·태그 요청, `V1_1`~`V1_3`), 매장 이용 하나만 고르기(`V1_4`), 운영 설정·구독 상품·약관(`V2`), 태그 분류 순서(`V2_1`), 사용자 관리의 계정 막기·앱 사용 기록(`V2_2`), 구독 회차의 쓰지 않던 결제 대기·실패 상태 빼기·사용자 목록 색인·설명 정리(`V2_3`), 알림함·구독자 목록 나눠 받기 색인(`V2_4`), 맛객 탭 서버 나눠 받기의 맛객별 공개 기록 수 `taster_record_stats`와 맛객 신뢰 기준 운영 설정(`V2_5`), 구독 만료를 예약 작업으로 옮기며 구독·회차 상태 설명 고치기(`V2_6`), 내가 구독한 맛객 목록 나눠 받기 색인(`V2_7`), 구독 만료 예약 작업을 1시간마다로 줄이며 상태 설명 고치기(`V2_8`).
 - 테이블별 역할은 [커뮤니티 DB의 주요 테이블](../docs/api-boundaries.md#커뮤니티-db의-주요-테이블), [장소 DB의 주요 테이블](../docs/api-boundaries.md#장소-db의-주요-테이블)에 한 곳으로 모아 둡니다.
 - 화면 개발용 더미 계정·샘플 장소는 V1로 합치기 전에 모두 지웠고 시드 SQL도 두지 않습니다. 시험용 데이터가 필요하면 실제 사용자처럼 기존 테이블에 넣습니다.
 - 포인트 테이블은 없습니다(V1로 합치기 전에 지움, [포인트 원장 기준](../docs/point-security.md)).
@@ -87,15 +87,15 @@ kr.matdagong.community/            # (matdagong-community)
 ├─ CommunityDatabase(Config)  # 커뮤니티 DB 연결·트랜잭션·Flyway
 ├─ TasterDirectoryAdapter     # 장소 모듈에 주는 맛객 정보
 ├─ RecordNotifierAdapter      # 장소 모듈이 알리는 기록 소식을 알림으로 만듦
-├─ profile/         # 내 프로필·프로필 사진·배경 갤러리, 탈퇴 때 커뮤니티 데이터 지우기(WithdrawalService)
+├─ profile/         # 내 프로필·프로필 사진·배경 갤러리, 탈퇴 때 커뮤니티 데이터 지우기(WithdrawalService), 프로필 취향 태그를 장소 DB에 복사(ProfileTagSync)
 ├─ TasteTagDirectoryAdapter   # 장소 모듈에 주는 태그 사전·분류별 고를 수
 ├─ admin/           # 관리자 처리: 프로필 사진 가리기, 맛객 신고·이의 신청, 태그 요청·태그 사전(TasteTagDictionary), 사용자 관리·현황(UserAdministration)
 ├─ activity/        # 앱 사용 기록(UserActivityRecorder: 사용자 관리 "마지막 사용"·사용자 현황, 날짜별 기록 90일 보관)
 ├─ setting/         # 운영 설정 저장소(OperationSettingsStore), 앱이 읽는 안내 문장(AppSettingsController)
 ├─ policy/          # 약관 판(이용약관·개인정보 처리방침)
 ├─ tastetag/        # 취향 태그 목록, 분류별 고를 수(TagGroupLimits), 태그 추가 제안, 태그 이름 정리·있는 이름 확인(TasteTagNames)
-├─ taster/          # 맛객 목록과 취향 일치율(TasteMatch), 경험 신뢰(TasteTrust), 로그인 없이 보는 맛객(PublicTasterController)
-├─ subscription/    # 구독 API·이용 기간·회차·해지 예약 처리, 구독 상품(SubscriptionPlanCatalog)
+├─ taster/          # 맛객 탭 둘러보기·보이는 맛객·프로필 한 명(TasterController), 취향 %·신뢰·분야·정렬을 내는 목록 SQL(TasterQuery), 로그인 없이 보는 맛객(PublicTasterController)
+├─ subscription/    # 구독 API·이용 기간·회차·해지 예약 처리, 끝난 회차 정리·자동 연장(1시간마다 예약 작업 expireEndedSubscriptions), "지금 이용 중" SQL 조건(SubscriptionQueries), 구독 상품(SubscriptionPlanCatalog)
 ├─ notification/    # 알림함·알림 설정 API, 맛집 등록·새 기록·메뉴·가격 제보 알림 만들기(RecordNotifierAdapter가 부름), 보관 기간 지난 알림 지우기(매일 새벽 deleteExpired 한 곳)
 └─ report/          # 맛객 신고, 신고 기준(ReportThresholds, 운영 설정), 가린 맛객 목록, 이의 신청(TasterAppealService)
 
@@ -103,20 +103,20 @@ kr.matdagong.place/                # (matdagong-place)
 ├─ PlaceDatabase(Config)      # 장소 DB 연결·트랜잭션·Flyway
 ├─ PlaceDirectoryAdapter      # 커뮤니티 모듈에 주는 본인 기록·경험 신뢰 재료
 ├─ admin/           # 관리자 처리: 기록·메뉴 사진 가리기, 가게 제보 처리
-├─ catalog/         # 장소 검색·상세, 장소 응답 조립(PlaceViewLoader), 로그인 없이 보는 공개 상세·추천 맛집(PublicPlaceController)
+├─ catalog/         # 발견 목록·지도 핀(PlaceDiscoverService), 상세 응답 조립(PlaceViewLoader), 목록 한 줄 응답 조립(PlaceSummaryLoader), 피드·스토리·맛객 추천 맛집(PlaceBrowseService), 로그인 없이 보는 공개 상세·추천 맛집(PublicPlaceController)
 ├─ record/          # 맛집 기록 저장·수정·지우기·공개 범위(하트한 곳을 기록하면 하트를 지움)
 ├─ draft/           # 빠른 저장(나중에 이어 쓸 장소)
 ├─ like/            # 하트(가볼 곳), 별로였던 곳(방문 근거 확인)
 ├─ visit/           # 다녀온 곳(빠른 저장·기록한 적 있는 곳)
 ├─ wish/            # 카카오 가게를 가볼 곳으로 저장
-├─ trust/           # 경험 신뢰 재료(인정·엇갈림·태그 일치)
+├─ trust/           # 경험 신뢰 재료(인정·엇갈림·태그 일치)를 맛집마다 미리 계산해 두고 바뀐 맛집만 다시 계산(TasteTrustService), 대표 맛객 순서·취향 % SQL(TasterAffinity), 프로필 취향 태그 복사본(TasterProfileTags)
 ├─ location/        # 기기 위치가 가게 1km 안인지 확인(NearbyPlaceGuard)
 ├─ recent/          # 최근 본 장소(15일·30곳)
 ├─ report/          # 가게 정보 제보
 ├─ account/         # 탈퇴 때 내 장소 데이터 지우기(AccountDataService)
 ├─ media/           # 기록·메뉴 사진 응답·주소(PlaceMediaUrls), 사진 해석
 ├─ kakao/           # 카카오 Local API 가게 정보 확인, 가게를 담아 오는 요청의 공통 칸(SubmittedPlaceRequest)
-├─ profile/         # 작성자 프로필 확인(AuthorProfiles), 가린 맛객 ID(HiddenTasters), 피하고 싶은 조건으로 뺄 장소(AvoidedPlaces, 운영 설정 기준) — 맛객 정보는 TasterDirectory로 읽음
+├─ profile/         # 작성자 프로필 확인(AuthorProfiles), 가린 맛객 ID(HiddenTasters), 피하고 싶은 조건으로 뺄 장소(AvoidedPlaces, 운영 설정 기준, SQL 안 NOT EXISTS 조각), 맛객별 공개 기록 수 적기·세기(TasterRecordCounts) — 맛객 정보는 TasterDirectory로 읽음
 └─ security/        # 장소 API 요청 본문 크기 제한(RequestSizeLimitFilter)
 ```
 

@@ -55,14 +55,20 @@
 - 서버(`SubscriptionService`):
   - 신청 `POST /api/v1/subscriptions`: 무료로 구독 중인 맛객을 유료로 신청하면 같은 구독을 유료로 바꿉니다(`upgradeToPaid`). 유료 회차 금액은 그 기간 상품의 가격입니다(처음 0원).
   - 무료 구독 해지 `DELETE /api/v1/subscriptions/{id}`(유료는 409), 유료 해지 예약·예약 취소 `PUT /api/v1/subscriptions/{id}/renewal`(`autoRenew`, `freeAfterEnd`).
-  - 만료 처리(`expireEndedSubscriptions`): 자동 연장이면 같은 개월 수·그 상품 가격의 회차를 이어 열고, 해지 예약이면 끝내거나 이어 가기를 고른 구독을 무료로 바꿉니다.
-  - 목록 응답에 지금 회차 금액(`priceAmount`)을 줍니다.
+  - 만료 처리(`expireEndedSubscriptions`, 1시간마다(매시 정각) 도는 예약 작업. 1분마다면 개발 DB(Neon)가 잠들지 못해 2026-12-22 사용자 결정으로 줄임): 자동 연장이면 같은 개월 수·그 상품 가격의 회차를 끝난 시각부터 이어 열고, 해지 예약이면 끝내거나 이어 가기를 고른 구독을 무료로 바꿉니다. 서버가 여러 대여도 트랜잭션 잠금(`pg_try_advisory_xact_lock`)을 잡은 한 대만 돌고 나머지는 그 차례를 건너뜁니다. 구독을 바꾸는 요청(신청·해지·해지 예약)은 그 구독자 몫만 먼저 정리합니다. 읽기 요청(내 구독 목록·ID 묶음·맛객 한 명·나를 구독한 사람·맛객 목록·로그인 없는 공개 보기)은 정리하지 않습니다(2026-12-22 점검 10번: 그동안 목록을 열 때마다 모든 사람 몫을 정리함).
+  - "지금 이용 중"은 구독이 ACTIVE이고 활성 회차의 `end_dt`가 없거나(무료) 지금보다 뒤인 것입니다(`SubscriptionQueries`). 내 구독 목록·ID 묶음·맛객 한 명의 구독·구독자 수·구독 여부·구독 맛객 새 기록 알림 대상·장소 모듈의 구독한 맛객이 모두 이 기준이라, 예약 작업이 정리하기 전이어도 끝난 회차는 이용 중으로 보이지 않습니다. 다만 자동 연장·무료로 이어 가기를 고른 구독은 예약 작업이 이어 줄 때까지 `end_dt` 뒤 2시간(`SubscriptionQueries.RENEWAL_GRACE`, 예약 작업 간격보다 넉넉히)까지 이용 중으로 봐, 그 사이 구독이 끊겨 보이거나 새 기록 알림이 빠지지 않습니다. 결제를 붙이면 연장 결제에 실패한 구독도 다음 예약 작업이 끝낼 때까지(최대 1시간) 이용 중으로 보입니다. 다음 회차는 끝난 시각부터 이어 열어 기간이 줄지는 않습니다.
+  - 내 구독 읽기(2026-12-22, 전체 목록을 한 번에 보내던 것을 나눔): 구독 관리 목록 `GET /api/v1/subscriptions?type=FREE|PAID&cursor=`(서버가 종류로 거르고 최근 구독 순 20명씩), 화면 곳곳의 "구독 중인지"용 ID 묶음 `GET /api/v1/subscriptions/marks`(맛객 ID · 가려진 맛객 ID · 무료 자리 `free` · 끝나면 무료로 이어 가기 자리 `freeAfterEnd`, 구독 관리 칩 수도 이것으로 셈), 맛객 한 명 `GET /api/v1/subscriptions/tasters/{tasterId}`(맛객 프로필, 구독을 바꾼 뒤 그 한 명만 다시 물음). 셋 다 같은 조건(프로필이 있고 지금 이용 중인 회차)이고, 구독 한 건에는 지금 회차 금액(`priceAmount`)을 줍니다.
   - 구독 상품 `GET /api/v1/public/subscription-plans`(판매 중인 것만, 앱을 열 때 한 번 받음), 관리자 `PUT /api/v1/admin/subscription-plans/{termMonths}`(다공 관리자 "운영 설정").
-- 화면: 구독 선택(`screens/SubscriptionOfferSheet.tsx`, 판매 중인 기간이 둘 이상이면 기간 칩), 구독 관리 시트(`screens/tasters/SubscriptionManageSheet.tsx`)를 내가 구독한 맛객 줄과 맛객 프로필의 "구독 중"이 같이 씁니다. 묻는 창은 `tasterData.ts`의 `askEndSubscription`·`confirmResumeSubscription`·`confirmUpgradeToPaid`입니다.
+- 화면: 구독 선택(`screens/SubscriptionOfferSheet.tsx`, 판매 중인 기간이 둘 이상이면 기간 칩), 구독 관리 시트(`screens/tasters/SubscriptionManageSheet.tsx`)를 내가 구독한 맛객 줄(`useSubscribedList`로 20명씩)과 맛객 프로필의 "구독 중"(`useTasterSubscription`으로 그 맛객 한 건)이 같이 씁니다. 확인창의 무료 구독 · 이어 가기 맛객 이름은 ID 묶음의 두 자리에서 읽고, 구독을 바꾸면 그 맛객 한 건만 다시 물어 고칩니다(`app/subscriptionChanges`). 묻는 창은 `tasterData.ts`의 `askEndSubscription`·`confirmResumeSubscription`·`confirmUpgradeToPaid`입니다.
 
 ## 결제를 붙일 때 할 일
 
 - 결제 대행(PG) 또는 앱 마켓 결제 연결, 실제 가격 정하기("운영 설정"의 구독 상품), 결제 3일 전 알림
-- `expireEndedSubscriptions`의 자동 연장(`renew`)을 실제 결제로 바꾸기(포인트 전액 → 아니면 카드), 실패하면 끝내기, 0원 구독은 위 "결제를 열 때"대로
+- `expireEndedSubscriptions`의 자동 연장(`renew`)을 실제 결제로 바꾸기(포인트 전액 → 아니면 카드), 실패하면 끝내기, 0원 구독은 위 "결제를 열 때"대로. 이때 알아 둘 점(2026-12-22):
+  - **결제는 예약 작업 안에서만**: 지금은 구독을 바꾸는 요청도 그 구독자 몫을 정리하며 연장까지 하므로, 결제를 붙이면 그 요청이 결제까지 하지 않도록 바꿉니다(요청은 만료만 끝내고 연장은 예약 작업에 맡기거나, 결제 대기 회차만 만듦).
+  - **한 트랜잭션에 결제를 넣지 않기**: 지금은 끝난 회차를 모두 한 트랜잭션으로 정리합니다. 외부 결제는 되돌릴 수 없으니, 회차마다 "결제 대기"로 먼저 커밋하고 결제 결과를 받아 따로 확정하는 식으로 나눕니다. 그래야 한 사람의 결제 실패·시간 초과가 다른 사람 연장을 막지 않습니다.
+  - **실패·재시도**: 실패한 회차를 몇 번·얼마 간격으로 다시 결제할지, 그동안 이용 중으로 볼지(지금 기준으로는 다음 회차가 열리기 전이라 이용 중이 아님) 정합니다. 재시도도 예약 작업이 하고, 같은 회차를 두 번 결제하지 않도록 결제 요청에 회차 ID를 중복 방지 키로 붙입니다.
+  - **여러 서버 잠금**: 지금 잠금(`subscription:expire`)은 트랜잭션이 끝나면 풀립니다. 결제를 트랜잭션 밖으로 빼면 잠금이 결제 내내 이어지지 않으므로, 회차 행을 `FOR UPDATE SKIP LOCKED`로 집어 가거나 "결제 중" 상태로 먼저 바꿔 다른 서버가 같은 회차를 집지 않게 합니다.
+  - **회차 공백**: 결제가 끝날 때까지 다음 회차가 없어 그 사이엔 구독이 이용 중이 아닙니다. 종료 몇 분 전에 미리 결제해 공백을 없앨지, 지금처럼 끝난 시각부터 이어 붙여 기간만 맞출지 정합니다.
 - 결제 대기·실패 상태 정하기: 결제를 기다리는 회차·실패한 회차를 회차 상태로 둘지 따로 된 결제 기록으로 둘지 정하고 DB(`period_st` CHECK)를 넓힘. 지금은 결제가 없어 그런 상태가 없음
 - 결제 화면의 "환불되지 않아요" 안내와 약관(제10조 구독과 포인트) 보완, 위 법 확인

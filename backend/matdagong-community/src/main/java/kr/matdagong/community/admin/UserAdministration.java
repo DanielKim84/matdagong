@@ -21,6 +21,7 @@ import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.activity.UserActivityRecorder;
 import kr.matdagong.community.profile.ProfileQueries;
 import kr.matdagong.community.report.ReportThresholds;
+import kr.matdagong.community.subscription.SubscriptionQueries;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -42,9 +43,6 @@ public class UserAdministration {
 
     /** "최근 14일 새 가입" 막대 수입니다. */
     static final int SIGNUP_DAYS = 14;
-
-    /** 처리 내역에 보이는 줄 수입니다. */
-    static final int HISTORY_LIMIT = 30;
 
     private static final String ROW_COLUMNS =
             """
@@ -126,7 +124,7 @@ public class UserAdministration {
                 args.toArray());
     }
 
-    /** 오른쪽 상세입니다. 처리 내역은 이 DB의 관리 기록·자동 가림까지만 담고, 사진 가림은 api가 더합니다. */
+    /** 오른쪽 상세입니다. 처리 내역(history)은 장소 DB의 가린 사진과 합쳐야 해서 api가 채웁니다({@link #history}). */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public UserDetail detail(UUID accountId) {
         UserDetail detail = jdbc
@@ -135,7 +133,7 @@ public class UserAdministration {
                         SELECT p.account_id, p.nickname, p.profile_img_id, p.reg_dt, a.last_seen_at, a.device_kind,
                                m.hidden_at, m.blocked_at,
                                (SELECT count(*) FROM user_subscriptions s
-                                WHERE s.target_account_id = p.account_id AND s.subscription_st = 'ACTIVE') AS subscribers,
+                                WHERE s.target_account_id = p.account_id AND %s) AS subscribers,
                                (SELECT count(*) FROM taster_reports r
                                 WHERE r.target_account_id = p.account_id AND %s) AS open_reports,
                                (SELECT count(*) FROM taster_appeals ap WHERE ap.account_id = p.account_id) AS appeals,
@@ -146,7 +144,7 @@ public class UserAdministration {
                         LEFT JOIN user_activity a ON a.account_id = p.account_id
                         WHERE p.account_id = ?
                         """
-                                .formatted(ReportThresholds.remainingReports("r")),
+                                .formatted(SubscriptionQueries.isCurrent("s"), ReportThresholds.remainingReports("r")),
                         (rs, row) -> new UserDetail(
                                 accountId,
                                 rs.getString("nickname"),
@@ -161,12 +159,12 @@ public class UserAdministration {
                                 rs.getInt("appeals"),
                                 rs.getString("last_appeal_st"),
                                 0,
-                                List.of()),
+                                null),
                         accountId)
                 .stream()
                 .findFirst()
                 .orElseThrow(UserAdministration::notFound);
-        return detail.with(0, history(accountId, detail.hiddenAt()));
+        return detail;
     }
 
     /** 맛다공 안에서 이 맛객을 다른 사람에게 가립니다. 이미 막혀 있으면 기록을 다시 남기지 않습니다. */
@@ -286,30 +284,57 @@ public class UserAdministration {
                 inactivity);
     }
 
-    /** 이 DB에 남은 처리 내역(최근 순서)입니다: 신고 처리·막기·이의 신청 처리 기록과 지금 자동으로 가려져 있으면 그 시각. */
-    private List<HistoryItem> history(UUID accountId, Instant hiddenAt) {
-        List<HistoryItem> items = new ArrayList<>(jdbc.query(
+    /**
+     * 이 DB에 남은 처리 내역 가운데 before보다 뒤(오래된 쪽)인 줄을 최근 순서로 limit줄까지 줍니다: 신고 처리·막기·이의 신청 처리
+     * 기록(LOG)과 지금 자동으로 가려져 있으면 그 시각(HIDE, ID는 계정 ID). api가 가린 사진과 합쳐 한 묶음을 자릅니다
+     * (HistoryCursor 설명).
+     */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
+    public List<HistoryEntry> history(UUID accountId, HistoryCursor before, int limit) {
+        ListCursor logsBefore = before.before(HistoryCursor.LOG);
+        List<HistoryEntry> entries = new ArrayList<>(jdbc.query(
                 """
-                SELECT l.target_type, l.action_cd, l.reason, l.memo, l.admin_id, l.reg_dt
+                SELECT l.log_id, l.target_type, l.action_cd, l.reason, l.memo, l.admin_id, l.reg_dt
                 FROM admin_action_logs l
-                WHERE (l.target_type = 'TASTER' AND l.target_id = ?::text)
-                   OR (l.target_type = 'APPEAL' AND l.target_id IN (
-                           SELECT appeal_id::text FROM taster_appeals WHERE account_id = ?))
-                ORDER BY l.reg_dt DESC
+                WHERE ((l.target_type = 'TASTER' AND l.target_id = ?::text)
+                       OR (l.target_type = 'APPEAL' AND l.target_id IN (
+                               SELECT appeal_id::text FROM taster_appeals WHERE account_id = ?)))
+                  AND (l.reg_dt, l.log_id) < (?, ?)
+                ORDER BY l.reg_dt DESC, l.log_id DESC
                 LIMIT ?
                 """,
-                (rs, row) -> historyItem(
-                        rs.getString("target_type"),
-                        rs.getString("action_cd"),
-                        rs.getString("reason"),
-                        rs.getString("memo"),
-                        rs.getObject("admin_id", UUID.class),
-                        JdbcTimes.instant(rs, "reg_dt")),
+                (rs, row) -> {
+                    Instant at = JdbcTimes.instant(rs, "reg_dt");
+                    return new HistoryEntry(
+                            new HistoryCursor(at, HistoryCursor.LOG, rs.getObject("log_id", UUID.class)),
+                            historyItem(
+                                    rs.getString("target_type"),
+                                    rs.getString("action_cd"),
+                                    rs.getString("reason"),
+                                    rs.getString("memo"),
+                                    rs.getObject("admin_id", UUID.class),
+                                    at));
+                },
                 accountId,
                 accountId,
-                HISTORY_LIMIT));
-        if (hiddenAt != null) items.add(new HistoryItem("HIDE", "AUTO", null, null, null, hiddenAt));
-        return items;
+                logsBefore.atUtc(),
+                logsBefore.id(),
+                limit));
+        ListCursor hideBefore = before.before(HistoryCursor.HIDE);
+        jdbc.query(
+                        """
+                        SELECT hidden_at FROM taster_moderations
+                        WHERE account_id = ? AND hidden_at IS NOT NULL AND (hidden_at, account_id) < (?, ?)
+                        """,
+                        (rs, row) -> JdbcTimes.instant(rs, "hidden_at"),
+                        accountId,
+                        hideBefore.atUtc(),
+                        hideBefore.id())
+                .forEach(hiddenAt -> entries.add(new HistoryEntry(
+                        new HistoryCursor(hiddenAt, HistoryCursor.HIDE, accountId),
+                        new HistoryItem("HIDE", "AUTO", null, null, null, hiddenAt))));
+        entries.sort(HistoryCursor.LATEST_FIRST);
+        return List.copyOf(entries.subList(0, Math.min(limit, entries.size())));
     }
 
     /** 관리 기록의 처리 코드를 화면이 읽는 종류·동작으로 바꿉니다(코드는 각 처리 서비스가 남긴 값). */

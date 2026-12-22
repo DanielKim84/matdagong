@@ -13,7 +13,7 @@ import type { RecordForm } from "./useRecordForm";
  * 사진 칸 · 이름 · "분류 · 거리 · 동네", 끝에 닿으면 더 불러옴). 검색어가 없으면 지금 위치 근처 음식점·카페를 가까운 순으로,
  * 있으면 1km 안 검색 결과를 보여 주고, 고른 줄은 연한 코랄로 표시합니다(다음으로 넘어감).
  * 이미 내 기록이 있는 가게는 목록에서 빼고, 기록할 곳(탠저린)·가볼 곳(코랄)은 이름 옆 알약을 붙여 위로 올립니다.
- * 카카오 검색은 브라우저에서 카카오로 바로 가고, 내 장소는 이미 받아 둔 앱 데이터로 거르므로 서버 요청이 늘지 않습니다(2026-11-30).
+ * 카카오 검색은 브라우저에서 카카오로 바로 가고, 보이는 가게의 내 갈래는 서버에 한 번 묻습니다(MyPlaceService.lookup, 2026-12-22 점검 7번).
  * 다른 길로 내 기록이 있는 곳을 골랐을 때는 recordValidation placeStepError가 막습니다.
  */
 export default function PlaceStep({ form }: { form: RecordForm }) {
@@ -22,7 +22,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
   const query = form.placeSearch.trim();
   const list = query ? form.placeResults : form.nearbyPlaces;
   // 카카오 가게 → 내 장소 갈래. 내 기록이 있는 가게는 빼고 기록할 곳·가볼 곳은 위로(빠른 저장 목록과 같음, myPlaceCollection).
-  const groups = useKakaoPlaceGroups(form.drafts);
+  const { groups, matches } = useKakaoPlaceGroups(list.places.map((place) => place.id));
   const listed = orderByMyPlaces(list.places, groups);
   // 받은 쪽이 모두 내 기록이라 빈 목록이면 끝에 닿을 줄이 없으니, 남은 쪽이 있을 때 바로 이어 받습니다.
   const isAllRecorded = list.places.length > 0 && !listed.length;
@@ -32,7 +32,8 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
   // 고른 가게가 지금 목록에 없으면(임시 저장에서 고름 등) 맨 위에 붙여 무엇을 골랐는지 보이게 합니다.
   const rows =
     selectedPlace && !listed.some((result) => result.id === selectedPlace.id) ? [selectedPlace, ...listed] : listed;
-  // 빠른 저장한 곳은 모두 다녀온 곳이라 같은 알약을 붙입니다.
+  // 빠른 저장한 곳은 모두 다녀온 곳이라 같은 알약을 붙입니다. 목록은 서버가 20곳씩 나눠 줍니다(useQuickDrafts).
+  const quickDrafts = form.quickDrafts;
   const draftPlaces = useMemo(() => form.drafts.map(kakaoPlaceFromQuickDraft), [form.drafts]);
   const draftGroups = useMemo(() => new Map(draftPlaces.map((place) => [place.id, "visited" as const])), [draftPlaces]);
 
@@ -43,7 +44,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
       </RecordStepTitle>
 
       {/* 빠른 저장한 곳(기록할 곳) 이어 쓰기는 검색창 위에 둡니다. 가까운 가게 목록 아래에 두면 목록이 길 때 끝까지 내려야 보여서입니다(2026-11-30). */}
-      {form.drafts.length > 0 && (
+      {quickDrafts.total > 0 && (
         <div className="r-record-drafts">
           <button
             type="button"
@@ -55,7 +56,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
               <Icon name="clock" />
               빠른 저장한 곳 이어서 쓰기
             </span>
-            <b>{form.drafts.length}</b>
+            <b>{quickDrafts.total}</b>
           </button>
           {/* 펼친 목록은 아래 가게 목록과 같은 카드(사진 칸 · 이름 + "다녀온 곳" · "분류 · 거리 · 동네")입니다. */}
           {isDraftsOpen && (
@@ -69,9 +70,9 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
                 setIsDraftsOpen(false);
               }}
               location={location}
-              hasMore={false}
-              isLoadingMore={false}
-              onLoadMore={() => undefined}
+              hasMore={quickDrafts.hasMore}
+              isLoadingMore={quickDrafts.isLoadingMore}
+              onLoadMore={quickDrafts.loadMore}
               groups={draftGroups}
             />
           )}
@@ -118,6 +119,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
           onLoadMore={() => void list.loadMore()}
           endNote={query ? "" : "찾는 가게가 안 보이면 위에서 이름으로 검색해 보세요."}
           groups={groups}
+          matches={matches}
         />
       )}
 

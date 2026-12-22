@@ -5,35 +5,31 @@ import { SectionHead } from "../../components/ui";
 import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
 import { usePlacePager } from "../../hooks/usePlacePager";
 import { eateryKeywordPager } from "../../services/kakao";
-import { isSameKakaoPlace, type Place } from "../../models/place";
+import { isSameKakaoPlace, type PlaceSummary } from "../../models/place";
 import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 import type { Coordinates } from "../../utils/geo";
-import { useMyPlaceSources } from "../me/myPlaceCollection";
-import { knownPlaceOf } from "../mymap/myMapModel";
-import type { PlaceContext } from "./discoverModel";
+import { useKakaoMatches } from "../me/myPlaceCollection";
 
 /**
  * 발견 검색 결과 아래에 이어 붙이는 "맛객 기록 없는 가게"(2026-12-16, 사용자 결정)입니다. 결과 끝 "맛객 기록 없는 가게도
  * 찾아보기"를 누르면 같은 화면에서 구분 제목 아래로 카카오 음식점·카페를 20곳씩 이어 보여 줍니다(끝에 닿으면 더 받음).
  * 줄 모양은 내 지도 "장소 검색"과 같고(components/PlaceSearchList), 위에 이미 나온 맛객 추천 가게와 맛다공 기록이 있는 가게는 빼서
- * 모두 "맛다공 기록 없음"입니다. 누르면 기록 없는 가게 상세(하트 · 가게 정보 · 길찾기)로 갑니다.
+ * 모두 "맛다공 기록 없음"입니다(맛다공에 있는지는 받은 가게만 서버에 물음, MyPlaceService.lookup). 누르면 기록 없는 가게 상세(하트 · 가게 정보 · 길찾기)로 갑니다.
  */
 export default function DiscoverStoreResults({
   query,
   device,
   shownPlaces,
-  ctx,
   onOpenPlace,
 }: {
   query: string;
   device: Coordinates | null;
-  /** 위 발견 검색 결과(맛객 추천). 같은 가게를 두 번 보이지 않게 뺍니다. */
-  shownPlaces: Place[];
-  ctx: PlaceContext;
-  onOpenPlace: (place: Place) => void;
+  /** 위 발견 검색 결과(맛객 추천, 지금까지 받은 묶음). 같은 가게를 두 번 보이지 않게 뺍니다. */
+  shownPlaces: PlaceSummary[];
+  onOpenPlace: (place: { id: string }) => void;
 }) {
-  const { knownPlaces } = useMyPlaceSources();
   const kakao = usePlacePager();
+  const matches = useKakaoMatches(kakao.places.map((result) => result.id));
   const [error, setError] = useState("");
   const openKakaoResult = useKakaoResultOpener(onOpenPlace);
   // 위치가 바뀔 때마다 다시 찾지 않도록 검색을 시작할 때의 위치만 씁니다(거리 순 정렬 기준).
@@ -52,8 +48,8 @@ export default function DiscoverStoreResults({
 
   const rows = kakao.places
     .filter((result) => !shownPlaces.some((place) => isSameKakaoPlace(place, result.id)))
-    .map((result) => ({ result, known: knownPlaceOf(result, knownPlaces) }))
-    .filter(({ known }) => !known?.recordCount)
+    .map((result) => ({ result, known: matches.get(result.id)?.place }))
+    .filter(({ known }) => !known?.recordCount && !known?.mine)
     .map(({ result, known }) => kakaoResultRow(result, known, device, () => void openKakaoResult(result, known)));
 
   return (
@@ -70,7 +66,7 @@ export default function DiscoverStoreResults({
       ) : rows.length || kakao.hasMore ? (
         <>
           {/* 첫 묶음이 모두 위 결과와 겹쳐도 더 받을 곳이 있으면 ListMore가 이어 받습니다. */}
-          <PlaceSearchList rows={rows} ctx={ctx} />
+          <PlaceSearchList rows={rows} />
           <ListMore
             hasMore={kakao.hasMore}
             onMore={() => void kakao.loadMore()}

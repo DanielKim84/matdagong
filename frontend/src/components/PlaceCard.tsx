@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Place } from "../models/place";
+import type { PlaceInfo } from "../models/place";
 import PlaceThumb from "./PlaceThumb";
 
 /**
@@ -16,7 +16,7 @@ export default function PlaceCard({
   trailing,
   onOpen,
 }: {
-  place: Place;
+  place: Pick<PlaceInfo, "id" | "name" | "category" | "closed">;
   photo?: string;
   /** 2줄: 가게 설명("분류 · 거리 · 동네"). 다른 목록 카드와 같은 옅은 알약(.r-list-meta)으로 그립니다. */
   meta?: string;

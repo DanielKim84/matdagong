@@ -14,11 +14,11 @@ import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
 import kr.matdagong.place.catalog.PlaceQueryService;
 import kr.matdagong.place.catalog.PlaceUpserts;
-import kr.matdagong.place.catalog.PlaceViewLoader;
 import kr.matdagong.place.draft.QuickDraftService;
 import kr.matdagong.place.kakao.KakaoPlaceVerifier.PlaceInfo;
 import kr.matdagong.place.like.PlaceLikeService;
 import kr.matdagong.place.location.NearbyPlaceGuard;
+import kr.matdagong.place.trust.TasteTrustService;
 import kr.matdagong.place.visit.PlaceVisitService;
 import kr.matdagong.place.visit.PlaceVisitService.VisitSource;
 import org.springframework.http.HttpStatus;
@@ -43,40 +43,30 @@ public class PlaceRecordService {
 
     private final JdbcTemplate jdbc;
     private final PlaceQueryService places;
-    private final PlaceViewLoader loader;
     private final PlaceRecordContentWriter contents;
     private final QuickDraftService drafts;
     private final PlaceLikeService likes;
     private final NearbyPlaceGuard nearby;
     private final PlaceVisitService visits;
+    private final TasteTrustService trust;
 
     public PlaceRecordService(
             @PlaceDatabase JdbcTemplate jdbc,
             PlaceQueryService places,
-            PlaceViewLoader loader,
             PlaceRecordContentWriter contents,
             QuickDraftService drafts,
             PlaceLikeService likes,
             NearbyPlaceGuard nearby,
-            PlaceVisitService visits) {
+            PlaceVisitService visits,
+            TasteTrustService trust) {
         this.jdbc = jdbc;
         this.places = places;
-        this.loader = loader;
         this.contents = contents;
         this.drafts = drafts;
         this.likes = likes;
         this.nearby = nearby;
         this.visits = visits;
-    }
-
-    /** 내 기록함 전용 목록은 공개 여부와 관계없이 본인 기록만 반환합니다. 계정마다 장소 하나에 기록은 하나입니다. */
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<PlaceView> findMine(UUID accountId) {
-        List<UUID> ids = jdbc.query(
-                "SELECT place_id FROM restaurant_records WHERE account_id = ? ORDER BY place_id",
-                (rs, row) -> rs.getObject("place_id", UUID.class),
-                accountId);
-        return loader.load(ids, accountId, PlaceViewLoader.RecordScope.OWN_ONLY);
+        this.trust = trust;
     }
 
     /**
@@ -127,6 +117,8 @@ public class PlaceRecordService {
         likes.removeLike(accountId, placeId);
         likes.removeDislike(accountId, placeId);
         visits.markVisited(accountId, placeId, VisitSource.RECORD);
+        // 기록(인정)과 고른 태그·매장 이용 조건이 바뀌었으므로 이 맛집의 신뢰 재료를 다시 셉니다.
+        trust.refresh(accountId, placeId);
         boolean isFirstPublished = markFirstPublished(recordId);
         PlaceView place = places.findById(placeId, accountId).orElseThrow();
         return new SavedRecord(place, new RecordEvent(recordId, place.id(), place.name()), isFirstPublished);
@@ -206,13 +198,18 @@ public class PlaceRecordService {
 
     /**
      * 이 장소의 내 기록을 지웁니다. 메뉴·태그·방문 조건·사진은 ON DELETE CASCADE로 함께 지워지고,
-     * 다른 맛객도 함께 쓰는 가게 행(restaurant_places), 하트, 다녀온 곳은 그대로 둡니다. 지운 기록이 없으면 false입니다.
+     * 다른 맛객도 함께 쓰는 가게 행(restaurant_places), 하트, 다녀온 곳은 그대로 둡니다. 지운 기록이 없으면 false입니다. 지웠으면
+     * 이 맛집의 신뢰 재료를 다시 셉니다.
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS)
     public boolean deleteRecord(UUID accountId, String placeId) {
         UUID id = PlaceIdentifiers.uuidOrNull(placeId);
         if (id == null) return false;
-        return jdbc.update("DELETE FROM restaurant_records WHERE place_id = ? AND account_id = ?", id, accountId) > 0;
+        if (jdbc.update("DELETE FROM restaurant_records WHERE place_id = ? AND account_id = ?", id, accountId) == 0) {
+            return false;
+        }
+        trust.refresh(accountId, id);
+        return true;
     }
 
     /**

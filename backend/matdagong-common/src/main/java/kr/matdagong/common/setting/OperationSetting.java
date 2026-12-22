@@ -12,6 +12,21 @@ public enum OperationSetting {
     AVOID_MIN_TASTERS(Group.AVOID, "모인 맛객", "한 가게에 공개 기록을 남긴 맛객이 이만큼 이상일 때부터 따져요.", "명", 1, 100, null),
     AVOID_SHARE_DENOMINATOR(Group.AVOID, "비율 (분모)", "그중 몇 분의 몇 이상이 같은 조건을 골랐을 때 빼는지의 '분의' 앞 숫자예요.", "", 1, 100, null),
     AVOID_SHARE_NUMERATOR(Group.AVOID, "비율 (분자)", "그중 몇 분의 몇 이상이 같은 조건을 골랐을 때 빼는지의 '분의' 뒤 숫자예요.", "", 1, 100, null),
+    TRUST_EXPERIENCE_WEIGHT(
+            Group.TRUST,
+            "경험 일치 비중",
+            "함께 다녀온 곳 가운데 둘 다 좋았던 곳의 비율이 신뢰 %에 들어가는 비중이에요. 세 비중의 합으로 나눠 신뢰 %를 내요.",
+            "",
+            1,
+            100,
+            null),
+    TRUST_TAG_WEIGHT(Group.TRUST, "같은 맛집 태그 비중", "둘 다 기록한 맛집에서 고른 태그·매장 정보가 겹친 정도의 비중이에요.", "", 0, 100, null),
+    TRUST_TASTE_WEIGHT(Group.TRUST, "취향 일치 비중", "프로필 취향 태그가 겹친 정도(취향 %)의 비중이에요.", "", 0, 100, null),
+    TRUST_MIN_SHARED_PLACES(
+            Group.TRUST, "함께 다녀온 곳", "함께 다녀온 곳(둘 다 좋았던 곳 + 엇갈린 곳)이 이만큼 쌓여야 신뢰 %를 보여 주고 등급을 매겨요.", "곳", 1, 100, null),
+    TRUST_TRUSTED_PERCENT(
+            Group.TRUST, "믿고 가는 맛객", "신뢰가 이만큼 이상이면 믿고 가는 맛객으로 지도 핀에 별을 달고 추천순 맨 앞에 둬요.", "%", 1, 100, null),
+    TRUST_DIFFERENT_PERCENT(Group.TRUST, "입맛 다름", "신뢰가 이만큼 미만이면 입맛이 다른 편으로 알리고 추천순 맨 뒤에 둬요.", "%", 0, 99, null),
     NOTIFICATION_KEEP_DAYS(
             Group.NOTIFICATION, "알림 보관", "알림은 이만큼 지나면 알림함에서 지워져요. 새로 만드는 알림부터 적용돼요.", "일", 1, 365, "알림 보관 일수"),
     OPERATOR_NAME(Group.OPERATOR, "운영자 상호", "약관의 운영자 이름이에요.", null, 0, 60, "운영자"),
@@ -22,6 +37,7 @@ public enum OperationSetting {
     public enum Group {
         REPORT,
         AVOID,
+        TRUST,
         NOTIFICATION,
         OPERATOR
     }

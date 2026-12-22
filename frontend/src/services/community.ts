@@ -2,20 +2,29 @@
 import type {
   ActiveSubscription,
   ActivityScope,
+  BrowseSort,
   IncomingSubscriptions,
   ModerationStatus,
   NotificationFeed,
   NotificationSettings,
   SubscribeResult,
+  SubscriptionMarks,
+  SubscriptionPage,
   TagRequest,
   TagRequestInput,
+  TasterFocusFilter,
+  TasterKind,
   TasterReportReason,
+  TasterScope,
+  TasterSubscription,
+  TasterSubscriptionFilter,
 } from "../models/community";
 import type { Taster } from "../models/place";
 import type { TrustLevel } from "../models/trust";
 import { communityRequest as request } from "./communityRequest";
 import { API_BASE_URL, publicApiRequest } from "./http";
 import { LIST_RULES } from "../models/appRules";
+import { deviceTimeZone } from "../utils/dateGroups";
 
 type TasterResponse = {
   tasterId: string;
@@ -28,36 +37,102 @@ type TasterResponse = {
   intro: string | null;
   subscriberCount: number;
   profileTags: string[];
+  /** 공개 기록 수(피하고 싶은 조건으로 빠지는 장소의 기록은 뺀 수, 서버 TasterView.recordCount) */
+  recordCount: number;
+  kind: TasterKind | null;
+  scopeRecordCount: number | null;
   /** 나와의 취향 일치율(0~100). 내가 고른 취향 태그가 없어 비교할 수 없으면 null(서버 TasterView.matchScore) */
   matchScore: number | null;
   trustScore: number | null;
   trustLevel: TrustLevel | null;
 };
 
-export async function getTasters(accessToken: string): Promise<Taster[]> {
-  const response = await request<TasterResponse[]>("/tasters", accessToken);
-  return response.map(toTaster);
+/** 활동 지역 한 곳을 주소·다른 활동 지역과 견줄 모양입니다(서버 TasterModels.AreaRequest, models/region areaMatchOf가 만듦). */
+export type AreaMatch = { sidoNames: string[]; parts: string[] };
+
+/**
+ * 맛객 탭 둘러보기·검색 조건입니다(서버 TasterModels.BrowseRequest). query가 있으면 검색이고 다른 조건은 서버가 보지 않습니다.
+ * latitude·longitude는 내 주변, areas는 내 지역일 때만 보냅니다. cursor는 앞 묶음의 nextCursor이고 첫 묶음은 비웁니다.
+ */
+export type TasterBrowseQuery = {
+  sort: BrowseSort;
+  focus: TasterFocusFilter;
+  scope: TasterScope;
+  subscription: TasterSubscriptionFilter;
+  query?: string;
+  latitude?: number;
+  longitude?: number;
+  areas?: AreaMatch[];
+  /** true면 취향 태그가 겹치거나(취향 % > 0) 믿고 가는 맛객만 받습니다(서버가 거름). 피드 "이런 맛객은 어때요?"가 씁니다. */
+  tasteOrTrustOnly?: boolean;
+  cursor?: string;
+};
+
+/**
+ * 맛객 탭 한 묶음입니다(서버가 조건대로 거르고 줄 세워 20명씩, TasterModels.BrowsePage). totalCount는 조건에 드는 맛객 전체 수
+ * ("검색 결과 N명"), hasTravelers는 여행·드라이브 맛객이 있는지(없으면 지역 고르기에서 그 항목을 숨김)입니다.
+ */
+export type TasterBrowsePage = {
+  items: Taster[];
+  nextCursor: string | null;
+  totalCount: number;
+  hasTravelers: boolean;
+};
+
+/** 맛객 탭 둘러보기·검색 한 묶음을 받습니다(서버 TasterController.browse). 조회만 하지만 내 위치·활동 지역을 본문으로 보냅니다. */
+export async function getTasterBrowse(
+  accessToken: string,
+  query: TasterBrowseQuery,
+  signal?: AbortSignal,
+): Promise<TasterBrowsePage> {
+  const page = await request<Omit<TasterBrowsePage, "items"> & { items: TasterResponse[] }>(
+    "/tasters/browse",
+    accessToken,
+    { method: "POST", body: JSON.stringify(query), signal, errorMessage: "맛객을 불러오지 못했어요." },
+  );
+  return { ...page, items: page.items.map(toTaster) };
 }
 
 /**
- * 로그인 없이 보는 맛객 프로필입니다(공유 링크 둘러보기, 서버 /api/v1/public/tasters?ids=). 서버는 한 번에 정해 둔 수까지만 받으므로
- * (shared/app-rules.json) 그만큼씩 나눠 묻습니다. 기록한 맛객이 많은 맛집도 작성자 사진이 모두 보이게 하려는 것입니다. 모양은
- * getTasters와 같고 보는 사람 기준 값(취향 %·신뢰)은 비어 옵니다. 프로필이 없거나 가려진 맛객은 빠집니다.
+ * 화면에 보이는 맛객(기록 작성자·구독한 맛객·나를 구독한 사람)의 프로필만 받습니다(서버 GET /tasters?ids=). 서버는 한 번에 정해 둔
+ * 수까지만 받으므로(shared/app-rules.json list.tasterIdsMax) 그만큼씩 나눠 묻습니다. 프로필이 없거나 가려진 맛객은 빠집니다.
  */
-export async function getPublicTasters(tasterIds: string[]): Promise<Taster[]> {
+export function getTastersByIds(accessToken: string, tasterIds: string[]): Promise<Taster[]> {
+  return inChunks(tasterIds, (ids) => request<TasterResponse[]>(`/tasters?ids=${ids}`, accessToken));
+}
+
+/** 맛객 프로필 한 명입니다(서버 GET /tasters/{id}). 없거나 가려졌으면 404(ApiError)입니다. */
+export async function getTaster(accessToken: string, tasterId: string): Promise<Taster> {
+  return toTaster(
+    await request<TasterResponse>(`/tasters/${encodeURIComponent(tasterId)}`, accessToken, {
+      errorMessage: "맛객 정보를 불러오지 못했어요.",
+    }),
+  );
+}
+
+/**
+ * 로그인 없이 보는 맛객 프로필입니다(공유 링크 둘러보기, 서버 /api/v1/public/tasters?ids=). 모양은 getTastersByIds와 같고 보는 사람
+ * 기준 값(취향 %·신뢰)은 비어 옵니다. 기록한 맛객이 많은 맛집도 작성자 사진이 모두 보이게 같은 수씩 나눠 묻습니다.
+ */
+export function getPublicTasters(tasterIds: string[]): Promise<Taster[]> {
+  return inChunks(tasterIds, (ids) =>
+    publicApiRequest<TasterResponse[]>(`${API_BASE_URL}/v1/public/tasters?ids=${ids}`, {
+      errorMessage: "맛객 정보를 불러오지 못했어요.",
+    }),
+  );
+}
+
+/** 같은 ID를 한 번만, 서버가 한 번에 받는 수(list.tasterIdsMax)씩 나눠 묻고 받은 순서대로 잇습니다. */
+async function inChunks(
+  tasterIds: string[],
+  fetchChunk: (ids: string) => Promise<TasterResponse[]>,
+): Promise<Taster[]> {
   const unique = [...new Set(tasterIds)];
   const chunks: string[][] = [];
-  for (let start = 0; start < unique.length; start += LIST_RULES.publicTastersMax) {
-    chunks.push(unique.slice(start, start + LIST_RULES.publicTastersMax));
+  for (let start = 0; start < unique.length; start += LIST_RULES.tasterIdsMax) {
+    chunks.push(unique.slice(start, start + LIST_RULES.tasterIdsMax));
   }
-  const responses = await Promise.all(
-    chunks.map((chunk) =>
-      publicApiRequest<TasterResponse[]>(
-        `${API_BASE_URL}/v1/public/tasters?ids=${chunk.map(encodeURIComponent).join(",")}`,
-        { errorMessage: "맛객 정보를 불러오지 못했어요." },
-      ),
-    ),
-  );
+  const responses = await Promise.all(chunks.map((chunk) => fetchChunk(chunk.map(encodeURIComponent).join(","))));
   return responses.flat().map(toTaster);
 }
 
@@ -77,6 +152,9 @@ function toTaster(taster: TasterResponse): Taster {
     intro: taster.intro ?? undefined,
     subscriberCount: taster.subscriberCount,
     profileTags: taster.profileTags,
+    publicRecordCount: taster.recordCount,
+    kind: taster.kind,
+    scopeRecordCount: taster.scopeRecordCount,
     matchScore: taster.matchScore,
     trustScore: taster.trustScore,
     trustLevel: taster.trustLevel,
@@ -95,8 +173,36 @@ export function createTagRequest(accessToken: string, input: TagRequestInput): P
   });
 }
 
-export function getSubscriptions(accessToken: string): Promise<ActiveSubscription[]> {
-  return request("/subscriptions", accessToken);
+/** "구독 중인지" 표시용 내 구독 ID 묶음입니다(서버 SubscriptionController.marks). 로그인할 때 한 번 받습니다(app/useCommunity). */
+export function getSubscriptionMarks(accessToken: string): Promise<SubscriptionMarks> {
+  return request("/subscriptions/marks", accessToken, { errorMessage: "구독 정보를 불러오지 못했어요." });
+}
+
+/**
+ * 구독 관리 목록 한 묶음입니다(서버가 거르고 줄 세워 20명씩, SubscriptionController.subscriptions). type이 null이면 모든 종류,
+ * cursor는 앞 묶음의 nextCursor이고 첫 묶음은 null입니다.
+ */
+export function getSubscriptionPage(
+  accessToken: string,
+  type: ActiveSubscription["subscriptionType"] | null,
+  cursor: string | null,
+  signal?: AbortSignal,
+): Promise<SubscriptionPage> {
+  return request(
+    `/subscriptions${cursorQuery(cursor ?? undefined, new URLSearchParams(type ? { type } : {}))}`,
+    accessToken,
+    {
+      signal,
+      errorMessage: "구독 정보를 불러오지 못했어요.",
+    },
+  );
+}
+
+/** 맛객 한 명에 대한 내 구독과 무료 자리 둘입니다(서버 SubscriptionController.ofTaster). */
+export function getTasterSubscription(accessToken: string, tasterId: string): Promise<TasterSubscription> {
+  return request(`/subscriptions/tasters/${encodeURIComponent(tasterId)}`, accessToken, {
+    errorMessage: "구독 정보를 불러오지 못했어요.",
+  });
 }
 
 /** 무료 구독을 바로 끝냅니다. 유료 구독은 서버가 409로 막으므로 updateSubscriptionRenewal로 해지 예약합니다. */
@@ -157,7 +263,7 @@ export function createSubscription(
  * 세도록 기기 시간대를 함께 보냅니다(서버 NotificationController.list).
  */
 export function getNotifications(accessToken: string, cursor?: string): Promise<NotificationFeed> {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = deviceTimeZone();
   return request(`/notifications${cursorQuery(cursor, new URLSearchParams(zone ? { zone } : {}))}`, accessToken);
 }
 

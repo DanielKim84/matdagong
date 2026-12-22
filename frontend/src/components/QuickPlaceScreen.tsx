@@ -6,7 +6,8 @@ import { useRegionName } from "../hooks/useRegionName";
 import { ApiError } from "../services/http";
 import { orderByMyPlaces, useKakaoPlaceGroups } from "../screens/me/myPlaceCollection";
 import { nearbyEateryPager } from "../services/kakao";
-import { MY_ACTIVITY_CHANGED_EVENT, saveQuickPlaceDraft } from "../services/places";
+import { notifyMyPlaceChanged } from "../app/myPlaceChanges";
+import { saveQuickPlaceDraft } from "../services/places";
 import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS } from "../models/place";
 import { errorMessage, retryLaterMessage } from "../utils/errorMessage";
 import { formatDistance } from "../utils/format";
@@ -33,7 +34,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
   const region = useRegionName(location);
   const nearby = usePlacePager();
   // 기록하기 1단계와 같은 기준: 이미 내 기록이 있는 가게는 빼고, 기록할 곳·가볼 곳은 알약을 붙여 위로 올립니다.
-  const groups = useKakaoPlaceGroups();
+  const { groups, matches } = useKakaoPlaceGroups(nearby.places.map((place) => place.id));
   const places = orderByMyPlaces(nearby.places, groups);
   // 받은 묶음이 모두 내 기록이라 빈 목록이면 끝에 닿을 줄이 없으니, 남은 쪽이 있을 때 바로 이어 받습니다(기록하기 1단계 PlaceStep과 같음).
   const isAllRecorded = nearby.places.length > 0 && !places.length;
@@ -95,8 +96,9 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
     setIsBusy(true);
     setError("");
     try {
-      await saveQuickPlaceDraft(accessToken, selected, location);
-      window.dispatchEvent(new Event(MY_ACTIVITY_CHANGED_EVENT));
+      const { placeId } = await saveQuickPlaceDraft(accessToken, selected, location);
+      // 빠른 저장한 가게는 다녀온 곳이 됩니다. 그 한 곳만 알려 표시·나 탭 수·기록할 곳 줄을 고칩니다.
+      notifyMyPlaceChanged(placeId, { visited: true });
       onClose();
       await alert({
         title: "장소를 먼저 저장했어요",
@@ -187,6 +189,7 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
             caption={`지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운 순`}
             places={places}
             groups={groups}
+            matches={matches}
             selectedId={selectedId}
             onSelect={(place) => setSelectedId(place.id)}
             location={location}

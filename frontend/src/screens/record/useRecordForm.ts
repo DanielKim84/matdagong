@@ -120,7 +120,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
   function validateStep(step: RecordStep): string {
     return recordStepError(step, {
       isEditing,
-      myRecords: app.myRecords,
+      isSelectedRecorded: placeForm.isSelectedRecorded,
       selectedPlace: placeForm.selectedPlace,
       address: placeForm.address,
       coordinates: placeForm.coordinates,

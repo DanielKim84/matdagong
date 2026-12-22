@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 운영 설정(operation_settings)을 읽고 고칩니다. 신고 기준(ReportThresholds)·이의 재신청(TasterAppealService)·알림 보관
- * (NotificationService)·피하고 싶은 조건(장소 모듈 AvoidedPlaces)·약관(PolicyDocuments)이 모두 여기서 값을 읽습니다. 값의 뜻과 범위는
+ * (NotificationService)·피하고 싶은 조건(장소 모듈 AvoidedPlaces)·맛객 신뢰(TasterQuery)·약관(PolicyDocuments)이 모두 여기서 값을 읽습니다. 값의 뜻과 범위는
  * OperationSetting 한 곳에 있습니다.
  */
 @Service
@@ -51,26 +51,27 @@ public class OperationSettingsStore implements OperationSettings {
         Map<OperationSetting, String> current = load();
         Map<OperationSetting, String> cleaned = new EnumMap<>(OperationSetting.class);
         changes.forEach((setting, raw) -> cleaned.put(setting, validated(setting, raw)));
-        if (cleaned.containsKey(OperationSetting.REPORT_REVIEW_REPORTERS)
-                || cleaned.containsKey(OperationSetting.REPORT_HIDE_REPORTERS)) {
-            int review = Integer.parseInt(cleaned.getOrDefault(
-                    OperationSetting.REPORT_REVIEW_REPORTERS, current.get(OperationSetting.REPORT_REVIEW_REPORTERS)));
-            int hide = Integer.parseInt(cleaned.getOrDefault(
-                    OperationSetting.REPORT_HIDE_REPORTERS, current.get(OperationSetting.REPORT_HIDE_REPORTERS)));
-            if (hide < review) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "자동 가림 인원은 관리자 확인 인원보다 적을 수 없어요.");
-            }
-        }
-        if (cleaned.containsKey(OperationSetting.AVOID_SHARE_DENOMINATOR)
-                || cleaned.containsKey(OperationSetting.AVOID_SHARE_NUMERATOR)) {
-            int denominator = Integer.parseInt(cleaned.getOrDefault(
-                    OperationSetting.AVOID_SHARE_DENOMINATOR, current.get(OperationSetting.AVOID_SHARE_DENOMINATOR)));
-            int numerator = Integer.parseInt(cleaned.getOrDefault(
-                    OperationSetting.AVOID_SHARE_NUMERATOR, current.get(OperationSetting.AVOID_SHARE_NUMERATOR)));
-            if (numerator > denominator) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비율의 분자는 분모보다 클 수 없어요.");
-            }
-        }
+        requireOrder(
+                cleaned,
+                current,
+                OperationSetting.REPORT_REVIEW_REPORTERS,
+                OperationSetting.REPORT_HIDE_REPORTERS,
+                false,
+                "자동 가림 인원은 관리자 확인 인원보다 적을 수 없어요.");
+        requireOrder(
+                cleaned,
+                current,
+                OperationSetting.AVOID_SHARE_NUMERATOR,
+                OperationSetting.AVOID_SHARE_DENOMINATOR,
+                false,
+                "비율의 분자는 분모보다 클 수 없어요.");
+        requireOrder(
+                cleaned,
+                current,
+                OperationSetting.TRUST_DIFFERENT_PERCENT,
+                OperationSetting.TRUST_TRUSTED_PERCENT,
+                true,
+                "'입맛 다름' 기준은 '믿고 가는 맛객' 기준보다 낮아야 해요.");
         cleaned.forEach((setting, value) -> {
             if (value.equals(current.get(setting))) return;
             jdbc.update(
@@ -88,6 +89,25 @@ public class OperationSettingsStore implements OperationSettings {
                     current.get(setting) + " → " + value);
         });
         values.invalidate();
+    }
+
+    /**
+     * 두 설정 중 하나라도 바꿀 때, 바꾼 뒤 값으로 low가 high보다 크지 않은지(strict면 작은지) 확인합니다. 바꾸지 않은 쪽은 지금 값으로
+     * 봅니다.
+     */
+    private static void requireOrder(
+            Map<OperationSetting, String> cleaned,
+            Map<OperationSetting, String> current,
+            OperationSetting low,
+            OperationSetting high,
+            boolean strict,
+            String message) {
+        if (!cleaned.containsKey(low) && !cleaned.containsKey(high)) return;
+        int lowValue = Integer.parseInt(cleaned.getOrDefault(low, current.get(low)));
+        int highValue = Integer.parseInt(cleaned.getOrDefault(high, current.get(high)));
+        if (strict ? lowValue >= highValue : lowValue > highValue) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+        }
     }
 
     private static String validated(OperationSetting setting, String raw) {

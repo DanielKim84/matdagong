@@ -1,18 +1,16 @@
 package kr.matdagong.place.profile;
 
 import java.util.UUID;
+import kr.matdagong.common.jdbc.Sql;
 import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.setting.OperationSetting;
-import kr.matdagong.place.PlaceDatabase;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
  * 조회하는 사람이 프로필 편집에서 고른 "피하고 싶은 조건"(예: 노키즈존)을 여러 맛객이 함께 남긴 장소입니다. 발견 지도·피드·스토리·
  * 맛객 프로필 목록은 이 장소를 서버에서 빼고 보냅니다(2026-12-15, 화면에서 거르면 피드 한 묶음 10개가 8개로 줄어 보이던 것을 고침).
- * 조건은 커뮤니티 모듈에서 바로 읽어(TasterDirectory) 저장하는 즉시 반영됩니다. 장소 SQL의 {@code = ANY(?::uuid[])}에 넣을
- * 문자열 배열로 돌려줍니다(HiddenTasters와 같은 모양).
+ * 조건은 커뮤니티 모듈에서 바로 읽어(TasterDirectory) 저장하는 즉시 반영됩니다. 장소 SQL 안에 넣을 조건으로 돌려줍니다({@link #condition}).
  *
  * <p>한 사람의 경험만으로 가게가 계속 숨겨지지 않게(숨겨지면 아무도 안 가서 새 기록도 안 쌓임), 공개 기록을 남긴 맛객이
  * 기준 인원(AVOID_MIN_TASTERS, 처음 3명) 이상이고 그중 기준 비율(AVOID_SHARE_NUMERATOR / AVOID_SHARE_DENOMINATOR, 처음 3분의 2) 이상이
@@ -25,66 +23,75 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class AvoidedPlaces {
-    private final JdbcTemplate jdbc;
+    /** 피하는 장소가 없을 때의 조건입니다. */
+    private static final String NONE = "(false)";
+
     private final TasterDirectory tasters;
     private final OperationSettings settings;
 
-    public AvoidedPlaces(@PlaceDatabase JdbcTemplate jdbc, TasterDirectory tasters, OperationSettings settings) {
-        this.jdbc = jdbc;
+    public AvoidedPlaces(TasterDirectory tasters, OperationSettings settings) {
         this.tasters = tasters;
         this.settings = settings;
     }
 
     /**
-     * 고른 조건이 없으면 DB를 읽지 않고 빈 배열입니다. hiddenIds는 HiddenTasters.idsExcept(viewerId) 값입니다. viewerId가 null이면
-     * (로그인하지 않은 공개 보기) 고른 조건이 있을 수 없으므로 거르지 않습니다. 공개 기록만 담는 규칙은 PlaceViewLoader가 지킵니다.
+     * 그 장소가 보는 사람이 피하는 장소인지 보는 SQL 조건(참이면 피함)입니다. 장소 SQL에 "AND NOT (조건)"으로 넣어 묶음을 자르기 전에
+     * 뺍니다(2026-12-22 점검 9번: 그동안은 요청마다 피하는 장소 ID를 모두 배열로 뽑아 = ANY로 넘겼음). 장소마다 그 장소의 공개 기록만
+     * 보므로(기록 색인 idx_restaurant_records_place_visibility) 전체 장소 수와 상관없습니다. 고른 조건이 없거나 viewerId가 null이면
+     * (로그인하지 않은 공개 보기) DB를 읽지 않고 "(false)"입니다. 늘 괄호로 감싸 앞 글자와 붙어도("AND NOT" 뒤) SQL이 깨지지 않습니다. hiddenIds는 HiddenTasters.idsExcept(viewerId) 값입니다.
+     *
+     * @param placeColumn 장소 ID 칼럼(코드의 고정 이름, 예: p.place_id)
      */
-    public String[] idsFor(UUID viewerId, String[] hiddenIds) {
-        if (viewerId == null) return new String[0];
+    public Sql condition(String placeColumn, UUID viewerId, String[] hiddenIds) {
+        if (viewerId == null) return new Sql().add(NONE);
         String[] conditions = tasters.excludedConditions(viewerId).toArray(String[]::new);
-        if (conditions.length == 0) return new String[0];
+        if (conditions.length == 0) return new Sql().add(NONE);
         int minTasters = settings.number(OperationSetting.AVOID_MIN_TASTERS);
         int numerator = settings.number(OperationSetting.AVOID_SHARE_NUMERATOR);
         int denominator = settings.number(OperationSetting.AVOID_SHARE_DENOMINATOR);
         // 기준 인원이 모두 기록했을 때 기준 비율을 넘으려면 고른 사람이 적어도 이만큼은 있어야 합니다(3명 중 3분의 2면 2명, 올림).
         int minPicked = Math.max(1, (minTasters * numerator + denominator - 1) / denominator);
-        // picked: 장소·조건마다 그 조건을 고른 맛객 수입니다. minPicked 아래는 먼저 걸러, 맛객 수(total)는 조건이 걸린 장소에서만
-        // 셉니다(모든 장소의 기록을 세지 않게). picked * 분모 >= total * 분자는 "분자/분모 이상"을 정수로 비교한 것입니다.
-        return jdbc.queryForList(
+        // picked: 그 장소의 조건마다 고른 맛객 수입니다. minPicked 아래는 먼저 걸러, 맛객 수(total)는 조건이 걸린 장소에서만 셉니다.
+        // 안쪽 별칭은 모두 avoid_로 시작합니다. 부르는 쪽 칼럼(placeColumn, 예: r.place_id)과 같은 별칭이면 안쪽 표를 가리켜 모든 장소를 셉니다.
+        // picked * 분모 >= total * 분자는 "분자/분모 이상"을 정수로 비교한 것입니다. 내가 기록·하트·다녀온 곳은 남깁니다.
+        return new Sql()
+                .add(
                         """
-                        WITH picked AS (
-                            SELECT r.place_id, COUNT(*) AS picked FROM restaurant_records r
-                            JOIN restaurant_record_visit_conditions c ON c.record_id = r.record_id
-                            WHERE r.visibility = 'PUBLIC' AND NOT (r.account_id = ANY(?::uuid[]))
-                              AND c.condition_name = ANY(?::text[])
-                            GROUP BY r.place_id, c.condition_name
-                            HAVING COUNT(*) >= ?
-                        )
-                        SELECT DISTINCT p.place_id::text FROM picked p
-                        CROSS JOIN LATERAL (
-                            SELECT COUNT(*) AS total FROM restaurant_records t
-                            WHERE t.place_id = p.place_id AND t.visibility = 'PUBLIC'
-                              AND NOT (t.account_id = ANY(?::uuid[]))
-                        ) counted
-                        WHERE counted.total >= ? AND p.picked * ? >= counted.total * ?
-                          AND NOT EXISTS (SELECT 1 FROM restaurant_records mine
-                                          WHERE mine.place_id = p.place_id AND mine.account_id = ?)
-                          AND NOT EXISTS (SELECT 1 FROM user_place_likes l
-                                          WHERE l.place_id = p.place_id AND l.account_id = ?)
-                          AND NOT EXISTS (SELECT 1 FROM user_place_visits v
-                                          WHERE v.place_id = p.place_id AND v.account_id = ?)
-                        """,
-                        String.class,
+                        (NOT EXISTS (SELECT 1 FROM restaurant_records avoid_mine WHERE avoid_mine.place_id = %1$s AND avoid_mine.account_id = ?)
+                         AND NOT EXISTS (SELECT 1 FROM user_place_likes avoid_l WHERE avoid_l.place_id = %1$s AND avoid_l.account_id = ?)
+                         AND NOT EXISTS (SELECT 1 FROM user_place_visits avoid_v WHERE avoid_v.place_id = %1$s AND avoid_v.account_id = ?)
+                         AND EXISTS (
+                             SELECT 1 FROM (
+                                 SELECT count(*) AS picked FROM restaurant_records avoid_r
+                                 JOIN restaurant_record_visit_conditions avoid_c ON avoid_c.record_id = avoid_r.record_id
+                                 WHERE avoid_r.place_id = %1$s AND avoid_r.visibility = 'PUBLIC'
+                                   AND NOT (avoid_r.account_id = ANY(?::uuid[]))
+                                   AND avoid_c.condition_name = ANY(?::text[])
+                                 GROUP BY avoid_c.condition_name
+                                 HAVING count(*) >= ?
+                             ) avoided_pick
+                             CROSS JOIN LATERAL (
+                                 SELECT count(*) AS total FROM restaurant_records avoid_t
+                                 WHERE avoid_t.place_id = %1$s AND avoid_t.visibility = 'PUBLIC'
+                                   AND NOT (avoid_t.account_id = ANY(?::uuid[]))
+                             ) avoided_total
+                             WHERE avoided_total.total >= ? AND avoided_pick.picked * ? >= avoided_total.total * ?
+                         ))"""
+                                .formatted(placeColumn),
+                        viewerId,
+                        viewerId,
+                        viewerId,
                         hiddenIds,
                         conditions,
                         minPicked,
                         hiddenIds,
                         minTasters,
                         denominator,
-                        numerator,
-                        viewerId,
-                        viewerId,
-                        viewerId)
-                .toArray(String[]::new);
+                        numerator);
+    }
+
+    /** condition이 피하는 장소가 없는 조건인지(고른 조건이 없음) 봅니다. 그때는 더 셀 것이 없어 DB를 읽지 않아도 됩니다. */
+    public static boolean isNone(Sql condition) {
+        return condition.text().equals(NONE);
     }
 }

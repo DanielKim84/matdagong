@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import kr.matdagong.common.module.PlaceDirectory;
+import kr.matdagong.common.module.PublicRecordCounts;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -42,6 +43,22 @@ class TasterReportControllerTest {
                 public Map<UUID, TrustStats> trustStats(UUID accountId) {
                     return Map.of();
                 }
+
+                @Override
+                public Map<UUID, PublicRecordCounts> avoidedRecordCounts(UUID viewerId) {
+                    return Map.of();
+                }
+
+                @Override
+                public Map<UUID, Integer> scopedRecordCounts(UUID viewerId, RecordArea area) {
+                    return Map.of();
+                }
+
+                @Override
+                public void saveProfileTags(UUID accountId, List<ProfileTag> tags) {}
+
+                @Override
+                public void replaceProfileTags(List<ProfileTag> tags) {}
             });
 
     @Test

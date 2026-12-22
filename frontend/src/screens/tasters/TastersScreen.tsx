@@ -1,33 +1,32 @@
-import { useMemo, useState } from "react";
-import { useAppData } from "../../app/AppData";
+import { useState } from "react";
+import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import SelectChip from "../../components/SelectChip";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
-import { useListPage } from "../../hooks/useListPage";
+import type {
+  BrowseSort,
+  TasterFocusFilter,
+  TasterScope,
+  TasterSubscriptionFilter as SubscriptionFilter,
+} from "../../models/community";
+import type { Taster } from "../../models/place";
+import { areaMatchOf } from "../../models/region";
+import type { AreaMatch, TasterBrowseQuery } from "../../services/community";
+import { formatNumber } from "../../utils/format";
+import type { Coordinates } from "../../utils/geo";
 import RecommendCard from "./RecommendCard";
 import { TasterFocusChip, TasterRegionChip } from "./TasterFilters";
 import TasterRows from "./TasterRows";
 import { ScopeNotice, isScopeReady } from "./TasterScopeNotice";
-import {
-  filterBrowseTasters,
-  myAreaLabel,
-  hasTravelers,
-  kindsByTaster,
-  recordCounter,
-  searchTasters,
-  tasterLoadState,
-  type BrowseSort,
-  type ScopeContext,
-  type TasterFocusFilter,
-  type TasterScope,
-} from "./tasterData";
+import { myAreaLabel } from "./tasterData";
 import { useOnDemandLocation } from "./useOnDemandLocation";
-import { useScopedTasterStats } from "./useScopedTasterStats";
+import { useTasterBrowse } from "./useTasterBrowse";
 
-type SubscriptionFilter = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
-
-/** "추천 ▾": 추천순은 믿고 가는 맛객 → 신뢰 % → 취향 % → 입맛 다름(models/trust compareByTrust), 그다음 구독자 · 기록 많은 순입니다. */
+/**
+ * "추천 ▾": 추천순은 믿고 가는 맛객 → 신뢰 % → 취향 % → 입맛 다름, 그다음 구독자 · 기록 많은 순입니다. 줄 세우기는 서버가 합니다
+ * (커뮤니티 TasterService.browse, 같은 기준을 화면에서 쓰는 곳은 models/trust compareByTrust).
+ */
 const SORT_OPTIONS: { value: BrowseSort; label: string }[] = [
   { value: "TASTE", label: "추천" },
   { value: "SUBSCRIBERS", label: "구독자순" },
@@ -42,8 +41,8 @@ const SUBSCRIPTION_OPTIONS: { value: SubscriptionFilter; label: string }[] = [
 
 /**
  * 맛객 탭(#tasters, 보드 08-01·08-02): 로고 아래 맛객 검색창, "나와 잘 맞을 맛객을 추천해요" 제목, 추천 ▾ · 분야 ▾ · 활동 지역 ▾ · 구독 ▾ 칩,
- * 맨 앞 한 명은 큰 추천 카드, 나머지는 맛객 줄로 이어집니다(조건에 드는 맛객 전체, "맛객 더 보기"로 늘림).
- * 검색어를 넣으면 "맛객 검색" 결과 줄만 보여 줍니다. 구독 중·나를 구독한 사람 목록은 구독 관리(#subscriptions)에서 봅니다.
+ * 맨 앞 한 명은 큰 추천 카드, 나머지는 맛객 줄로 이어집니다. 서버가 조건대로 거르고 줄 세워 20명씩 주므로 목록 끝("더 보기")에서
+ * 다음 묶음을 받습니다(useTasterBrowse). 검색어를 넣으면 "맛객 검색" 결과 줄만 보여 줍니다(검색은 다른 조건을 보지 않음). 구독 중·나를 구독한 사람 목록은 구독 관리(#subscriptions)에서 봅니다.
  */
 export default function TastersScreen() {
   const app = useAppData();
@@ -66,33 +65,21 @@ export default function TastersScreen() {
   const location = useOnDemandLocation();
   const myAreas = app.myProfile?.activityScope === "TRAVEL" ? [] : (app.myProfile?.activityRegions ?? []);
   const myArea = myAreaLabel(app.myProfile);
-  // 내 주변·내 지역 안 기록 수는 내 위치·활동 지역을 넣어 서버에서 따로 받습니다(그 범위를 골랐을 때만).
-  const scopedStats = useScopedTasterStats(app.accessToken, scope, location.position, myAreas);
-  const scopeContext: ScopeContext = { position: location.position, myArea, myAreas, scopedStats };
-  const isScopeCounting =
-    (scope === "NEARBY" || scope === "MY_AREA") && isScopeReady(scope, location, myArea) && !scopedStats;
-
-  const stats = app.tasterStats;
-  // 분야 거르기는 맛객이 고른 값 대신 공개 기록의 가게 분류로 정합니다(서버가 센 카페 수, tasterData.kindsByTaster).
-  const kinds = useMemo(() => kindsByTaster(stats), [stats]);
-  const others = app.browseTasters.filter((taster) => !app.isMyTasterId(taster.tasterId));
-  const keyword = query.trim().toLowerCase();
-  const searchResults = searchTasters(others, keyword);
-  // 줄의 "기록 N곳" 알약: 검색 결과는 전체 기록 수, 둘러보기는 고른 지역 안 기록 수(기록순 정렬과 같은 수)입니다.
-  const totalRecordCount = recordCounter("ALL", stats, scopeContext);
-  const scopeRecordCount = recordCounter(scope, stats, scopeContext);
-  // 둘러보기 목록은 맛객 정보(/tasters, communityStatus)와 공개 기록을 남긴 맛객(서버가 센 맛객 숫자, tasterStatsStatus)을 함께 써서
-  // 둘 중 하나라도 처음 불러오는 중이면 불러오는 중, 처음 불러오기가 실패하면 그쪽 다시 불러오기를 보여 줍니다(tasterLoadState).
-  const loadState = tasterLoadState(app, app.browseTasters.length > 0);
-  const list = filterBrowseTasters(others, scope, focus, sort, stats, kinds, scopeContext).filter((taster) => {
-    if (subscription === "ALL") return true;
-    return app.subscriptionIds.includes(taster.tasterId) === (subscription === "SUBSCRIBED");
-  });
-
-  // 맨 앞 한 명은 큰 추천 카드, 나머지 줄은 20명씩 그리고 끝에 닿으면 더 붙입니다. 조건을 바꾸면 처음부터 보여 줍니다.
-  const page = useListPage(list.slice(1), `${scope}|${focus}|${sort}|${subscription}`);
-  // 검색 결과도 둘러보기처럼 20명씩 그립니다(검색어가 바뀌면 처음부터).
-  const searchPage = useListPage(searchResults, keyword);
+  const keyword = query.trim();
+  const browse = useTasterBrowse(
+    app.accessToken,
+    keyword
+      ? { sort: "TASTE", focus: "ALL", scope: "ALL", subscription: "ALL", query: keyword }
+      : isScopeReady(scope, location, myArea)
+        ? browseQuery(sort, focus, scope, subscription, location.position, myAreas)
+        : null,
+    app.actions.rememberTasters,
+  );
+  const list = browse.items;
+  // 줄의 "기록 N곳" 알약: 검색 결과는 전체 기록 수, 둘러보기는 고른 지역 안 기록 수(기록순 정렬과 같은 수, 서버가 셈)입니다.
+  const isScopeCounted = !keyword && (scope === "NEARBY" || scope === "MY_AREA");
+  const recordCountOf = (taster: Taster) => (isScopeCounted ? taster.scopeRecordCount : taster.publicRecordCount) ?? 0;
+  const isFirstLoading = browse.status === "loading";
 
   return (
     <main className="r-screen r-tasters">
@@ -129,14 +116,24 @@ export default function TastersScreen() {
 
         {keyword ? (
           <section className="r-tasters-section" aria-label="검색 결과">
-            <SectionHead title={`검색 결과 ${searchResults.length}명`} />
-            {searchResults.length ? (
+            <SectionHead title={isFirstLoading ? "검색 결과" : `검색 결과 ${formatNumber(browse.totalCount)}명`} />
+            {isFirstLoading ? (
+              <Skeleton shape="row" count={4} label="맛객을 찾고 있어요…" />
+            ) : browse.status === "failed" ? (
+              <EmptyState
+                tone="error"
+                title="맛객을 찾지 못했어요"
+                message={RETRY_LATER_MESSAGE}
+                action={{ label: "다시 찾기", onClick: browse.retry }}
+              />
+            ) : list.length ? (
               <>
-                <TasterRows tasters={searchPage.shown} recordCountOf={totalRecordCount} />
+                <TasterRows tasters={list} recordCountOf={recordCountOf} />
                 <ListMore
-                  hasMore={searchPage.hasMore}
-                  onMore={searchPage.showMore}
-                  itemCount={searchPage.shown.length}
+                  hasMore={browse.hasMore}
+                  onMore={browse.loadMore}
+                  itemCount={list.length}
+                  isLoading={browse.isLoadingMore}
                 />
               </>
             ) : (
@@ -149,15 +146,6 @@ export default function TastersScreen() {
               />
             )}
           </section>
-        ) : loadState.kind === "loading" ? (
-          <Skeleton shape="row" count={4} label="맛객을 불러오고 있어요…" />
-        ) : loadState.kind === "failed" ? (
-          <EmptyState
-            tone="error"
-            title="맛객을 불러오지 못했어요"
-            message={loadState.message}
-            action={{ label: "다시 불러오기", onClick: loadState.retry }}
-          />
         ) : (
           <>
             <h2 className="r-home-title">나와 잘 맞을 맛객을 추천해요</h2>
@@ -182,7 +170,7 @@ export default function TastersScreen() {
                 location={location}
                 myArea={myArea}
                 myAreas={myAreas}
-                hasTravel={hasTravelers(others)}
+                hasTravel={browse.hasTravelers}
                 action={resetAction}
               />
               <SelectChip
@@ -197,15 +185,25 @@ export default function TastersScreen() {
             {!isScopeReady(scope, location, myArea) ? (
               // 내 주변인데 위치를 모르거나 내 지역이 없으면 목록 대신 안내 하나만 보여 줍니다.
               <ScopeNotice scope={scope} location={location} myArea={myArea} />
-            ) : isScopeCounting ? (
+            ) : isFirstLoading ? (
               <Skeleton shape="row" count={4} label="맛객을 불러오고 있어요…" />
+            ) : browse.status === "failed" ? (
+              <EmptyState
+                tone="error"
+                title="맛객을 불러오지 못했어요"
+                message={RETRY_LATER_MESSAGE}
+                action={{ label: "다시 불러오기", onClick: browse.retry }}
+              />
             ) : list.length ? (
               <>
-                <RecommendCard taster={list[0]} recordCount={scopeRecordCount(list[0])} />
-                {page.shown.length > 0 && (
-                  <TasterRows tasters={page.shown} recordCountOf={scopeRecordCount} sort={sort} />
-                )}
-                <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
+                <RecommendCard taster={list[0]} recordCount={recordCountOf(list[0])} />
+                {list.length > 1 && <TasterRows tasters={list.slice(1)} recordCountOf={recordCountOf} sort={sort} />}
+                <ListMore
+                  hasMore={browse.hasMore}
+                  onMore={browse.loadMore}
+                  itemCount={list.length}
+                  isLoading={browse.isLoadingMore}
+                />
               </>
             ) : (
               <EmptyState
@@ -232,4 +230,23 @@ export default function TastersScreen() {
       </div>
     </main>
   );
+}
+
+/**
+ * 고른 조건을 서버 요청으로 바꿉니다. 내 주변은 지금 위치, 내 지역은 내 활동 지역을 주소와 견줄 모양(models/region areaMatchOf)으로
+ * 함께 보냅니다(서버가 그 범위 안 기록 수를 셈). 시·도를 알 수 없는 지역 이름은 보내지 않습니다.
+ */
+function browseQuery(
+  sort: BrowseSort,
+  focus: TasterFocusFilter,
+  scope: TasterScope,
+  subscription: SubscriptionFilter,
+  position: Coordinates | null,
+  myAreas: string[],
+): Omit<TasterBrowseQuery, "cursor"> {
+  const base = { sort, focus, scope, subscription };
+  if (scope === "NEARBY" && position) return { ...base, latitude: position.latitude, longitude: position.longitude };
+  if (scope === "MY_AREA")
+    return { ...base, areas: myAreas.map(areaMatchOf).filter((area): area is AreaMatch => area !== null) };
+  return base;
 }

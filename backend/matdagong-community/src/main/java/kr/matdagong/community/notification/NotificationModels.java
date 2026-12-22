@@ -2,9 +2,9 @@ package kr.matdagong.community.notification;
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import kr.matdagong.common.time.DayCount;
 
 /** 사용자 알림함 API의 요청과 응답 모델입니다. */
 public final class NotificationModels {
@@ -45,9 +45,6 @@ public final class NotificationModels {
             int unreadCount,
             int totalCount,
             List<DayCount> dayCounts) {}
-
-    /** 하루(요청한 시간대의 날짜, "2026-12-18")의 알림 수입니다. */
-    public record DayCount(LocalDate day, int count) {}
 
     /** 알림함을 열지 않았을 때 1분마다·창으로 돌아올 때 화면이 읽는 안 읽은 수입니다(종 아이콘 점). 목록 전체를 받지 않게 따로 둡니다. */
     public record UnreadCount(int unreadCount) {}

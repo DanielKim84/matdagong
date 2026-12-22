@@ -1,7 +1,5 @@
-import { getTasters } from "../../services/community";
-import { getTasterStats } from "../../services/places";
+import { getTasterBrowse } from "../../services/community";
 import type { Taster } from "../../models/place";
-import { accountIdFromAccessToken } from "../../utils/accessToken";
 
 /** 가입 단계에서 서버 목록(취향 태그, 추천 맛객)을 받는 상태입니다. */
 export type LoadState = "loading" | "ready" | "error";
@@ -18,39 +16,16 @@ const RECOMMEND_LIMIT = 5;
 
 /**
  * 공개 기록이 있는 맛객 중에서 추천합니다. 취향이 겹치는 맛객을 취향 % 순으로 먼저 넣고, 모자라면(취향을 안 골랐거나 겹치는 맛객이
- * 적으면) 구독자가 많은 → 기록이 많은 맛객으로 채웁니다. 기록 수는 서버가 센 맛객 숫자(PlaceBrowseService.tasterStats)로 보고,
- * 그 숫자를 못 받으면 기록 여부는 보지 않습니다.
+ * 적으면) 구독자가 많은 → 기록이 많은 맛객으로 채웁니다. 구독 여부·믿고 가는 맛객은 보지 않습니다(피드 추천과 다른 규칙).
+ * 맛객 탭 추천순 첫 묶음(서버가 거르고 줄 세움, 커뮤니티 TasterService.browse)의 앞 몇 명을 그대로 씁니다. 추천순은 믿고 가는 등급 →
+ * 쌓인 신뢰 → 취향 % → 구독자 → 기록 순인데, 신뢰는 함께 다녀온 맛집이 운영 기준 수만큼 있어야 생기고 막 가입한 계정엔 기록이 없어
+ * 앞의 두 칸이 모두 같으므로, 실제 순서는 취향 % → 구독자 → 기록이 됩니다.
  */
 export async function loadRecommendations(accessToken: string): Promise<Recommendation[]> {
-  const [tasters, stats] = await Promise.all([getTasters(accessToken), getTasterStats(accessToken).catch(() => null)]);
-  const myId = accountIdFromAccessToken(accessToken);
-  const countById = new Map(stats?.map((item) => [item.tasterId, item.recordCount]));
-  const candidates = tasters.filter(
-    (taster) => taster.tasterId !== myId && (!stats || (countById.get(taster.tasterId) ?? 0) > 0),
-  );
-  const recordCountOf = (taster: Taster) => countById.get(taster.tasterId) ?? 0;
-  const byTaste = candidates
-    .filter((taster) => (taster.matchScore ?? 0) > 0)
-    .sort((left, right) => (right.matchScore ?? 0) - (left.matchScore ?? 0))
-    .slice(0, RECOMMEND_LIMIT);
-  const picked = new Set(byTaste.map((taster) => taster.tasterId));
-  const popular = candidates
-    .filter((taster) => !picked.has(taster.tasterId))
-    .sort(
-      (left, right) =>
-        (right.subscriberCount ?? 0) - (left.subscriberCount ?? 0) || recordCountOf(right) - recordCountOf(left),
-    )
-    .slice(0, RECOMMEND_LIMIT - byTaste.length);
-  return [
-    ...byTaste.map((taster) => ({
-      taster,
-      recordCount: recordCountOf(taster),
-      reason: "taste" as const,
-    })),
-    ...popular.map((taster) => ({
-      taster,
-      recordCount: recordCountOf(taster),
-      reason: "popular" as const,
-    })),
-  ];
+  const page = await getTasterBrowse(accessToken, { sort: "TASTE", focus: "ALL", scope: "ALL", subscription: "ALL" });
+  return page.items.slice(0, RECOMMEND_LIMIT).map((taster) => ({
+    taster,
+    recordCount: taster.publicRecordCount ?? 0,
+    reason: (taster.matchScore ?? 0) > 0 ? "taste" : "popular",
+  }));
 }

@@ -7,11 +7,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.moderation.ListCursor;
+import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.moderation.PhotoModeration.ModeratedPhoto;
+import kr.matdagong.common.moderation.PhotoModeration.PhotoCursor;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import kr.matdagong.community.admin.ProfilePhotoModeration;
 import kr.matdagong.community.admin.UserAdministration;
@@ -35,9 +36,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class AdminUserController {
-    /** 처리 내역에 더하는 가린 사진 수입니다. */
-    static final int HISTORY_PHOTO_LIMIT = 20;
-
     private final UserAdministration users;
     private final PlaceAdminLookups places;
     private final PlacePhotoModeration placePhotos;
@@ -70,24 +68,48 @@ public class AdminUserController {
                 users.counts(q, ids));
     }
 
-    /** 오른쪽 상세입니다. 처리 내역은 신고·막기·이의 신청 처리, 자동 가림, 가린 사진을 최근 순서로 합칩니다. */
+    /**
+     * 오른쪽 상세입니다. history는 처리 내역(신고·막기·이의 신청 처리, 자동 가림, 가린 사진) 첫 묶음이고, 다음 묶음은
+     * {@link #history}로 받습니다.
+     */
     @GetMapping("/api/v1/admin/users/{accountId}")
     public UserDetail user(@PathVariable UUID accountId) {
         UserDetail detail = users.detail(accountId);
-        List<HistoryItem> history = new ArrayList<>(detail.history());
-        List<ModeratedPhoto> photos = new ArrayList<>(placePhotos.blockedPhotosOf(accountId, HISTORY_PHOTO_LIMIT));
-        photos.addAll(profilePhotos.blockedPhotosOf(accountId, HISTORY_PHOTO_LIMIT));
+        return detail.with(places.publicRecordCount(accountId), historyOf(accountId, HistoryCursor.FIRST));
+    }
+
+    /** 처리 내역 다음 묶음입니다. cursor는 앞 묶음의 nextCursor(HistoryCursor)입니다. */
+    @GetMapping("/api/v1/admin/users/{accountId}/history")
+    public ListSlice<HistoryItem> history(@PathVariable UUID accountId, @RequestParam String cursor) {
+        return historyOf(accountId, HistoryCursor.parseOr(cursor));
+    }
+
+    /**
+     * 커뮤니티 DB의 관리 기록·자동 가림과 두 DB의 가린 사진을 최근 순서로 합쳐 20줄 한 묶음을 자릅니다. 세 출처 모두 before 뒤로 묶음
+     * 크기+1줄씩 읽고 합친 뒤 다시 줄 세우므로, 묶음 마지막 줄의 위치에서 이어 읽으면 출처가 섞여도 순서가 맞습니다(HistoryCursor).
+     * 관리자 화면(dagong-admin UsersView)은 여기에 공통 로그인 서버의 관리자 권한 주기·빼기 기록을 더 끼워 넣습니다.
+     */
+    private ListSlice<HistoryItem> historyOf(UUID accountId, HistoryCursor before) {
+        int fetch = AdminPage.PAGE_SIZE + 1;
+        List<HistoryEntry> merged = new ArrayList<>(users.history(accountId, before, fetch));
+        PhotoCursor photosBefore = before.photosBefore();
+        List<ModeratedPhoto> photos = new ArrayList<>(placePhotos.blockedPhotosOf(accountId, photosBefore, fetch));
+        photos.addAll(profilePhotos.blockedPhotosOf(accountId, photosBefore, fetch));
         for (ModeratedPhoto photo : photos) {
-            history.add(new HistoryItem(
-                    "PHOTO",
-                    photo.kind().name(),
-                    photo.block().reason().name(),
-                    photo.block().memo(),
-                    photo.block().adminId(),
-                    photo.block().blockedAt()));
+            merged.add(new HistoryEntry(
+                    HistoryCursor.of(photo),
+                    new HistoryItem(
+                            "PHOTO",
+                            photo.kind().name(),
+                            photo.block().reason().name(),
+                            photo.block().memo(),
+                            photo.block().adminId(),
+                            photo.block().blockedAt())));
         }
-        history.sort(Comparator.comparing(HistoryItem::at, Comparator.nullsLast(Comparator.reverseOrder())));
-        return detail.with(places.publicRecordCount(accountId), List.copyOf(history));
+        merged.sort(HistoryCursor.LATEST_FIRST);
+        ListSlice<HistoryEntry> slice = ListSlice.of(
+                merged, AdminPage.PAGE_SIZE, entry -> entry.position().encode());
+        return new ListSlice<>(slice.items().stream().map(HistoryEntry::item).toList(), slice.nextCursor());
     }
 
     /** scope는 공통 로그인 서버에서 막은 범위(MATDAGONG·ALL)로, 처리 내역에 그대로 보입니다. */

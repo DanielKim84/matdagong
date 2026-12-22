@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
@@ -13,9 +12,8 @@ import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.profile.UserProfileService;
 import kr.matdagong.community.setting.OperationSettingsStore;
-import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
-import kr.matdagong.community.subscription.SubscriptionService;
 import kr.matdagong.community.taster.TasterService;
+import kr.matdagong.community.taster.TasterService.Viewer;
 import kr.matdagong.community.tastetag.TagGroupLimits;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -89,11 +87,8 @@ class TasterReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         reportBy(5);
 
         UserProfileService profiles = new UserProfileService(jdbc, new TagGroupLimits(jdbc));
-        TasterService tasters = new TasterService(
-                jdbc, new SubscriptionService(jdbc, notifications, new SubscriptionPlanCatalog(jdbc)));
-        assertThat(tasters.tasters(REPORTERS.get(0), Map.of()))
-                .extracting(taster -> taster.tasterId())
-                .doesNotContain(TARGET.toString());
+        TasterService tasters = new TasterService(jdbc, new OperationSettingsStore(jdbc));
+        assertThat(tasters.taster(Viewer.of(REPORTERS.get(0)), TARGET)).isEmpty();
         assertThat(profiles.findProfile(TARGET)).hasValueSatisfying(profile -> assertThat(profile.hiddenByReports())
                 .isTrue());
         assertThat(profiles.findProfile(REPORTERS.get(0)))

@@ -16,9 +16,11 @@ import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.text.Texts;
+import kr.matdagong.common.time.DayCount;
 import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileQueries;
+import kr.matdagong.community.subscription.SubscriptionQueries;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -58,27 +60,24 @@ public class NotificationService {
             """;
 
     /**
-     * 이 맛객(자리표시자 하나)을 구독 중이고, 구독 맛객 새 기록 알림을 끄지 않은 사용자입니다. 알림을 만드는 쓰기 중에 만료 정리
-     * (SubscriptionService.expireEndedSubscriptions)를 따로 돌리지 않도록, 끝난 유료 회차는 end_dt로 직접 거릅니다.
-     * 다만 종료일이 지났어도 자동 연장(auto_renew)이거나 끝나면 무료로 이어 가기(free_after_end)를 고른 구독은 만료 정리 때 이어지므로
-     * (다음 회차 · 무료 구독) 아직 정리 전이어도 구독 중으로 보고 알립니다. 해지한 무료 구독(subscription_st INACTIVE)과
-     * 취소된 회차(period_st CANCELED)는 위 조건에서 빠지고, 해지 예약만 한 유료 구독은 종료일까지만 받습니다.
+     * 이 맛객(자리표시자 하나)을 지금 이용 중인 구독으로 구독 중이고, 구독 맛객 새 기록 알림을 끄지 않은 사용자입니다. 구독 목록·맛객 탭과
+     * 같은 기준(SubscriptionQueries)이라 끝난 회차는 예약 작업이 정리하기 전이어도 빠집니다. 자동 연장·무료로 이어 가기를 고른 구독은
+     * 예약 작업(1시간마다)이 이어 줄 때까지 끊기지 않고 계속 받습니다(SubscriptionQueries.RENEWAL_GRACE, 2026-12-22 점검
+     * 10번). 해지한 무료 구독과 취소된 회차는 빠지고, 해지 예약만 한 유료 구독은 종료일까지 받습니다.
      */
     private static final String SUBSCRIBERS_TO_NOTIFY =
             """
             SELECT DISTINCT subscription.subscriber_id
             FROM user_subscriptions subscription
             JOIN user_subscription_history period
-              ON period.subscription_id = subscription.subscription_id
-             AND period.period_st = 'ACTIVE'
+              ON period.subscription_id = subscription.subscription_id AND %s
             LEFT JOIN user_notification_settings setting
               ON setting.account_id = subscription.subscriber_id
             WHERE subscription.target_account_id = ?
               AND subscription.subscription_st = 'ACTIVE'
-              AND (period.end_dt IS NULL OR period.end_dt > now()
-                   OR subscription.auto_renew OR subscription.free_after_end)
               AND COALESCE(setting.notify_taster_new_place, TRUE)
-            """;
+            """
+                    .formatted(SubscriptionQueries.currentPeriod("subscription"));
 
     private static final String NOTIFICATION_COLUMNS =
             "notification_id, notification_type, title, message, target_type, target_id, created_at, read_at";

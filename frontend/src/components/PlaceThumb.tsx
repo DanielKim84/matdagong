@@ -1,4 +1,4 @@
-import { isCafeCategory, type Place } from "../models/place";
+import { isCafeCategory, type PlaceInfo } from "../models/place";
 import { FoodPhoto } from "./BrandAssets";
 import Icon from "./Icon";
 
@@ -17,7 +17,7 @@ export default function PlaceThumb({
   category,
   className = "",
 }: {
-  place?: Pick<Place, "id" | "category">;
+  place?: Pick<PlaceInfo, "id" | "category">;
   /** place가 없을 때 아이콘을 고를 가게 분류(카카오 category_name 등) */
   category?: string | null;
   photo?: string;

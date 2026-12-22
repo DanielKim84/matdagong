@@ -10,19 +10,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { GuestJoinSheet } from "../components/GuestJoin";
 import { NotificationDialogProvider, useNotificationDialog } from "../components/NotificationDialog";
 import { EMPTY_INCOMING_SUBSCRIPTIONS, EMPTY_NOTIFICATION_FEED } from "../models/community";
-import type { Place, Taster } from "../models/place";
+import type { Place } from "../models/place";
 import { getPublicTasters } from "../services/community";
 import { ApiError } from "../services/http";
 import { getPublicPlace, getPublicPlaceRecord, withFullRecord } from "../services/places";
-import {
-  AppDataContext,
-  NOTICE_TONES,
-  type AppData,
-  type AppNotice,
-  type CommunityStatus,
-  type PlaceDetailStatus,
-} from "./AppData";
-import { enrichPlaces } from "./enrichPlaces";
+import { AppDataContext, NOTICE_TONES, type AppData, type AppNotice, type PlaceDetailStatus } from "./AppData";
+import { authorIdsOf, enrichPlaces } from "./enrichPlaces";
+import { useTasterProfiles } from "./useTasterProfiles";
 import { usePublicInfo } from "./usePublicInfo";
 import { GUEST_SCREENS, GuestContext, type GuestAccess } from "./guestAccess";
 import { setNavigationGuard, useRoute } from "./navigation";
@@ -37,6 +31,9 @@ function startSignIn() {
   rememberReturnHash();
   void beginSignIn();
 }
+
+/** 둘러보기에는 내 기록이 없습니다. */
+const isNobody = () => false;
 
 export default function GuestApp() {
   return (
@@ -53,10 +50,12 @@ function GuestContent() {
   const [isJoinOpen, setIsJoinOpen] = useState(false);
   const [detail, setDetail] = useState<{ id: string; status: PlaceDetailStatus; place: Place | null } | null>(null);
   const [detailRound, setDetailRound] = useState(0);
-  /** 공개 프로필로 받은 맛객(맛집 상세의 작성자 · 프로필 주인). 화면을 오가며 받은 만큼 쌓습니다. */
-  const [tasters, setTasters] = useState<Taster[]>([]);
-  const [tasterState, setTasterState] = useState<{ id: string; status: CommunityStatus } | null>(null);
-  const [tasterRound, setTasterRound] = useState(0);
+  /**
+   * 공개 프로필로 받은 맛객(맛집 상세의 작성자 · 프로필 주인). 로그인한 앱과 같은 모음(app/useTasterProfiles)에 보이는 맛객만 공개 주소로
+   * 물어 쌓습니다.
+   */
+  const tasterProfiles = useTasterProfiles(getPublicTasters);
+  const { request: requestTasters, remember: rememberTasters } = tasterProfiles;
   /** 태그 사전·안내 문장(공통 정보). 맛객 프로필의 취향 태그를 분류별로 묶고(못 받으면 "기타" 한 묶음), 맛집 상세 안내에 씁니다. */
   const publicInfo = usePublicInfo();
 
@@ -78,13 +77,6 @@ function GuestContent() {
     if (!isAllowed) startSignIn();
   }, [isAllowed]);
 
-  const mergeTasters = useCallback((received: Taster[]) => {
-    setTasters((list) => [
-      ...list.filter((taster) => !received.some((item) => item.tasterId === taster.tasterId)),
-      ...received,
-    ]);
-  }, []);
-
   useEffect(() => {
     if (route.screen !== "place" || !route.id) return;
     let active = true;
@@ -94,43 +86,37 @@ function GuestContent() {
       .then((place) => {
         if (!active) return;
         setDetail({ id, status: "loaded", place });
-        // 기록 작성자의 이름 · 사진 · 배경은 장소 응답에 없어 공개 프로필로 채웁니다(로그인한 앱의 커뮤니티 목록과 같은 역할).
-        return getPublicTasters([...new Set(place.tasters.map((record) => record.tasterId))]).then((received) => {
-          if (active) mergeTasters(received);
-        });
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        // 작성자 프로필만 못 받은 경우는 기본 캐릭터로 두고 상세는 그대로 보여 줍니다.
-        setDetail((current) =>
-          current?.id === id && current.status === "loaded"
-            ? current
-            : { id, status: cause instanceof ApiError && cause.status === 404 ? "missing" : "failed", place: null },
-        );
+        setDetail({
+          id,
+          status: cause instanceof ApiError && cause.status === 404 ? "missing" : "failed",
+          place: null,
+        });
       });
     return () => {
       active = false;
     };
-  }, [route.screen, route.id, detailRound, mergeTasters]);
+  }, [route.screen, route.id, detailRound]);
 
+  // 기록 작성자의 이름 · 사진 · 배경은 장소 응답에 없어 공개 프로필로 채웁니다(로그인한 앱과 같은 역할). 못 받으면 기본 캐릭터입니다.
+  const authorKey = authorIdsOf([detail?.place], () => false)
+    .sort()
+    .join(",");
   useEffect(() => {
-    if (route.screen !== "profile" || !route.id) return;
-    let active = true;
-    const id = route.id;
-    setTasterState({ id, status: "loading" });
-    getPublicTasters([id])
-      .then((received) => {
-        if (!active) return;
-        mergeTasters(received);
-        setTasterState({ id, status: "loaded" });
-      })
-      .catch(() => {
-        if (active) setTasterState({ id, status: "failed" });
-      });
-    return () => {
-      active = false;
-    };
-  }, [route.screen, route.id, tasterRound, mergeTasters]);
+    if (authorKey) requestTasters(authorKey.split(","));
+  }, [authorKey, requestTasters]);
+
+  /** 맛객 프로필 주인 한 명을 공개 주소로 받습니다(맛객 프로필 화면 actions.loadTaster). 없거나 가려졌으면 null입니다. */
+  const loadTaster = useCallback(
+    async (tasterId: string) => {
+      const [taster] = await getPublicTasters([tasterId]);
+      if (taster) rememberTasters([taster]);
+      return taster ?? null;
+    },
+    [rememberTasters],
+  );
 
   const notify = useCallback(
     (notice: AppNotice) => {
@@ -140,28 +126,27 @@ function GuestContent() {
   );
 
   const placeDetailStatus: PlaceDetailStatus = detail?.id === route.id ? detail.status : "loading";
-  const communityStatus: CommunityStatus =
-    route.screen === "profile" ? (tasterState?.id === route.id ? tasterState.status : "loading") : "loaded";
-  // 내 기록 · 구독 · 하트가 없는 사람으로 로그인한 앱과 같은 합치기를 거칩니다(작성자 프로필 채우기, 프로필을 열 맛객 목록).
-  const views = enrichPlaces({
-    places: [],
-    markedPlaces: [],
-    myPlaceRecords: [],
-    recentPlaces: [],
-    detail: detail?.place ?? null,
-    routeId: route.id,
-    communityTasters: tasters,
-    subscriptions: [],
-    incomingSubscriptions: [],
-    myProfile: null,
-    displayName: "",
-    query: "",
-    isMyTasterId: () => false,
-    publicTasterIds: new Set(tasters.map((taster) => taster.tasterId)),
-  });
+  // 내 기록 · 구독 · 하트가 없는 사람으로 로그인한 앱과 같은 합치기를 거칩니다(작성자 프로필 채우기).
+  // 로그인한 앱(App)처럼 입력이 바뀔 때만 다시 합칩니다(2026-12-22 점검 11번).
+  const detailPlace = detail?.place ?? null;
+  const views = useMemo(
+    () =>
+      enrichPlaces({
+        detail: detailPlace,
+        routeId: route.id,
+        tasterById: tasterProfiles.tasterById,
+        myProfile: null,
+        displayName: "",
+        isMyTasterId: isNobody,
+      }),
+    [detailPlace, route.id, tasterProfiles.tasterById],
+  );
+
   // 가입 안내 시트의 "<닉네임>을/를 구독할 수 있어요": 프로필은 그 맛객, 맛집 상세는 맨 앞 추천 맛객입니다.
   const featuredTasterName =
-    route.screen === "profile" ? views.tasterById.get(route.id)?.tasterName : views.activePlace?.tasters[0]?.tasterName;
+    route.screen === "profile"
+      ? tasterProfiles.tasterById.get(route.id)?.tasterName
+      : views.activePlace?.tasters[0]?.tasterName;
 
   const requireJoin = () => {
     setIsJoinOpen(true);
@@ -177,32 +162,20 @@ function GuestContent() {
     loginProviders: [],
     myProfile: null,
     nickname: "",
-    places: [],
-    markedPlaces: [],
-    preparePlaces: views.preparePlaces,
-    privatePlaces: [],
-    myRecords: [],
-    recentPlaces: [],
-    recentViewedAt: {},
     likedPlaceIds: [],
     visitedPlaceIds: [],
     dislikedPlaceIds: [],
-    markedAt: { liked: {}, visited: {}, disliked: {} },
+    recordedPlaceIds: [],
     visitProofPlaceIds: [],
     activePlace: views.activePlace,
-    editablePlace: () => undefined,
-    subscriptions: [],
+    freeSubscription: null,
+    freeAfterEndSubscription: null,
     subscriptionIds: [],
     incomingSubscriptions: EMPTY_INCOMING_SUBSCRIPTIONS,
     isIncomingLoadingMore: false,
     reportedTasterIds: [],
-    communityStatus,
-    tasters: views.tasters,
-    browseTasters: [],
-    tasterById: views.tasterById,
-    tasterStats: new Map(),
-    tasterStatsStatus: "loaded",
-    recommendedTasters: [],
+    communityStatus: "loaded",
+    tasterById: tasterProfiles.tasterById,
     tasteTags: publicInfo.tasteTags,
     tagLimits: publicInfo.tagLimits,
     avoidRuleText: publicInfo.avoidRuleText,
@@ -213,16 +186,11 @@ function GuestContent() {
     isNotificationLoadingMore: false,
     notificationError: "",
     hasUnread: false,
-    myPlacesStatus: "loaded",
-    isLoading: false,
-    error: "",
     placeDetailStatus,
     query: "",
-    placesQuery: null,
     setQuery: () => undefined,
-    setSearchArea: () => undefined,
+    discoverRound: 0,
     isMyTasterId: () => false,
-    photoFor: () => undefined,
     actions: {
       retry: () => undefined,
       retryPlaceDetail: () => setDetailRound((round) => round + 1),
@@ -232,8 +200,9 @@ function GuestContent() {
           current?.place ? { ...current, place: withFullRecord(current.place, placeId, record) } : current,
         );
       },
-      reloadMyPlaces: () => undefined,
-      reloadTasterStats: () => undefined,
+      requestTasters,
+      rememberTasters,
+      loadTaster,
       notify,
       chooseLike: askJoin,
       undoDislike: askJoin,
@@ -245,7 +214,7 @@ function GuestContent() {
       openSubscription: openJoin,
       closeSubscription: () => undefined,
       subscribe: requireJoin,
-      reloadSubscriptions: async () => [],
+      refreshSubscriptionOf: requireJoin,
       endSubscription: async () => false,
       resumeSubscription: async () => false,
       upgradeToPaid: async () => false,
@@ -253,7 +222,7 @@ function GuestContent() {
       register: requireJoin,
       changeOwnRecordVisibility: askJoin,
       deleteOwnRecord: askJoin,
-      refreshCommunity: async () => setTasterRound((round) => round + 1),
+      refreshCommunity: async () => undefined,
       refreshNotifications: async () => null,
       loadMoreNotifications: async () => undefined,
       loadMoreIncomingSubscriptions: async () => undefined,

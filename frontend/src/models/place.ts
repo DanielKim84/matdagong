@@ -2,16 +2,16 @@
 import { formatDistance, mainCategory } from "../utils/format";
 import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
 import { PLACE_RULES } from "./appRules";
-import type { ActivityScope } from "./community";
+import type { ActivityScope, TasterKind } from "./community";
 import type { TrustLevel } from "./trust";
 
 /** 장소 정보 제공처 코드입니다. 지금은 카카오 장소만 고릅니다. 장소 모듈 PlaceIdentifiers.KAKAO와 같은 값입니다. */
 export const KAKAO_PROVIDER_CODE = "KAKAO";
 
-/** 최근 본 곳 목록과 장소 ID별 마지막으로 본 시각(ISO-8601)입니다(services/places getRecentPlaces). */
-export type RecentPlaces = { places: Place[]; viewedAt: Record<string, string> };
-
-/** 장소 모듈 PlaceView와 같은 모양입니다(기록 작성자 사진·캐릭터만 app/enrichPlaces가 채움). */
+/**
+ * 맛집 상세 응답(장소 모듈 PlaceView)과 같은 모양입니다(기록 작성자 사진·캐릭터만 app/enrichPlaces가 채움). 모든 기록을 담는 것은
+ * 상세뿐이고, 목록은 카드가 그리는 것만 담은 PlaceSummary입니다(2026-12-22 점검 4번).
+ */
 export type Place = {
   id: string;
   /** 장소 정보 제공처입니다(KAKAO_PROVIDER_CODE). */
@@ -27,9 +27,9 @@ export type Place = {
   address: string;
   latitude: number;
   longitude: number;
-  /** 보이는 기록 수. 발견에서 기록을 거르면 화면이 남은 기록 수로 바꿉니다. */
+  /** 보이는 기록 수(내 기록 포함) */
   recordCount: number;
-  /** 맛객별 기록(최신순). 첫 기록이 카드의 대표 한마디입니다. */
+  /** 맛객별 기록(최신순). 상세의 기록 순서는 screens/place/placeRecords가 정합니다. */
   tasters: Taster[];
   /**
    * 관리자가 가게 제보로 폐업 표시한 가게(장소 모듈 PlaceView.closed). 발견 지도·검색에는 오지 않고, 상세(PlaceOverview)와
@@ -37,6 +37,94 @@ export type Place = {
    */
   closed?: boolean;
 };
+
+/** 목록 줄과 상세가 함께 가진 장소 정보(기록 빼고)입니다. 지도 마커·거리·주소 줄은 이것만 봅니다. */
+export type PlaceInfo = Omit<Place, "tasters" | "recordCount">;
+
+/**
+ * 목록 카드에 그리는 기록 하나입니다(장소 모듈 RecordSummaryView). 작성자 사진·신뢰·취향 %는 담지 않고 화면이 보이는 맛객만
+ * 맛객 정보(app/useTasterProfiles)로 채웁니다.
+ */
+export type RecordSummary = {
+  tasterId: string;
+  tasterName: string;
+  /** 추천 이유(한마디) */
+  note: string;
+  /** 그 기록의 첫 사진 주소. 없으면 null */
+  photo: string | null;
+  visibility: RecordVisibility;
+  recordedAt: string;
+  /** 기록 내용을 마지막으로 고친 시각. 고친 적 없으면 null(피드 카드 "수정됨") */
+  editedAt: string | null;
+};
+
+/**
+ * 목록 한 줄의 장소입니다(장소 모듈 PlaceSummaryView): 발견·피드·스토리·맛객 추천 맛집·내 지도·최근 본 곳·내 기록. 그동안 목록도
+ * 모든 기록을 받아 화면이 대표 맛객·사진을 골랐는데(2026-12-22 점검 4번) 이제 서버가 고른 기록만 옵니다. 상세는 Place입니다.
+ */
+export type PlaceSummary = PlaceInfo & {
+  /** 나를 뺀 다른 맛객의 보이는 공개 기록 수(카드 "맛객 민지 외 N명"). 발견은 고른 맛객 관계 안의 수입니다. */
+  recordCount: number;
+  /** 카드 대표 사진(대표 기록 → 내 기록 → 그 장소의 다른 기록 사진, 서버가 고름). 없으면 null */
+  photo: string | null;
+  /**
+   * 카드의 대표 맛객 기록입니다. 발견·내 지도·최근 본 곳은 서버 추천 순서(믿고 가는 맛객 → 구독 → 취향 % → 최신, 장소 모듈
+   * TasterAffinity.leadOrder)의 첫 기록, 피드·스토리·맛객 추천 맛집은 그 카드의 기록입니다. 다른 맛객 기록이 없으면 null
+   */
+  lead: RecordSummary | null;
+  /** 내 기록(최근 본 곳·내 기록 목록만 담김). 없으면 null */
+  mine: RecordSummary | null;
+};
+
+/**
+ * 맛집 상세를 목록 줄 모양으로 바꿉니다. 기록을 저장한 뒤 받은 상세(내 기록 목록·발견 목록에 바로 넣기)와 가볼 곳 저장 응답에
+ * 씁니다. 대표 기록은 첫 다른 맛객 기록이고 수는 나를 뺀 기록 수입니다(서버가 다시 보낼 때까지의 잠깐 값).
+ */
+export function summaryOfPlace(place: Place, isMine: (tasterId: string) => boolean): PlaceSummary {
+  const { tasters, ...info } = place;
+  const mine = tasters.find((taster) => isMine(taster.tasterId));
+  const others = tasters.filter((taster) => !isMine(taster.tasterId) && taster.visibility !== "PRIVATE");
+  const recordSummary = (taster: Taster): RecordSummary => ({
+    tasterId: taster.tasterId,
+    tasterName: taster.tasterName,
+    note: taster.note,
+    photo: taster.photos?.find(Boolean) ?? null,
+    visibility: taster.visibility ?? "PUBLIC",
+    recordedAt: taster.recordedAt ?? "",
+    editedAt: taster.editedAt ?? null,
+  });
+  const lead = others[0] ? recordSummary(others[0]) : null;
+  const mineSummary = mine ? recordSummary(mine) : null;
+  return {
+    ...info,
+    recordCount: others.length,
+    photo: lead?.photo ?? mineSummary?.photo ?? null,
+    lead,
+    mine: mineSummary,
+  };
+}
+
+/**
+ * 상세 응답이 오기 전 잠깐 그릴 상세입니다(목록에서 맛집을 열었을 때). 목록 줄에 있는 내 기록·대표 기록만 담고, 메뉴·태그가 빠졌으므로
+ * partial로 둡니다(상세 응답이 오면 바로 바뀜, app/enrichPlaces).
+ */
+export function previewPlace(summary: PlaceSummary, myTasterId: string): Place {
+  const { lead, mine, photo: _photo, ...info } = summary;
+  const asTaster = (record: RecordSummary, tasterId: string): Taster => ({
+    tasterId,
+    tasterName: record.tasterName,
+    avatar: "",
+    avatarVariant: 1,
+    note: record.note,
+    photos: record.photo ? [record.photo] : [],
+    visibility: record.visibility,
+    recordedAt: record.recordedAt,
+    editedAt: record.editedAt,
+    partial: true,
+  });
+  const tasters = [...(mine ? [asTaster(mine, myTasterId)] : []), ...(lead ? [asTaster(lead, lead.tasterId)] : [])];
+  return { ...info, recordCount: summary.recordCount + (mine ? 1 : 0), tasters };
+}
 
 /** 동네(읍·면·동·가)입니다. "종로3가"·"천호2동"처럼 숫자가 붙은 것도 받고, 숫자로 시작하는 아파트 "101동"은 뺍니다. */
 const NEIGHBORHOOD_PART = /^[가-힣]+\d*(동|읍|면|가)$/;
@@ -50,7 +138,7 @@ const ROAD_PART = /^[가-힣\d]+(로|길)$/;
  * 시·도 바로 다음이 동이면(세종) 동만 씁니다. 동은 지번 주소에만 있어 lotAddress를 먼저 보고, 도로명 주소뿐이라 동이 없으면
  * 도로명을 대신 씁니다("서울 중구 세종대로 110" → "중구 세종대로"). 둘 다 못 찾으면 시·군·구입니다.
  */
-export function placeNeighborhood(place: Pick<Place, "lotAddress" | "address">): string {
+export function placeNeighborhood(place: Pick<PlaceInfo, "lotAddress" | "address">): string {
   const parts = (place.lotAddress || place.address || "").split(/\s+/).filter(Boolean);
   const neighborhood = parts.findIndex((part) => NEIGHBORHOOD_PART.test(part));
   const index = neighborhood >= 0 ? neighborhood : parts.findIndex((part, at) => at > 1 && ROAD_PART.test(part));
@@ -87,7 +175,7 @@ export function rowMetaLine(
  * 발견·내 지도 카드, 나 탭 목록, 기록 달력, 맛객 추천 맛집, 장소 검색, 맛객 미리 보기가 함께 씁니다.
  */
 export function placeRowMeta(
-  place: Pick<Place, "lotAddress" | "address" | "latitude" | "longitude"> & { category: string | null },
+  place: Pick<PlaceInfo, "lotAddress" | "address" | "latitude" | "longitude"> & { category: string | null },
   position?: Coordinates | null,
 ): string {
   return rowMetaLine(place.category, position ? distanceMeters(position, place) : null, placeNeighborhood(place));
@@ -130,6 +218,15 @@ export type Taster = {
   /** 기록 내용을 마지막으로 고친 시각(ISO-8601). 고친 적 없으면 null(서버 TasterRecordView.editedAt). 피드 카드 "수정됨"에 씁니다. */
   editedAt?: string | null;
   profileTags?: string[];
+  /**
+   * 맛객 프로필의 공개 기록 수("기록 N곳", 서버 TasterView.recordCount). 내가 고른 피하고 싶은 조건으로 빠지는 장소의 기록은 뺀 수라
+   * 맛객 프로필 추천 맛집 목록과 같은 곳을 셉니다. 장소 응답의 기록에는 없습니다.
+   */
+  publicRecordCount?: number;
+  /** 공개 기록으로 서버가 정한 분야. 공개 기록이 없으면 null입니다(서버 TasterView.kind). */
+  kind?: TasterKind | null;
+  /** 맛객 탭 "내 주변"·"내 지역"을 골랐을 때 그 범위 안 공개 기록 수(서버 TasterView.scopeRecordCount). 다른 때는 null입니다. */
+  scopeRecordCount?: number | null;
   /** 나와의 취향 일치율(0~100). 비교할 수 없으면 null(서버 TasterView.matchScore). 화면은 0과 null 모두 취향 %를 숨깁니다(TasteScore). */
   matchScore?: number | null;
   /** 같은 맛집 경험으로 쌓인 나와의 신뢰 %. 함께 다녀온 맛집이 없으면 null이고 취향 %를 대신 보여 줍니다. */
@@ -162,7 +259,7 @@ export const VISIT_RADIUS_LABEL = `${VISIT_RADIUS_METERS / 1000}km`;
 
 /** 맛다공 장소가 카카오 검색에서 고른 가게(카카오 장소 ID)와 같은 곳인지 확인합니다. */
 export function isSameKakaoPlace(
-  place: Pick<Place, "providerCode" | "providerPlaceId">,
+  place: Pick<PlaceInfo, "providerCode" | "providerPlaceId">,
   kakaoPlaceId: string,
 ): boolean {
   return place.providerCode === KAKAO_PROVIDER_CODE && place.providerPlaceId === kakaoPlaceId;
@@ -175,7 +272,7 @@ export function isMyTaster(taster: Pick<Taster, "tasterId">): boolean {
 
 /**
  * 카페·디저트 계열 분류인지 확인합니다. 사진이 없을 때 커피 기호와 음식 기호를 고르는 데, 기록하기의 태그 묶음
- * (record/recordModel initialFoodKind)과 맛객 분야 표시·거르기(tasters/tasterData tasterKindOf)를 정하는 데 씁니다.
+ * (record/recordModel initialFoodKind)을 정하는 데 씁니다. 맛객 분야는 서버가 같은 낱말(shared/app-rules.json)로 정해 줍니다(TasterView.kind).
  */
 export function isCafeCategory(category?: string | null): boolean {
   const text = category ?? "";
@@ -244,17 +341,12 @@ export type Screen =
   | "policy";
 
 /**
- * 장소의 대표 사진입니다. 고른 기록(대표 맛객)의 사진 → 그 장소의 다른 기록 사진 → 내 사진(useAppData().photoFor) 순서이고,
- * 모두 없으면 undefined입니다(PlaceThumb가 fallback에 따라 음식 그림이나 "사진 없음" 칸으로 채움).
+ * 목록 줄의 대표 사진입니다. 내 기록 사진(내 기록이 있는 줄은 한마디도 내 기록이라 같은 기록의 사진, discover/PlaceQuote) → 서버가 고른
+ * 사진(대표 기록 → 내 기록 → 그 장소의 다른 기록) 순서이고, 모두 없으면 undefined입니다(PlaceThumb가 fallback에 따라 음식 그림이나
+ * "사진 없음" 칸으로 채움). 내 사진은 서버가 줄마다 mine에 담아 보내므로 따로 찾지 않습니다(2026-12-22 점검 7번).
  */
 export function placePhoto(
-  place: Pick<Place, "tasters">,
-  record?: Pick<Taster, "photos">,
-  myPhoto?: string,
+  place: Pick<PlaceSummary, "photo"> & Partial<Pick<PlaceSummary, "mine">>,
 ): string | undefined {
-  return (
-    record?.photos?.find(Boolean) ??
-    place.tasters.find((taster) => taster.photos?.length)?.photos?.find(Boolean) ??
-    myPhoto
-  );
+  return place.mine?.photo ?? place.photo ?? undefined;
 }

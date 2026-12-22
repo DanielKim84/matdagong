@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { useAppData } from "../app/AppData";
-import { isSameKakaoPlace, kakaoRowMeta, placePhoto } from "../models/place";
+import { kakaoRowMeta, placePhoto } from "../models/place";
 import type { MyPlaceCategory } from "../screens/mymap/myMapModel";
+import type { ProviderMatch } from "../services/places";
 import type { Coordinates } from "../utils/geo";
 import Icon from "./Icon";
 import ListMore from "./ListMore";
@@ -13,7 +13,8 @@ import SearchHighlight from "./SearchHighlight";
  * 어떤 목록인지 한 줄로 알리고, 줄마다 사진 칸 · 이름(검색어 강조) · "분류 · 거리 · 동네", 고른 줄은 연한 코랄입니다.
  * 사진 칸: 카카오 장소 검색은 사진을 주지 않아, 맛다공에 이미 기록된 가게면 그 기록 사진(placePhoto)을, 아니면 분류 기호를 둡니다.
  * 목록 끝에 닿으면(또는 "더 보기"를 누르면) onLoadMore로 다음 묶음을 붙여, 근처 가게가 더 있다는 것을 보여 줍니다.
- * trailing은 줄 오른쪽에 붙일 표시(빠른 저장의 고르기 동그라미), groups는 이름 옆 내 장소 알약(가볼 곳 · 다녀온 곳)입니다.
+ * trailing은 줄 오른쪽에 붙일 표시(빠른 저장의 고르기 동그라미), groups는 이름 옆 내 장소 알약(가볼 곳 · 다녀온 곳), matches는
+ * 맛다공에 있는 가게(사진 칸)입니다. 둘 다 부르는 쪽이 useKakaoPlaceGroups로 받아 넘깁니다(가게 순서도 같은 값으로 정하므로).
  * 기록하기 1단계 "빠른 저장한 곳 이어서 쓰기" 펼친 목록도 같은 카드로 그립니다(caption 없이, 모두 "다녀온 곳", 2026-12-16).
  */
 export default function KakaoPlaceList({
@@ -30,6 +31,7 @@ export default function KakaoPlaceList({
   endNote,
   trailing,
   groups,
+  matches,
 }: {
   label: string;
   /** 목록 위 한 줄 안내. 없으면 줄을 두지 않습니다(빠른 저장 이어 쓰기). */
@@ -47,12 +49,12 @@ export default function KakaoPlaceList({
   trailing?: ReactNode;
   /** 카카오 가게 id → 내 장소 갈래(useKakaoPlaceGroups). 주면 가볼 곳 · 다녀온 곳 알약을 이름 옆에 붙입니다. */
   groups?: Map<string, MyPlaceCategory>;
+  /** 카카오 가게 id → 맛다공에 있는 그 가게(useKakaoPlaceGroups). 있으면 그 기록 사진을 사진 칸에 씁니다. */
+  matches?: ReadonlyMap<string, ProviderMatch>;
 }) {
-  const app = useAppData();
-
   const photoOf = (result: KakaoPlaceResult) => {
-    // 맛다공에 있는 가게면 사진을 씁니다. 내가 표시한 곳과 발견에서 받은 곳만 알고, 모르는 가게는 기본 사진입니다.
-    const known = [...app.markedPlaces, ...app.places].find((place) => isSameKakaoPlace(place, result.id));
+    // 맛다공에 있는 가게면 사진을 씁니다(서버가 찾은 가게, 없으면 분류 기호).
+    const known = matches?.get(result.id)?.place;
     return known ? placePhoto(known) : undefined;
   };
 

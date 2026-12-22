@@ -5,7 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.UUID;
 import kr.matdagong.common.module.PlaceDirectory.RecordedPlace;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.place.profile.AvoidedPlaces;
+import kr.matdagong.place.profile.HiddenTasters;
+import kr.matdagong.place.profile.TasterRecordCounts;
+import kr.matdagong.place.profile.TestOperationSettings;
+import kr.matdagong.place.profile.TestTasterDirectory;
 import kr.matdagong.place.trust.TasteTrustService;
+import kr.matdagong.place.trust.TasterProfileTags;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +26,14 @@ class PlaceDirectoryAdapterIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("restaurant_places");
-        directory = new PlaceDirectoryAdapter(jdbc, new TasteTrustService(jdbc));
+        TestTasterDirectory tasters = TestTasterDirectory.empty();
+        HiddenTasters hidden = new HiddenTasters(tasters);
+        AvoidedPlaces avoided = new AvoidedPlaces(tasters, TestOperationSettings.standard());
+        directory = new PlaceDirectoryAdapter(
+                jdbc,
+                new TasteTrustService(jdbc),
+                new TasterRecordCounts(jdbc, tasters, hidden, avoided),
+                new TasterProfileTags(jdbc));
         placeId = UUID.randomUUID();
         jdbc.update(
                 """

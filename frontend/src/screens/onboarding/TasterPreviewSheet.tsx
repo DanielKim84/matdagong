@@ -82,12 +82,13 @@ export default function TasterPreviewSheet({
         ) : places.length ? (
           <ul className="r-taster-preview__places">
             {places.slice(0, PLACE_LIMIT).map((place) => {
-              const record = place.tasters.find((item) => item.tasterId === taster.tasterId);
+              // 맛객별 목록 줄의 대표 기록(lead)이 이 맛객의 기록입니다(PlaceBrowseService.byTaster).
+              const record = place.lead;
               // 다른 목록 줄처럼 한 줄 추천(추천 이유 첫 줄)만 보여 줍니다. 자세한 이야기까지 이으면 줄바꿈이 섞인 채 …로 잘립니다.
               const quote = tasterQuote(record);
               return (
                 <li key={place.id}>
-                  <PlaceThumb place={place} photo={placePhoto(place, record)} />
+                  <PlaceThumb place={place} photo={placePhoto(place)} />
                   <span>
                     <b>{place.name}</b>
                     <small>{placeRowMeta(place)}</small>

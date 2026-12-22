@@ -1,60 +1,30 @@
 package kr.matdagong.place.recent;
 
-import static kr.matdagong.place.recent.RecentPlaceModels.*;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
-import kr.matdagong.place.catalog.PlaceViewLoader;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 계정별로 최근 15일 안에 본 장소를 최대 30곳까지 기억합니다(DB user_recent_places 설명과 같은 기준). */
+/**
+ * 계정별로 최근 15일 안에 본 장소를 최대 30곳까지 기억합니다(DB user_recent_places 설명과 같은 기준). 목록은 내 장소 목록
+ * (MyPlaceService, kind=RECENT)이 같은 기준으로 20곳씩 나눠 보냅니다.
+ */
 @Service
 public class RecentPlaceService {
-    private static final int RETENTION_DAYS = 15;
-    private static final int MAX_RECENT_PLACES = 30;
+    /** 최근 본 곳으로 남기는 기간(일)입니다. 내 장소 목록(MyPlaceService)도 이 기간 안만 봅니다. */
+    public static final int RETENTION_DAYS = 15;
+
+    /** 최근 본 곳으로 남기는 최대 수입니다(저장하는 양의 기준이며, 목록은 이 안에서 20곳씩 나눠 보냄). */
+    public static final int MAX_RECENT_PLACES = 30;
 
     private final JdbcTemplate jdbc;
-    private final PlaceViewLoader loader;
 
-    public RecentPlaceService(@PlaceDatabase JdbcTemplate jdbc, PlaceViewLoader loader) {
+    public RecentPlaceService(@PlaceDatabase JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.loader = loader;
-    }
-
-    /**
-     * 최근 15일간 본 장소를 마지막으로 본 순서로, 본 시각과 함께 반환합니다(PlaceViewLoader가 넘긴 순서를 지킴). 기간이 지난
-     * 행은 조건으로 빼고, 삭제는 기록할 때 합니다.
-     */
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<RecentPlaceView> findRecent(UUID accountId) {
-        Map<UUID, String> viewedAt = new LinkedHashMap<>();
-        jdbc.query(
-                """
-                SELECT place_id, viewed_at FROM user_recent_places
-                WHERE account_id = ? AND viewed_at >= now() - make_interval(days => ?)
-                ORDER BY viewed_at DESC LIMIT ?
-                """,
-                (RowCallbackHandler) rs -> viewedAt.put(
-                        rs.getObject("place_id", UUID.class),
-                        JdbcTimes.instant(rs, "viewed_at").toString()),
-                accountId,
-                RETENTION_DAYS,
-                MAX_RECENT_PLACES);
-        return loader
-                .load(List.copyOf(viewedAt.keySet()), accountId, PlaceViewLoader.RecordScope.PUBLIC_AND_OWN)
-                .stream()
-                .map(place -> new RecentPlaceView(viewedAt.get(UUID.fromString(place.id())), place))
-                .toList();
     }
 
     /** 있는 장소인지 확인한 뒤 최근 본 목록에 기록하고, 오래되거나 넘친 항목을 지웁니다. */

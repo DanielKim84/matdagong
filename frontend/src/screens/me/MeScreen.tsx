@@ -11,10 +11,11 @@ import {
   openCategoryList,
   type MyPlaceCategory,
 } from "../mymap/myMapModel";
-import { dayKey, isSameMonth } from "./diary";
+import type { MyPlaceCounts } from "../../services/places";
+import { dayKey } from "./diary";
 import HiddenByReportsNotice from "./HiddenByReportsNotice";
-import { useMyPlaceEntries } from "./myPlaceCollection";
-import { useDiaryEntries } from "./useDiaryEntries";
+import { useMyPlaceCounts } from "./useMyPlaceCounts";
+import { useRecordDays } from "./useRecordDays";
 
 /** 바로 가기 한 줄. meta는 이름 오른쪽 회색 글자(예: 나를 구독한 사람 "3명")입니다. */
 type MeLink = { icon: IconName; tone: GroupTone; label: string; onClick: () => void; meta?: string };
@@ -26,12 +27,19 @@ type MeLink = { icon: IconName; tone: GroupTone; label: string; onClick: () => v
 const STAT_CATEGORIES: MyPlaceCategory[] = ["wish", "visited", "record"];
 const STAT_LABELS: Record<MyPlaceCategory, string> = { ...MY_PLACE_CATEGORY_LABELS, visited: "기록할 곳" };
 
+/** 숫자 칸의 수(서버 MyPlaceService.counts)입니다. 받기 전이면 0입니다. */
+function statCount(counts: MyPlaceCounts | null, category: MyPlaceCategory): number {
+  if (!counts) return 0;
+  if (category === "record") return counts.record;
+  return category === "visited" ? counts.toRecord : counts.wish;
+}
+
 /**
  * 바로 가기 줄(보드 13-01 다섯 줄 + 나를 구독한 사람). 나를 구독한 사람은 수익과 바로 이어져 내가 구독한 맛객 안에서 한 번 더
  * 들어가지 않고 바로 열도록 그 아래 따로 둡니다(보드 16-02 화면). 포인트 지갑은 포인트 서버를 붙이기 전까지
  * "준비 중" 화면이고, 공개 범위는 내 기록에서 바꿉니다. 빠른 장소 기록은 위 숫자 칸의 "기록할 곳"이 대신합니다.
- * 줄 앞 아이콘은 취향 태그 분류와 같은 연한 색 원(GroupIcon, 뜻별 색은 그 파일 주석)이고, 줄마다 오른쪽에 수를 둡니다(나를 구독한 사람만 있으면 들쭉날쭉해 보여서, 2026-11-30). 이미 받아 둔 값이라 서버를 더 부르지 않고,
- * 포인트는 아직 없어 "준비 중"입니다.
+ * 줄 앞 아이콘은 취향 태그 분류와 같은 연한 색 원(GroupIcon, 뜻별 색은 그 파일 주석)이고, 줄마다 오른쪽에 수를 둡니다(나를 구독한 사람만 있으면 들쭉날쭉해 보여서, 2026-11-30). 구독 수는 이미 받아 둔 값,
+ * 최근 본 곳·별로였던 곳 수는 숫자 칸과 함께 받는 내 장소 수(MyPlaceService.counts)이고, 포인트는 아직 없어 "준비 중"입니다.
  */
 function linksOf(counts: { subscribed: number; incoming: number; recent: number; disliked: number }): MeLink[] {
   return [
@@ -68,8 +76,7 @@ function linksOf(counts: { subscribed: number; incoming: number; recent: number;
  */
 export default function MeScreen() {
   const app = useAppData();
-  const entries = useDiaryEntries();
-  const places = useMyPlaceEntries();
+  const { counts } = useMyPlaceCounts();
 
   return (
     <main className="r-screen r-me">
@@ -125,7 +132,7 @@ export default function MeScreen() {
                 <Icon name={MY_PLACE_CATEGORY_ICONS[category]} />
                 <b>{STAT_LABELS[category]}</b>
                 <span>
-                  {formatNumber(places.filter((entry) => entry.group === category).length)}곳
+                  {formatNumber(statCount(counts, category))}곳
                   <Icon name="chevron" />
                 </span>
               </button>
@@ -137,8 +144,8 @@ export default function MeScreen() {
           {linksOf({
             subscribed: app.subscriptionIds.length,
             incoming: incomingTotalOf(app.incomingSubscriptions),
-            recent: app.recentPlaces.length,
-            disliked: app.dislikedPlaceIds.length,
+            recent: counts?.recent ?? 0,
+            disliked: counts?.disliked ?? 0,
           }).map((link) => (
             <li key={link.label}>
               <button type="button" onClick={link.onClick}>
@@ -151,22 +158,35 @@ export default function MeScreen() {
           ))}
         </ul>
 
-        <WeekDiary dates={entries.map((entry) => entry.date)} />
+        <WeekDiary />
       </div>
     </main>
   );
 }
 
-/** 보드 13-01의 "기록 달력": 이번 주 일~토와 기록한 날의 점. 누르면 맛집 다이어리(#diary)로 갑니다. */
-function WeekDiary({ dates }: { dates: (Date | null)[] }) {
+/**
+ * 보드 13-01의 "기록 달력": 이번 주 일~토와 기록한 날의 점, 이번 달 기록 수. 누르면 맛집 다이어리(#diary)로 갑니다. 이번 주와 이번 달을
+ * 모두 담는 기간(43일 안)의 날마다 기록 수를 한 번에 받습니다(useRecordDays).
+ */
+function WeekDiary() {
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
   const days = Array.from(
     { length: 7 },
     (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index),
   );
-  const recorded = new Set(dates.filter((date): date is Date => !!date).map(dayKey));
-  const monthCount = dates.filter((date) => date && isSameMonth(date, today.getFullYear(), today.getMonth())).length;
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+  const weekEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+  const { days: recordDays } = useRecordDays(
+    start < monthStart ? start : monthStart,
+    weekEnd > monthEnd ? weekEnd : monthEnd,
+  );
+  let monthCount = 0;
+  recordDays.forEach((count, key) => {
+    const [year, month] = key.split("-").map(Number);
+    if (year === today.getFullYear() && month === today.getMonth() + 1) monthCount += count;
+  });
   const todayKey = dayKey(today);
 
   return (
@@ -181,7 +201,7 @@ function WeekDiary({ dates }: { dates: (Date | null)[] }) {
           <span key={dayKey(day)} className={dayKey(day) === todayKey ? "is-today" : ""}>
             <small className={day.getDay() === 0 ? "is-sunday" : ""}>{WEEKDAYS[day.getDay()]}</small>
             <b>{day.getDate()}</b>
-            <i className={recorded.has(dayKey(day)) ? "is-on" : ""} />
+            <i className={recordDays.has(dayKey(day)) ? "is-on" : ""} />
           </span>
         ))}
       </span>

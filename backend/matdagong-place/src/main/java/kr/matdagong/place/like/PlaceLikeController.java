@@ -3,13 +3,10 @@ package kr.matdagong.place.like;
 import static kr.matdagong.place.like.PlaceLikeModels.*;
 
 import jakarta.validation.Valid;
-import java.util.List;
 import kr.matdagong.common.security.AuthenticatedAccount;
-import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 하트(가볼 곳)·별로였던 곳의 목록·변경과, 별로였어요를 고를 수 있는 방문 근거 목록 API를 제공합니다. */
+/** 하트(가볼 곳)·별로였던 곳을 바꾸는 API입니다. 목록과 표시용 ID 묶음은 내 장소 API(MyPlaceController)가 보냅니다. */
 @RestController
 @RequestMapping("/api/v1/places")
 public class PlaceLikeController {
@@ -27,21 +24,11 @@ public class PlaceLikeController {
         this.likes = likes;
     }
 
-    @GetMapping("/likes")
-    public List<PlaceMarkView> likes(@AuthenticationPrincipal Jwt jwt) {
-        return likes.likedPlaces(AuthenticatedAccount.id(jwt));
-    }
-
     @PutMapping("/{placeId}/like")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setLike(
             @AuthenticationPrincipal Jwt jwt, @PathVariable String placeId, @Valid @RequestBody LikeRequest request) {
         likes.setLiked(AuthenticatedAccount.id(jwt), placeId, request.liked());
-    }
-
-    @GetMapping("/dislikes")
-    public List<PlaceMarkView> dislikes(@AuthenticationPrincipal Jwt jwt) {
-        return likes.dislikedPlaces(AuthenticatedAccount.id(jwt));
     }
 
     @PutMapping("/{placeId}/dislike")

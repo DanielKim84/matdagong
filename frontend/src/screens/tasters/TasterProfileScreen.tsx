@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
 import { GuestJoinBand } from "../../components/GuestJoin";
@@ -8,7 +8,7 @@ import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
 import TasterAvatar from "../../components/TasterAvatar";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
 import { incomingTotalOf } from "../../models/community";
-import { isCafeCategory, type Taster } from "../../models/place";
+import type { Taster } from "../../models/place";
 import { hasSettledTrust } from "../../models/trust";
 import { formatNumber } from "../../utils/format";
 import { shareTasterWithNotice } from "../../utils/placeLinks";
@@ -20,17 +20,56 @@ import TasterRecords from "./TasterRecords";
 import TasterRecordsScreen from "./TasterRecordsScreen";
 import TasterReportButton from "./TasterReportButton";
 import { useTasterPlaces } from "./useTasterPlaces";
+import { useTasterSubscription } from "./useTasterSubscription";
+import { useMyPlaceList } from "../me/useMyPlaceList";
+import type { MyPlaceQuery } from "../../services/places";
 import {
   activityLabel,
   coversOf,
   focusLabel,
   introOf,
-  recordsOf,
+  myRecordsOf,
   tagsOf,
   tasterFromProfile,
-  tasterKindOf,
-  tasterLoadState,
+  tasterRecordsOf,
 } from "./tasterData";
+
+type ProfileLoad = "loading" | "loaded" | "missing" | "failed";
+
+/**
+ * 맛객 프로필 주인을 서버에서 한 명 받습니다(로그인한 앱 GET /tasters/{id}, 둘러보기는 공개 주소, actions.loadTaster). 받은 값은 받아 둔
+ * 프로필(tasterById)에 담겨 화면이 그것을 그립니다. 맛객 전체 명단에서 찾지 않으므로 "찾을 수 없어요"는 서버가 없다고(탈퇴·가려짐)
+ * 할 때만 뜹니다(2026-12-18 점검 2번). 신뢰·구독자 수가 바뀌어 받아 둔 프로필을 다시 받게 되면(loadTaster가 새 함수) 다시 받습니다.
+ */
+function useProfileLoad(tasterId: string | null) {
+  const { loadTaster } = useAppData().actions;
+  const [state, setState] = useState<{ id: string; status: ProfileLoad } | null>(null);
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    if (!tasterId) return;
+    let active = true;
+    setState((current) => (current?.id === tasterId ? current : { id: tasterId, status: "loading" }));
+    loadTaster(tasterId)
+      .then((taster) => {
+        if (active) setState({ id: tasterId, status: taster ? "loaded" : "missing" });
+      })
+      .catch(() => {
+        if (active)
+          setState((current) =>
+            current?.id === tasterId && current.status === "loaded" ? current : { id: tasterId, status: "failed" },
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [tasterId, round, loadTaster]);
+
+  return {
+    status: state?.id === tasterId ? state.status : "loading",
+    retry: () => setRound((value) => value + 1),
+  };
+}
 
 /**
  * 맛객 프로필(#profile/<accountId>, 보드 01-03·08-03·08-04): 둥글게 깎인 배경 사진 위 큰 얼굴 · 이름 · 소개,
@@ -40,36 +79,38 @@ export default function TasterProfileScreen() {
   const app = useAppData();
   const route = useRoute();
   const isOwn = app.isMyTasterId(route.id);
+  // 내 프로필도 서버에서 받아 분야(공개 기록으로 서버가 정함)를 맛객 탭과 같은 값으로 보여 줍니다.
+  const accountId = isOwn ? (app.myProfile?.accountId ?? null) : route.id;
+  const load = useProfileLoad(accountId);
   const myself =
     isOwn && app.myProfile
       ? tasterFromProfile(app.myProfile, app.nickname, incomingTotalOf(app.incomingSubscriptions))
       : undefined;
-  const found = app.tasterById.get(route.id);
-  // 내 프로필은 맛객 목록에 없을 수 있어 내 프로필 정보로 채웁니다.
+  const found = accountId ? app.tasterById.get(accountId) : undefined;
+  // 내 프로필은 맛객 정보를 받기 전에도 내 프로필 정보로 채웁니다.
   const taster =
     found && myself
       ? { ...myself, ...found, subscriberCount: found.subscriberCount ?? myself.subscriberCount }
       : (found ?? myself);
 
   if (!taster) {
-    const loadState = tasterLoadState(app, false);
     return (
       <main className="r-screen">
         <TopBar title="맛객 프로필" fallback="tasters" />
-        {loadState.kind === "loading" ? (
+        {load.status === "loading" || load.status === "loaded" ? (
           <EmptyState tone="loading" title="맛객 정보를 불러오고 있어요…" />
-        ) : loadState.kind === "failed" ? (
+        ) : load.status === "failed" ? (
           <EmptyState
             tone="error"
             title="맛객 정보를 불러오지 못했어요"
-            message={loadState.message}
-            action={{ label: "다시 불러오기", onClick: loadState.retry }}
+            message={RETRY_LATER_MESSAGE}
+            action={{ label: "다시 불러오기", onClick: load.retry }}
           />
         ) : (
           <EmptyState
             icon="user"
             title="맛객 정보를 찾을 수 없어요"
-            message="공개한 기록이 없거나 탈퇴한 맛객일 수 있어요."
+            message="탈퇴했거나 신고가 쌓여 잠시 가려진 맛객일 수 있어요."
             action={{ label: "맛객 찾기로 가기", onClick: () => go("tasters") }}
           />
         )}
@@ -79,6 +120,9 @@ export default function TasterProfileScreen() {
   return <Profile key={taster.tasterId} taster={taster} isOwn={isOwn} />;
 }
 
+/** 내 프로필 추천 맛집: 내 기록(나만 보기 포함) 목록입니다. */
+const MY_RECORDS_QUERY: MyPlaceQuery = { kind: "RECORD" };
+
 function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
   const app = useAppData();
   const coverRef = useRef<HTMLDivElement>(null);
@@ -86,20 +130,29 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
   // 배경 사진이 화면 위로 지나가면 위쪽 바에 맛객 이름을 보여 줍니다.
   const isScrolled = useScrolledPast(coverRef);
 
-  // 내 프로필은 비공개 기록까지(이미 받은 내 기록), 다른 맛객은 그 맛객의 공개 기록만 서버에서 받아 보여 줍니다.
+  // 내 프로필은 비공개 기록까지(이미 받은 내 기록), 다른 맛객은 그 맛객의 공개 기록만 서버에서 20곳씩 받아 보여 줍니다.
+  // 다른 맛객은 그 맛객 공개 기록을, 내 프로필은 내 기록(나만 보기 포함)을 서버에서 20곳씩 이어 받습니다.
   const tasterPlaces = useTasterPlaces(app.accessToken, isOwn ? null : taster.tasterId);
-  const records = isOwn
-    ? recordsOf(app.myRecords, app.isMyTasterId)
-    : recordsOf(app.preparePlaces(tasterPlaces.places), (id) => id === taster.tasterId);
-  const isRecordsLoading = !isOwn && tasterPlaces.status === "loading";
-  const isRecordsFailed = !isOwn && tasterPlaces.status === "failed";
-  const subscription = app.subscriptions.find((item) => item.targetAccountId === taster.tasterId);
-  const area = activityLabel(taster);
-  // 주요 분야는 맛객이 고른 값이 아니라 공개 기록의 가게 분류로 정합니다(내 프로필도 비공개 기록은 빼고, 맛객 탭 거르기와 같은 기준).
-  const publicRecords = records.filter(({ entry }) => entry.visibility !== "PRIVATE");
-  const focus = focusLabel(
-    tasterKindOf(publicRecords.filter(({ place }) => isCafeCategory(place.category)).length, publicRecords.length),
+  const myRecords = useMyPlaceList(isOwn ? MY_RECORDS_QUERY : null);
+  const myRecordItems = myRecords.items;
+  const records = useMemo(
+    () => (isOwn ? myRecordsOf(myRecordItems.map((item) => item.place)) : tasterRecordsOf(tasterPlaces.places)),
+    [isOwn, myRecordItems, tasterPlaces.places],
   );
+  const list = isOwn ? myRecords : tasterPlaces;
+  // "추천 맛집 N곳"은 받은 묶음 수가 아니라 전체 수입니다: 다른 맛객은 프로필의 공개 기록 수(서버 TasterView.recordCount), 나는
+  // 내 기록 목록 첫 묶음의 전체 수입니다.
+  const recordCount = isOwn
+    ? (myRecords.first?.totalCount ?? records.length)
+    : (taster.publicRecordCount ?? records.length);
+  const isRecordsLoading = list.status === "loading";
+  const isRecordsFailed = list.status === "failed";
+  // 구독 상태 줄·구독 버튼은 그 맛객 한 건만 물어 씁니다(구독 전체를 받지 않음).
+  const tasterSubscription = useTasterSubscription(isOwn ? null : taster.tasterId);
+  const { subscription } = tasterSubscription;
+  const area = activityLabel(taster);
+  // 주요 분야는 맛객이 고른 값이 아니라 서버가 공개 기록의 가게 분류로 정한 값입니다(맛객 탭 분야 거르기와 같은 값, 점검 12번).
+  const focus = focusLabel(taster.kind);
 
   return (
     <main className="r-screen r-tasters-profile" data-scrolled={isScrolled}>
@@ -129,12 +182,18 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           {subscription && <SubscriptionPlan subscription={subscription} className="r-tasters-hero__plan" />}
         </section>
 
-        <ProfileActionBar taster={taster} isOwn={isOwn} />
+        <ProfileActionBar
+          taster={taster}
+          isOwn={isOwn}
+          isSubscribed={tasterSubscription.isSubscribed}
+          subscription={subscription}
+          onRetry={tasterSubscription.retry}
+        />
 
         {/*
           보드의 "신뢰 92% | 취향 78% | 함께 …" 줄을 숫자 칸으로: 나와의 취향 · 신뢰(다른 맛객이고 값이 있을 때)와 구독자 수.
           아래 활동 지역 상자와 같은 흰 테두리 상자에 두고, 취향은 노랑 · 신뢰는 초록 숫자로 맛객 목록 칩(TasteScore)과 색 뜻을 맞춥니다(2026-12-10).
-          목록(primaryScore)과 같은 기준으로, 취향 0%는 비교할 취향이 없다는 뜻이라 숨기고, 함께 다녀온 곳이 5곳이 안 돼 아직 흔들리는
+          목록(primaryScore)과 같은 기준으로, 취향 0%는 비교할 취향이 없다는 뜻이라 숨기고, 함께 다녀온 곳이 기준(운영 설정)만큼 안 돼 아직 흔들리는
           신뢰 %(hasSettledTrust가 아님)도 숨깁니다 — 목록은 "취향 9%"인데 프로필만 "신뢰 55%"로 달라 보이지 않게(2026-12-10).
         */}
         <dl className="r-tasters-stats">
@@ -186,7 +245,7 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
 
         <section className="r-tasters-section" aria-labelledby="taster-records-title">
           <SectionHead
-            title={isRecordsLoading || isRecordsFailed ? "추천 맛집" : `추천 맛집 ${formatNumber(records.length)}곳`}
+            title={isRecordsLoading || isRecordsFailed ? "추천 맛집" : `추천 맛집 ${formatNumber(recordCount)}곳`}
             titleId="taster-records-title"
           >
             {records.length > 0 && (
@@ -207,7 +266,7 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
               tone="error"
               title="추천 맛집을 불러오지 못했어요"
               message={RETRY_LATER_MESSAGE}
-              action={{ label: "다시 불러오기", onClick: tasterPlaces.retry }}
+              action={{ label: "다시 불러오기", onClick: list.retry }}
             />
           ) : (
             <TasterRecords records={records} isOwn={isOwn} />
@@ -230,7 +289,7 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
       {/* 로그인 없이 보기(공유 링크)일 때만 맨 아래에 가입 안내 띠를 띄웁니다(2026-12-16 시안, 로그인한 앱에서는 그리지 않음). */}
       <GuestJoinBand
         name={taster.tasterName}
-        tail={isRecordsLoading || isRecordsFailed ? "의 추천 맛집" : `의 추천 맛집 ${formatNumber(records.length)}곳`}
+        tail={isRecordsLoading || isRecordsFailed ? "의 추천 맛집" : `의 추천 맛집 ${formatNumber(recordCount)}곳`}
         message="가입하면 구독하고 새 기록을 받아요"
         className="r-tasters-guest-band"
       />
@@ -239,6 +298,7 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           tasterName={taster.tasterName}
           records={records}
           isOwn={isOwn}
+          paging={list}
           onClose={() => setIsRecordsOpen(false)}
         />
       )}

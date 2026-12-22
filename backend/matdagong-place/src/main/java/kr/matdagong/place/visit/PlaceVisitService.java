@@ -1,10 +1,8 @@
 package kr.matdagong.place.visit;
 
-import java.util.List;
 import java.util.UUID;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
-import kr.matdagong.place.catalog.PlaceModels.PlaceMarkView;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -31,15 +29,6 @@ public class PlaceVisitService {
 
     public PlaceVisitService(@PlaceDatabase JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-    }
-
-    /** 내 지도의 다녀온 곳 목록입니다. 처음 다녀온 곳이 된 시각의 최신순입니다. */
-    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<PlaceMarkView> visitedPlaces(UUID accountId) {
-        return jdbc.query(
-                "SELECT place_id, reg_dt FROM user_place_visits WHERE account_id = ? ORDER BY reg_dt DESC",
-                PlaceMarkView.ROW_MAPPER,
-                accountId);
     }
 
     /**

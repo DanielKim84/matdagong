@@ -12,7 +12,9 @@ import java.util.UUID;
 import kr.matdagong.common.module.RecordNotifier.MenuReportKind;
 import kr.matdagong.common.module.RecordNotifier.RecordEvent;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.common.time.DayCount;
 import kr.matdagong.common.time.KoreaTime;
+import kr.matdagong.common.time.RequestZones;
 import kr.matdagong.community.setting.OperationSettingsStore;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscribeRequest;
 import kr.matdagong.community.subscription.SubscriptionModels.SubscriptionType;
@@ -253,9 +255,8 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 알림함_위치나_시간대가_틀리면_막는다() {
         assertThat(catchThrowable(() -> service.list(TASTER, "not-a-cursor", KoreaTime.ZONE)))
                 .isInstanceOf(ResponseStatusException.class);
-        assertThat(NotificationController.zoneOf(null)).isEqualTo(KoreaTime.ZONE);
-        assertThat(NotificationController.zoneOf("Europe/Paris").getId()).isEqualTo("Europe/Paris");
-        assertThat(catchThrowable(() -> NotificationController.zoneOf("+09:00")))
-                .isInstanceOf(ResponseStatusException.class);
+        assertThat(RequestZones.zoneOf(null)).isEqualTo(KoreaTime.ZONE);
+        assertThat(RequestZones.zoneOf("Europe/Paris").getId()).isEqualTo("Europe/Paris");
+        assertThat(catchThrowable(() -> RequestZones.zoneOf("+09:00"))).isInstanceOf(ResponseStatusException.class);
     }
 }

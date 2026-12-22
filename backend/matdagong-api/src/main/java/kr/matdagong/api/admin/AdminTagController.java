@@ -13,6 +13,7 @@ import kr.matdagong.common.security.AuthenticatedAccount;
 import kr.matdagong.common.tag.TasteTagGroup;
 import kr.matdagong.community.admin.TagRequestModeration;
 import kr.matdagong.community.admin.TasteTagDictionary;
+import kr.matdagong.community.profile.ProfileTagSync;
 import kr.matdagong.community.tastetag.TagGroupLimits;
 import kr.matdagong.community.tastetag.TasteTagModels.TagGroupLimit;
 import kr.matdagong.community.tastetag.TasteTagModels.TagRequestStatus;
@@ -43,16 +44,19 @@ public class AdminTagController {
     private final TasteTagDictionary dictionary;
     private final PlaceAdminLookups places;
     private final TagGroupLimits limits;
+    private final ProfileTagSync profileTags;
 
     public AdminTagController(
             TagRequestModeration requests,
             TasteTagDictionary dictionary,
             PlaceAdminLookups places,
-            TagGroupLimits limits) {
+            TagGroupLimits limits,
+            ProfileTagSync profileTags) {
         this.requests = requests;
         this.dictionary = dictionary;
         this.places = places;
         this.limits = limits;
+        this.profileTags = profileTags;
     }
 
     /**
@@ -121,6 +125,8 @@ public class AdminTagController {
         else if (request.hidden() != null) dictionary.setHidden(tagId, request.hidden(), adminId);
         else if (request.visitRole() != null) dictionary.setVisitRole(tagId, request.visitRole(), adminId);
         if (changed != null) places.changeRecordTags(changed.oldName(), changed.newName(), changed.tagGroup());
+        // 분류를 옮기면 장소 DB의 프로필 취향 태그 복사본(분류별 취향 %)도 다시 적습니다.
+        if (changed != null && request.tagGroup() != null) profileTags.syncAll();
     }
 
     /** 매장 이용 태그의 하나만 고르기 짝입니다. partnerTagId가 null이면 짝을 풉니다. */

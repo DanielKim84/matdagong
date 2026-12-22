@@ -1,81 +1,70 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppData } from "../../app/AppData";
-import { KAKAO_PROVIDER_CODE, type Place } from "../../models/place";
-import type { QuickPlaceDraft } from "../../services/places";
-import { categoryOf, myMapPlaces, type MyPlaceCategory, type MyPlaceSources } from "../mymap/myMapModel";
+import { useMyPlaceChanged } from "../../app/myPlaceChanges";
+import { rememberPlacePreviews } from "../../app/placePreviews";
+import { lookupKakaoPlaces, type ProviderMatch } from "../../services/places";
+import { categoryOfServer, type MyPlaceCategory } from "../mymap/myMapModel";
 
 /**
- * 내 장소를 모을 재료입니다. 나 탭 · 내 맛집 모음 · 기록할 곳(useMyPlaceEntries)과 내 지도가 같은 목록·순서로 장소를 찾도록
- * 한 곳에서 만듭니다. 별로였던 곳은 별로였던 곳 화면에만 두려고 다녀온 곳에서 뺍니다.
+ * 카카오 가게 id → 맛다공에 있는 그 가게(내 갈래 · 목록 줄)입니다(서버 MyPlaceService.lookup). 카카오 가게 목록(기록하기 1단계 · 빠른
+ * 저장 · 내 지도와 발견의 가게 검색)이 내 갈래 알약·맛다공 기록 사진·기록 수를 붙이고, 고르면 맛다공 상세로 잇는 데 씁니다. 그동안은
+ * 앱이 들고 있던 내 장소 전체에서 찾았는데(2026-12-22 점검 7번 전), 이제 화면에 보이는 가게만 서버에 묻습니다. 한 번 물은 가게는
+ * 다시 묻지 않고, 내 장소가 바뀌면(app/myPlaceChanges) 보이는 가게를 다시 묻습니다. 맛다공에 없는 가게는 맵에 없습니다.
  */
-export function useMyPlaceSources(): MyPlaceSources {
-  const {
-    places,
-    markedPlaces,
-    privatePlaces,
-    myRecords,
-    recentPlaces,
-    likedPlaceIds,
-    visitedPlaceIds,
-    dislikedPlaceIds,
-  } = useAppData();
-  return useMemo(
-    () => ({
-      myRecords,
-      // 가볼 곳 · 다녀온 곳의 가게 정보는 내가 표시한 장소(/places/marked)에서 찾고, 방금 하트해 아직 다시 받지 않은 곳은
-      // 발견에서 받은 장소(places)에서 찾습니다.
-      knownPlaces: [...markedPlaces, ...places, ...privatePlaces, ...myRecords, ...recentPlaces],
-      likedPlaceIds,
-      visitedPlaceIds: visitedPlaceIds.filter((id) => !dislikedPlaceIds.includes(id)),
-    }),
-    [places, markedPlaces, privatePlaces, myRecords, recentPlaces, likedPlaceIds, visitedPlaceIds, dislikedPlaceIds],
-  );
+export function useKakaoMatches(kakaoIds: string[]): ReadonlyMap<string, ProviderMatch> {
+  const { accessToken } = useAppData();
+  const [matches, setMatches] = useState<ReadonlyMap<string, ProviderMatch>>(new Map());
+  const [round, setRound] = useState(0);
+  const asked = useRef(new Set<string>());
+  const key = [...new Set(kakaoIds)].sort().join(",");
+
+  useEffect(() => {
+    if (!key) return;
+    const ids = key.split(",").filter((id) => !asked.current.has(id));
+    if (!ids.length) return;
+    ids.forEach((id) => asked.current.add(id));
+    const controller = new AbortController();
+    lookupKakaoPlaces(accessToken, ids, controller.signal)
+      .then((found) => {
+        rememberPlacePreviews(found.map((match) => match.place));
+        setMatches((current) => {
+          const next = new Map(current);
+          ids.forEach((id) => next.delete(id));
+          found.forEach((match) => next.set(match.providerPlaceId, match));
+          return next;
+        });
+      })
+      .catch(() => {
+        // 못 물은 가게는 다음에 다시 묻습니다(알약·사진 없이 그립니다).
+        ids.forEach((id) => asked.current.delete(id));
+      });
+    return () => controller.abort();
+  }, [accessToken, key, round]);
+
+  useMyPlaceChanged(() => {
+    asked.current.clear();
+    setRound((value) => value + 1);
+  });
+  return matches;
 }
 
 /**
- * 내 맛집 모음의 묶음 계산입니다. 내 지도(myMapPlaces · categoryOf)와 같은 세 갈래(내 기록 · 다녀온 곳 · 가볼 곳)로 나눕니다.
- * 한 장소는 내 기록 → 다녀온 곳 → 가볼 곳 순서로 한 갈래에만 들어갑니다. hasRecord는 내 기록이 있는 곳입니다.
+ * 카카오 가게 id → 내 장소 갈래입니다(나 탭·내 지도와 같은 서버 기준). 기록하기 1단계와 빠른 저장의 가게 목록이 함께 씁니다. 빠른
+ * 저장한 가게는 다녀온 곳 갈래로 옵니다(빠른 저장은 늘 다녀온 곳을 함께 남김).
  */
-type MyPlaceEntry = { place: Place; group: MyPlaceCategory; hasRecord: boolean };
-
-function myPlaceEntries(sources: MyPlaceSources): MyPlaceEntry[] {
-  return myMapPlaces(sources).map((entry) => ({
-    place: entry.place,
-    group: categoryOf(entry),
-    hasRecord: entry.kind === "own",
-  }));
+export function kakaoPlaceGroups(matches: ReadonlyMap<string, ProviderMatch>): Map<string, MyPlaceCategory> {
+  const groups = new Map<string, MyPlaceCategory>();
+  matches.forEach((match, kakaoId) => {
+    if (match.category) groups.set(kakaoId, categoryOfServer(match.category));
+  });
+  return groups;
 }
 
-/**
- * 지금 앱 데이터로 만든 내 맛집 모음입니다. 나 탭 숫자 칸, 내 맛집 모음(가볼 곳 · 내 기록), 기록할 곳(다녀온 곳)이 같은 수를
- * 보이도록 모두 이것을 씁니다(내 지도는 같은 재료 useMyPlaceSources로 마커 모양까지 만듦).
- */
-export function useMyPlaceEntries(): MyPlaceEntry[] {
-  const sources = useMyPlaceSources();
-  return useMemo(() => myPlaceEntries(sources), [sources]);
-}
-
-/** 빠른 저장 목록이 없을 때 쓰는 빈 목록(매번 새 배열이면 useMemo가 매번 다시 계산함) */
-const NO_DRAFTS: QuickPlaceDraft[] = [];
-
-/**
- * 카카오 가게 id → 내 장소 갈래(나 탭·내 지도와 같은 useMyPlaceEntries 기준)입니다. 기록하기 1단계와 빠른 저장의 가게 목록이 함께 씁니다.
- * 기록할 곳은 아직 장소 정보가 없는 빠른 저장(drafts)도 넣습니다.
- */
-export function useKakaoPlaceGroups(drafts: QuickPlaceDraft[] = NO_DRAFTS): Map<string, MyPlaceCategory> {
-  const myPlaces = useMyPlaceEntries();
-  return useMemo(() => {
-    const groups = new Map<string, MyPlaceCategory>();
-    myPlaces.forEach(({ place, group }) => {
-      if (place.providerCode === KAKAO_PROVIDER_CODE) groups.set(place.providerPlaceId, group);
-    });
-    drafts.forEach((draft) => {
-      if (draft.providerCode === KAKAO_PROVIDER_CODE && !groups.has(draft.providerPlaceId)) {
-        groups.set(draft.providerPlaceId, "visited");
-      }
-    });
-    return groups;
-  }, [myPlaces, drafts]);
+/** useKakaoMatches와 kakaoPlaceGroups를 함께 씁니다(가게 목록 id들 → 매치·갈래). */
+export function useKakaoPlaceGroups(kakaoIds: string[]) {
+  const matches = useKakaoMatches(kakaoIds);
+  const groups = useMemo(() => kakaoPlaceGroups(matches), [matches]);
+  return { matches, groups };
 }
 
 /** 이미 내 기록이 있는 가게는 빼고, 기록할 곳·가볼 곳은 받은 순서(가까운 순)를 지킨 채 위로 올립니다. */

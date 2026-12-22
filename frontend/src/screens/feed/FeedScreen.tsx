@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { Avatar, BrandMark } from "../../components/BrandAssets";
@@ -6,26 +6,30 @@ import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import TasterAvatar from "../../components/TasterAvatar";
 import { EmptyState, NotificationButton, Skeleton, TopBar } from "../../components/ui";
-import type { FeedItem } from "../../services/places";
+import { useEndReached } from "../../hooks/useEndReached";
+import type { TasterBrowseQuery } from "../../services/community";
+import { useTasterBrowse } from "../tasters/useTasterBrowse";
 import { avatarSource } from "../../utils/profileMedia";
 import FeedCard from "./FeedCard";
-import {
-  STORY_WINDOW_DAYS,
-  addSeen,
-  feedRecordsOf,
-  readStorySeen,
-  storyRecords,
-  writeStorySeen,
-  type StoryGroup,
-  type StorySeen,
-} from "./feedRecords";
+import { STORY_WINDOW_DAYS, feedRecordsOf, type FeedRecord, type StoryGroup } from "./feedRecords";
 import StoryViewer from "./StoryViewer";
-import { useFeedPages, useStoryItems } from "./useFeedItems";
+import { useFeedPages, useStoryGroups } from "./useFeedItems";
 
 type FeedTab = "subscribed" | "all";
 
 /** 구독이 없을 때 보여 줄 추천 맛객 수 */
 const EMPTY_PICK_LIMIT = 3;
+/**
+ * 구독이 없을 때의 추천: 공개 기록이 있고 아직 구독하지 않은 맛객 중 취향이 겹치거나 믿고 가는 맛객을 추천순으로(서버가 거르고 줄 세움,
+ * 커뮤니티 TasterService.browse). 그런 맛객이 없으면 "이런 맛객은 어때요?" 칸을 숨깁니다.
+ */
+const EMPTY_PICK_QUERY: Omit<TasterBrowseQuery, "cursor"> = {
+  sort: "TASTE",
+  focus: "ALL",
+  scope: "ALL",
+  subscription: "UNSUBSCRIBED",
+  tasteOrTrustOnly: true,
+};
 
 /**
  * 피드 탭(보드 07-01): 로고 · 알림, "맛객들의 새로운 기록" 제목, 구독 · 전체 칩, 구독한 맛객 스토리 링 줄, 최신 기록 목록.
@@ -33,81 +37,83 @@ const EMPTY_PICK_LIMIT = 3;
  */
 export default function FeedScreen() {
   const app = useAppData();
-  const { tasterById, subscriptions, actions, preparePlaces } = app;
+  const { tasterById, subscriptionIds, actions } = app;
   const [tab, setTab] = useState<FeedTab>("subscribed");
-  const [seen, setSeen] = useState<StorySeen>(readStorySeen);
-  // 스토리를 여는 순간의 묶음을 고정해 둡니다(보는 중에 링 순서가 바뀌어도 위치가 흔들리지 않게).
-  const [story, setStory] = useState<{ groups: StoryGroup[]; start: number } | null>(null);
+  // 스토리 뷰어를 연 맛객 위치(넘겨 볼 기록이 있는 맛객 중). 스토리 줄은 서버 순서 그대로이고 보는 동안에는 뒤에 붙기만 하므로(본 기록에
+  // 따른 순서는 닫은 뒤 다시 받아 맞춤) 위치가 흔들리지 않습니다.
+  const [storyStart, setStoryStart] = useState<number | null>(null);
+  const lastStoryChip = useRef<HTMLButtonElement>(null);
 
-  // 기록은 서버에서 최신순으로 FEED_PAGE_SIZE(10)씩 받습니다(사진이 큰 카드라 목록형 20보다 적게). 구독 탭은 구독 목록을 알아야
-  // 받을 수 있어 커뮤니티 정보를 받은 뒤에 받고, 스토리는 구독한 맛객마다 최근 기록을 따로 받습니다(useFeedItems).
+  // 기록은 서버가 최신순으로 10개씩(사진이 큰 카드라 목록형 20보다 적게) 나눠 주고, 구독 탭의 구독 맛객도 서버가 구합니다(useFeedItems).
+  // 구독 탭은 구독 ID 묶음을 받은 뒤에 받아야 "구독한 맛객이 없어요"(07-04)와 빈 목록이 깜빡이지 않습니다.
   const isSubscribedTab = tab === "subscribed";
-  const subscribedIds = useMemo(
-    () => subscriptions.map((subscription) => subscription.targetAccountId),
-    [subscriptions],
-  );
+  // 구독 ID 묶음이 바뀐 것을 알리는 값입니다(서버로 보내지 않음). 구독·해지하면 구독 탭과 스토리 줄을 첫 묶음부터 다시 받습니다.
+  const subscriptionKey = useMemo(() => subscriptionIds.join(","), [subscriptionIds]);
   const feed = useFeedPages(
     app.accessToken,
-    isSubscribedTab ? subscribedIds : null,
+    isSubscribedTab ? "SUBSCRIBED" : "ALL",
+    subscriptionKey,
     !isSubscribedTab || app.communityStatus === "loaded",
   );
-  const storyItems = useStoryItems(app.accessToken, subscribedIds);
+  // 스토리 줄은 서버가 구독한 맛객을 안 본 새 기록이 있는 맛객 먼저 20명씩 줄 세워 줍니다(가려진 맛객은 서버가 뺌).
+  const stories = useStoryGroups(app.accessToken, subscriptionKey);
+  const { markSeen: rememberSeen, refreshAfterSeen, loadMore: loadMoreStories } = stories;
+  // 피드 기록 작성자와 받은 스토리 줄 맛객의 프로필(이름·사진·신뢰·취향 %)은 그 맛객만 물어 받아 둡니다(app/useTasterProfiles).
+  const { requestTasters } = actions;
+  const authorKey = [
+    ...new Set([
+      ...feed.items.flatMap((item) => (item.lead ? [item.lead.tasterId] : [])).filter((id) => !app.isMyTasterId(id)),
+      ...stories.items.map((group) => group.tasterId),
+    ]),
+  ]
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (authorKey) requestTasters(authorKey.split(","));
+  }, [authorKey, requestTasters]);
 
-  /** 받은 항목의 장소에 작성자 프로필을 채워 카드로 만듭니다(피하고 싶은 조건이 있는 곳은 서버가 빼고 보냄). */
-  const toRecords = (items: FeedItem[]) => {
-    const prepared = preparePlaces(items.map((item) => item.place));
-    return feedRecordsOf(items, new Map(prepared.map((place) => [place.id, place])), tasterById);
-  };
-  const records = toRecords(feed.items);
-  const storySource = toRecords(storyItems);
+  // 받은 카드에 작성자 프로필을 채웁니다(피하고 싶은 조건이 있는 곳은 서버가 빼고 보냄). 받은 목록·프로필이 바뀔 때만 다시 만듭니다.
+  const records = useMemo(() => feedRecordsOf(feed.items, tasterById), [feed.items, tasterById]);
 
-  // 구독한 맛객마다 스토리 묶음을 만들고, 안 본 최근 기록이 있는 사람을 앞에 둡니다.
-  // 신고로 가려진 맛객은 서버가 기록을 보내지 않고 프로필도 열리지 않으므로 링 줄에서 뺍니다(이름 · 사진도 드러나지 않게).
-  const storyGroups = useMemo(() => {
-    const groups: StoryGroup[] = subscriptions
-      .filter((subscription) => !subscription.hiddenByReports)
-      .map((subscription) => {
-        const id = subscription.targetAccountId;
-        const profile = tasterById.get(id);
-        const tasterRecords = storySource.filter((record) => record.author.id === id);
-        const story = storyRecords(tasterRecords, seen[id]);
-        const first = tasterRecords[0];
+  // 받은 스토리 줄 맛객마다 넘겨 볼 기록(서버가 고름)에 이름·사진을 채웁니다. 순서는 서버가 정한 그대로 둡니다.
+  const storyGroups = useMemo(
+    () =>
+      stories.items.map((item): StoryGroup => {
+        const profile = tasterById.get(item.tasterId);
+        const groupRecords = feedRecordsOf(item.records, tasterById);
+        const first = groupRecords[0];
         return {
-          tasterId: id,
-          name: first?.author.name || profile?.tasterName || subscription.targetNickname || "맛객",
+          tasterId: item.tasterId,
+          name: first?.author.name || profile?.tasterName || "맛객",
           avatar: first?.author.avatar ?? avatarSource(profile?.avatar),
           variant: first?.author.variant ?? profile?.avatarVariant ?? 1,
-          ...story,
+          records: groupRecords,
+          unseenCount: item.unseenCount,
         };
-      });
-    const latestOf = (group: StoryGroup) => Math.max(0, ...group.records.map((record) => record.time));
-    return groups.sort(
-      (left, right) =>
-        Number(right.unseenCount > 0) - Number(left.unseenCount > 0) ||
-        latestOf(right) - latestOf(left) ||
-        right.records.length - left.records.length,
-    );
-  }, [subscriptions, storySource, tasterById, seen]);
+      }),
+    [stories.items, tasterById],
+  );
   const playableGroups = useMemo(() => storyGroups.filter((group) => group.records.length > 0), [storyGroups]);
+  // 기록이 없는 맛객은 서버 순서 맨 뒤라, 받은 마지막 맛객에게 기록이 있을 때만 뷰어가 넘겨 볼 맛객이 더 있을 수 있습니다.
+  const hasMorePlayable = stories.hasMore && (storyGroups.at(-1)?.records.length ?? 0) > 0;
+  // 가로 줄을 끝(받은 마지막 링)까지 넘기면 다음 20명을 붙입니다.
+  useEndReached(lastStoryChip, stories.hasMore, loadMoreStories, storyGroups.length);
 
-  const markSeen = useCallback((tasterId: string, recordKey: string) => {
-    setSeen((current) => {
-      const next = addSeen(current, tasterId, recordKey);
-      if (next !== current) writeStorySeen(next);
-      return next;
-    });
-  }, []);
-  const closeStory = useCallback(() => setStory(null), []);
+  const markSeen = useCallback((record: FeedRecord) => rememberSeen(record.place.id, record.author.id), [rememberSeen]);
+  const closeStory = useCallback(() => {
+    setStoryStart(null);
+    refreshAfterSeen();
+  }, [refreshAfterSeen]);
 
   function changeTab(next: FeedTab) {
     setTab(next);
   }
 
-  // 구독 탭은 구독 목록도 받아야 "구독한 맛객이 없어요"(07-04)인지 알 수 있습니다(맛객 탭 tasterLoadState와 같은 기준).
+  // 구독 탭은 구독 ID 묶음도 받아야 "구독한 맛객이 없어요"(07-04)인지 알 수 있습니다(맛객 탭 tasterLoadState와 같은 기준).
   const communityFailed = isSubscribedTab && app.communityStatus === "failed";
   const isLoading = feed.status === "loading" && !communityFailed;
   const hasError = !isLoading && (feed.status === "failed" || communityFailed);
-  const hasNoSubscriptions = isSubscribedTab && subscriptions.length === 0 && !isLoading && !hasError;
+  const hasNoSubscriptions = isSubscribedTab && subscriptionIds.length === 0 && !isLoading && !hasError;
 
   return (
     <main className="r-screen r-feed">
@@ -136,20 +142,17 @@ export default function FeedScreen() {
 
       {storyGroups.length > 0 && (
         <nav className="r-feed-stories" aria-label="구독한 맛객 스토리">
-          {storyGroups.map((group) => {
+          {storyGroups.map((group, index) => {
             const playableIndex = playableGroups.indexOf(group);
             const isFresh = group.unseenCount > 0;
             return (
               <button
                 type="button"
                 key={group.tasterId}
+                ref={index === storyGroups.length - 1 ? lastStoryChip : undefined}
                 className={`r-feed-story-chip${isFresh ? " is-fresh" : ""}`}
                 aria-label={`${group.name}${isFresh ? `, 안 본 새 기록 ${group.unseenCount}개` : `, 최근 ${STORY_WINDOW_DAYS}일 새 기록 없음`}${playableIndex < 0 ? ", 기록 없음, 프로필 보기" : ", 스토리 보기"}`}
-                onClick={() =>
-                  playableIndex >= 0
-                    ? setStory({ groups: playableGroups, start: playableIndex })
-                    : go("profile", group.tasterId)
-                }
+                onClick={() => (playableIndex >= 0 ? setStoryStart(playableIndex) : go("profile", group.tasterId))}
               >
                 <span className="r-feed-story-chip__ring">
                   <Avatar src={group.avatar} name={group.name} variant={group.variant} />
@@ -201,15 +204,28 @@ export default function FeedScreen() {
         )}
       </section>
 
-      {story && <StoryViewer groups={story.groups} startGroup={story.start} onSeen={markSeen} onClose={closeStory} />}
+      {storyStart !== null && (
+        <StoryViewer
+          groups={playableGroups}
+          startGroup={storyStart}
+          hasMore={hasMorePlayable}
+          isLoadingMore={stories.isLoadingMore}
+          onLoadMore={loadMoreStories}
+          onSeen={markSeen}
+          onClose={closeStory}
+        />
+      )}
     </main>
   );
 }
 
 /** 구독한 맛객이 없을 때(보드 07-04): 기호(BrandMark, 기록 완료와 같은 동그라미 · 반짝이)와 안내, 맛객 추천받기 · 맛객 둘러보기, "이런 맛객은 어때요?" 세 명. */
 function EmptySubscriptions() {
-  const { recommendedTasters, actions } = useAppData();
-  const picks = recommendedTasters.slice(0, EMPTY_PICK_LIMIT);
+  const { accessToken, actions } = useAppData();
+  const picks = useTasterBrowse(accessToken, EMPTY_PICK_QUERY, actions.rememberTasters).items.slice(
+    0,
+    EMPTY_PICK_LIMIT,
+  );
   return (
     <div className="r-feed-empty">
       <BrandMark />

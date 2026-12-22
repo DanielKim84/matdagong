@@ -14,6 +14,7 @@ import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileQueries;
 import kr.matdagong.community.report.ReportModels.ReportReason;
 import kr.matdagong.community.report.ReportThresholds;
+import kr.matdagong.community.subscription.SubscriptionQueries;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -139,13 +140,14 @@ public class TasterReportModeration {
                         """
                         SELECT p.account_id, p.nickname, p.intro, p.profile_img_id, p.reg_dt, m.hidden_at,
                                (SELECT count(*) FROM user_subscriptions s
-                                WHERE s.target_account_id = p.account_id AND s.subscription_st = 'ACTIVE') AS subscribers,
+                                WHERE s.target_account_id = p.account_id AND %s) AS subscribers,
                                EXISTS (SELECT 1 FROM taster_appeals a
                                        WHERE a.account_id = p.account_id AND a.appeal_st = 'PENDING') AS appeal_pending
                         FROM user_profiles p
                         LEFT JOIN taster_moderations m ON m.account_id = p.account_id
                         WHERE p.account_id = ?
-                        """,
+                        """
+                                .formatted(SubscriptionQueries.isCurrent("s")),
                         (rs, row) -> new ReportedTasterDetail(
                                 rs.getString("nickname"),
                                 rs.getString("intro"),

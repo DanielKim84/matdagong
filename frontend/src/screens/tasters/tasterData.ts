@@ -1,49 +1,24 @@
-/** 맛객 탭·맛객 프로필·구독 관리가 함께 쓰는 맛객 목록 계산, 표시 문구, 구독 해지(예약)·예약 취소 확인입니다. */
-import { RETRY_LATER_MESSAGE, type AppData } from "../../app/AppData";
-import type { TasterStatsMap } from "../../app/useTasterStats";
+/**
+ * 맛객 탭·맛객 프로필·구독 관리가 함께 쓰는 표시 문구와 구독 해지(예약)·예약 취소 확인입니다. 맛객 탭 목록의 거르기·줄 세우기·검색은
+ * 서버가 합니다(커뮤니티 TasterService.browse, 2026-12-18 점검 1번).
+ */
 import type { useNotificationDialog } from "../../components/NotificationDialog";
-import { matchesAllWords, searchWords } from "../../utils/search";
-import { DEFAULT_INTRO, HIDDEN_TASTER_NAME, type ActiveSubscription, type MyProfile } from "../../models/community";
-import type { Place, Taster } from "../../models/place";
-import type { TasterRecordStats } from "../../services/places";
-import { regionLabel, regionsOverlap } from "../../models/region";
-import { compareByTrust } from "../../models/trust";
+import {
+  DEFAULT_INTRO,
+  HIDDEN_TASTER_NAME,
+  type ActiveSubscription,
+  type MyProfile,
+  type SubscriptionSlot,
+  type TasterKind,
+} from "../../models/community";
+import type { PlaceSummary, RecordSummary, Taster } from "../../models/place";
+import { regionLabel } from "../../models/region";
 import { DAY_MS, formatDotDate, parseTime, withDirectionParticle } from "../../utils/format";
-import type { Coordinates } from "../../utils/geo";
 import { profileCoverFor } from "../../utils/profileMedia";
 import { PLACE_RULES } from "../../models/appRules";
 
 /** 맛객이 남긴 기록 하나: 장소와 그 장소에 남긴 맛객의 글 */
-export type TasterRecord = { place: Place; entry: Taster };
-
-/** 맛객별 공개 기록 숫자(서버가 셈, app/useTasterStats). */
-type TasterStats = TasterStatsMap;
-
-/**
- * 맛객의 분야: 그 맛객의 공개 기록 가게 분류로 정한 식당 · 카페·디저트 · 둘 다입니다(tasterKindOf). 스스로 고르게 하지 않는 것은
- * 스스로 정한 값보다 실제 기록이 정확하기 때문입니다(2026-12-11 사용자 결정).
- */
-type TasterKind = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
-
-export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
-
-/**
- * 맛객 탭의 지역 조건(분야 조건과 함께 큰 추천 카드 · 맛객 목록이 모두 따름): 전체 지역 · 내 주변(지금 위치 가까이에 기록) ·
- * 내 지역(프로필에 등록한 내 활동 지역) · 여행·드라이브 맛객
- */
-export type TasterScope = "ALL" | "NEARBY" | "MY_AREA" | "TRAVEL";
-
-/**
- * 범위를 거를 때 필요한 값. 내 주변은 position, 내 지역은 myAreas(내 활동 지역 목록)가 있어야 거를 수 있습니다.
- * myArea는 화면 문구에 쓰는 내 지역 이름("마포구 · 연남동")이고, 활동 지역이 없으면 null입니다. scopedStats는 내 위치·지역을 넣어
- * 서버에서 받은 맛객별 숫자(nearbyCount·areaCount, 맛객 탭 useScopedTasterStats)이고 아직 못 받았으면 null입니다.
- */
-export type ScopeContext = {
-  position: Coordinates | null;
-  myArea: string | null;
-  myAreas: string[];
-  scopedStats: TasterStats | null;
-};
+export type TasterRecord = { place: PlaceSummary; entry: RecordSummary };
 
 /** 내 지역 이름표: 활동 지역 짧은 이름을 " · "로 잇습니다. 여행 위주이거나 지역이 없으면 null입니다. */
 export function myAreaLabel(profile: Pick<MyProfile, "activityScope" | "activityRegions"> | null): string | null {
@@ -51,206 +26,28 @@ export function myAreaLabel(profile: Pick<MyProfile, "activityScope" | "activity
   return profile.activityRegions.map(regionLabel).join(" · ");
 }
 
-/** 맛객 둘러보기 정렬: 구독자 많은 순 · 취향 맞는 순(믿고 가는 맛객 → 신뢰 % → 취향 %) · 기록 많은 순 */
-export type BrowseSort = "SUBSCRIBERS" | "TASTE" | "RECORDS";
-
 /**
- * "내 주변"으로 볼 거리(m). 이 안에 공개 기록이 있는 맛객을 내 주변 맛객으로 봅니다. 서버가 세므로(장소 모듈
- * PlaceBrowseService.NEARBY_RADIUS_METERS) 바꿀 때 함께 바꿉니다. 화면은 안내 문구("5km")에만 씁니다.
+ * "내 주변"으로 볼 거리(km). 이 안에 공개 기록이 있는 맛객을 내 주변 맛객으로 봅니다. 서버가 같은 값(shared/app-rules.json
+ * place.nearbyRadiusMeters, 장소 모듈 TasterRecordCounts)으로 세고, 화면은 안내 문구("5km")에만 씁니다.
  */
-const NEARBY_RADIUS_METERS = PLACE_RULES.nearbyRadiusMeters;
-export const NEARBY_RADIUS_KM = NEARBY_RADIUS_METERS / 1000;
+export const NEARBY_RADIUS_KM = PLACE_RULES.nearbyRadiusMeters / 1000;
 
-/** 시각이 없거나 읽을 수 없는 기록은 가장 오래된 것으로 칩니다. */
-function recordedTime(value?: string | null): number {
-  return parseTime(value) ?? 0;
+/** 내 기록 목록 줄(서버가 기록한 때 최신순으로 보냄, MyPlaceService.list RECORD)을 내 기록으로 바꿉니다(내 프로필, 나만 보기 포함). */
+export function myRecordsOf(places: PlaceSummary[]): TasterRecord[] {
+  return places.flatMap((place) => (place.mine ? [{ place, entry: place.mine }] : []));
 }
 
-/** 넘긴 장소 중 이 맛객이 남긴 기록을 최근 순으로 모읍니다(공개 범위는 넘긴 목록을 따름). 시각이 없는 기록은 뒤로 보냅니다. */
-export function recordsOf(places: Place[], isAuthor: (tasterId: string) => boolean): TasterRecord[] {
-  return places
-    .flatMap((place) => {
-      const entry = place.tasters.find((taster) => isAuthor(taster.tasterId));
-      return entry ? [{ place, entry }] : [];
-    })
-    .sort((left, right) => recordedTime(right.entry.recordedAt) - recordedTime(left.entry.recordedAt));
-}
-
-function isTraveler(taster: Taster): boolean {
-  return taster.activityScope === "TRAVEL" || taster.activityScope === "BOTH";
-}
-
-/** 여행·드라이브 맛객이 한 명이라도 있는지 봅니다. 없으면 지역 고르기에서 그 항목을 숨깁니다. */
-export function hasTravelers(tasters: Taster[]): boolean {
-  return tasters.some(isTraveler);
+/** 맛객별 목록 줄(서버가 최신순으로 보냄, PlaceBrowseService.byTaster)을 그 맛객의 기록으로 바꿉니다. 줄의 lead가 그 맛객의 기록입니다. */
+export function tasterRecordsOf(places: PlaceSummary[]): TasterRecord[] {
+  return places.flatMap((place) => (place.lead ? [{ place, entry: place.lead }] : []));
 }
 
 /**
- * 내 주변·내 지역 범위 안에 남긴 맛객별 기록 수입니다(서버가 실제 기록 위치·주소로 셈). 맛객이 적어 둔 지역 글자보다 실제 기록
- * 위치를 먼저 봅니다. 전체·여행이거나 위치·내 지역을 아직 모르거나 숫자를 아직 못 받았으면 undefined입니다.
+ * 사람 카드(TasterCard) 2줄 "구독자 N명 · 기록 N곳"의 수입니다. 구독 관리 두 화면이 씁니다(맛객 탭은 고른 지역 안 기록 수를 따로 씀).
+ * 받아 둔 맛객 프로필(app/useTasterProfiles)에 없는 사람이면(받는 중·가려짐) null이라 카드가 "아직 공개 기록이 없어요"를 보여 줍니다.
  */
-function scopeRecordCounts(scope: TasterScope, context: ScopeContext): Map<string, number> | undefined {
-  const { position, myAreas, scopedStats } = context;
-  if (!scopedStats) return undefined;
-  const countsOf = (pick: (stats: TasterRecordStats) => number) =>
-    new Map([...scopedStats.values()].map((stats) => [stats.tasterId, pick(stats)]));
-  if (scope === "NEARBY" && position) return countsOf((stats) => stats.nearbyCount);
-  if (scope === "MY_AREA" && myAreas.length) return countsOf((stats) => stats.areaCount);
-  return undefined;
-}
-
-/**
- * 이 맛객이 범위에 드는지. 내 지역은 내 활동 지역 중 한 곳에 기록이 있거나, 맛객의 활동 지역 중 한 곳이 내 활동 지역과 겹치는
- * 맛객(여행 위주 제외)입니다. "서울"처럼 넓게 고른 지역은 그 안의 "마포구"와도 겹칩니다(models/region의 regionsOverlap).
- */
-function isInScope(
-  taster: Taster,
-  scope: TasterScope,
-  counts: Map<string, number> | undefined,
-  myAreas: string[],
-): boolean {
-  if (scope === "TRAVEL") return isTraveler(taster);
-  const recordCount = counts?.get(taster.tasterId) ?? 0;
-  if (scope === "NEARBY") return recordCount > 0;
-  if (scope === "MY_AREA")
-    return (
-      recordCount > 0 ||
-      (taster.activityScope !== "TRAVEL" &&
-        (taster.activityRegions ?? []).some((region) => myAreas.some((area) => regionsOverlap(region, area))))
-    );
-  return true;
-}
-
-/**
- * 공개 기록 가게 분류로 맛객 분야를 정합니다: 카페·디저트 가게(models/place isCafeCategory, 서버와 같은 목록 shared/app-rules.json,
- * 같은 기준)가 절반을 넘으면 카페·디저트, 식당이 절반을 넘으면 식당, 정확히 반반이면 둘 다입니다. 공개 기록이 없으면 null이라
- * 분야를 보여 주지 않고, 맛객 탭 식당·카페 거르기에서는 빠져 "전체"에서만 보입니다.
- */
-export function tasterKindOf(cafeCount: number, recordCount: number): TasterKind | null {
-  if (recordCount <= 0) return null;
-  const restaurantCount = recordCount - cafeCount;
-  if (cafeCount > restaurantCount) return "CAFE_DESSERT";
-  return restaurantCount > cafeCount ? "RESTAURANT" : "BOTH";
-}
-
-/** 맛객별 분야(tasterKindOf)를 서버가 센 숫자(기록 수·카페 수)로 한 번에 정합니다. */
-export function kindsByTaster(stats: TasterStats): Map<string, TasterKind> {
-  const kinds = new Map<string, TasterKind>();
-  stats.forEach((item, tasterId) => {
-    const kind = tasterKindOf(item.cafeCount, item.recordCount);
-    if (kind) kinds.set(tasterId, kind);
-  });
-  return kinds;
-}
-
-/** 고른 분야(식당·카페·디저트)를 다루는 맛객인지. 둘 다(반반)인 맛객은 어느 분야에도 들고, 공개 기록이 없는 맛객은 "전체"에만 듭니다. */
-function matchesFocus(kind: TasterKind | undefined, focus: TasterFocusFilter): boolean {
-  return focus === "ALL" || kind === focus || kind === "BOTH";
-}
-
-/**
- * 고른 지역·분야에 맞는 맛객을 고른 정렬로 줄 세웁니다. 기록 많은 순은 내 주변·내 지역이면 그 안에 남긴 기록 수를 먼저 봅니다.
- * 기준이 같으면 구독자 많은 순 → 전체 기록 많은 순으로 잇습니다. 분야는 kinds(kindsByTaster, 공개 기록으로 정함)로 거릅니다.
- */
-export function filterBrowseTasters(
-  tasters: Taster[],
-  scope: TasterScope,
-  focus: TasterFocusFilter,
-  sort: BrowseSort,
-  stats: TasterStats,
-  kinds: Map<string, TasterKind>,
-  context: ScopeContext,
-): Taster[] {
-  const counts = scopeRecordCounts(scope, context);
-  const areaCountOf = (taster: Taster) => counts?.get(taster.tasterId) ?? 0;
-  const totalCountOf = (taster: Taster) => recordCountOf(taster, stats);
-  const bySubscribers = (left: Taster, right: Taster) =>
-    (right.subscriberCount ?? 0) - (left.subscriberCount ?? 0) || totalCountOf(right) - totalCountOf(left);
-  const compare: Record<BrowseSort, (left: Taster, right: Taster) => number> = {
-    SUBSCRIBERS: bySubscribers,
-    TASTE: (left, right) => compareByTrust(left, right) || bySubscribers(left, right),
-    RECORDS: (left, right) =>
-      areaCountOf(right) - areaCountOf(left) || totalCountOf(right) - totalCountOf(left) || bySubscribers(left, right),
-  };
-  return tasters
-    .filter(
-      (taster) => isInScope(taster, scope, counts, context.myAreas) && matchesFocus(kinds.get(taster.tasterId), focus),
-    )
-    .sort(compare[sort]);
-}
-
-/**
- * 맛객 줄의 "기록 N곳" 알약에 쓸 수를 셉니다. 내 주변·내 지역이면 그 안에 남긴 기록 수(기록순이 먼저 보는 수와 같음),
- * 아니면 전체 기록 수라 알약의 수와 기록순 정렬이 어긋나지 않습니다.
- */
-export function recordCounter(
-  scope: TasterScope,
-  stats: TasterStats,
-  context: ScopeContext,
-): (taster: Taster) => number {
-  const counts = scopeRecordCounts(scope, context);
-  return (taster) => (counts ? (counts.get(taster.tasterId) ?? 0) : recordCountOf(taster, stats));
-}
-
-/**
- * 닉네임·소개·지역·취향 태그에 검색어가 들어간 맛객입니다(보드 08-02). keyword는 소문자로 다듬어 넘깁니다.
- * 이름으로 찾는 일이 가장 많아 닉네임에 검색어가 든 맛객을 먼저, 그 안에서는 맛객 탭 추천순(compareByTrust: 믿고 가는 맛객 →
- * 신뢰 % → 취향 % → 입맛 다름)으로 줄 세웁니다.
- */
-type TasterLoadState = { kind: "ready" } | { kind: "loading" } | { kind: "failed"; message: string; retry: () => void };
-
-/**
- * 맛객 탭 · 맛객 프로필의 처음 불러오기 상태입니다. 맛객 정보는 커뮤니티 정보(/tasters, communityStatus)로, 공개 기록을 남긴
- * 맛객인지는 서버가 센 맛객 숫자(tasterStatsStatus, app/useTasterStats)로 정하므로 둘을 함께 봅니다. 이미 보여 줄 맛객이 있으면
- * (hasData) 늘 ready입니다.
- */
-export function tasterLoadState(
-  app: Pick<AppData, "communityStatus" | "tasterStatsStatus" | "actions">,
-  hasData: boolean,
-): TasterLoadState {
-  if (hasData) return { kind: "ready" };
-  if (app.communityStatus === "loading" || app.tasterStatsStatus === "loading") return { kind: "loading" };
-  if (app.communityStatus === "failed") {
-    return {
-      kind: "failed",
-      message: RETRY_LATER_MESSAGE,
-      retry: () => void app.actions.refreshCommunity().catch(() => undefined),
-    };
-  }
-  if (app.tasterStatsStatus === "failed")
-    return { kind: "failed", message: RETRY_LATER_MESSAGE, retry: app.actions.reloadTasterStats };
-  return { kind: "ready" };
-}
-
-export function searchTasters(tasters: Taster[], keyword: string): Taster[] {
-  if (!searchWords(keyword).length) return [];
-  // 띄어 쓴 단어마다 닉네임 · 소개 · 활동 지역 · 취향 태그 중 어딘가에 맞아야 합니다("서울 맛객", 보드 08-02).
-  // 활동 지역은 카드에 보이는 글자(activityLabel: "여행·드라이브", "마포구 · 여행")도 넣어 "여행"으로도 찾게 합니다.
-  const isNameMatch = (taster: Taster) => matchesAllWords([taster.tasterName], keyword);
-  return tasters
-    .filter((taster) =>
-      matchesAllWords(
-        [taster.tasterName, taster.intro, ...(taster.activityRegions ?? []), activityLabel(taster), ...tagsOf(taster)],
-        keyword,
-      ),
-    )
-    .sort((left, right) => Number(isNameMatch(right)) - Number(isNameMatch(left)) || compareByTrust(left, right));
-}
-
-/** 전체 공개 기록 수입니다(서버가 센 수, 아직 못 받았거나 기록이 없으면 0). */
-function recordCountOf(taster: Taster, stats: TasterStats): number {
-  return stats.get(taster.tasterId)?.recordCount ?? 0;
-}
-
-/**
- * 사람 카드(TasterCard) 2줄 "구독자 N명 · 기록 N곳"의 수입니다. 구독 관리 두 화면이 씁니다(맛객 탭은 고른 지역 안 기록 수라
- * recordCounter를 따로 씀). 맛객 목록(tasterById)에 없는 사람이면 null이라 카드가 "아직 공개 기록이 없어요"를 보여 줍니다.
- */
-export function cardStatsOf(
-  known: Taster | undefined,
-  stats: TasterStats,
-): { subscriberCount: number; recordCount: number } | null {
-  return known ? { subscriberCount: known.subscriberCount ?? 0, recordCount: recordCountOf(known, stats) } : null;
+export function cardStatsOf(known: Taster | undefined): { subscriberCount: number; recordCount: number } | null {
+  return known ? { subscriberCount: known.subscriberCount ?? 0, recordCount: known.publicRecordCount ?? 0 } : null;
 }
 
 /** 대표 배경 사진 한 장(올린 첫 장, 없으면 맛객별 기본 배경)입니다. */
@@ -269,8 +66,8 @@ export function introOf(taster: Taster): string {
   return taster.intro?.trim() || DEFAULT_INTRO;
 }
 
-/** 맛객 분야(tasterKindOf) 이름표입니다. 공개 기록이 없어 모르면 null이라 그리지 않습니다. */
-export function focusLabel(kind: TasterKind | null): string | null {
+/** 맛객 분야(서버가 공개 기록으로 정한 TasterView.kind) 이름표입니다. 공개 기록이 없어 모르면 null이라 그리지 않습니다. */
+export function focusLabel(kind: TasterKind | null | undefined): string | null {
   if (kind === "RESTAURANT") return "식당";
   if (kind === "CAFE_DESSERT") return "카페·디저트";
   if (kind === "BOTH") return "식당·카페";
@@ -313,11 +110,11 @@ export function planLabel(
 }
 
 /**
- * 구독한 맛객의 프로필입니다. 맛객 목록에 없는 계정이면 구독 기록의 이름과 기본 그림으로 채우고, 신고로 가려진 맛객이면
- * "임시로 가려진 맛객"으로 둡니다(맛객 목록에서 빠져 있음).
+ * 구독한 맛객의 프로필입니다. 받아 둔 프로필에 없으면(받는 중·탈퇴) 구독 기록의 이름과 기본 그림으로 채우고, 신고로 가려진 맛객이면
+ * "임시로 가려진 맛객"으로 둡니다(서버가 프로필을 주지 않음).
  */
 export function subscribedTaster(
-  tasterById: Map<string, Taster>,
+  tasterById: ReadonlyMap<string, Taster>,
   subscription: Pick<ActiveSubscription, "targetAccountId" | "targetNickname" | "hiddenByReports">,
 ): Taster {
   return (
@@ -331,7 +128,7 @@ export function subscribedTaster(
   );
 }
 
-/** 내 프로필은 맛객 목록에 없을 수 있어 내 프로필 정보로 맛객 모양을 만듭니다. */
+/** 내 프로필은 맛객 정보를 받기 전에도 보이도록 내 프로필 정보로 맛객 모양을 만듭니다. */
 export function tasterFromProfile(profile: MyProfile, nickname: string, subscriberCount: number): Taster {
   return {
     tasterId: profile.accountId,
@@ -352,21 +149,19 @@ type ConfirmDialog = ReturnType<typeof useNotificationDialog>["confirm"];
 type ChooseDialog = ReturnType<typeof useNotificationDialog>["choose"];
 
 /**
- * "끝나면 무료로 이어 가기"를 걸어 둔 다른 유료 구독입니다(무료 자리는 하나라 많아야 하나). 없으면 undefined입니다.
+ * "끝나면 무료로 이어 가기"를 걸어 둔 다른 유료 구독입니다(무료 자리는 하나라 많아야 하나, 구독 ID 묶음의 freeAfterEnd). 없으면 undefined입니다.
  * 새 무료 구독 신청 · 다른 구독의 이어 가기를 고르면 서버가 이 예약을 풉니다(SubscriptionService.clearFreeAfterEnd).
  * 말없이 풀리지 않게 확인창이 두 맛객 이름으로 무엇이 바뀌는지 말합니다(2026-12-11 · 12-14 사용자 결정).
  */
 export function reservedFreeAfterEnd(
-  subscriptions: ActiveSubscription[],
+  freeAfterEnd: SubscriptionSlot | null,
   exceptSubscriptionId?: string,
-): ActiveSubscription | undefined {
-  return subscriptions.find(
-    (subscription) => subscription.freeAfterEnd && subscription.subscriptionId !== exceptSubscriptionId,
-  );
+): SubscriptionSlot | undefined {
+  return freeAfterEnd && freeAfterEnd.subscriptionId !== exceptSubscriptionId ? freeAfterEnd : undefined;
 }
 
 /** 이어 가기 예약이 풀리는 맛객에 대한 한 문장입니다: 해지 예약만 남아 종료일에 끝납니다. */
-export function reservedFreeAfterEndEnds(reserved: Pick<ActiveSubscription, "targetNickname">): string {
+export function reservedFreeAfterEndEnds(reserved: Pick<SubscriptionSlot, "targetNickname">): string {
   return `${reserved.targetNickname} 맛객은 해지 예약만 남아 종료일에 끝나요.`;
 }
 
@@ -412,7 +207,7 @@ export async function askEndSubscription(
   { confirm, choose }: { confirm: ConfirmDialog; choose: ChooseDialog },
   tasterName: string,
   subscription: Pick<ActiveSubscription, "subscriptionId" | "subscriptionType" | "endAt" | "priceAmount">,
-  subscriptions: ActiveSubscription[],
+  slots: { free: SubscriptionSlot | null; freeAfterEnd: SubscriptionSlot | null },
 ): Promise<{ freeAfterEnd: boolean } | null> {
   if (subscription.subscriptionType === "FREE" || !subscription.endAt) {
     const isAccepted = await confirm({
@@ -438,11 +233,11 @@ export async function askEndSubscription(
     confirmLabel: "해지 예약",
   });
   if (!isReserved) return null;
-  const currentFree = subscriptions.find((item) => item.subscriptionType === "FREE");
+  const currentFree = slots.free;
   const freeNote = currentFree
     ? `지금 무료로 구독 중인 ${currentFree.targetNickname} 맛객은 ${endDay}에 무료 구독이 풀려요.`
     : "";
-  const reserved = reservedFreeAfterEnd(subscriptions, subscription.subscriptionId);
+  const reserved = reservedFreeAfterEnd(slots.freeAfterEnd, subscription.subscriptionId);
   // 이미 다른 맛객(A)에 이어 가기를 걸어 뒀으면 "바꿀까요?"로 묻고 두 이름으로 무엇이 바뀌는지 말합니다(2026-12-14 사용자 결정).
   const freeAfterEnd = await choose(
     reserved

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go, useRoute } from "../../app/navigation";
 import Icon from "../../components/Icon";
@@ -9,14 +9,14 @@ import SelectChip from "../../components/SelectChip";
 import SwipeRow from "../../components/SwipeRow";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
-import { useListPage } from "../../hooks/useListPage";
-import { isMyTaster, placePhoto, placeRowMeta, type Place, type RecordVisibility } from "../../models/place";
-import { countByGroup, groupByPeriod } from "../../utils/dateGroups";
-import { formatDotDate, mainCategory } from "../../utils/format";
+import { placePhoto, placeRowMeta, type PlaceSummary, type RecordVisibility } from "../../models/place";
+import type { MyPlaceItem, MyPlacePage, MyPlaceQuery } from "../../services/places";
+import { countByPeriodGroups, groupByPeriod } from "../../utils/dateGroups";
+import { formatDotDate } from "../../utils/format";
 import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS } from "../mymap/myMapModel";
-import { useMyPlaceEntries } from "./myPlaceCollection";
 import DeleteRecordSheet from "../place/DeleteRecordSheet";
 import { placeQuote } from "./placeQuote";
+import { useMyPlaceList } from "./useMyPlaceList";
 import { useRecordVisibilityChange } from "./useRecordVisibilityChange";
 
 /**
@@ -24,7 +24,6 @@ import { useRecordVisibilityChange } from "./useRecordVisibilityChange";
  * 별로였던 곳은 별로였던 곳 화면이 따로 보여 줘, 한 장소는 한 목록에만 나옵니다.
  */
 type Filter = "wish" | "record";
-type Entry = ReturnType<typeof useMyPlaceEntries>[number];
 
 /** 모음 맨 위 큰 제목 아래 설명입니다(보드 13-02 가볼 곳 · 13-04 내 기록). */
 const COLLECTION_INTRO: Record<Filter, ReactNode> = {
@@ -47,9 +46,6 @@ const EMPTY_COPY: Record<Filter, { title: string; message: string }> = {
   },
 };
 
-/** 내 기록 화면의 칩: 전체 · 공개 · 나만 보기(보드 13-04). 처음은 전체입니다. */
-type RecordFilter = "all" | RecordVisibility;
-
 const VISIBILITY_OPTIONS: { value: RecordVisibility; label: string }[] = [
   { value: "PUBLIC", label: "공개" },
   { value: "PRIVATE", label: "나만 보기" },
@@ -60,9 +56,10 @@ function filterOf(id: string): Filter {
   return id === "record" ? "record" : "wish";
 }
 
-/** 가게 분류의 큰 이름(한식·카페 등)입니다. 분류 칩에 씁니다. */
-function cuisineOf(place: Place): string {
-  return mainCategory(place.category);
+/** 고른 갈래·칩의 서버 목록 조건입니다(분류 칩 "cuisine:한식", 공개 범위 칩 PUBLIC · PRIVATE). */
+function queryOf(filter: Filter, chip: string): MyPlaceQuery {
+  if (filter === "record") return { kind: "RECORD", visibility: chip === "all" ? null : (chip as RecordVisibility) };
+  return { kind: "WISH", cuisine: chip.startsWith("cuisine:") ? chip.slice("cuisine:".length) : null };
 }
 
 /**
@@ -77,6 +74,8 @@ function cuisineOf(place: Place): string {
  *   (DeleteRecordSheet, 보드 18-03)를 엽니다.
  * 칩으로 거르면 칩 아래에 날짜 띠와 같은 연한 코랄 띠로 "조건에 맞는 곳 N곳"을 보여 줍니다(제목의 N곳은 그 갈래 전체 수).
  * 거리는 위치 권한이 이미 있을 때만 보입니다(useGrantedPosition).
+ * 목록·칩·수는 서버가 거르고 줄 세워 20곳씩 나눠 줍니다(MyPlaceService.list, useMyPlaceList, 2026-12-22 점검 7번). 띠의 "N곳"은 서버가 센
+ * 날마다 수로 기간 전체 수를 보여 줍니다(countByPeriodGroups).
  */
 export default function CollectionsScreen() {
   const app = useAppData();
@@ -89,46 +88,45 @@ export default function CollectionsScreen() {
   const position = useGrantedPosition();
   // 내 기록 줄: 지우기가 드러난 줄(한 번에 하나)과 삭제 확인 시트를 연 가게입니다.
   const [swipedId, setSwipedId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<Place | null>(null);
+  const [deleting, setDeleting] = useState<PlaceSummary | null>(null);
   // 지우는 중인 내 기록(장소 ID)입니다. 그동안 그 줄의 지우기 버튼을 막습니다.
   const [removingIds, setRemovingIds] = useState<string[]>([]);
 
-  const myRecordOf = (place: Place) => place.tasters.find(isMyTaster);
-  // 방금 공개 범위를 바꾼 기록은 다시 받기 전까지 바꾼 값으로 먼저 보여 줍니다.
-  const isPlacePublic = (place: Place) =>
+  const myRecordOf = (place: PlaceSummary) => place.mine;
+  // 방금 공개 범위를 바꾼 기록은 그 줄을 다시 받기 전까지 바꾼 값으로 먼저 보여 줍니다.
+  const isPlacePublic = (place: PlaceSummary) =>
     place.id in changed ? changed[place.id] : myRecordOf(place)?.visibility !== "PRIVATE";
-  const isPublic = (entry: Entry) => isPlacePublic(entry.place);
-  const base = useMyPlaceEntries().filter((entry) => entry.group === filter);
-  const cuisines = [...new Set(base.map((entry) => cuisineOf(entry.place)).filter(Boolean))];
+  const isPublic = (entry: MyPlaceItem) => isPlacePublic(entry.place);
+  const query = useMemo(() => queryOf(filter, chip), [filter, chip]);
+  const list = useMyPlaceList(query);
+  const shown = list.items;
+  // 칩을 바꿔 다시 받는 동안에도 칩·제목 수가 비었다 차지 않게 앞 조건의 첫 묶음 값을 둡니다(갈래가 같을 때만).
+  const lastMeta = useRef<{ filter: Filter; meta: MyPlacePage } | null>(null);
+  if (list.first) lastMeta.current = { filter, meta: list.first };
+  const meta = list.first ?? (lastMeta.current?.filter === filter ? lastMeta.current.meta : null);
+  const allCount = meta?.allCount ?? 0;
   const chips: { value: string; label: string }[] =
     filter === "record"
       ? [
-          { value: "all", label: `전체 (${base.length})` },
-          { value: "PUBLIC", label: `공개 (${base.filter(isPublic).length})` },
-          { value: "PRIVATE", label: `나만 보기 (${base.filter((entry) => !isPublic(entry)).length})` },
+          { value: "all", label: `전체 (${allCount})` },
+          { value: "PUBLIC", label: `공개 (${meta?.publicCount ?? 0})` },
+          { value: "PRIVATE", label: `나만 보기 (${meta?.privateCount ?? 0})` },
         ]
-      : [{ value: "all", label: "전체" }, ...cuisines.map((name) => ({ value: `cuisine:${name}`, label: name }))];
-  const shown = base.filter((entry) => {
-    if (chip === "all") return true;
-    if (chip === ("PUBLIC" satisfies RecordFilter)) return isPublic(entry);
-    if (chip === ("PRIVATE" satisfies RecordFilter)) return !isPublic(entry);
-    return `cuisine:${cuisineOf(entry.place)}` === chip;
-  });
-  // 가볼 곳은 하트한 날, 내 기록은 기록한 날로 나눕니다(최신순).
-  const timeOf = (entry: Entry) =>
-    filter === "record" ? myRecordOf(entry.place)?.recordedAt : app.markedAt.liked[entry.place.id];
-  const sorted = [...shown].sort((left, right) => (timeOf(right) ?? "").localeCompare(timeOf(left) ?? ""));
-  const page = useListPage(sorted, `${filter}|${chip}`);
-  const bands = groupByPeriod(page.shown, timeOf);
-  // 띠의 "N곳"은 20개씩 보여 준 만큼이 아니라 그 기간 전체 수입니다(기록할 곳과 같은 countByGroup).
-  const bandCounts = countByGroup(groupByPeriod(sorted, timeOf));
+      : [
+          { value: "all", label: "전체" },
+          ...(meta?.cuisines ?? []).map((name) => ({ value: `cuisine:${name}`, label: name })),
+        ];
+  // 가볼 곳은 하트한 날, 내 기록은 기록한 날로 나눕니다(서버가 그 시각 최신순으로 보냄, MyPlaceItem.at).
+  const timeOf = (entry: MyPlaceItem) => entry.at;
+  const bands = groupByPeriod(shown, timeOf);
+  // 띠의 "N곳"은 받은 만큼이 아니라 그 기간 전체 수입니다(서버가 센 날마다 수, 기록할 곳과 같은 countByPeriodGroups).
+  const bandCounts = list.first ? countByPeriodGroups(list.first.dayCounts, list.first.totalCount) : null;
   const title = MY_PLACE_CATEGORY_LABELS[filter];
-  // 내 기록·하트와 가볼 곳의 가게 정보(/places/marked)는 모두 내 맛집 상태(myPlacesStatus)로 함께 받습니다.
-  const isLoadingFirst = !base.length && app.myPlacesStatus === "loading";
-  const isLoadFailed = !base.length && app.myPlacesStatus === "failed";
+  const isLoadingFirst = !shown.length && list.status === "loading";
+  const isLoadFailed = !shown.length && list.status === "failed";
 
   /** 내 기록을 지웁니다. 응답 전에 같은 줄을 또 지우지 않게 지우는 중인 장소는 건너뜁니다. */
-  function removeRecord(place: Place) {
+  function removeRecord(place: PlaceSummary) {
     if (removingIds.includes(place.id)) return;
     setRemovingIds((ids) => [...ids, place.id]);
     void app.actions.deleteOwnRecord(place).finally(() => setRemovingIds((ids) => ids.filter((id) => id !== place.id)));
@@ -139,7 +137,7 @@ export default function CollectionsScreen() {
       <TopBar title={title} fallback="my" variant="plain" />
       <div className="r-me-body">
         <PageIntro
-          title={`${title} ${base.length}곳`}
+          title={`${title} ${allCount}곳`}
           message={COLLECTION_INTRO[filter]}
           icon={MY_PLACE_CATEGORY_ICONS[filter]}
         />
@@ -160,7 +158,7 @@ export default function CollectionsScreen() {
         {/* 내 기록 칩은 칩 글자에 수가 있어 따로 두지 않습니다. */}
         {filter === "wish" && chip !== "all" && (
           <p className="r-date-band">
-            조건에 맞는 곳 <small>{shown.length}곳</small>
+            조건에 맞는 곳 <small>{list.first?.totalCount ?? shown.length}곳</small>
           </p>
         )}
 
@@ -171,19 +169,19 @@ export default function CollectionsScreen() {
             tone="error"
             title="내 장소를 불러오지 못했어요"
             message={RETRY_LATER_MESSAGE}
-            action={{ label: "다시 불러오기", onClick: app.actions.reloadMyPlaces }}
+            action={{ label: "다시 불러오기", onClick: list.retry }}
           />
         ) : shown.length ? (
           bands.map((band) => (
             <section className="r-me-recent-group" key={band.key} aria-label={band.label}>
               <p className="r-date-band">
-                {band.label} <small>{bandCounts[band.key]}곳</small>
+                {band.label} <small>{bandCounts?.[band.key as keyof typeof bandCounts] ?? band.items.length}곳</small>
               </p>
               {/* 줄마다 흰 카드(보드 13-02 가볼 곳 모양, 내 기록도 같은 카드로 시험 적용 2026-12-02) */}
               <ul className="r-collection-rows r-collection-rows--cards">
                 {band.items.map((entry) => {
                   const { place } = entry;
-                  const photo = placePhoto(place, myRecordOf(place), app.photoFor(place.id));
+                  const photo = placePhoto(place);
                   const meta = placeRowMeta(place, position);
                   const recordedDate = formatDotDate(myRecordOf(place)?.recordedAt);
                   const quote = placeQuote(place);
@@ -263,10 +261,10 @@ export default function CollectionsScreen() {
         ) : (
           <EmptyState
             icon={MY_PLACE_CATEGORY_ICONS[filter]}
-            title={base.length ? "이 조건에 맞는 곳이 없어요" : EMPTY_COPY[filter].title}
-            message={base.length ? "다른 칩을 골라 보세요." : EMPTY_COPY[filter].message}
+            title={allCount ? "이 조건에 맞는 곳이 없어요" : EMPTY_COPY[filter].title}
+            message={allCount ? "다른 칩을 골라 보세요." : EMPTY_COPY[filter].message}
             action={
-              base.length
+              allCount
                 ? undefined
                 : filter === "wish"
                   ? { label: "내 지도에서 찾기", onClick: () => go("mymap") }
@@ -277,7 +275,12 @@ export default function CollectionsScreen() {
         {filter === "record" && shown.length > 0 && (
           <p className="r-swipe-hint">줄을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>
         )}
-        <ListMore hasMore={page.hasMore} onMore={page.showMore} itemCount={page.shown.length} />
+        <ListMore
+          hasMore={list.hasMore}
+          onMore={list.loadMore}
+          itemCount={shown.length}
+          isLoading={list.isLoadingMore}
+        />
       </div>
 
       {deleting && (

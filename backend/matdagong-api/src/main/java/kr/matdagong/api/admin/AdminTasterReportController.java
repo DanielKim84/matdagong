@@ -6,13 +6,15 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import kr.matdagong.common.moderation.ListCursor;
+import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.moderation.PhotoModeration.ModeratedPhoto;
+import kr.matdagong.common.moderation.PhotoModeration.PhotoCursor;
+import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import kr.matdagong.community.admin.ProfilePhotoModeration;
 import kr.matdagong.community.admin.TasterAppealModeration;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 다공 관리자 "맛객 신고"·"이의 신청" 화면입니다. 신고·신청은 커뮤니티 DB에 있고, 신고한 가게 이름·공개 기록 수·맛객 사진은 장소
@@ -36,26 +39,29 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class AdminTasterReportController {
-    /** 맛객 신고 오른쪽 칸 "이 맛객의 사진"에 보이는 수입니다. */
-    static final int TASTER_PHOTO_LIMIT = 12;
+    /** 맛객 신고 오른쪽 칸 "이 맛객의 사진"을 한 번에 불러오는 수입니다(그 뒤는 "더 보기"로 같은 수만큼씩). */
+    static final int TASTER_PHOTO_PAGE_SIZE = 12;
 
     private final TasterReportModeration reports;
     private final TasterAppealModeration appeals;
     private final PlaceAdminLookups places;
     private final PlacePhotoModeration placePhotos;
     private final ProfilePhotoModeration profilePhotos;
+    private final TasterDirectory tasters;
 
     public AdminTasterReportController(
             TasterReportModeration reports,
             TasterAppealModeration appeals,
             PlaceAdminLookups places,
             PlacePhotoModeration placePhotos,
-            ProfilePhotoModeration profilePhotos) {
+            ProfilePhotoModeration profilePhotos,
+            TasterDirectory tasters) {
         this.reports = reports;
         this.appeals = appeals;
         this.places = places;
         this.placePhotos = placePhotos;
         this.profilePhotos = profilePhotos;
+        this.tasters = tasters;
     }
 
     /** status=OPEN은 확인할 맛객(먼저 오른 순서), DONE은 처리 끝(최근 순서, q로 닉네임 찾기)입니다. 20줄씩 줍니다. */
@@ -77,20 +83,41 @@ public class AdminTasterReportController {
                 counts);
     }
 
+    /** 오른쪽 칸입니다. photos는 "이 맛객의 사진" 첫 묶음이고, 다음 묶음은 {@link #tasterPhotos}로 받습니다. */
     @GetMapping("/api/v1/admin/taster-reports/{accountId}")
     public TasterReportView tasterReport(@PathVariable UUID accountId) {
         ReportedTasterDetail detail = reports.detail(accountId);
-        List<ModeratedPhoto> photos = new ArrayList<>();
-        photos.addAll(placePhotos.photosOf(accountId, TASTER_PHOTO_LIMIT));
-        photos.addAll(profilePhotos.photosOf(accountId, TASTER_PHOTO_LIMIT));
-        photos.sort(Comparator.comparing(ModeratedPhoto::uploadedAt, Comparator.nullsLast(Comparator.reverseOrder())));
         return new TasterReportView(
                 detail.withReports(withPlaceNames(detail.reports())),
                 places.publicRecordCount(accountId),
-                photos.stream()
-                        .limit(TASTER_PHOTO_LIMIT)
-                        .map(photo -> photo.withAuthor(detail.nickname(), 0))
-                        .toList());
+                photosOf(accountId, detail.nickname(), AdminPhotoController.LATEST_FIRST));
+    }
+
+    /** "이 맛객의 사진" 다음 묶음입니다. cursor는 앞 묶음의 nextCursor(PhotoCursor)입니다. */
+    @GetMapping("/api/v1/admin/taster-reports/{accountId}/photos")
+    public ListSlice<ModeratedPhoto> tasterPhotos(@PathVariable UUID accountId, @RequestParam String cursor) {
+        String nickname = tasters.nicknames(List.of(accountId)).get(accountId);
+        if (nickname == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "맛객 정보를 찾을 수 없어요.");
+        return photosOf(accountId, nickname, PhotoCursor.parse(cursor));
+    }
+
+    /**
+     * 장소 DB(기록·메뉴, 공개 기록만)와 커뮤니티 DB(프로필·배경)의 사진을 올린 시각 최신순(시각, 종류, ID)으로 합쳐 한 묶음을
+     * 자릅니다. 두 DB 모두 before 뒤로 묶음 크기+1장씩 읽으므로, 합친 묶음의 마지막 사진 위치에서 다음 묶음을 이어 읽으면 빠지거나 두 번
+     * 나오는 사진이 없습니다(관리자 사진 목록 AdminPhotoController.photos와 같은 방식).
+     */
+    private ListSlice<ModeratedPhoto> photosOf(UUID accountId, String nickname, PhotoCursor before) {
+        List<ModeratedPhoto> merged =
+                new ArrayList<>(placePhotos.photosOf(accountId, before, TASTER_PHOTO_PAGE_SIZE + 1));
+        merged.addAll(profilePhotos.photosOf(accountId, before, TASTER_PHOTO_PAGE_SIZE + 1));
+        merged.sort(AdminPhotoController.UPLOADED_ORDER.reversed());
+        ListSlice<ModeratedPhoto> slice = ListSlice.of(merged, TASTER_PHOTO_PAGE_SIZE, photo -> photo.uploadedPosition()
+                .encode());
+        return new ListSlice<>(
+                slice.items().stream()
+                        .map(photo -> photo.withAuthor(nickname, 0))
+                        .toList(),
+                slice.nextCursor());
     }
 
     @PostMapping("/api/v1/admin/taster-reports/{accountId}/decision")
@@ -157,8 +184,11 @@ public class AdminTasterReportController {
         DONE
     }
 
-    /** 맛객 신고 오른쪽 칸입니다. publicRecords·photos는 장소 DB 값입니다. */
-    public record TasterReportView(ReportedTasterDetail detail, int publicRecords, List<ModeratedPhoto> photos) {}
+    /**
+     * 맛객 신고 오른쪽 칸입니다. publicRecords는 장소 DB 값이고, photos는 장소·커뮤니티 DB 사진을 합친 "이 맛객의 사진" 첫 묶음입니다
+     * (nextCursor가 있으면 화면이 "더 보기"로 /photos?cursor=를 부름).
+     */
+    public record TasterReportView(ReportedTasterDetail detail, int publicRecords, ListSlice<ModeratedPhoto> photos) {}
 
     public record DecisionRequest(@NotNull(message = "처리 방법을 골라 주세요.") ReportDecision decision) {}
 

@@ -31,16 +31,19 @@ public class UserProfileController {
     private final ProfileImageService images;
     private final ProfileCoverService covers;
     private final SocialAvatarDownloader socialAvatars;
+    private final ProfileTagSync profileTags;
 
     public UserProfileController(
             UserProfileService profiles,
             ProfileImageService images,
             ProfileCoverService covers,
-            SocialAvatarDownloader socialAvatars) {
+            SocialAvatarDownloader socialAvatars,
+            ProfileTagSync profileTags) {
         this.profiles = profiles;
         this.images = images;
         this.covers = covers;
         this.socialAvatars = socialAvatars;
+        this.profileTags = profileTags;
     }
 
     @PostMapping
@@ -58,10 +61,14 @@ public class UserProfileController {
         return new NicknameAvailability(profiles.isNicknameAvailable(nickname, AuthenticatedAccount.id(jwt)));
     }
 
+    /** 저장 트랜잭션이 끝난 뒤 취향 태그를 장소 DB 복사본에도 적습니다(발견 추천순의 취향 %, ProfileTagSync). */
     @PutMapping
     public ProfileView updateProfile(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateProfileRequest request) {
-        return profiles.updateProfile(AuthenticatedAccount.id(jwt), request);
+        UUID accountId = AuthenticatedAccount.id(jwt);
+        ProfileView saved = profiles.updateProfile(accountId, request);
+        profileTags.sync(accountId);
+        return saved;
     }
 
     /** 프로필 사진을 바꾸고 새 사진 주소를 돌려줍니다(사진마다 번호가 있어 바꾸면 주소도 바뀜). */

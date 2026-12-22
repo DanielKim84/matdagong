@@ -6,6 +6,6 @@ import { useAppData } from "./AppData";
  * "내 기록"을 보여 주거나 하트를 숨깁니다. 발견 목록(DiscoverPlaceList) · 피드 카드 ⋯(FeedCard) · 스토리(StoryViewer)가 같이 씁니다.
  */
 export function useMyRecordIds(): ReadonlySet<string> {
-  const { myRecords } = useAppData();
-  return useMemo(() => new Set(myRecords.map((place) => place.id)), [myRecords]);
+  const { recordedPlaceIds } = useAppData();
+  return useMemo(() => new Set(recordedPlaceIds), [recordedPlaceIds]);
 }

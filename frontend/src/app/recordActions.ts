@@ -1,15 +1,10 @@
 import type { Dispatch, SetStateAction } from "react";
-import {
-  MY_ACTIVITY_CHANGED_EVENT,
-  changeRecordVisibility,
-  savePlaceRecord,
-  deleteMyPlaceRecord,
-  getPlace,
-} from "../services/places";
+import { changeRecordVisibility, savePlaceRecord, deleteMyPlaceRecord, getPlace } from "../services/places";
 import { ApiError } from "../services/http";
 import type { NewPlace, Place, RecordVisibility, Screen } from "../models/place";
 import { errorMessage } from "../utils/errorMessage";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
+import { notifyMyPlaceChanged, type MarkPatch } from "./myPlaceChanges";
 import { go } from "./navigation";
 
 type Context = {
@@ -21,12 +16,9 @@ type Context = {
   /** 알림 종 점을 바로 새로 읽습니다(서버가 기록을 저장하면서 만든 등록 완료 알림을 1분 기다리지 않고 보이게). */
   checkNotifications: () => void;
   refreshTasters: () => void;
+  /** 발견 목록·지도 핀을 다시 받게 합니다(app/usePlaceSearch round). 저장한 기록이 발견에 바로 보이게 합니다. */
   retryPlaces: () => void;
-  setPlaces: Dispatch<SetStateAction<Place[]>>;
   setDetail: Dispatch<SetStateAction<Place | null>>;
-  setMyPlaceRecords: Dispatch<SetStateAction<Place[]>>;
-  setLikedPlaceIds: Dispatch<SetStateAction<string[]>>;
-  setDislikedPlaceIds: Dispatch<SetStateAction<string[]>>;
 };
 
 /**
@@ -72,16 +64,14 @@ export function recordActions(context: Context) {
     const created = await savePlaceRecord(accessToken, place, isEditing);
     // 등록 완료·구독자 새 기록 알림은 서버가 저장하면서 만듭니다(PlaceRecordController → RecordNotifier). 내 알림 점만 새로 읽습니다.
     if (!isEditing) context.checkNotifications();
-    context.setMyPlaceRecords((current) => [created, ...current.filter((item) => item.id !== created.id)]);
-    // 내 기록이 있는 곳은 하트·별로였던 곳으로 두지 않아 서버가 둘 다 지웠습니다. 같은 맛집 맛객과의 신뢰도 달라집니다.
-    context.setLikedPlaceIds((current) => current.filter((item) => item !== created.id));
-    context.setDislikedPlaceIds((current) => current.filter((item) => item !== created.id));
+    // 기록하면 다녀온 곳이 되고, 내 기록이 있는 곳은 하트·별로였던 곳으로 두지 않아 서버가 둘 다 지웠습니다. 바뀐 한 곳만 알려
+    // 표시 ID와 열려 있는 내 장소 목록의 그 줄을 고칩니다(app/myPlaceChanges). 같은 맛집 맛객과의 신뢰도 달라집니다.
+    notifyMyPlaceChanged(created.id, { recorded: true, visited: true, liked: false, disliked: false });
     context.refreshTasters();
-    if (place.visibility === "PUBLIC")
-      context.setPlaces((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+    // 발견 목록은 서버가 조건대로 다시 보내야 맞으므로 지금 조건으로 다시 받게 합니다(공개 범위가 바뀐 수정도 같음).
+    context.retryPlaces();
     context.setDetail(created);
     if (isEditing) {
-      context.retryPlaces();
       // 수정을 마친 상세에서 뒤로 가면 기록 폼 대신 지도로 돌아가도록 경로를 정리합니다.
       go("map", "", true);
       go("place", created.id);
@@ -91,12 +81,13 @@ export function recordActions(context: Context) {
   }
 
   /**
-   * 공개 범위 바꾸기·지우기 뒤 상세를 다시 받고, 내 기록·하트·다녀온 곳·지도 목록·맛객 신뢰 %는 내 활동 알림
-   * (MY_ACTIVITY_CHANGED_EVENT → useMyPlaces.refreshMySummary, 지금 검색어 그대로)으로 한 번에 다시 받습니다.
-   * 변경은 서버에서 이미 끝났으므로 조회가 잠시 실패해도 던지지 않습니다(완료 안내는 그대로 띄움).
+   * 공개 범위 바꾸기·지우기 뒤 상세를 다시 받고, 바뀐 한 곳만 알립니다(app/myPlaceChanges: 표시 ID와 열린 내 장소 목록의 그 줄·수).
+   * 기록을 지우면 신뢰 재료도 바뀌므로 맛객 신뢰 %를 다시 받습니다. 변경은 서버에서 이미 끝났으므로 조회가 잠시 실패해도 던지지
+   * 않습니다(완료 안내는 그대로 띄움).
    */
-  async function reloadAfterRecordChange(placeId: string) {
-    window.dispatchEvent(new Event(MY_ACTIVITY_CHANGED_EVENT));
+  async function reloadAfterRecordChange(placeId: string, marks: MarkPatch = {}) {
+    notifyMyPlaceChanged(placeId, marks);
+    if (marks.recorded === false) context.refreshTasters();
     try {
       const refreshed = await getPlace(accessToken, placeId);
       // 그사이 다른 맛집 상세로 옮겼으면 그 맛집의 상세 응답을 덮지 않습니다.
@@ -108,7 +99,7 @@ export function recordActions(context: Context) {
 
   /** 다른 기기에서 이미 지운 기록이면 화면을 서버에 맞추고 알립니다. */
   async function notifyAlreadyDeleted(placeId: string) {
-    await reloadAfterRecordChange(placeId);
+    await reloadAfterRecordChange(placeId, { recorded: false });
     notify(ALREADY_DELETED_NOTICE);
   }
 
@@ -132,7 +123,7 @@ export function recordActions(context: Context) {
   }
 
   /** 이 장소의 내 기록을 지우고 목록·상세를 다시 받습니다(확인은 부르는 화면이 먼저 받음). */
-  async function deleteOwnRecord(place: Place) {
+  async function deleteOwnRecord(place: Pick<Place, "id">) {
     try {
       await deleteMyPlaceRecord(accessToken, place.id);
     } catch (cause) {
@@ -144,7 +135,8 @@ export function recordActions(context: Context) {
       notify({ kind: "error", title: "기록을 지우지 못했어요", message: errorMessage(cause, RETRY_LATER_MESSAGE) });
       return;
     }
-    await reloadAfterRecordChange(place.id);
+    // 기록을 지워도 다녀온 곳으로는 남습니다(장소 모듈 PlaceVisitService).
+    await reloadAfterRecordChange(place.id, { recorded: false });
     notify({ kind: "success", title: "기록을 지웠어요", message: "남긴 사진·메뉴·태그도 함께 지웠어요." });
   }
 

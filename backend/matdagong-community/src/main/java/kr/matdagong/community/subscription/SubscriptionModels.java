@@ -8,7 +8,7 @@ import kr.matdagong.common.moderation.ListCursor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 구독 신청·해지·해지 예약, 현재 구독·구독자 API의 요청·응답 자료형입니다. */
+/** 구독 신청·해지·해지 예약, 내 구독(ID 묶음·목록·맛객 한 명)·구독자 API의 요청·응답 자료형입니다. */
 public final class SubscriptionModels {
     private SubscriptionModels() {}
 
@@ -43,7 +43,8 @@ public final class SubscriptionModels {
             boolean confirmFreeReplacement) {}
 
     /**
-     * 내가 구독 중인 맛객 한 명입니다.
+     * 내가 구독 중인 맛객 한 명입니다. 구독 관리 목록(SubscriptionService.subscriptions, 20명씩)과 맛객 한 명의 구독
+     * ({@link TasterSubscription})이 같은 모양을 씁니다.
      *
      * @param autoRenew 유료 구독이 종료일에 같은 개월 수로 다시 결제되는지입니다. false면 해지 예약(종료일까지 이용)입니다. 무료는 늘 true입니다.
      * @param freeAfterEnd 해지 예약한 유료 구독이 끝나면 무료 구독으로 이어 가는지입니다.
@@ -63,6 +64,34 @@ public final class SubscriptionModels {
             boolean freeAfterEnd,
             long priceAmount,
             boolean hiddenByReports) {}
+
+    /**
+     * 무료 구독 자리 하나를 가리키는 짧은 정보입니다. 무료 구독과 "끝나면 무료로 이어 가기"는 구독자마다 많아야 한 건이라
+     * (uk_user_subscriptions_active_free · uk_user_subscriptions_free_after_end) 목록 전체 없이도 화면의 확인창("지금 A 맛객을 무료로
+     * 구독 중이에요" 등)이 이름을 알 수 있게 따로 보냅니다.
+     */
+    public record SubscriptionSlot(UUID subscriptionId, UUID targetAccountId, String targetNickname) {}
+
+    /**
+     * 화면 곳곳의 "구독 중인지" 표시(피드 구독 갈래가 비었는지 · 맛집 상세 구독 표시 · 맛객 프로필 구독 버튼 · 나 탭 수)에 쓰는 내
+     * 구독 ID 묶음입니다(2026-12-22, 장소 모듈 내 장소 ID 묶음 GET /places/mine/marks와 같은 방식). 구독 관리 목록과 같은 조건(프로필이
+     * 있고 지금 이용 중인 회차가 있는 구독)이라 구독 관리 칩의 수(전체 = tasterIds 수, 무료 = free가 있으면 1, 유료 = 나머지)도 이
+     * 묶음으로 셉니다. 피드·스토리는 이 묶음을 서버로 보내지 않고 장소 모듈이 같은 조건(TasterDirectory.subscriptions)으로 직접 구합니다.
+     *
+     * @param tasterIds 구독 중인 맛객 계정 ID(최근에 구독한 것부터, 구독 관리 목록과 같은 순서)
+     * @param free 지금 무료로 구독 중인 맛객. 없으면 null입니다.
+     * @param freeAfterEnd "끝나면 무료로 이어 가기"를 걸어 둔 유료 구독. 없으면 null입니다.
+     */
+    public record SubscriptionMarks(List<UUID> tasterIds, SubscriptionSlot free, SubscriptionSlot freeAfterEnd) {}
+
+    /**
+     * 맛객 한 명에 대한 내 구독입니다(맛객 프로필의 구독 상태 줄 · 구독 관리 시트, 구독을 바꾼 뒤 그 한 명만 다시 물을 때). 구독을
+     * 바꾸면 다른 맛객의 무료 구독이 풀리거나 이어 가기가 풀릴 수 있어, 화면이 ID 묶음을 고치도록 두 자리도 함께 줍니다.
+     *
+     * @param subscription 이 맛객을 지금 구독 중이면 그 구독, 아니면 null입니다.
+     */
+    public record TasterSubscription(
+            SubscriptionView subscription, SubscriptionSlot free, SubscriptionSlot freeAfterEnd) {}
 
     /**
      * 유료 구독의 자동 연장을 끄거나(해지 예약) 다시 켭니다(해지 취소).
@@ -135,7 +164,8 @@ public final class SubscriptionModels {
     }
 
     /**
-     * 구독 신청 결과입니다. 화면은 신청 뒤 구독 목록을 다시 받으므로 새 구독 내용은 돌려주지 않습니다.
+     * 구독 신청 결과입니다. 화면은 신청 뒤 그 맛객의 구독 한 건(GET /subscriptions/tasters/{id})만 다시 물으므로 새 구독 내용은
+     * 돌려주지 않습니다.
      *
      * @param replacedFreeNickname 이번 신청으로 무료 구독이 끝난 이전 맛객의 닉네임입니다. 없으면 null입니다.
      */
