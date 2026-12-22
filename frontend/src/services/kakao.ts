@@ -34,13 +34,21 @@ export function loadMapSdk() {
 }
 
 /**
- * 지역과 상관없이 키워드로 음식점·카페만 찾는 넘김입니다(내 지도 장소 검색, 보드 06-04). 분류마다 카카오가 정한 관련도 순서이고
- * 45곳(15곳 × 3쪽)까지입니다. 내 위치를 알면 함께 넘겨 카카오가 거리를 담아 주게 합니다(순서는 관련도 그대로).
+ * 키워드로 음식점·카페만 찾는 넘김입니다. 분류마다 카카오가 정한 관련도 순서이고 45곳(15곳 × 3쪽)까지입니다. 내 위치를 알면 함께
+ * 넘겨 카카오가 거리를 담아 주게 합니다(순서는 관련도 그대로). within이 없으면 지역과 상관없이 찾고(내 지도 장소 검색, 보드 06-04),
+ * 있으면 그 사각형 안만 찾습니다(발견 검색 끝 "맛객 기록 없는 가게": 발견 검색처럼 지금 보이는 지도 안에서만, 2026-12-22 사용자 지시).
  */
-export async function eateryKeywordPager(keyword: string, center: Coordinates | null): Promise<PlacePager> {
+export async function eateryKeywordPager(
+  keyword: string,
+  center: Coordinates | null,
+  within?: { south: number; west: number; north: number; east: number },
+): Promise<PlacePager> {
   const { maps, services } = await placesServices();
   const location = center ? new maps.LatLng(center.latitude, center.longitude) : undefined;
-  return mergedPager(eateryKeywordSearches(services, keyword, { location }), { order: "alternate" });
+  const bounds = within
+    ? new maps.LatLngBounds(new maps.LatLng(within.south, within.west), new maps.LatLng(within.north, within.east))
+    : undefined;
+  return mergedPager(eateryKeywordSearches(services, keyword, { location, bounds }), { order: "alternate" });
 }
 
 /**
@@ -50,7 +58,7 @@ export async function eateryKeywordPager(keyword: string, center: Coordinates | 
 function eateryKeywordSearches(
   services: KakaoServices,
   keyword: string,
-  options: { location?: MapCoordinate; radius?: number },
+  options: { location?: MapCoordinate; radius?: number; bounds?: MapBounds },
 ) {
   return EATERY_CATEGORY_CODES.map((code) =>
     pagedSearch(services, (callback) =>

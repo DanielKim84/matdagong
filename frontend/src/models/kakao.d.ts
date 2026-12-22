@@ -94,7 +94,14 @@ declare global {
             keyword: string,
             callback: KakaoPlacesCallback,
             /** category_group_code는 카카오 분류 코드 하나(FD6 음식점·CE7 카페)로 결과를 거릅니다. */
-            options?: { size?: number; location?: MapCoordinate; radius?: number; category_group_code?: string },
+            /** bounds(사각형)를 주면 그 안의 가게만 찾습니다(발견 검색 끝 "맛객 기록 없는 가게": 지금 보이는 지도 안). */
+            options?: {
+              size?: number;
+              location?: MapCoordinate;
+              radius?: number;
+              bounds?: MapBounds;
+              category_group_code?: string;
+            },
           ): void;
           categorySearch(
             categoryCode: string,

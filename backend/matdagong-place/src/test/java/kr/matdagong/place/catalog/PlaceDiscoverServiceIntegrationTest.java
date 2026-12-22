@@ -45,24 +45,16 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 목록은_20곳씩_이어_받고_끝이면_다음_위치가_없으며_전체_수와_범위는_첫_묶음부터_서버가_센다() {
+    void 목록은_20곳씩_이어_받고_끝이면_다음_위치가_없으며_전체_수는_첫_묶음부터_서버가_센다() {
         for (int index = 0; index < 45; index++)
             record(place("가게" + index, LATITUDE, LONGITUDE + index * 0.0001), OTHER);
 
         List<String> ids = new ArrayList<>();
         List<Integer> sizes = new ArrayList<>();
         String cursor = null;
-        boolean first = true;
         do {
             DiscoverPage page = discover.list(ME, area().cursor(cursor).build());
             assertThat(page.totalCount()).isEqualTo(45);
-            if (first) {
-                assertThat(page.bounds()).isNotNull();
-                assertThat(page.bounds().west()).isEqualTo(LONGITUDE);
-            } else {
-                assertThat(page.bounds()).isNull();
-            }
-            first = false;
             sizes.add(page.items().size());
             page.items().forEach(item -> ids.add(item.id()));
             cursor = page.nextCursor();
@@ -81,7 +73,7 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 검색어가_없으면_범위_안만_있으면_지역과_상관없이_찾고_퍼센트_밑줄_역슬래시는_글자_그대로다() {
+    void 검색도_지금_보이는_지도_범위_안에서만_찾고_넓게_보면_넓게_찾으며_퍼센트_밑줄_역슬래시는_글자_그대로다() {
         record(place("국밥집", LATITUDE, LONGITUDE), OTHER);
         record(place("100% 국밥", LATITUDE, LONGITUDE), OTHER);
         record(place("면_식당", LATITUDE, LONGITUDE), OTHER);
@@ -89,17 +81,22 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         record(place("부산국밥", 35.1, 129.0), OTHER);
 
         assertThat(names(area().build())).containsExactlyInAnyOrder("국밥집", "100% 국밥", "면_식당", "역슬래시\\분식");
-        assertThat(names(search("국밥"))).containsExactlyInAnyOrder("국밥집", "100% 국밥", "부산국밥");
+        // 서울을 보고 있으면 부산 국밥집은 찾지 않고(2026-12-22 사용자 지시), 지도를 넓혀 부산까지 보이면 함께 찾습니다.
+        assertThat(names(search("국밥"))).containsExactlyInAnyOrder("국밥집", "100% 국밥");
+        assertThat(names(
+                        new Request().area(34.0, 125.0, 38.5, 130.0).query("국밥").build()))
+                .containsExactlyInAnyOrder("국밥집", "100% 국밥", "부산국밥");
         assertThat(names(search("%"))).containsExactly("100% 국밥");
         assertThat(names(search("_"))).containsExactly("면_식당");
         assertThat(names(search("\\"))).containsExactly("역슬래시\\분식");
         // 띄어 쓴 낱말은 이름·분류·주소 어딘가에 모두 있어야 합니다(테스트 가게 주소는 모두 "서울 마포구 연남동 1", 분류 "한식").
         assertThat(names(search("마포구 면_"))).containsExactly("면_식당");
-        assertThat(names(search("한식  국밥"))).containsExactlyInAnyOrder("국밥집", "100% 국밥", "부산국밥");
+        assertThat(names(search("한식  국밥"))).containsExactlyInAnyOrder("국밥집", "100% 국밥");
         assertThat(names(search("대구 국밥"))).isEmpty();
-        // 검색어도 범위도 없으면 빈 묶음입니다.
+        // 지도 범위가 없으면 검색어가 있어도 빈 묶음입니다.
         assertThat(discover.list(ME, new Request().build()).items()).isEmpty();
-        assertThat(discover.list(ME, search("국밥")).totalCount()).isEqualTo(3);
+        assertThat(discover.list(ME, new Request().query("국밥").build()).items()).isEmpty();
+        assertThat(discover.list(ME, search("국밥")).totalCount()).isEqualTo(2);
     }
 
     @Test
@@ -195,10 +192,6 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(names(area().cuisine("국밥·찌개").tags("뷰맛집").build())).containsExactly("나눠가짐");
         assertThat(names(area().conditions("주차 편리").build())).containsExactlyInAnyOrder("나눠가짐", "음식만");
         assertThat(names(area().conditions("주차 편리", "단체석").build())).containsExactly("나눠가짐");
-        // 필터 화면 태그 순서에 쓰는 태그별 장소 수는 거르기 전 범위 안 장소로 셉니다.
-        DiscoverPage filtered = discover.list(ME, area().tags("뷰맛집").build());
-        assertThat(filtered.tagCounts()).containsEntry("국밥·찌개", 2).containsEntry("뷰맛집", 1);
-        assertThat(discover.list(ME, search("나눠")).tagCounts()).isEmpty();
     }
 
     @Test
@@ -364,8 +357,9 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         return new Request().area(LATITUDE - 0.05, LONGITUDE - 0.05, LATITUDE + 0.05, LONGITUDE + 0.05);
     }
 
+    /** 서울 연남동 둘레(area)를 보고 있을 때의 검색입니다. */
     private static DiscoverRequest search(String query) {
-        return new Request().query(query).build();
+        return area().query(query).build();
     }
 
     /** DiscoverRequest 칸이 많아 시험마다 필요한 것만 채우는 도우미입니다. */

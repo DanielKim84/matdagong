@@ -220,16 +220,8 @@ public final class PlaceModels {
      * 발견 목록 한 묶음입니다(20곳).
      *
      * @param totalCount 조건에 맞는 전체 장소 수("검색 결과 N곳"·"지도에 보이는 곳 N곳")
-     * @param bounds 조건에 맞는 모든 장소를 감싸는 범위(첫 묶음만, 검색 결과에 지도를 맞출 때). 다른 때·결과가 없으면 null
-     * @param tagCounts 탐색 태그(여행·나들이·뷰·분위기)마다 그 태그가 기록된 장소 수(첫 묶음·검색어 없을 때만, 필터 화면 태그 순서). 다른
-     *     때는 빈 값
      */
-    public record DiscoverPage(
-            List<PlaceSummaryView> items,
-            String nextCursor,
-            int totalCount,
-            MapArea bounds,
-            Map<String, Integer> tagCounts) {}
+    public record DiscoverPage(List<PlaceSummaryView> items, String nextCursor, int totalCount) {}
 
     /** 지도 핀 종류: 구독한 맛객의 기록이 있는 곳, 그 밖의 맛객 기록만 있는 곳입니다. */
     public enum PinKind {

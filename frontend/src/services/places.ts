@@ -115,7 +115,7 @@ export type DiscoverScope = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
 
 /**
  * 발견 목록·지도 핀 요청입니다(서버 PlaceModels.DiscoverRequest). 거르기(맛객 관계·음식 종류·탐색 태그·매장 이용)와 정렬은 서버 SQL이
- * 합니다(2026-12-22 점검 3번). 목록은 query가 있으면 지역과 상관없이, 없으면 area 안을 봅니다. 핀은 늘 area(지도 전체 범위)와 zoomLevel이
+ * 합니다(2026-12-22 점검 3번). 목록은 늘 area(지금 보이는 지도) 안만 보고 query가 있으면 그 안에서 찾습니다. 핀은 늘 area(지도 전체 범위)와 zoomLevel이
  * 필요합니다.
  */
 export type DiscoverQuery = {
@@ -133,12 +133,9 @@ export type DiscoverQuery = {
   zoomLevel?: number;
 };
 
-/** 발견 목록 한 묶음입니다(서버 DiscoverPage). totalCount는 조건에 맞는 전체 수, bounds는 첫 묶음의 모든 결과를 감싸는 범위입니다. */
+/** 발견 목록 한 묶음입니다(서버 DiscoverPage). totalCount는 조건에 맞는 전체 수(지금 지도 범위 안)입니다. */
 export type DiscoverPage = CursorPage<PlaceSummary> & {
   totalCount: number;
-  bounds: MapArea | null;
-  /** 탐색 태그마다 그 태그가 기록된 장소 수(첫 묶음·검색어 없을 때만, 필터 화면 태그 순서) */
-  tagCounts: Record<string, number>;
 };
 
 /** 지도 핀 하나(서버 DiscoverPin): 좌표와 핀 가운데 얼굴입니다. 얼굴은 서버가 골랐습니다(구독 → 믿고 가는 맛객 → 최신). */

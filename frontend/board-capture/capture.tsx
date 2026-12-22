@@ -1208,9 +1208,9 @@ const inArea = (p: MockPlace, body: DiscoverBody) =>
 
 /**
  * 서버 PlaceDiscoverService의 거르기입니다: 다른 맛객의 공개 기록이 있는 곳만, 하트·별로였던 곳은 빼고, 맛객 관계 칩의 기록만 남겨
- * 음식 종류·탐색 태그·매장 이용을 그 기록으로 봅니다. where가 장소 범위(검색어·지도 범위·한 곳)를 정합니다.
+ * 음식 종류·탐색 태그·매장 이용을 그 기록으로 봅니다. where가 장소 범위(지도 범위와 그 안의 검색어·한 곳)를 정합니다.
  */
-function discoverMatches(body: DiscoverBody, where: (p: MockPlace) => boolean, withFilters = true) {
+function discoverMatches(body: DiscoverBody, where: (p: MockPlace) => boolean) {
   const subscribed = subscribedIds();
   const scope = body.scope ?? "ALL";
   const tags = (body.tags as string[] | undefined) ?? [];
@@ -1224,25 +1224,22 @@ function discoverMatches(body: DiscoverBody, where: (p: MockPlace) => boolean, w
     if (!records.length) return [];
     const recordTags = new Set(records.flatMap((record) => record.tags));
     const recordConditions = new Set(records.flatMap((record) => record.visitConditions));
-    if (withFilters) {
-      if (cuisine && !recordTags.has(cuisine)) return [];
-      if (!tags.every((tag) => recordTags.has(tag))) return [];
-      if (!conditions.every((condition) => recordConditions.has(condition))) return [];
-    }
+    if (cuisine && !recordTags.has(cuisine)) return [];
+    if (!tags.every((tag) => recordTags.has(tag))) return [];
+    if (!conditions.every((condition) => recordConditions.has(condition))) return [];
     return [{ p, records, lead: [...records].sort(byLead)[0] }];
   });
 }
 
-/** 발견 목록 한 묶음(서버 PlaceDiscoverService.list): 추천순·가까운 순으로 줄 세워 20곳씩, 첫 묶음에 전체 수·범위·태그별 수입니다. */
+/** 발견 목록 한 묶음(서버 PlaceDiscoverService.list): 지도 범위 안(검색어가 있으면 그 안에서 찾음)을 추천순·가까운 순으로 줄 세워 20곳씩, 첫 묶음부터 전체 수입니다. */
 function discoverList(body: DiscoverBody) {
   const searched = words(body);
   const placeId = typeof body.placeId === "string" ? body.placeId : null;
   const where = (p: MockPlace) =>
     placeId
       ? p.id === placeId
-      : searched.length
-        ? searched.every((word) => [p.name, p.category, p.address].join(" ").toLowerCase().includes(word))
-        : inArea(p, body);
+      : inArea(p, body) &&
+        searched.every((word) => [p.name, p.category, p.address].join(" ").toLowerCase().includes(word));
   const matches = discoverMatches(body, where);
   const hasPosition = typeof body.latitude === "number" && typeof body.longitude === "number";
   const distance = (p: MockPlace) =>
@@ -1256,27 +1253,10 @@ function discoverList(body: DiscoverBody) {
   });
   const isFirst = typeof body.cursor !== "string";
   const page = slicePage(sorted, new URLSearchParams(isFirst ? {} : { cursor: body.cursor as string }));
-  const tagCounts: Record<string, number> = {};
-  if (isFirst && !searched.length)
-    discoverMatches(body, where, false).forEach(({ records }) =>
-      new Set(records.flatMap((record) => record.tags)).forEach((tag) => (tagCounts[tag] = (tagCounts[tag] ?? 0) + 1)),
-    );
-  const latitudes = matches.map(({ p }) => p.latitude);
-  const longitudes = matches.map(({ p }) => p.longitude);
   return {
     items: page.items.map(({ p, records, lead }) => summaryOf(p, { records, lead })),
     nextCursor: page.nextCursor,
     totalCount: matches.length,
-    bounds:
-      isFirst && matches.length
-        ? {
-            south: Math.min(...latitudes),
-            west: Math.min(...longitudes),
-            north: Math.max(...latitudes),
-            east: Math.max(...longitudes),
-          }
-        : null,
-    tagCounts,
   };
 }
 
@@ -1721,7 +1701,7 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
       };
   }
   if (params.get("empty") === "1") {
-    if (api === "/places/discover") return { items: [], nextCursor: null, totalCount: 0, bounds: null, tagCounts: {} };
+    if (api === "/places/discover") return { items: [], nextCursor: null, totalCount: 0 };
     if (api === "/places/discover/pins") return { pins: [], clusters: [] };
     if (api === "/places/mine/pins") return { pins: [], clusters: [], visibleCount: 0, bounds: null };
     if (api === "/places/mine/providers/lookup") return [];

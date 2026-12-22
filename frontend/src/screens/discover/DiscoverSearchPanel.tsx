@@ -111,10 +111,11 @@ export default function DiscoverSearchPanel({
           <h2 className="r-home-title">
             ‘{query}’ 검색 결과 {resultCount !== null ? `${resultCount}곳` : ""}
           </h2>
-          {/* 발견 검색은 맛객 기록이 있는 곳만 찾습니다. 카카오 전체 장소 검색은 내 지도에서 합니다(보드 05-01). */}
+          {/* 발견 검색은 지금 지도에 보이는 곳 안에서 맛객 기록이 있는 곳만 찾습니다(2026-12-22 사용자 지시, 서버 PlaceDiscoverService.list).
+              보드 05-01 문구에 "지도에 보이는 곳"을 더했습니다. 카카오 전체 장소 검색은 내 지도에서 합니다. */}
           <p className="r-info-note">
             <Icon name="info" />
-            발견 검색에는 맛객 기록이 있는 곳만 표시돼요.
+            지도 안에서 맛객 기록이 있는 곳만 표시돼요.
           </p>
         </>
       ) : (

@@ -58,10 +58,6 @@ export function readMapCamera(cameraKey?: string): SavedMapCamera | null {
   return { latitude: saved.latitude, longitude: saved.longitude, level: saved.level };
 }
 
-export function hasSavedMapCamera(cameraKey: string): boolean {
-  return readMapCamera(cameraKey) !== null;
-}
-
 export function saveMapCamera(cameraKey: string | undefined, camera: SavedMapCamera): void {
   if (!cameraKey) return;
   writeStorageJson(storageKey(cameraKey), camera, "session");

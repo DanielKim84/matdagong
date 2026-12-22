@@ -3,7 +3,6 @@ package kr.matdagong.place.catalog;
 import static kr.matdagong.place.catalog.PlaceModels.*;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -66,8 +65,10 @@ public class PlaceDiscoverService {
     }
 
     /**
-     * 목록 한 묶음입니다. 검색어가 있으면 지역과 상관없이 가게 이름·분류·주소로 찾고(띄어 쓴 낱말마다 셋 중 한 곳에 있어야 함), 없으면
-     * 받은 지도 범위 안입니다. 둘 다 없으면 빈 묶음입니다. placeId가 있으면 그 장소 한 곳(지도에서 고른 핀의 카드)만 같은 거르기로 봅니다.
+     * 목록 한 묶음입니다. 늘 받은 지도 범위(지금 화면에 보이는 지도) 안만 보고, 검색어가 있으면 그 안에서 가게 이름·분류·주소로 찾습니다
+     * (띄어 쓴 낱말마다 셋 중 한 곳에 있어야 함). 지도를 넓게 보면 찾는 범위도 넓어집니다(2026-12-22 사용자 지시: 검색은 지금 지도에
+     * 보이는 곳 안에서만, 전국에서 찾지 않음). 범위가 없으면 빈 묶음입니다. placeId가 있으면 그 장소 한 곳(지도에서 고른 핀의 카드)만 같은
+     * 거르기로 봅니다.
      *
      * <p>추천순: 믿고 가는 맛객의 기록이 있는 곳 → 구독한 맛객 → 취향이 맞는 맛객(취향 % > 0) → 나머지, 같은 단계 안에서는 대표 맛객 점수
      * (신뢰 %, 없으면 취향 %) → 기록 수 → 가까운 곳 순입니다. 가까운 순은 거리만 봅니다(내 위치를 모르면 추천순). 그동안 화면
@@ -76,12 +77,10 @@ public class PlaceDiscoverService {
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public DiscoverPage list(UUID viewerId, DiscoverRequest request) {
         String[] words = LikePatterns.containsEachWord(request.query());
-        boolean searching = words.length > 0;
         UUID onlyPlace = PlaceIdentifiers.uuidOrNull(request.placeId());
-        if (request.placeId() != null && onlyPlace == null) return new DiscoverPage(List.of(), null, 0, null, Map.of());
-        MapArea area = searching || onlyPlace != null ? null : request.area();
-        if (!searching && area == null && onlyPlace == null)
-            return new DiscoverPage(List.of(), null, 0, null, Map.of());
+        if (request.placeId() != null && onlyPlace == null) return new DiscoverPage(List.of(), null, 0);
+        MapArea area = onlyPlace != null ? null : request.area();
+        if (area == null && onlyPlace == null) return new DiscoverPage(List.of(), null, 0);
         Cursor cursor = Cursor.parse(request.cursor());
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
         DiscoverSort sort = request.sortOrDefault();
@@ -94,7 +93,7 @@ public class PlaceDiscoverService {
                 ? new Object[] {request.latitude(), request.latitude(), request.longitude()}
                 : new Object[0];
         // 이어 볼 위치는 정렬 열쇠 네 칸과 장소 ID입니다. 추천순은 (단계, −대표 점수, −기록 수, 거리), 가까운 순은 (거리, 0, 0, 0)이고 모두
-        // 작은 쪽부터 놓습니다. 전체 수·범위는 이어 볼 위치로 자르기 전에 셉니다.
+        // 작은 쪽부터 놓습니다. 전체 수는 이어 볼 위치로 자르기 전에 셉니다.
         if (sort == DiscoverSort.DISTANCE) {
             sql.add(
                     ", keyed AS (SELECT f.*, " + distance
@@ -108,9 +107,7 @@ public class PlaceDiscoverService {
         }
         sql.add(
                 """
-                 count(*) OVER () AS total_count,
-                 min(f.latitude) OVER () AS min_latitude, max(f.latitude) OVER () AS max_latitude,
-                 min(f.longitude) OVER () AS min_longitude, max(f.longitude) OVER () AS max_longitude
+                 count(*) OVER () AS total_count
                 FROM filtered f)
                 SELECT * FROM keyed""");
         if (cursor != null) {
@@ -133,25 +130,17 @@ public class PlaceDiscoverService {
                                 null,
                                 rs.getInt("record_count")),
                         new double[] {rs.getDouble("k0"), rs.getDouble("k1"), rs.getDouble("k2"), rs.getDouble("k3")},
-                        rs.getInt("total_count"),
-                        new MapArea(
-                                rs.getDouble("min_latitude"),
-                                rs.getDouble("min_longitude"),
-                                rs.getDouble("max_latitude"),
-                                rs.getDouble("max_longitude"))),
+                        rs.getInt("total_count")),
                 sql.args());
         ListSlice<ListedRow> slice = ListSlice.of(rows, PAGE_SIZE, last -> Cursor.encode(last));
         List<PlaceSummaryView> items =
                 summaries.load(slice.items().stream().map(ListedRow::summary).toList(), viewerId, hiddenIds);
-        boolean firstPage = cursor == null && onlyPlace == null;
         int total = rows.isEmpty() ? 0 : rows.getFirst().totalCount();
-        MapArea bounds = firstPage && !rows.isEmpty() ? rows.getFirst().bounds() : null;
-        Map<String, Integer> tagCounts = firstPage && !searching ? tagCounts(viewerId, area, hiddenIds) : Map.of();
-        return new DiscoverPage(items, slice.nextCursor(), total, bounds, tagCounts);
+        return new DiscoverPage(items, slice.nextCursor(), total);
     }
 
     /**
-     * 지도 핀입니다. 목록과 같은 거르기로 받은 지도 범위(필수) 안의 장소만 봅니다(검색어가 있어도 지도에는 보이는 곳만). 배율에 맞춰
+     * 지도 핀입니다. 목록과 같은 거르기로 받은 지도 범위(필수) 안의 장소만 봅니다(목록과 같이 검색어가 있어도 보이는 곳만). 배율에 맞춰
      * 격자로 묶는 규칙은 내 지도와 같은 MapPinGrid입니다. 핀 얼굴은 커뮤니티 맛객 정보에서 한 번에 받습니다.
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
@@ -323,45 +312,7 @@ public class PlaceDiscoverService {
         return sql;
     }
 
-    /**
-     * 필터 화면 태그 순서에 쓰는 태그별 장소 수입니다. 그 지도 범위에서 발견에 보이는 곳(맛객 관계·태그 거르기 전)의 다른 맛객 기록을
-     * 봅니다(그동안 화면 discoverModel.sortByUsage와 같음). 어느 태그 묶음을 보여 줄지는 화면이 정합니다.
-     */
-    private Map<String, Integer> tagCounts(UUID viewerId, MapArea area, String[] hiddenIds) {
-        Sql avoided = avoidedPlaces.condition("p.place_id", viewerId, hiddenIds);
-        Sql sql = new Sql()
-                .add(
-                        """
-                        SELECT t.tag_name, count(DISTINCT r.place_id) AS place_count
-                        FROM restaurant_places p
-                        JOIN restaurant_records r ON r.place_id = p.place_id
-                        JOIN restaurant_record_tags t ON t.record_id = r.record_id
-                        WHERE p.closed_at IS NULL AND p.latitude BETWEEN ? AND ? AND p.longitude BETWEEN ? AND ?
-                          AND r.visibility = 'PUBLIC' AND r.account_id <> ? AND NOT (r.account_id = ANY(?::uuid[]))
-                          AND NOT EXISTS (SELECT 1 FROM user_place_likes l WHERE l.account_id = ? AND l.place_id = p.place_id)
-                          AND NOT EXISTS (SELECT 1 FROM user_place_dislikes d WHERE d.account_id = ? AND d.place_id = p.place_id)
-                          AND NOT """,
-                        area.south(),
-                        area.north(),
-                        area.west(),
-                        area.east(),
-                        viewerId,
-                        hiddenIds,
-                        viewerId,
-                        viewerId)
-                .add(avoided)
-                .add(" GROUP BY t.tag_name ORDER BY t.tag_name");
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        jdbc.query(
-                sql.text(),
-                rs -> {
-                    counts.put(rs.getString("tag_name"), rs.getInt("place_count"));
-                },
-                sql.args());
-        return counts;
-    }
-
-    private record ListedRow(PlaceSummaryLoader.Row summary, double[] keys, int totalCount, MapArea bounds) {}
+    private record ListedRow(PlaceSummaryLoader.Row summary, double[] keys, int totalCount) {}
 
     private record PinRow(
             UUID placeId,

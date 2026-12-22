@@ -102,14 +102,6 @@ export function isInBounds(place: Coordinates, bounds: VisibleBounds | null): bo
   );
 }
 
-/**
- * 사전 순서의 태그 이름을 장소 수가 많은 순으로 다시 놓습니다(필터 화면 태그 순서). 수는 서버가 지금 지도 범위에서 센 값입니다
- * (DiscoverPage.tagCounts). 수가 같으면 사전 순서를 지킵니다.
- */
-export function sortByUsage(names: string[], counts: Record<string, number>): string[] {
-  return [...names].sort((left, right) => (counts[right] ?? 0) - (counts[left] ?? 0));
-}
-
 /** 범위(상단 칩)를 뺀 세부 조건 수입니다. */
 export function detailFilterCount(filters: DiscoverFilters): number {
   return (filters.cuisine ? 1 : 0) + filters.tags.length + filters.conditions.length;

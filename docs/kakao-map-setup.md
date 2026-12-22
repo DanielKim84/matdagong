@@ -13,7 +13,7 @@
 - SDK 키가 아직 없으면 안내 문구를 보여주며, 앱의 다른 탭은 계속 사용할 수 있습니다.
 - 위치는 화면을 열 때와 버튼을 누를 때 한 번씩 가져옵니다. 백그라운드/실시간 추적은 구현하지 않았습니다.
 
-발견 지도는 지도를 움직일 때마다 보이는 범위 안의 장소만 서버에서 다시 받습니다(`GET /api/v1/places?south=&west=&north=&east=`, 최대 300곳). 검색어·범위 규칙은 [도메인 및 API 경계 · 주요 API](api-boundaries.md#주요-api)에 있습니다.
+발견 지도·목록은 지도를 움직일 때마다 보이는 범위 안의 장소만 서버에서 다시 받습니다(`POST /api/v1/places/discover`·`/discover/pins`). 검색도 그 범위 안에서만 찾고, 검색 결과 끝 "맛객 기록 없는 가게"의 카카오 키워드 검색도 같은 범위(`bounds`) 안만 찾습니다(`eateryKeywordPager`의 `within`). 검색어·범위 규칙은 [도메인 및 API 경계 · 주요 API](api-boundaries.md#주요-api)에 있습니다.
 
 ## 서버의 가게 기본정보 확인 (REST API 키)
 

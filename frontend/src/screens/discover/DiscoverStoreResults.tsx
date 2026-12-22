@@ -5,24 +5,30 @@ import { SectionHead } from "../../components/ui";
 import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
 import { usePlacePager } from "../../hooks/usePlacePager";
 import { eateryKeywordPager } from "../../services/kakao";
+import type { MapArea } from "../../services/places";
 import { isSameKakaoPlace, type PlaceSummary } from "../../models/place";
 import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
 import type { Coordinates } from "../../utils/geo";
 import { useKakaoMatches } from "../me/myPlaceCollection";
+import { roundedArea } from "./useDiscoverList";
 
 /**
  * 발견 검색 결과 아래에 이어 붙이는 "맛객 기록 없는 가게"(2026-12-16, 사용자 결정)입니다. 결과 끝 "맛객 기록 없는 가게도
- * 찾아보기"를 누르면 같은 화면에서 구분 제목 아래로 카카오 음식점·카페를 20곳씩 이어 보여 줍니다(끝에 닿으면 더 받음).
+ * 찾아보기"를 누르면 같은 화면에서 구분 제목 아래로 카카오 음식점·카페를 20곳씩 이어 보여 줍니다(끝에 닿으면 더 받음). 위 맛객
+ * 추천 결과와 같이 지금 보이는 지도 범위(area, 목록과 같은 반올림) 안의 가게만 찾고, 범위가 바뀌면 다시 찾습니다(2026-12-22 사용자 지시).
  * 줄 모양은 내 지도 "장소 검색"과 같고(components/PlaceSearchList), 위에 이미 나온 맛객 추천 가게와 맛다공 기록이 있는 가게는 빼서
  * 모두 "맛다공 기록 없음"입니다(맛다공에 있는지는 받은 가게만 서버에 물음, MyPlaceService.lookup). 누르면 기록 없는 가게 상세(하트 · 가게 정보 · 길찾기)로 갑니다.
  */
 export default function DiscoverStoreResults({
   query,
+  area,
   device,
   shownPlaces,
   onOpenPlace,
 }: {
   query: string;
+  /** 지금 보이는 지도 범위(발견 목록이 쓰는 범위와 같음) */
+  area: MapArea;
   device: Coordinates | null;
   /** 위 발견 검색 결과(맛객 추천, 지금까지 받은 묶음). 같은 가게를 두 번 보이지 않게 뺍니다. */
   shownPlaces: PlaceSummary[];
@@ -37,14 +43,17 @@ export default function DiscoverStoreResults({
   deviceRef.current = device;
   const startSearch = useRef(kakao.start);
   startSearch.current = kakao.start;
+  // 지도가 아주 조금 움직일 때마다 다시 찾지 않게 목록과 같이 반올림한 범위로 비교합니다.
+  const areaKey = JSON.stringify(roundedArea(area));
 
   useEffect(() => {
     setError("");
+    const within = JSON.parse(areaKey) as MapArea;
     // 늦게 온 앞 검색은 usePlacePager가 버립니다(null).
     startSearch
-      .current(() => eateryKeywordPager(query, deviceRef.current))
+      .current(() => eateryKeywordPager(query, deviceRef.current, within))
       .catch((cause) => setError(errorMessage(cause, retryLaterMessage("가게를 찾지 못했어요."))));
-  }, [query]);
+  }, [query, areaKey]);
 
   const rows = kakao.places
     .filter((result) => !shownPlaces.some((place) => isSameKakaoPlace(place, result.id)))

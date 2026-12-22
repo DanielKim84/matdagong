@@ -54,7 +54,8 @@ function roundedFilters(filters: DiscoverFilterQuery): DiscoverFilterQuery {
  * 하고 화면은 받은 순서대로 그리며, 목록 끝(ListMore)에서 loadMore로 다음 묶음을 붙입니다. "검색 결과 N곳"·"지도에 보이는 곳 N곳"은
  * 서버가 센 totalCount입니다.
  *
- * 검색어가 있으면 지역과 상관없이, 없으면 area(마커가 2/3 이상 보이는 범위) 안을 받습니다. 둘 다 없으면 묻지 않습니다. round(기록 저장
+ * 늘 area(마커가 2/3 이상 보이는 범위, 지금 보이는 지도) 안만 받고, 검색어가 있으면 그 안에서 찾습니다(2026-12-22 사용자 지시: 검색은
+ * 지금 지도에 보이는 곳 안에서만, 지도를 넓게 보면 넓게). 지도를 아직 모르면 묻지 않습니다. round(기록 저장
  * 뒤·다시 불러오기)나 avoidKey(피하고 싶은 조건, 서버가 그 조건이 있는 곳을 뺌)가 바뀌어도 처음 묶음부터 다시 받습니다. 받은 카드의
  * 대표 맛객은 onReceived로 넘겨 맛객 프로필(얼굴·점수 칩)을 받게 합니다.
  */
@@ -76,10 +77,9 @@ export function useDiscoverList({
   onReceived: (places: PlaceSummary[]) => void;
 }) {
   const searched = query.trim();
-  const request: DiscoverQuery | null =
-    searched || area
-      ? { ...roundedFilters(filters), query: searched, area: searched || !area ? null : roundedArea(area) }
-      : null;
+  const request: DiscoverQuery | null = area
+    ? { ...roundedFilters(filters), query: searched, area: roundedArea(area) }
+    : null;
   const requestKey = request ? JSON.stringify(request) : "";
   const fetchPage = useCallback(
     (cursor: string | null, signal?: AbortSignal) =>
@@ -95,7 +95,7 @@ export function useDiscoverList({
   });
   return {
     items: list.items,
-    /** 지금 조건의 첫 묶음 응답. 아직 못 받았으면 null(전체 수·검색 결과 범위·태그별 수) */
+    /** 지금 조건의 첫 묶음 응답. 아직 못 받았으면 null(전체 수) */
     first: list.first,
     /** 조건이 바뀌어 다시 받는 동안의 이전 첫 묶음(필터 화면 태그 순서가 비지 않게) */
     previous: list.previous,

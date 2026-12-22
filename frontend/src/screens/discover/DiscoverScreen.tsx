@@ -8,12 +8,12 @@ import { useLocationPermission } from "../../hooks/useLocationPermission";
 import { MY_LOCATION_RADIUS_METERS } from "../../hooks/useMapPositionCamera";
 import { useRegionName } from "../../hooks/useRegionName";
 import { findRegionCenter, regionAt } from "../../services/kakao";
-import type { CenterRequest, FitRequest, MapFocus, MapMarker, MapMe, RadiusView } from "../../models/map";
+import type { CenterRequest, MapFocus, MapMarker, MapMe, RadiusView } from "../../models/map";
 import type { PlaceSummary } from "../../models/place";
 import type { MapArea } from "../../services/places";
 import { retryLaterMessage } from "../../utils/errorMessage";
 import type { Coordinates } from "../../utils/geo";
-import { clearMapReturn, hasSavedMapCamera, prepareMapReturn, readMapReturn } from "../../utils/mapCamera";
+import { clearMapReturn, prepareMapReturn, readMapReturn } from "../../utils/mapCamera";
 import DiscoverPlaceList from "./DiscoverPlaceList";
 import DiscoverSearchPanel from "./DiscoverSearchPanel";
 import DiscoverStoreResults from "./DiscoverStoreResults";
@@ -30,7 +30,6 @@ import {
   isInBounds,
   filterConditionsOf,
   normalizeDiscoverFilters,
-  sortByUsage,
   type DiscoverFilters,
   type SortOrder,
   type VisibleBounds,
@@ -41,15 +40,6 @@ import { useDiscoverCard, useDiscoverList, useDiscoverPins } from "./useDiscover
 
 /** 지도 바로 아래에 보여 줄 맛집 수입니다. 나머지는 "모두 보기"로 여는 지도 목록(보드 06-02)에서 봅니다. */
 const MAP_PREVIEW_COUNT = 5;
-/** 태그별 수를 아직 받지 못했을 때 쓰는 빈 값(매번 새 객체면 필터 태그 순서를 매번 다시 셈) */
-const NO_TAG_COUNTS: Record<string, number> = {};
-
-/** 검색 결과 범위(서버 DiscoverPage.bounds)를 지도 맞추기 좌표로 바꿉니다. 한 곳뿐이면 그 좌표 하나라 동네 배율로 가까이 갑니다. */
-function fitPointsOf(bounds: MapArea): Coordinates[] {
-  const southWest = { latitude: bounds.south, longitude: bounds.west };
-  if (bounds.south === bounds.north && bounds.west === bounds.east) return [southWest];
-  return [southWest, { latitude: bounds.north, longitude: bounds.east }];
-}
 
 /**
  * 발견 탭(보드 06-01 지도 카드형): 로고·지역 · 검색창 · 큰 제목 · 맛객 관계 칩 아래에 둥근 지도 카드를 두고,
@@ -59,13 +49,12 @@ function fitPointsOf(bounds: MapArea): Coordinates[] {
  * 새 맛집을 찾는 곳이라 다른 맛객(구독·구독 안 한)의 기록만 보여 주고, 내 기록·하트한 곳은 내 지도 탭에서 봅니다.
  *
  * 거르기·정렬·대표 맛객은 서버가 합니다(2026-12-22 점검 3번, 장소 모듈 PlaceDiscoverService). 목록은 마커가 2/3 이상 보이는 범위(검색 중이면
- * 검색어)로 20곳씩 이어 받고(useDiscoverList), 지도 핀은 지도 전체 범위와 배율로 따로 받습니다(useDiscoverPins, 많으면 서버가 묶음).
+ * 그 범위 안에서 검색어로)로 20곳씩 이어 받고(useDiscoverList), 지도 핀은 지도 전체 범위와 배율로 따로 받습니다(useDiscoverPins, 많으면 서버가 묶음).
  */
 export default function DiscoverScreen() {
   const app = useAppData();
   const [mapReturn] = useState(() => readMapReturn("discover"));
   useEffect(() => clearMapReturn("discover"), []);
-  const skipInitialSearchFit = useRef(!!app.query.trim() && !!mapReturn && hasSavedMapCamera("discover"));
   const [stored] = useState(loadStoredState);
   const [filters, setFilters] = useState<DiscoverFilters>(stored.filters);
   const [sort, setSort] = useState<SortOrder>(stored.sort);
@@ -77,8 +66,6 @@ export default function DiscoverScreen() {
   // 내 위치를 가운데 두고 걸어서 갈 만한 반경(MY_LOCATION_RADIUS_METERS, 500m)으로 지도를 맞추는 요청입니다. "내 위치로 보기"마다 번호를 바꿉니다.
   const [radiusView, setRadiusView] = useState<RadiusView | null>({ meters: MY_LOCATION_RADIUS_METERS, requestId: 1 });
   const nextRadiusRequestId = useRef(1);
-  // 검색 결과가 모두 보이게 지도를 맞추는 요청입니다. 검색 결과가 지금 보는 지역 밖에 있어도 바로 찾을 수 있게 합니다.
-  const [searchFit, setSearchFit] = useState<FitRequest | null>(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isMarkerGuideOpen, setIsMarkerGuideOpen] = useState(false);
   const [isMapListOpen, setIsMapListOpen] = useState(false);
@@ -151,18 +138,15 @@ export default function DiscoverScreen() {
     () => app.tasteTags.filter((tag) => tag.tagGroup === "CUISINE" && !tag.hidden).map((tag) => tag.name),
     [app.tasteTags],
   );
-  // 필터의 나머지 태그 묶음(여행·나들이·뷰·분위기)은 지금 지도 범위에서 많이 기록된 순으로 보여 줍니다(서버가 센 tagCounts).
-  const tagCounts = listPage?.tagCounts ?? NO_TAG_COUNTS;
+  // 필터의 나머지 태그 묶음(여행·나들이·뷰·분위기)도 관리자 "태그 관리"에서 정한 순서(태그 사전 sort_order) 그대로 늘 같게 보여 줍니다
+  // (2026-12-22 사용자 결정, 그전엔 지금 지도 범위에서 많이 기록된 순이었음).
   const tagSections = useMemo(
     () =>
       FILTER_TAG_GROUPS.map((group) => ({
         group,
-        tags: sortByUsage(
-          app.tasteTags.filter((tag) => tag.tagGroup === group && !tag.hidden).map((tag) => tag.name),
-          tagCounts,
-        ),
+        tags: app.tasteTags.filter((tag) => tag.tagGroup === group && !tag.hidden).map((tag) => tag.name),
       })).filter((section) => section.tags.length > 0),
-    [app.tasteTags, tagCounts],
+    [app.tasteTags],
   );
   // 지도 핀은 서버가 고른 얼굴·종류 그대로 그립니다(구독한 맛객 → 믿고 가는 맛객 → 최신, 장소 모듈 TasterAffinity.faceOrder).
   const markers = useMemo(
@@ -238,21 +222,6 @@ export default function DiscoverScreen() {
     if (!isSearching) setIsSearchMapView(false);
   }, [isSearching]);
 
-  // 검색 첫 묶음이 도착할 때마다 모든 결과(뒤 묶음 포함, 서버가 보낸 결과 범위 bounds)가 보이게 한 번 맞춥니다. 응답을 기다리는
-  // 동안의 이전 결과로는 옮기지 않습니다.
-  const searchBounds = isSearching && list.status === "loaded" ? (list.first?.bounds ?? null) : null;
-  const searchFirst = searchBounds ? list.first : null;
-  useEffect(() => {
-    if (!searchFirst?.bounds) return;
-    if (skipInitialSearchFit.current) {
-      skipInitialSearchFit.current = false;
-      return;
-    }
-    setFocusedId(null);
-    const points = fitPointsOf(searchFirst.bounds);
-    setSearchFit((current) => ({ points, requestId: (current?.requestId ?? 0) + 1 }));
-  }, [searchFirst]);
-
   // 지도 위 내 위치는 내 기본 캐릭터(프로필의 캐릭터 번호)로 보여 줍니다.
   const me: MapMe | undefined = app.myProfile
     ? { name: app.myProfile.nickname, variant: app.myProfile.avatarVariant }
@@ -290,6 +259,9 @@ export default function DiscoverScreen() {
   function changeBounds(next: MapBounds, isFocusMove: boolean, isUserMove: boolean, zoomLevel: number) {
     // 지도 핀은 지도 전체 범위·배율로, 아래 목록·수는 마커가 2/3 이상 보이는 곳만(가장자리에 꼭지만 걸친 마커는 빼기) 서버에 묻습니다.
     const card = mapCard.current;
+    // 검색 결과를 목록으로 볼 때는 지도 카드를 숨겨(크기 0) 카카오 지도가 점 하나만 한 범위를 알려 옵니다. 검색은 지금 보이는 지도
+    // 범위 안에서 찾으므로(2026-12-22 사용자 지시) 숨기기 전에 보던 범위를 그대로 씁니다.
+    if (card && (card.clientWidth === 0 || card.clientHeight === 0)) return;
     const area = mapBoundsOf(next);
     setMapView({ area, zoomLevel });
     const visible = markerVisibleBounds(area, card ? { width: card.clientWidth, height: card.clientHeight } : null);
@@ -339,12 +311,12 @@ export default function DiscoverScreen() {
         "브라우저 주소창 왼쪽의 자물쇠(휴대폰은 설정 › 앱 › 위치)에서 위치를 허용해 주세요. 허용하면 바로 내 위치로 옮겨요.",
     });
   }
-  /** 검색 결과 목록 ↔ 지도. 목록으로 볼 때 숨겨 둔 지도는 결과 범위를 맞추지 못하므로, 지도로 바꿀 때 결과가 모두 보이게 다시 맞춥니다. */
+  /**
+   * 검색 결과 목록 ↔ 지도. 검색은 지금 보이는 지도 범위 안에서만 찾으므로(2026-12-22 사용자 지시) 지도를 결과 쪽으로 옮기지 않고 보던
+   * 자리 그대로 보여 줍니다. 지도를 움직이거나 넓히면 그 범위로 다시 찾습니다.
+   */
   function changeSearchMapView(next: boolean) {
     setIsSearchMapView(next);
-    const resultBounds = list.first?.bounds;
-    if (next && resultBounds)
-      setSearchFit((current) => ({ points: fitPointsOf(resultBounds), requestId: (current?.requestId ?? 0) + 1 }));
   }
   function changeFilters(next: DiscoverFilters) {
     setFilters(next);
@@ -365,7 +337,7 @@ export default function DiscoverScreen() {
       ? {
           icon: "search",
           title: `‘${query}’ 검색 결과가 없어요`,
-          message: "맛집 이름이나 음식 종류, 동네 이름으로 다시 찾아보세요.",
+          message: "지금 지도에 보이는 곳에서 찾았어요. 지도를 넓히거나 맛집 이름·음식 종류로 다시 찾아보세요.",
           action: { label: "검색어 지우기", onClick: () => app.setQuery("") },
         }
       : hasFilterChanges
@@ -441,7 +413,6 @@ export default function DiscoverScreen() {
           clusters={pins.clusters}
           focused={focused}
           radiusView={radiusView}
-          fitRequest={searchFit}
           centerRequest={centerRequest}
           me={me}
           onPositionChange={setDevice}
@@ -481,8 +452,14 @@ export default function DiscoverScreen() {
               onOpen={openPlace}
             />
           ))}
-        {showsStoreSearch && isStoreSearchOpen && (
-          <DiscoverStoreResults query={query} device={device} shownPlaces={listItems} onOpenPlace={openPlace} />
+        {showsStoreSearch && isStoreSearchOpen && bounds && (
+          <DiscoverStoreResults
+            query={query}
+            area={bounds}
+            device={device}
+            shownPlaces={listItems}
+            onOpenPlace={openPlace}
+          />
         )}
         {showsStoreSearch && !isStoreSearchOpen && (
           <button type="button" className="r-discover__store-search" onClick={() => setStoreSearchQuery(query)}>
