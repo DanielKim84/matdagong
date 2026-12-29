@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import HashTag from "../../components/HashTag";
 import Icon, { type IconName } from "../../components/Icon";
 import { formatWon } from "../../utils/format";
@@ -13,12 +14,15 @@ const PREVIEW_PHOTO_LIMIT = 3;
 function CardHead({
   icon,
   title,
+  badge,
   onEdit,
   editLabel = "수정",
 }: {
   /** 제목 앞 아이콘. 수정 화면(보드 12-03)은 아이콘 없이 씁니다. */
   icon?: IconName;
   title: string;
+  /** 제목 옆 작은 알약(기록 이유의 공개 범위) */
+  badge?: ReactNode;
   onEdit?: () => void;
   editLabel?: string;
 }) {
@@ -26,6 +30,7 @@ function CardHead({
     <div className="r-record-check__head">
       {icon && <Icon name={icon} />}
       <b>{title}</b>
+      {badge}
       {onEdit && (
         <button type="button" className="r-record-check__edit" onClick={onEdit} aria-label={`${title} ${editLabel}`}>
           {editLabel}
@@ -38,11 +43,15 @@ function CardHead({
 
 /**
  * 저장 전 확인(보드 12-01)과 내 기록 수정(보드 12-03)입니다. 항목마다 카드로 나누고 "수정 >"로 그 단계에 가서 고칩니다.
- * - 새 기록: 큰 제목 → 장소 카드(사진 · 이름 · "분류 · 동네") → 사진 N장 → 기록 이유 → 태그 → 저장하기.
+ * - 새 기록: 큰 제목 → 장소 카드(사진 · 이름 · "분류 · 동네") → 사진 N장 → 추천 메뉴 N개(이름 · 가격, 적었을 때만) → 기록 이유(제목 옆
+ *   공개 범위 알약, 한 줄 추천 아래 자세한 이야기 두 줄까지) → 태그 → 저장하기. 추천 메뉴·이야기·공개 범위는 보드 12-01에 없지만 저장
+ *   전에 쓴 것을 모두 확인하도록 둡니다(2026-12-28: 보드 적용 때 빠진 것을 되살림, board-gaps.md).
  * - 수정: 회색 안내 "내가 작성한 기록만 수정할 수 있어요." → 장소 카드 → 사진(N장) "사진 변경" → 메뉴 줄 → 기록 이유(글자 수) → 태그 > → 수정 저장.
  */
 export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit: (step: RecordStep) => void }) {
   const headline = form.headline.trim();
+  const detail = form.detail.trim();
+  const isPublic = form.visibility === "PUBLIC";
   const meta = recordPlaceMeta(form.selectedPlace?.category_name, form.address, form.selectedPlace?.address_name);
   const menus = form.menus.filter((item) => item.name.trim());
   const hasTags = form.tags.length + form.visitConditions.length > 0;
@@ -177,11 +186,36 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
         )}
       </div>
 
+      {menus.length > 0 && (
+        <div className="r-record-check">
+          <CardHead icon="fork" title={`추천 메뉴 ${menus.length}개`} onEdit={() => onEdit("media")} />
+          <ul className="r-record-check__menus">
+            {menus.map((item, index) => (
+              <li key={`${item.name}-${index}`}>
+                <b>{item.name.trim()}</b>
+                {item.price && <span>{formatWon(Number(item.price.replace(/\D/g, "")))}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="r-record-check">
-        <CardHead icon="pencil" title="기록 이유" onEdit={() => onEdit("story")} />
+        <CardHead
+          icon="pencil"
+          title="기록 이유"
+          // 기록 완료 화면(RecordDone)과 같은 이름·색의 공개 범위 알약입니다.
+          badge={
+            <span className={`r-record-done__badge is-small ${isPublic ? "is-public" : ""}`}>
+              {isPublic ? "공개" : "나만 보기"}
+            </span>
+          }
+          onEdit={() => onEdit("story")}
+        />
         <p className="r-record-check__quote">
           {headline ? <>&ldquo;{headline}&rdquo;</> : "한 줄 추천을 남겨 주세요."}
         </p>
+        {detail && <p className="r-record-check__detail">{detail}</p>}
       </div>
 
       <div className="r-record-check">

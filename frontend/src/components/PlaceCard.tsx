@@ -13,6 +13,7 @@ export default function PlaceCard({
   meta,
   detail,
   status,
+  photoBadge,
   trailing,
   onOpen,
 }: {
@@ -24,13 +25,15 @@ export default function PlaceCard({
   detail?: ReactNode;
   /** 4줄: 상태 알약(공개 범위 등). 나 탭 목록 카드의 상태 줄과 같은 자리입니다. */
   status?: ReactNode;
+  /** 사진 왼쪽 위에 얹는 표시("구독 중", SubscribedPhotoBadge) */
+  photoBadge?: ReactNode;
   trailing?: ReactNode;
   onOpen: () => void;
 }) {
   return (
     <div className="r-place-card">
       <button type="button" className="r-place-card__main" onClick={onOpen}>
-        <PlaceThumb place={place} photo={photo} fallback="icon" className="r-place-card__thumb" />
+        <PlaceThumb place={place} photo={photo} fallback="icon" className="r-place-card__thumb" badge={photoBadge} />
         <span className="r-place-card__copy">
           <b>{place.name}</b>
           {(meta || place.closed) && (

@@ -6,22 +6,24 @@ import { kakaoPlaceFromPlace } from "../../services/places";
 import type { Place } from "../../models/place";
 import { errorMessage } from "../../utils/errorMessage";
 import { STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
+import { checkVisitNow, visitCheckMessage } from "../../utils/visitCheck";
 import { isKakaoOnlyPlaceId } from "./kakaoPlaceDetail";
 
 /**
  * 맛집 상세의 동작(위쪽 바의 하트, 기록 카드 아래 내 기록 남기기 · 별로였어요)입니다.
- * isBusy는 맛다공에 아직 없는 카카오 가게를 가볼 곳으로 저장하는 동안 하트를 막아 둘 때입니다.
+ * isBusy는 맛다공에 아직 없는 카카오 가게를 가볼 곳으로 저장하는 동안과, 안 가 본 곳을 기록하려고 지금 위치를 확인하는 동안입니다.
  */
 export function usePlaceDetailActions(place: Place) {
-  const { actions } = useAppData();
+  const { actions, visitedPlaceIds, visitProofPlaceIds } = useAppData();
   const { confirm } = useNotificationDialog();
   const [isBusy, setIsBusy] = useState(false);
 
   /**
-   * 이 가게를 채운 채 기록하기의 사진·메뉴 단계부터 엽니다. 버튼은 기록 없이 다녀온 곳에만 보이므로(PlaceDetailScreen) 위치를
-   * 다시 확인하지 않고, 기록을 저장할 때 서버가 다녀온 근거·거리를 다시 확인합니다.
+   * 이 가게를 채운 채 기록하기의 사진·메뉴 단계부터 엽니다. 이미 다녀온 곳(빠른 저장 등 다녀온 근거가 있는 곳)은 위치와 상관없이
+   * 열고, 아직 안 가 본 곳은 지금 위치가 가게 근처(VISIT_RADIUS)일 때만 엽니다(2026-12-28: 보드 적용 전처럼 가게 앞에서 상세를 보다가
+   * 바로 기록할 수 있게 되살림). 기록을 저장할 때 서버가 다녀온 근거·거리를 다시 확인합니다.
    */
-  function startNewRecord() {
+  async function startNewRecord() {
     const kakaoPlace = kakaoPlaceFromPlace(place);
     if (!kakaoPlace) {
       actions.notify({
@@ -30,6 +32,22 @@ export function usePlaceDetailActions(place: Place) {
         message: "이 맛집은 바로 이어 갈 수 없어요. 기록하기에서 지금 위치 근처의 가게를 골라 기록해 주세요.",
       });
       return;
+    }
+    const hasVisitProof = visitedPlaceIds.includes(place.id) || visitProofPlaceIds.includes(place.id);
+    if (!hasVisitProof) {
+      if (isBusy) return;
+      setIsBusy(true);
+      const check = await checkVisitNow(place);
+      setIsBusy(false);
+      if (check.status !== "near") {
+        actions.notify({
+          kind: "info",
+          title: "직접 다녀온 곳만 기록할 수 있어요",
+          icon: "locate",
+          message: visitCheckMessage(check.status),
+        });
+        return;
+      }
     }
     writeStorageJson(STORAGE_KEYS.placeDetailHandoff, { place: kakaoPlace }, "session");
     go("register");

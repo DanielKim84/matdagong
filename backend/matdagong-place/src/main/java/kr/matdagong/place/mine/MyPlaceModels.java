@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.List;
 import kr.matdagong.common.time.DayCount;
 import kr.matdagong.place.catalog.PlaceModels.DiscoverCluster;
@@ -95,6 +96,14 @@ public final class MyPlaceModels {
             List<String> cuisines,
             int publicCount,
             int privateCount) {}
+
+    /**
+     * 기록 달력의 하루입니다(GET /mine/record-days).
+     *
+     * @param count 그날 남긴 내 기록 수
+     * @param photo 달력 칸에 넣을 그날 대표 사진(그날 가장 나중에 남긴 기록의 첫 사진 주소). 그날 기록에 사진이 없으면 null
+     */
+    public record RecordDay(LocalDate day, int count, String photo) {}
 
     /**
      * 내 지도 핀 요청입니다. south~east는 지도 전체 범위(핀·묶음), visibleSouth~visibleEast는 마커가 2/3 이상 보이는 범위("이 지역엔

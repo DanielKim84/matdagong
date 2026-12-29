@@ -13,6 +13,7 @@ export function useMapPositionCamera({
   isReady,
   position,
   radiusView,
+  startsAtPosition,
   centerOffsetY,
   hasRestoredCamera,
   manualLocateRequest,
@@ -23,6 +24,8 @@ export function useMapPositionCamera({
   isReady: boolean;
   position: Coordinates | null;
   radiusView: RadiusView | null;
+  /** 내 위치를 처음 알았을 때 지도를 그곳으로 옮길지(MapCanvasProps.startsAtPosition) */
+  startsAtPosition: boolean;
   centerOffsetY: number;
   hasRestoredCamera: { current: boolean };
   manualLocateRequest: { current: Coordinates | null };
@@ -75,7 +78,7 @@ export function useMapPositionCamera({
   }, [radiusRequestId, isReady, position, map, maps]);
 
   useEffect(() => {
-    if (!isReady || !position || !map || !maps || hasRestoredCamera.current || radiusView) return;
+    if (!startsAtPosition || !isReady || !position || !map || !maps || hasRestoredCamera.current || radiusView) return;
     if (manualLocateRequest.current === position || hasInitialPositionCamera.current) return;
     hasInitialPositionCamera.current = true;
     pendingCenterOffset.current = centerOffsetRef.current;

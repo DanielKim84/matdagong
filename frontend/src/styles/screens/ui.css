@@ -594,13 +594,6 @@
   justify-content: center;
   padding: 0 var(--list-chip-padding);
 }
-.r-chips--tint .r-chip,
-.r-chips--tint .r-select-chip__button {
-  border-color: transparent;
-  background: var(--brand-50);
-  color: var(--color-primary-strong);
-}
-.r-chips--tint .r-select-chip__button .icon,
 .r-select-chip.is-on .r-select-chip__button .icon {
   color: var(--color-primary-strong);
 }
@@ -610,14 +603,14 @@
   background: var(--brand-100);
   color: var(--color-primary-strong);
 }
-/* 칩 넷이 한 줄에 다 보이도록 칸 여백을 조금 줄입니다(검색 결과 05-01, 맛객 조건 08-01). */
-:is(.r-chips--tint, .r-tasters-filters) {
+/* 조건 칩 줄(발견 06-01 · 검색 결과 05-01, 맛객 조건 08-01): 칩이 한 줄에 다 보이도록 칸 여백을 조금 줄입니다. */
+.r-filter-chips {
   gap: 6px;
 }
-:is(.r-chips--tint, .r-tasters-filters) .r-select-chip__button {
+.r-filter-chips .r-select-chip__button {
   padding: 0 10px 0 12px;
 }
-:is(.r-chips--tint, .r-tasters-filters) .r-chip {
+.r-filter-chips .r-chip {
   padding: 0 12px;
 }
 .r-chip--accent {
@@ -646,6 +639,44 @@
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+}
+/* 구독 중인 맛객 이름표: 맛객 목록 줄의 구독자·기록 수 옆, 맛집 상세의 맛객 이름 옆 */
+.r-subscribed-tag {
+  height: 22px;
+  margin-left: 6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-style: normal;
+  vertical-align: middle;
+}
+/* 장소 카드 사진 왼쪽 위 맛객 얼굴 + "구독"(SubscribedPhotoBadge): 사진 위에서도 잘 보이게 진한 코랄 바탕에 흰 글씨 */
+.r-subscribed-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  padding: 0 8px;
+  color: var(--on-strong);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* 얼굴이 있으면 왼쪽 여백을 줄여 얼굴(20px, 흰 테두리)이 알약 안에 꼭 맞게 */
+.r-subscribed-badge.has-face {
+  padding-left: 2px;
+}
+.r-subscribed-badge .avatar {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1.5px solid var(--on-strong);
 }
 .r-tag .icon {
   width: 13px;
@@ -1821,6 +1852,8 @@
 
 /* ── 장소 사진 칸(PlaceThumb) ── */
 .r-place-thumb {
+  /* 사진 위에 얹는 표시(.r-subscribed-badge)의 기준 */
+  position: relative;
   display: grid;
   width: 64px;
   height: 64px;
@@ -1925,6 +1958,76 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/*
+ * ── 공통 불러오는 중 표시(components/LoadingMark) ──
+ * 둥근 흰 배지(84px) 안에 웃는 캐릭터, 둘레에 옅은 코랄에서 진한 코랄로 이어지는 고리가 돕니다. r-loading-overlay는 화면 한가운데에
+ * 띄우는 덮개입니다(배치를 밀지 않고 누르기도 막지 않음).
+ */
+.r-loading-mark {
+  position: relative;
+  display: grid;
+  width: 84px;
+  height: 84px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-color) 20%, transparent);
+}
+.r-loading-mark__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 30%, var(--brand-200) 55%, var(--color-primary) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  animation: r-loading-mark-spin 0.9s linear infinite;
+}
+.r-loading-mark .r-loading-mark__mascot {
+  width: 58px;
+  height: 58px;
+  animation: r-loading-mark-bob 1.2s ease-in-out infinite;
+}
+.r-loading-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--color-surface) 35%, transparent);
+  pointer-events: none;
+  animation: r-loading-overlay-in 0.2s ease-out;
+}
+/* 빈 화면 자리의 불러오는 중(EmptyState tone="loading"): 배지와 문구 사이를 조금 띄웁니다. */
+.r-empty > .r-loading-mark {
+  margin-bottom: 6px;
+}
+@keyframes r-loading-mark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes r-loading-mark-bob {
+  0%,
+  100% {
+    transform: translateY(1px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes r-loading-overlay-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r-loading-mark .r-loading-mark__mascot {
+    animation: none;
+  }
 }
 
 /* ── 하단 고정 동작 바 ── */

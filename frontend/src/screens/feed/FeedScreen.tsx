@@ -32,7 +32,7 @@ const EMPTY_PICK_QUERY: Omit<TasterBrowseQuery, "cursor"> = {
 };
 
 /**
- * 피드 탭(보드 07-01): 로고 · 알림, "맛객들의 새로운 기록" 제목, 구독 · 전체 칩, 구독한 맛객 스토리 링 줄, 최신 기록 목록.
+ * 피드 탭(보드 07-01): 로고 · 알림, "맛객들의 새로운 기록" 제목, 구독 · 전체 칩, 구독한 맛객 스토리 링 줄(얼굴 아래 이름, 안 본 새 기록 수), 최신 기록 목록.
  * 구독한 맛객이 없으면(보드 07-04) 제목·칩은 그대로 두고 목록 자리에 맛객 추천 안내를 둡니다.
  */
 export default function FeedScreen() {
@@ -118,50 +118,64 @@ export default function FeedScreen() {
   return (
     <main className="r-screen r-feed">
       <TopBar title="맛다공 피드" isBrand right={<NotificationButton />} />
-      {/* 구독한 맛객이 없어도 제목과 구독 · 전체 탭은 늘 두어 전체 기록으로 바로 넘어갈 수 있게 합니다(아래 07-04 안내만 바뀜). */}
-      <h2 className="r-home-title r-feed__title">맛객들의 새로운 기록</h2>
-      <div className="r-chips r-chips--list r-feed-tabs" role="tablist" aria-label="피드 범위">
-        {(
-          [
-            { value: "subscribed", label: "구독" },
-            { value: "all", label: "전체" },
-          ] as const
-        ).map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="tab"
-            aria-selected={tab === option.value}
-            className={`r-chip ${tab === option.value ? "is-on" : ""}`}
-            onClick={() => changeTab(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
+      {/* 맨 위는 구독한 맛객 스토리 줄입니다(구독 · 전체 탭과 상관없이 늘 구독한 맛객). 그 아래 가는 선으로 나누고, 제목과 구독 · 전체 탭을
+          한 줄에 둡니다: 탭이 바꾸는 것은 아래 기록 목록뿐이라 목록 제목 옆에 붙였습니다(2026-12-23 사용자 결정 D안. 보드 07-01은 제목 →
+          탭 → 스토리 줄이라 탭이 스토리 줄도 바꾸는 것처럼 보였음). 구독한 맛객이 없으면 스토리 줄 없이 제목 · 탭만 둡니다(07-04). */}
       {storyGroups.length > 0 && (
-        <nav className="r-feed-stories" aria-label="구독한 맛객 스토리">
-          {storyGroups.map((group, index) => {
-            const playableIndex = playableGroups.indexOf(group);
-            const isFresh = group.unseenCount > 0;
-            return (
-              <button
-                type="button"
-                key={group.tasterId}
-                ref={index === storyGroups.length - 1 ? lastStoryChip : undefined}
-                className={`r-feed-story-chip${isFresh ? " is-fresh" : ""}`}
-                aria-label={`${group.name}${isFresh ? `, 안 본 새 기록 ${group.unseenCount}개` : `, 최근 ${STORY_WINDOW_DAYS}일 새 기록 없음`}${playableIndex < 0 ? ", 기록 없음, 프로필 보기" : ", 스토리 보기"}`}
-                onClick={() => (playableIndex >= 0 ? setStoryStart(playableIndex) : go("profile", group.tasterId))}
-              >
-                <span className="r-feed-story-chip__ring">
-                  <Avatar src={group.avatar} name={group.name} variant={group.variant} />
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+        <section className="r-feed-story-section" aria-label="구독한 맛객 스토리">
+          <nav className="r-feed-stories">
+            {storyGroups.map((group, index) => {
+              const playableIndex = playableGroups.indexOf(group);
+              const isFresh = group.unseenCount > 0;
+              return (
+                <button
+                  type="button"
+                  key={group.tasterId}
+                  ref={index === storyGroups.length - 1 ? lastStoryChip : undefined}
+                  className={`r-feed-story-chip${isFresh ? " is-fresh" : ""}`}
+                  aria-label={`${group.name}${isFresh ? `, 안 본 새 기록 ${group.unseenCount}개` : `, 최근 ${STORY_WINDOW_DAYS}일 새 기록 없음`}${playableIndex < 0 ? ", 기록 없음, 프로필 보기" : ", 스토리 보기"}`}
+                  onClick={() => (playableIndex >= 0 ? setStoryStart(playableIndex) : go("profile", group.tasterId))}
+                >
+                  <span className="r-feed-story-chip__ring">
+                    <Avatar src={group.avatar} name={group.name} variant={group.variant} />
+                    {/* 안 본 새 기록 수(링 오른쪽 위) */}
+                    {isFresh && (
+                      <em className="r-feed-story-chip__count" aria-hidden="true">
+                        {group.unseenCount}
+                      </em>
+                    )}
+                  </span>
+                  {/* 얼굴 아래 이름(길면 …). 보드 07-01은 얼굴만이지만 누구인지 알 수 있게 되살렸습니다(2026-12-28). */}
+                  <small>{group.name}</small>
+                </button>
+              );
+            })}
+          </nav>
+        </section>
       )}
+
+      <div className="r-feed-head">
+        <h2 className="r-home-title r-feed__title">맛객들의 새로운 기록</h2>
+        <div className="r-feed-tabs" role="tablist" aria-label="피드 범위">
+          {(
+            [
+              { value: "subscribed", label: "구독" },
+              { value: "all", label: "전체" },
+            ] as const
+          ).map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={tab === option.value}
+              className={tab === option.value ? "is-on" : ""}
+              onClick={() => changeTab(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <section className="r-feed-list" aria-label={tab === "subscribed" ? "구독한 맛객의 기록" : "맛객들의 최신 기록"}>
         {isLoading ? (
@@ -192,7 +206,7 @@ export default function FeedScreen() {
         ) : (
           <>
             {records.map((record) => (
-              <FeedCard key={record.key} record={record} />
+              <FeedCard key={record.key} record={record} showsSubscribed={!isSubscribedTab} />
             ))}
             <ListMore
               hasMore={feed.hasMore}

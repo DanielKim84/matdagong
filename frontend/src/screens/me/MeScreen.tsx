@@ -71,7 +71,8 @@ function linksOf(counts: { subscribed: number; incoming: number; recent: number;
 }
 
 /**
- * 나 탭(#my, 보드 13-01): 프로필 머리(큰 사진 · "나의 맛다공"과 설명 · 프로필 편집 · 공개 프로필, 오른쪽 위 설정),
+ * 나 탭(#my, 보드 13-01): 프로필 머리(큰 사진 · 작은 "나의 맛다공" 아래 큰 내 닉네임과 설명 · 프로필 편집 · 공개 프로필, 오른쪽 위 설정.
+ * 보드는 큰 제목이 "나의 맛다공"이지만 내 닉네임이 어디에도 없어 2026-12-28에 닉네임을 큰 제목으로 되살림, board-gaps.md),
  * 가볼 곳 · 기록할 곳 · 내 기록 흰 숫자 칸 세 개(누르면 그 목록), 바로 가기 다섯 줄(나를 구독한 사람 포함), 이번 주 기록 달력 순서입니다.
  */
 export default function MeScreen() {
@@ -89,7 +90,8 @@ export default function MeScreen() {
           />
         </button>
         <div className="r-me-head__copy">
-          <h1 className="r-display">나의 맛다공</h1>
+          <small>나의 맛다공</small>
+          <h1 className="r-display">{app.nickname}</h1>
           <p>
             내가 가본 맛집과
             <br />
@@ -165,8 +167,9 @@ export default function MeScreen() {
 }
 
 /**
- * 보드 13-01의 "기록 달력": 이번 주 일~토와 기록한 날의 점, 이번 달 기록 수. 누르면 맛집 다이어리(#diary)로 갑니다. 이번 주와 이번 달을
- * 모두 담는 기간(43일 안)의 날마다 기록 수를 한 번에 받습니다(useRecordDays).
+ * 보드 13-01의 "기록 달력": 이번 주 일~토와 기록한 날의 점, 이번 달 기록 수와 지난달과 견준 말. 누르면 맛집 다이어리(#diary)로 갑니다.
+ * 이번 주와 이번 달을 모두 담는 기간(43일 안)의 날마다 기록 수를 한 번에 받고(useRecordDays), 지난달 수는 한 번에 받을 수 있는 기간
+ * (45일)을 넘겨 따로 받습니다. 지난달 비교는 보드에 없지만 보드 적용 때 빠진 기능이라 되살렸습니다(2026-12-28, board-gaps.md).
  */
 function WeekDiary() {
   const today = new Date();
@@ -187,13 +190,25 @@ function WeekDiary() {
     const [year, month] = key.split("-").map(Number);
     if (year === today.getFullYear() && month === today.getMonth() + 1) monthCount += count;
   });
+  const lastMonth = useRecordDays(new Date(today.getFullYear(), today.getMonth() - 1, 1), monthStart);
+  let lastMonthCount = 0;
+  lastMonth.days.forEach((count) => (lastMonthCount += count));
+  // 한 줄 칸이라 짧게 씁니다(길면 …). 두 달 모두 기록이 없거나 지난달 수를 아직 못 받았으면 견준 말을 붙이지 않습니다.
+  const compared =
+    lastMonth.status !== "loaded" || monthCount + lastMonthCount === 0
+      ? null
+      : monthCount > lastMonthCount
+        ? `지난달보다 ${monthCount - lastMonthCount}곳 많아요`
+        : monthCount < lastMonthCount
+          ? `지난달엔 ${lastMonthCount}곳`
+          : "지난달과 같아요";
   const todayKey = dayKey(today);
 
   return (
     <button type="button" className="r-me-week" onClick={() => go("diary")}>
       <span className="r-me-week__head">
         <b>기록 달력</b>
-        <small>이번 달 {monthCount}곳 기록</small>
+        <small>{compared ? `이번 달 ${monthCount}곳 · ${compared}` : `이번 달 ${monthCount}곳 기록`}</small>
         <Icon name="chevron" />
       </span>
       <span className="r-me-week__days" aria-hidden="true">

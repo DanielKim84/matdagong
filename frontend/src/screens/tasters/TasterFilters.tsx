@@ -1,15 +1,9 @@
 import type { IconName } from "../../components/Icon";
 import SelectChip from "../../components/SelectChip";
 import { regionLabel } from "../../models/region";
-import type { TasterFocusFilter, TasterScope } from "../../models/community";
+import type { TasterScope } from "../../models/community";
 import { NEARBY_RADIUS_KM } from "./tasterData";
 import type { OnDemandLocation } from "./useOnDemandLocation";
-
-const FOCUS_OPTIONS: { value: TasterFocusFilter; label: string }[] = [
-  { value: "ALL", label: "전체" },
-  { value: "RESTAURANT", label: "식당" },
-  { value: "CAFE_DESSERT", label: "카페·디저트" },
-];
 
 const SCOPE_LABELS: Record<TasterScope, string> = {
   ALL: "전체 지역",
@@ -30,32 +24,10 @@ function scopeDescription(scope: TasterScope, myArea: string | null): string {
  * 맛객 탭 조건 칩(보드 08-01)은 추천 ▾ · 분야 ▾ · 활동 지역 ▾ · 구독 여부 ▾ 넷 다 같은 고르기 칩(SelectChip)입니다:
  * 누르면 칩 바로 아래에 목록이 펼쳐집니다(2026-12-04 사용자 요청: 분야·지역만 아래에서 올라오는 시트라 같은 조건 줄인데 동작이 달랐음).
  * 기본값이 아니면 칩이 연한 코랄입니다. 아래 맛객 목록이 이 조건을 따릅니다. action은 목록 맨 아래 "전체 초기화" 줄입니다(TastersScreen).
+ * 분야 ▾ · 구독 여부 ▾는 발견과 함께 쓰는 components/FilterChips이고, 여기에는 맛객 탭에만 있는 활동 지역 칩을 둡니다.
  */
 
 type ResetAction = { label: string; icon: IconName; onPick: () => void };
-
-/** "분야 ▾": 전체 · 식당 · 카페·디저트. 전체면 칩에 "분야", 아니면 고른 분야가 보입니다. */
-export function TasterFocusChip({
-  focus,
-  onFocusChange,
-  action,
-}: {
-  focus: TasterFocusFilter;
-  onFocusChange: (focus: TasterFocusFilter) => void;
-  action?: ResetAction;
-}) {
-  return (
-    <SelectChip
-      label="분야"
-      chipLabel={focus === "ALL" ? "분야" : undefined}
-      value={focus}
-      options={FOCUS_OPTIONS}
-      onChange={onFocusChange}
-      action={action}
-      className={focus !== "ALL" ? "is-on" : ""}
-    />
-  );
-}
 
 /**
  * "활동 지역 ▾": 전체 지역 · 내 주변 · 내 지역 · 여행·드라이브(여행 맛객이 있을 때만), 줄마다 한 줄 설명.

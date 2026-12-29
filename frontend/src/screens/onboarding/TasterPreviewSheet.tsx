@@ -2,6 +2,7 @@ import Icon from "../../components/Icon";
 import PlaceThumb from "../../components/PlaceThumb";
 import Sheet from "../../components/Sheet";
 import TasterAvatar from "../../components/TasterAvatar";
+import { EmptyState } from "../../components/ui";
 import type { TasteTag } from "../../models/community";
 import { placePhoto, placeRowMeta } from "../../models/place";
 import type { TagLimits } from "../../models/tasteTags";
@@ -76,9 +77,7 @@ export default function TasterPreviewSheet({
           다녀온 맛집 <small>{formatNumber(recordCount)}곳</small>
         </h3>
         {tasterPlaces.status === "loading" ? (
-          <p className="r-muted" role="status">
-            다녀온 맛집을 불러오고 있어요…
-          </p>
+          <EmptyState tone="loading" title="다녀온 맛집을 불러오고 있어요…" />
         ) : places.length ? (
           <ul className="r-taster-preview__places">
             {places.slice(0, PLACE_LIMIT).map((place) => {

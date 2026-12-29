@@ -21,7 +21,10 @@ export const AREA_DEBOUNCE_MS = 300;
 const PIN_MARGIN_RATIO = 0.5;
 
 /** 발견 목록·핀이 함께 쓰는 거르기(검색어·범위·커서·배율 빼고)입니다. discoverModel.discoverFilterQuery가 만듭니다. */
-type DiscoverFilterQuery = Pick<DiscoverQuery, "scope" | "cuisine" | "tags" | "conditions" | "sort" | "position">;
+type DiscoverFilterQuery = Pick<
+  DiscoverQuery,
+  "scope" | "focus" | "cuisines" | "tags" | "conditions" | "sort" | "position"
+>;
 
 const placeIdOf = (place: PlaceSummary) => place.id;
 

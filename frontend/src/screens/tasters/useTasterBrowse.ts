@@ -37,6 +37,8 @@ export function useTasterBrowse(
   return {
     items: list.items,
     totalCount: list.first?.totalCount ?? 0,
+    /** 큰 추천 카드에 둘 맛객(아직 구독하지 않은 맛객 가운데 맨 앞). 검색이거나 없으면 null */
+    featured: list.first?.featured ?? null,
     /** 아직 받기 전이면 true로 두어 지역 고르기의 여행·드라이브가 깜빡 사라지지 않게 합니다. */
     hasTravelers: list.first?.hasTravelers ?? list.previous?.hasTravelers ?? true,
     status: list.status,

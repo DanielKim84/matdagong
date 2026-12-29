@@ -334,6 +334,46 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     /** 스토리 줄 맛객 한 명의 넘겨 볼 기록 가게 이름(넘겨 보는 순서). */
+    @Test
+    void 맛객_맛집_지도는_공개_기록_장소를_범위_안에서_핀으로_넓게_보면_묶음으로_보내고_수와_감싸는_범위를_함께_보낸다() {
+        browse = service(TestTasterDirectory.empty().withHidden(HIDDEN));
+        UUID near = place("가까운집", "한식", "서울 마포구 연남동 1");
+        record(near, TASTER, 1);
+        UUID far = place("먼집", "한식", "부산 해운대구 우동 1");
+        jdbc.update("UPDATE restaurant_places SET latitude = 35.163, longitude = 129.163 WHERE place_id = ?", far);
+        record(far, TASTER, 2);
+        UUID secret = place("나만보기집", "한식", "서울 마포구 연남동 3");
+        jdbc.update(
+                "UPDATE restaurant_records SET visibility = \u0027PRIVATE\u0027 WHERE record_id = ?",
+                record(secret, TASTER, 0));
+        record(place("남의집", "한식", "서울 마포구 연남동 4"), OTHER, 1);
+        record(place("가린맛객집", "한식", "서울 마포구 연남동 5"), HIDDEN, 1);
+
+        // 지도 범위 없이 물으면 핀 없이 수와 모든 장소를 감싸는 범위만 옵니다.
+        TasterPins summary = browse.tasterPins(TASTER.toString(), ME, null, null);
+        assertThat(summary.pins()).isEmpty();
+        assertThat(summary.totalCount()).isEqualTo(2);
+        assertThat(summary.bounds()).isEqualTo(new MapArea(35.163, 126.925, 37.566, 129.163));
+
+        // 가까이 보면 범위 안 장소만 핀입니다.
+        TasterPins close = browse.tasterPins(TASTER.toString(), ME, new MapArea(37.5, 126.9, 37.6, 127.0), 5);
+        assertThat(close.pins()).extracting(TasterPin::name).containsExactly("가까운집");
+        assertThat(close.clusters()).isEmpty();
+        assertThat(close.totalCount()).isEqualTo(2);
+
+        // 넓게 보면 모두 묶음이고 어떤 장소도 버리지 않습니다.
+        TasterPins wide = browse.tasterPins(TASTER.toString(), ME, new MapArea(33, 124, 39, 132), 12);
+        assertThat(wide.pins()).isEmpty();
+        assertThat(wide.clusters()).extracting(DiscoverCluster::count).containsExactlyInAnyOrder(1, 1);
+
+        // 가려진 맛객·없는 맛객은 비어 있고, 로그인 없이 봐도 같은 공개 기록입니다.
+        assertThat(browse.tasterPins(HIDDEN.toString(), ME, null, null).totalCount())
+                .isZero();
+        assertThat(browse.tasterPins("not-a-uuid", ME, null, null).bounds()).isNull();
+        assertThat(browse.tasterPins(TASTER.toString(), null, null, null).totalCount())
+                .isEqualTo(2);
+    }
+
     private static List<String> names(StoryGroupView group) {
         return group.records().stream().map(PlaceSummaryView::name).toList();
     }

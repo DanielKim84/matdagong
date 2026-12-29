@@ -5,7 +5,7 @@ import { GuestJoinBand } from "../../components/GuestJoin";
 import Icon from "../../components/Icon";
 import { EmptyState, Skeleton, TopBar, type EmptyStateAction } from "../../components/ui";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
-import { isMyTaster, type Place } from "../../models/place";
+import { isMyTaster, VISIT_RADIUS_LABEL, type Place } from "../../models/place";
 import { kakaoPlaceUrl, openDirections, sharePlaceWithNotice } from "../../utils/placeLinks";
 import { isKakaoOnlyPlaceId } from "./kakaoPlaceDetail";
 import PhotoViewer from "./PhotoViewer";
@@ -134,7 +134,7 @@ function PlaceDetail({ place }: { place: Place }) {
   }
 
   // 다녀온 곳(내 기록이 있거나, 빠른 저장·별로였어요로 다녀온 곳)은 이미 가 본 곳이라 하트(가볼 곳 저장)를 두지 않고,
-  // 반대로 내 기록 남기기는 기록 없이 다녀온 곳에만 둡니다(안 가 본 곳은 저장, 가 본 곳은 기록). 위쪽 "다녀온 곳" 뱃지가 그 이유를 알려 줍니다.
+  // 내 기록 남기기는 내 기록이 없으면 둡니다(안 가 본 곳은 가게 근처에서만 열림). 위쪽 "다녀온 곳" 뱃지가 하트가 없는 이유를 알려 줍니다.
   // 내 기록이 있으면 수정·공개 범위·지우기는 "맛객의 추천 이유" 오른쪽 "내 기록 관리" 메뉴(PlaceRecordMenu)에서 합니다.
   const hasVisited = hasOwnRecord || isVisited || isDisliked;
   const ownRecord = records.find(isMyTaster);
@@ -253,11 +253,7 @@ function PlaceDetail({ place }: { place: Place }) {
               }
             />
           )}
-          {selected && isLiked && !isVisited && !hasOwnRecord && (
-            <p className="r-info-note">
-              가볼 곳으로 저장했어요. 다녀오면 내 지도의 ‘기록하기’로 빠른 저장이나 기록을 남길 수 있어요.
-            </p>
-          )}
+          {selected && isLiked && !isVisited && !hasOwnRecord && <p className="r-info-note">가볼 곳으로 저장했어요.</p>}
           {/* 별로였던 곳으로 남기면 서버가 하트를 지우므로(PlaceLikeService.setDisliked) 하트 여부는 따로 보지 않습니다. */}
           {isDisliked && !hasOwnRecord && (
             <p className="r-info-note">
@@ -275,15 +271,21 @@ function PlaceDetail({ place }: { place: Place }) {
               별로였던 곳에서 되돌리기
             </button>
           )}
-          {/* 내 기록 남기기는 기록 없이 다녀온 곳에서만 둡니다(별로였던 곳은 되돌린 뒤). */}
-          {isVisited && !hasOwnRecord && !isDisliked && (
+          {/* 내 기록 남기기는 내 기록이 없는 곳이면 둡니다(별로였던 곳은 되돌린 뒤). 다녀온 곳은 바로 열리고, 안 가 본 곳은 지금
+              위치가 가게 근처일 때만 열립니다(usePlaceDetailActions startNewRecord, 2026-12-28 사용자 결정). */}
+          {!hasOwnRecord && !isDisliked && (
             <button
               type="button"
               className="r-button r-button--soft r-button--block r-place-records__write"
-              onClick={startNewRecord}
+              disabled={isBusy}
+              onClick={() => void startNewRecord()}
             >
-              <Icon name="pencil" />내 기록 남기기
+              <Icon name="pencil" />
+              {isBusy ? "위치를 확인하고 있어요…" : "내 기록 남기기"}
             </button>
+          )}
+          {!isVisited && !hasOwnRecord && !isDisliked && (
+            <p className="r-place-records__hint">가게 {VISIT_RADIUS_LABEL} 안에 있을 때 바로 기록할 수 있어요.</p>
           )}
           {/* 하트 없이 다녀온 곳도 별로였다고 남길 수 있게 합니다(하트를 해 둔 곳은 찬 하트 시트에서도 고름). 내 기록이 있으면 두지 않습니다. */}
           {isVisited && !hasOwnRecord && !isDisliked && (

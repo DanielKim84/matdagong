@@ -70,13 +70,15 @@ export type TasterBrowseQuery = {
 
 /**
  * 맛객 탭 한 묶음입니다(서버가 조건대로 거르고 줄 세워 20명씩, TasterModels.BrowsePage). totalCount는 조건에 드는 맛객 전체 수
- * ("검색 결과 N명"), hasTravelers는 여행·드라이브 맛객이 있는지(없으면 지역 고르기에서 그 항목을 숨김)입니다.
+ * ("검색 결과 N명"), hasTravelers는 여행·드라이브 맛객이 있는지(없으면 지역 고르기에서 그 항목을 숨김), featured는 큰 "추천 맛객"
+ * 카드에 둘 한 명(같은 조건에서 아직 구독하지 않은 맛객 가운데 맨 앞, 둘러보기 첫 묶음에만 오고 없으면 null)입니다.
  */
 export type TasterBrowsePage = {
   items: Taster[];
   nextCursor: string | null;
   totalCount: number;
   hasTravelers: boolean;
+  featured: Taster | null;
 };
 
 /** 맛객 탭 둘러보기·검색 한 묶음을 받습니다(서버 TasterController.browse). 조회만 하지만 내 위치·활동 지역을 본문으로 보냅니다. */
@@ -85,12 +87,15 @@ export async function getTasterBrowse(
   query: TasterBrowseQuery,
   signal?: AbortSignal,
 ): Promise<TasterBrowsePage> {
-  const page = await request<Omit<TasterBrowsePage, "items"> & { items: TasterResponse[] }>(
-    "/tasters/browse",
-    accessToken,
-    { method: "POST", body: JSON.stringify(query), signal, errorMessage: "맛객을 불러오지 못했어요." },
-  );
-  return { ...page, items: page.items.map(toTaster) };
+  const page = await request<
+    Omit<TasterBrowsePage, "items" | "featured"> & { items: TasterResponse[]; featured: TasterResponse | null }
+  >("/tasters/browse", accessToken, {
+    method: "POST",
+    body: JSON.stringify(query),
+    signal,
+    errorMessage: "맛객을 불러오지 못했어요.",
+  });
+  return { ...page, items: page.items.map(toTaster), featured: page.featured ? toTaster(page.featured) : null };
 }
 
 /**

@@ -1,9 +1,10 @@
-import { RETRY_LATER_MESSAGE } from "../../app/AppData";
+import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceTastersLine from "../../components/PlaceTastersLine";
 import PlaceThumb from "../../components/PlaceThumb";
+import SubscribedPhotoBadge from "../../components/SubscribedPhotoBadge";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { LIST_RULES } from "../../models/appRules";
@@ -24,11 +25,19 @@ const DAY_OPTIONS = { dailyPastDays: LIST_RULES.dayBandPastDays, olderLabel: "�
  * 최근 본 곳(#recent, 보드 14-02): 뒤로 버튼만 있는 바, 큰 제목과 설명, 회색 안내 상자 아래 최근에 연 맛집 줄
  * (사진 · 이름 · "분류 · 거리 · 동네"(placeRowMeta) · 한 줄 인용 · >)입니다. 거리는 위치 권한이 이미 허용됐을 때만 붙습니다.
  * 보드처럼 마지막으로 본 날로 나눠 연한 코랄 날짜 띠(.r-date-band) "오늘 · 11월 27일 (금) 2곳"을 둡니다(알림과 같은 groupByDay,
- * 서버가 15일 안에 본 곳만 주므로 모두 날마다 나뉨). 목록은 서버가 마지막으로 본 때 최신순으로 20곳씩 나눠 줍니다(useMyPlaceList).
+ * 서버가 15일 안에 본 곳만 주므로 모두 날마다 나뉨). 카드 오른쪽 위 하트로 상세에 들어가지 않고 가볼 곳에 넣고 뺍니다(빈 회색 하트 →
+ * 바로 저장, 채워진 코랄 하트 → 하트 풀기 선택 창, 가볼 곳 목록과 같은 chooseLike). 맛집 상세처럼 다녀온 곳(내 기록 · 빠른 저장 ·
+ * 별로였어요)에는 하트를 두지 않습니다. 하트는 보드에 없지만 보드 적용 때 빠진 기능이라 되살렸습니다(2026-12-28, board-gaps.md). 목록은 서버가 마지막으로 본 때 최신순으로 20곳씩 나눠 줍니다(useMyPlaceList).
  */
 export default function RecentScreen() {
+  const app = useAppData();
   const position = useGrantedPosition();
   const list = useMyPlaceList(RECENT_QUERY);
+  // 맛집 상세(PlaceDetailScreen hasVisited)와 같은 규칙: 다녀온 곳은 이미 가 본 곳이라 하트(가볼 곳 저장)를 두지 않습니다.
+  const hasVisited = (placeId: string) =>
+    app.recordedPlaceIds.includes(placeId) ||
+    app.visitedPlaceIds.includes(placeId) ||
+    app.dislikedPlaceIds.includes(placeId);
   const recent = list.items;
   const groups = groupByDay(recent, (item: MyPlaceItem) => item.at, DAY_OPTIONS);
   // 띠의 "N곳"은 받은 만큼이 아니라 그날 전체 수입니다(서버가 센 날마다 수, 알림함과 같은 countByDayGroups).
@@ -67,7 +76,12 @@ export default function RecentScreen() {
                   <li key={place.id} className="r-collection-row">
                     <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
                       <span className="r-collection-row__photo">
-                        <PlaceThumb place={place} photo={placePhoto(place)} fallback="icon" />
+                        <PlaceThumb
+                          place={place}
+                          photo={placePhoto(place)}
+                          fallback="icon"
+                          badge={<SubscribedPhotoBadge place={place} />}
+                        />
                       </span>
                       <span className="r-collection-row__copy">
                         <b>{place.name}</b>
@@ -77,6 +91,17 @@ export default function RecentScreen() {
                       </span>
                       <Icon name="chevron" />
                     </button>
+                    {!hasVisited(place.id) && (
+                      <button
+                        type="button"
+                        className="r-collection-row__heart"
+                        aria-label={`${place.name} ${app.likedPlaceIds.includes(place.id) ? "하트 풀기" : "가볼 곳에 저장"}`}
+                        aria-pressed={app.likedPlaceIds.includes(place.id)}
+                        onClick={() => void app.actions.chooseLike(place.id, place)}
+                      >
+                        <Icon name="heart" filled={app.likedPlaceIds.includes(place.id)} />
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

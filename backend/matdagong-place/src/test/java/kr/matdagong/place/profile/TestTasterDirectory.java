@@ -43,7 +43,7 @@ public record TestTasterDirectory(
     }
 
     /**
-     * 보는 사람이 구독 중인 맛객을 정해 둡니다(발견 맛객 관계 거르기·추천순, 피드 구독 갈래·스토리 줄 시험). 앞에 둔 맛객일수록 최근에
+     * 보는 사람이 구독 중인 맛객을 정해 둡니다(발견 구독 여부 거르기·추천순, 피드 구독 갈래·스토리 줄 시험). 앞에 둔 맛객일수록 최근에
      * 구독한 것으로 둡니다(커뮤니티 구독 ID 묶음과 같은 순서, 한 시간씩 앞).
      */
     public TestTasterDirectory withSubscriptions(UUID viewerId, UUID... tasterIds) {

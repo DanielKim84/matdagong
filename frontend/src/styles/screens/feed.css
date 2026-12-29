@@ -6,16 +6,22 @@
   gap: 14px;
 }
 
-/* ── 스토리 줄 ── */
+/* ── 스토리 줄(화면 맨 위, 구독한 맛객 얼굴): 아래 가는 선으로 제목 · 탭 · 기록 목록과 나눕니다 ── */
+.r-feed-story-section {
+  border-bottom: 1px solid var(--color-line);
+  padding: 4px 0 14px;
+}
 .r-feed-stories {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   overflow-x: auto;
   padding: 2px 20px 4px;
 }
 .r-feed-story-chip {
   display: flex;
-  width: 72px;
+  /* 얼굴 80px: 구독이 많아도 누군지 또렷하게 보이도록 보드 07-01(64px)보다 키웠습니다. 390px 폭에서 네 명과 다음 사람 끝이 보입니다
+     (2026-12-23 사용자 결정, docs/ui/proposals/board-gaps.md). */
+  width: 80px;
   flex: none;
   flex-direction: column;
   align-items: center;
@@ -29,33 +35,98 @@
 .r-feed-story-chip__ring {
   position: relative;
   display: grid;
-  width: 64px;
-  height: 64px;
+  width: 80px;
+  height: 80px;
   place-items: center;
   border-radius: var(--radius-pill);
   background: var(--neutral-200);
   /* 보드 07-01처럼 얇은 코랄 테 + 흰 틈 */
-  padding: 2px;
+  padding: 3px;
 }
 .r-feed-story-chip.is-fresh .r-feed-story-chip__ring {
   background: var(--color-primary);
 }
+/* 안 본 새 기록이 없으면(다 봤거나 최근 기록이 없음) 회색 테입니다. 연한 코랄이면 아직 안 본 것처럼 보입니다(2026-12-23 사용자 의견). */
 .r-feed-story-chip:not(.is-fresh) .r-feed-story-chip__ring {
-  background: var(--brand-300);
+  background: var(--neutral-300);
 }
-/* 안 본 최근 기록 수(링 오른쪽 아래) */
+/* 안 본 새 기록 수(링 오른쪽 위 코랄 동그라미, 흰 테두리) */
+.r-feed-story-chip__count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid var(--color-canvas);
+  border-radius: 11px;
+  background: var(--color-primary);
+  padding: 0 4px;
+  color: var(--on-strong);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}
+/* 얼굴 아래 이름: 얼굴 너비 안 한 줄(길면 …) */
+.r-feed-story-chip > small {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .r-feed-story-chip__ring .avatar {
   width: 100%;
   height: 100%;
   border: 3px solid var(--color-canvas);
 }
 
-/* ── 제목 · 구독 / 전체 칩(보드 07-01) ── */
-.r-feed__title {
-  margin: 4px 20px 0;
+/* ── 제목과 구독 / 전체 탭 한 줄: 왼쪽 제목(한 줄, 길면 …), 오른쪽 회색 알약 안의 두 칸 탭(고른 칸은 흰 바탕) ── */
+.r-feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px var(--screen-gutter) 0;
+}
+.r-feed-head .r-feed__title {
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  font-size: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-feed-tabs {
-  padding: 0 var(--screen-gutter);
+  display: flex;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-100);
+  padding: 3px;
+}
+.r-feed-tabs > button {
+  height: 34px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  padding: 0 14px;
+  color: var(--color-text-sub);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+}
+.r-feed-tabs > button.is-on {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow-color) 14%, transparent);
+}
+/* 제목 줄 바로 아래 첫 기록은 위 선 없이 붙입니다. */
+.r-feed-list > .r-feed-card:first-child {
+  border-top: 0;
+  padding-top: 2px;
 }
 
 /* ── 기록 목록: 카드 바탕 없이 줄 사이를 옅은 선으로 나눕니다. ── */
@@ -99,7 +170,26 @@
   flex-direction: column;
   gap: 2px;
 }
+.r-feed-card__name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.r-feed-card__name .r-scores {
+  flex: none;
+}
+/* 가게 이름 아래 "분류 · 동네" 한 줄(길면 …) */
+.r-feed-card__meta {
+  overflow: hidden;
+  margin-top: -6px;
+  color: var(--color-text-sub);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .r-feed-card__who b {
+  min-width: 0;
   overflow: hidden;
   font-size: 18px;
   font-weight: 700;
@@ -111,6 +201,8 @@
   font-size: 14px;
 }
 .r-feed-card__photo {
+  /* 사진 위 구독 알약(.r-subscribed-badge)의 기준 */
+  position: relative;
   display: block;
   overflow: hidden;
   /* 보드 07-01의 넓적한 사진(약 2.4 : 1) */

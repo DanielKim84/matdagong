@@ -32,7 +32,7 @@ public final class TestMyPlaces {
 
     /** 조건 없는 요청입니다. */
     public static MyPlaceQuery query(MyPlaceList kind) {
-        return new MyPlaceQuery(kind, null, null, null, null, null, null, KoreaTime.ZONE);
+        return new MyPlaceQuery(kind, null, null, null, null, null, null, null, null, KoreaTime.ZONE);
     }
 
     /** 그 목록 첫 묶음의 줄입니다. */

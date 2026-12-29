@@ -46,6 +46,11 @@ export type MapCanvasProps = {
   cameraKey?: "discover" | "mymap";
   /** 상세에서 되돌아온 경우에만 저장된 중심·배율을 불러옵니다. */
   restoreCamera?: boolean;
+  /**
+   * 내 위치를 처음 알았을 때 지도를 그곳으로 옮길지입니다(기본 true). 맛객 프로필 맛집 지도처럼 처음부터 다른 범위(fitRequest)를
+   * 보여 줄 지도는 false로 둡니다. "내 위치" 버튼은 그대로 내 위치로 옮깁니다.
+   */
+  startsAtPosition?: boolean;
   /** 초기 위치·반경 이동 때 검색창과 카드 사이의 보이는 지도 중앙으로 한 번 보정합니다. */
   centerOffsetY?: number;
   /** 강조할 장소. 바뀌면 그 마커를 키우고 지도 중심을 옮깁니다(발견·내 지도의 카드 선택). */

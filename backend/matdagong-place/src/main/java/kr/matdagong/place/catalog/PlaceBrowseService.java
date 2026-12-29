@@ -26,6 +26,7 @@ import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.HiddenTasters;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -309,6 +310,94 @@ public class PlaceBrowseService {
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public ListSlice<PlaceSummaryView> publicByTaster(String tasterId, String cursor) {
         return byTaster(tasterId, null, cursor);
+    }
+
+    /**
+     * 맛객 프로필 "맛집 지도"의 핀입니다(2026-12-28: 보드 적용 전 맛집 지도를 되살림). 추천 맛집 목록(byTaster)과 같은 장소(그 맛객의
+     * 공개 기록, 보는 사람이 피하는 장소 빼기, 가려진 맛객이면 본인 말고 비어 있음)를 지도 범위 안에서 배율에 맞춰 핀·묶음으로 보내고
+     * (발견·내 지도와 같은 MapPinGrid, 어떤 장소도 버리지 않음), 모든 장소 수와 그 장소를 감싸는 범위를 함께 보냅니다. 지도 범위(area)가
+     * 없으면 핀 없이 수와 범위만 보냅니다(화면이 그 범위로 지도를 처음 맞춤). viewerId가 null이면 로그인하지 않은 공개 보기입니다.
+     */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public TasterPins tasterPins(String tasterId, UUID viewerId, MapArea area, Integer zoomLevel) {
+        TasterPins none = new TasterPins(List.of(), List.of(), 0, null);
+        UUID id = PlaceIdentifiers.uuidOrNull(tasterId);
+        if (id == null) return none;
+        String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
+        if (Arrays.asList(hiddenIds).contains(id.toString())) return none;
+
+        Sql summary = tasterPlaces(id, viewerId, hiddenIds)
+                .add(
+                        """
+                         SELECT count(*) AS total_count,
+                                min(latitude) AS min_latitude, max(latitude) AS max_latitude,
+                                min(longitude) AS min_longitude, max(longitude) AS max_longitude
+                         FROM scoped""");
+        TasterPins totals = jdbc.queryForObject(
+                summary.text(),
+                (rs, row) -> rs.getInt("total_count") == 0
+                        ? none
+                        : new TasterPins(
+                                List.of(),
+                                List.of(),
+                                rs.getInt("total_count"),
+                                new MapArea(
+                                        rs.getDouble("min_latitude"),
+                                        rs.getDouble("min_longitude"),
+                                        rs.getDouble("max_latitude"),
+                                        rs.getDouble("max_longitude"))),
+                summary.args());
+        if (area == null || totals == null || totals.bounds() == null) return totals == null ? none : totals;
+
+        MapPinGrid grid = MapPinGrid.of(zoomLevel);
+        Sql sql = tasterPlaces(id, viewerId, hiddenIds)
+                .add(
+                        """
+                        , filtered AS (
+                            SELECT * FROM scoped WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?
+                        )""",
+                        area.south(),
+                        area.north(),
+                        area.west(),
+                        area.east());
+        grid.appendTo(sql, "filtered");
+        List<TasterPin> pins = new ArrayList<>();
+        List<DiscoverCluster> clusters = new ArrayList<>();
+        jdbc.query(
+                sql.text(),
+                (RowCallbackHandler) rs -> {
+                    if (grid.isPin(rs.getInt("total_count"), rs.getInt("cell_count"))) {
+                        pins.add(new TasterPin(
+                                rs.getObject("place_id", UUID.class).toString(),
+                                rs.getString("place_name"),
+                                rs.getDouble("latitude"),
+                                rs.getDouble("longitude")));
+                    } else {
+                        clusters.add(new DiscoverCluster(
+                                rs.getDouble("cell_latitude"),
+                                rs.getDouble("cell_longitude"),
+                                rs.getInt("cell_count")));
+                    }
+                },
+                sql.args());
+        return new TasterPins(pins, clusters, totals.totalCount(), totals.bounds());
+    }
+
+    /**
+     * 그 맛객이 공개로 기록한 장소(보는 사람이 피하는 장소 빼기)를 scoped CTE로 엽니다(칼럼 place_id·place_name·latitude·longitude).
+     * byTaster와 같은 조건이라, 조건을 바꾸면 두 곳을 함께 맞춥니다. 계정마다 장소 하나에 기록은 하나라 장소가 겹치지 않습니다.
+     */
+    private Sql tasterPlaces(UUID tasterId, UUID viewerId, String[] hiddenIds) {
+        return new Sql()
+                .add(
+                        """
+                        WITH scoped AS (
+                            SELECT p.place_id, p.place_name, p.latitude, p.longitude
+                            FROM restaurant_records r JOIN restaurant_places p ON p.place_id = r.place_id
+                            WHERE r.account_id = ? AND r.visibility = 'PUBLIC' AND NOT """,
+                        tasterId)
+                .add(avoidedPlaces.condition("r.place_id", viewerId, hiddenIds))
+                .add(")");
     }
 
     /** "안 본 새 기록" 기간의 시작입니다. 휴대폰 시계가 틀려도 같은 기록이 새 기록으로 보이게 서버 시각으로 정합니다(2026-12-22 점검 13번). */

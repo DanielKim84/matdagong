@@ -529,6 +529,55 @@
   color: var(--color-muted);
 }
 /* 활동 지역 · 주요 분야 · 최근 기록 상자 */
+/* 나와의 비교 상자(숫자 칸·활동 지역 상자와 같은 흰 테두리): 등급 이름표는 한 줄 고정, 설명은 그 아래 줄 */
+.r-tasters-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+.r-tasters-compare__trust {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.r-tasters-compare__trust em {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--green-100);
+  padding: 0 10px;
+  color: var(--green-700);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.r-tasters-compare__trust em.is-different {
+  background: var(--neutral-100);
+  color: var(--color-text-sub);
+}
+.r-tasters-compare__tags {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r-tasters-compare__tags b {
+  font-size: 14px;
+}
+.r-tasters-compare__tags span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .r-tasters-facts {
   margin: 0;
   border: 1px solid var(--color-line);
@@ -670,6 +719,31 @@
   height: 100%;
   object-fit: cover;
 }
+/* 사진 아래 "누구를 구독하는지" 줄: 얼굴 48px(.r-tasters-avatar--md) · 이름(길면 …) · 작은 회색 안내 */
+.r-tasters-offer__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+.r-tasters-offer__who > .avatar {
+  flex: none;
+}
+.r-tasters-offer__who > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.r-tasters-offer__who b {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-tasters-offer__who small {
+  color: var(--color-text-sub);
+  font-size: 13px;
+}
 .r-tasters-offer__plans {
   display: flex;
   flex-direction: column;
@@ -766,4 +840,15 @@
 }
 .is-guest .r-tasters-profile {
   padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+
+/* 맛객 프로필 "맛집 지도"(TasterMapCard): 발견 지도 카드(.r-map-card)를 본문 폭에 맞춰 낮게 둡니다. */
+.r-tasters-map {
+  height: 220px;
+  margin: 0;
+}
+.r-tasters-map__hint {
+  margin: 8px 0 0;
+  color: var(--color-text-sub);
+  font-size: 12px;
 }

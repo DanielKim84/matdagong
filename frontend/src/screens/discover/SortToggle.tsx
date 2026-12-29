@@ -1,13 +1,8 @@
 import { useAppData, type AppData } from "../../app/AppData";
 import { Segmented } from "../../components/ui";
-import type { SortOrder } from "./discoverModel";
+import { SORT_OPTIONS, type SortOrder } from "./discoverModel";
 
-const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
-  { value: "priority", label: "추천순" },
-  { value: "distance", label: "가까운 순" },
-];
-
-/** 내 위치를 모르는데 가까운 순을 고르면 띄우는 안내입니다. 발견 검색 칩과 지도 목록 정렬이 함께 씁니다. */
+/** 내 위치를 모르는데 가까운 순을 고르면 띄우는 안내입니다. 발견 칩 줄의 정렬 칩과 지도 목록 정렬이 함께 씁니다. */
 export function explainDistanceSort(notify: AppData["actions"]["notify"]) {
   notify({
     kind: "info",
@@ -18,7 +13,8 @@ export function explainDistanceSort(notify: AppData["actions"]["notify"]) {
 }
 
 /**
- * 지도 목록의 정렬 두 칸(추천순 · 가까운 순, 보드 06-02의 꽉 찬 알약 탭)입니다. 발견과 내 지도가 함께 씁니다.
+ * 지도 목록의 정렬 두 칸(보드 06-02의 꽉 찬 알약 탭)입니다. 발견(추천순 · 가까운 순)과 내 지도(내 기록 먼저 · 가까운 순, options로
+ * 첫 칸 이름을 바꿈)가 함께 씁니다.
  * 두 정렬을 나란히 보여 줘 지금 어떤 순서인지, 눌러서 무엇으로 바뀌는지 바로 알 수 있게 합니다.
  * 내 위치를 모르면 가까운 순 대신 위치를 켜 달라는 안내를 띄웁니다.
  */
@@ -26,7 +22,10 @@ export default function SortToggle({
   sort,
   canSortByDistance,
   onSortChange,
+  options = SORT_OPTIONS,
 }: {
+  /** 두 칸의 이름. 안 주면 발견의 추천순 · 가까운 순 */
+  options?: { value: SortOrder; label: string }[];
   sort: SortOrder;
   canSortByDistance: boolean;
   onSortChange: (sort: SortOrder) => void;
@@ -41,5 +40,5 @@ export default function SortToggle({
     onSortChange(next);
   }
 
-  return <Segmented<SortOrder> label="목록 정렬" value={sort} options={SORT_OPTIONS} onChange={choose} />;
+  return <Segmented<SortOrder> label="목록 정렬" value={sort} options={options} onChange={choose} />;
 }

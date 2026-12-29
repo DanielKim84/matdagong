@@ -2,6 +2,8 @@ package kr.matdagong.place.catalog;
 
 import static kr.matdagong.place.catalog.PlaceModels.*;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import kr.matdagong.common.moderation.ListSlice;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,5 +49,17 @@ public class PublicPlaceController {
     public ListSlice<PlaceSummaryView> byTaster(
             @PathVariable String tasterId, @RequestParam(required = false) String cursor) {
         return browse.publicByTaster(tasterId, cursor);
+    }
+
+    /** 맛객 프로필 "맛집 지도"의 핀과 묶음입니다(로그인한 주소 PlaceController.tasterPins와 같고 보는 사람 없이 봄). */
+    @GetMapping("/tasters/{tasterId}/pins")
+    public TasterPins tasterPins(
+            @PathVariable String tasterId,
+            @RequestParam(required = false) Double south,
+            @RequestParam(required = false) Double west,
+            @RequestParam(required = false) Double north,
+            @RequestParam(required = false) Double east,
+            @RequestParam(required = false) @Min(1) @Max(14) Integer zoomLevel) {
+        return browse.tasterPins(tasterId, null, MapArea.of(south, west, north, east), zoomLevel);
     }
 }

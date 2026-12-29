@@ -14,6 +14,7 @@ import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.module.TasterDirectory.Face;
+import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.location.GeoDistance;
 import kr.matdagong.place.profile.AvoidedPlaces;
@@ -27,13 +28,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 발견 탭의 지도 목록·검색 결과와 지도 핀입니다(2026-12-22 점검 3번). 그동안은 지도 범위 300곳·검색 100곳(기록 많은 곳부터)까지 모든
- * 기록을 담아 보내고 화면이 거르기·정렬·대표 맛객 고르기를 했습니다. 이제 거르기(맛객 관계·음식 종류·탐색 태그·매장 이용)와 정렬
+ * 기록을 담아 보내고 화면이 거르기·정렬·대표 맛객 고르기를 했습니다. 이제 거르기(맛객 관계·분야·음식 종류·탐색 태그·매장 이용)와 정렬
  * (추천순·가까운 순)을 SQL이 하고, 목록은 20곳씩 이어 볼 위치(cursor)로, 수는 서버가 센 전체 수로 보냅니다. 지도 핀은 목록과 같은
  * 거르기로 보이는 범위 안만, 좌표와 핀 얼굴만 따로 보냅니다(장소가 많으면 배율에 맞춘 격자로 묶음, {@link #pins}).
  *
  * <p>발견은 새 맛집을 찾는 곳이라 다른 맛객의 기록만 봅니다: 내 기록·신고로 가려진 맛객의 기록·나만 보기 기록은 세지 않고, 그런 기록만
  * 있는 곳은 빠집니다. 하트한 곳(내 지도의 가볼 곳)·별로였던 곳·폐업 표시한 가게·내가 피하는 조건을 맛객 대부분이 고른 곳(AvoidedPlaces)도
- * 뺍니다. 맛객 관계 칩을 고르면 그 관계의 기록만 남겨 수·대표 맛객·태그 거르기를 그 기록으로 합니다(맛집 상세는 모든 기록).
+ * 뺍니다. 구독 여부 칩을 고르면 그 관계의 기록만 남겨 수·대표 맛객·태그 거르기를 그 기록으로 합니다(맛집 상세는 모든 기록).
  */
 @Service
 public class PlaceDiscoverService {
@@ -41,6 +42,9 @@ public class PlaceDiscoverService {
     static final int PAGE_SIZE = ListSlice.APP_PAGE_SIZE;
 
     static final String INVALID_CURSOR = "목록 위치를 확인해 주세요.";
+
+    /** 가게 분류에 이 낱말이 있으면 카페·디저트입니다(분야 칩, 맛객 분야 TasterRecordCounts와 같은 낱말). */
+    private static final String[] CAFE_WORDS = AppRules.PLACE_CAFE_CATEGORY_WORDS.toArray(String[]::new);
 
     private final JdbcTemplate jdbc;
     private final PlaceSummaryLoader summaries;
@@ -85,7 +89,9 @@ public class PlaceDiscoverService {
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
         DiscoverSort sort = request.sortOrDefault();
 
-        Sql sql = filtered(viewerId, request, area, words, onlyPlace, hiddenIds);
+        // 구독한 맛객은 한 번만 읽어 거르기 SQL과 목록 줄(구독 N명 알약)이 함께 씁니다.
+        Set<UUID> subscribed = tasters.subscribedTasters(viewerId);
+        Sql sql = filtered(viewerId, request, area, words, onlyPlace, hiddenIds, subscribed);
         String distance = request.hasPosition()
                 ? GeoDistance.sql("?::float8", "?::float8", "f.latitude", "f.longitude")
                 : "0::float8";
@@ -133,10 +139,32 @@ public class PlaceDiscoverService {
                         rs.getInt("total_count")),
                 sql.args());
         ListSlice<ListedRow> slice = ListSlice.of(rows, PAGE_SIZE, last -> Cursor.encode(last));
-        List<PlaceSummaryView> items =
-                summaries.load(slice.items().stream().map(ListedRow::summary).toList(), viewerId, hiddenIds);
+        List<PlaceSummaryView> items = summaries.load(
+                slice.items().stream().map(ListedRow::summary).toList(), viewerId, hiddenIds, subscribed);
         int total = rows.isEmpty() ? 0 : rows.getFirst().totalCount();
         return new DiscoverPage(items, slice.nextCursor(), total);
+    }
+
+    /**
+     * 목록과 같은 거르기로 받은 지도 범위 안에 맞는 곳이 몇 곳인지만 셉니다(list의 totalCount와 같은 수). 필터 화면이 고르는 동안 아래
+     * 버튼에 "N곳 보기"를 보여 줄 때 씁니다. 범위가 없으면 0입니다.
+     */
+    @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
+    public DiscoverCount count(UUID viewerId, DiscoverRequest request) {
+        MapArea area = request.area();
+        if (area == null) return new DiscoverCount(0);
+        String[] words = LikePatterns.containsEachWord(request.query());
+        Sql sql = filtered(
+                        viewerId,
+                        request,
+                        area,
+                        words,
+                        null,
+                        hiddenTasters.idsExcept(viewerId),
+                        tasters.subscribedTasters(viewerId))
+                .add(" SELECT count(*) FROM filtered");
+        Integer total = jdbc.queryForObject(sql.text(), Integer.class, sql.args());
+        return new DiscoverCount(total == null ? 0 : total);
     }
 
     /**
@@ -150,7 +178,9 @@ public class PlaceDiscoverService {
         String[] words = LikePatterns.containsEachWord(request.query());
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
         MapPinGrid grid = MapPinGrid.of(request.zoomLevel());
-        Sql sql = grid.appendTo(filtered(viewerId, request, area, words, null, hiddenIds), "filtered");
+        Sql sql = grid.appendTo(
+                filtered(viewerId, request, area, words, null, hiddenIds, tasters.subscribedTasters(viewerId)),
+                "filtered");
 
         List<PinRow> rows = jdbc.query(
                 sql.text(),
@@ -206,8 +236,13 @@ public class PlaceDiscoverService {
      * has_subscribed·has_trusted.
      */
     private Sql filtered(
-            UUID viewerId, DiscoverRequest request, MapArea area, String[] words, UUID onlyPlace, String[] hiddenIds) {
-        Set<UUID> subscribed = tasters.subscribedTasters(viewerId);
+            UUID viewerId,
+            DiscoverRequest request,
+            MapArea area,
+            String[] words,
+            UUID onlyPlace,
+            String[] hiddenIds,
+            Set<UUID> subscribed) {
         Sql sql = new Sql().add("WITH ").add(TasterAffinity.prefix(viewerId, subscribed));
         sql.add(
                 """
@@ -226,6 +261,15 @@ public class PlaceDiscoverService {
                     area.north(),
                     area.west(),
                     area.east());
+        }
+        // 분야: 가게 분류에 카페 낱말이 있는 곳만(카페·디저트) 또는 없는 곳만(식당) 남깁니다. 기록 태그가 아니라 가게 분류로 정해
+        // 기록하기가 태그 묶음을 정하는 기준(화면 recordModel initialFoodKind)과 같습니다.
+        DiscoverFocus focus = request.focusOrDefault();
+        if (focus != DiscoverFocus.ALL) {
+            sql.add(
+                    "      AND " + (focus == DiscoverFocus.RESTAURANT ? "NOT " : "")
+                            + "EXISTS (SELECT 1 FROM unnest(?::text[]) word WHERE strpos(p.category, word) > 0)\n",
+                    (Object) CAFE_WORDS);
         }
         if (words.length > 0) {
             // 이름 · 분류 · 주소를 이은 글(idx_restaurant_places_search_trgm과 같은 식)에 낱말마다 들어 있어야 합니다. 낱말에는 공백이 없어
@@ -284,8 +328,18 @@ public class PlaceDiscoverService {
                                 TasterAffinity.leadOrder("k"),
                                 TasterAffinity.leadScore("k"),
                                 TasterAffinity.faceOrder("k")));
-        // 태그·매장 이용: 고른 관계의 기록들이 고른 것을 모두 가져야 맞습니다(기록 하나가 다 가질 필요는 없음, 그동안 화면
-        // discoverModel.matchesFilters와 같음).
+        // 음식 종류·카페 종류: 고른 것 중 하나라도 가진 곳입니다(한 가게가 한식이면서 일식인 경우는 드물어, 모두 가져야 하면 둘만 골라도 0곳).
+        String[] cuisines = request.cuisineNames();
+        if (cuisines.length > 0) {
+            sql.add(
+                    """
+                          AND EXISTS (SELECT 1 FROM restaurant_record_tags t
+                               JOIN recs r ON r.record_id = t.record_id
+                               WHERE r.place_id = c.place_id AND t.tag_name = ANY(?::text[]))
+                    """,
+                    (Object) cuisines);
+        }
+        // 탐색 태그·매장 이용: 고른 관계의 기록들이 고른 것을 모두 가져야 맞습니다(기록 하나가 다 가질 필요는 없음).
         String[] tagNames = request.tagNames();
         if (tagNames.length > 0) {
             sql.add(

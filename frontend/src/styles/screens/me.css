@@ -47,9 +47,18 @@
   gap: 4px;
   padding-right: 24px;
 }
+/* 큰 제목은 내 닉네임(길면 한 줄에서 …), 그 위 작은 글은 "나의 맛다공" */
+.r-me-head__copy > small {
+  color: var(--color-text-sub);
+  font-size: 13px;
+  font-weight: 600;
+}
 .r-me-head__copy h1 {
+  overflow: hidden;
   margin: 0;
   font-size: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-me-head__copy > p {
   margin: 0;
@@ -168,7 +177,11 @@
   font-weight: 700;
 }
 .r-me-week__head small {
+  overflow: hidden;
+  min-width: 0;
   flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-text-sub);
   font-size: 13px;
 }
@@ -268,6 +281,82 @@
   gap: 8px;
   border-bottom: 1px solid var(--color-line);
   padding: 12px 0;
+}
+/* 내 기록 "여러 곳 고르기" 줄: 왼쪽 안내(또는 전체 선택) · 오른쪽 흰 테두리 작은 알약 */
+.r-me-pick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-text-sub);
+  font-size: 13px;
+}
+.r-me-pick-bar__button {
+  height: var(--card-action-height);
+  flex: none;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  padding: 0 14px;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.r-me-pick-bar__all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+}
+.r-me-pick-bar__all small {
+  color: var(--color-text-sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+/* 고르기 체크: 빈 흰 원 → 고르면 코랄 원에 흰 체크 */
+.r-me-pick-check {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid var(--neutral-300);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: transparent;
+}
+.r-me-pick-check .icon {
+  width: 14px;
+  height: 14px;
+}
+.r-me-pick-check.is-on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--on-strong);
+}
+/* 고르는 중인 카드: 사진 왼쪽 위에 체크를 얹고, 고른 카드는 코랄 테두리 */
+.r-collection-rows--cards .r-collection-row.is-picking .r-me-pick-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+.r-collection-rows--cards .r-collection-row.is-picked {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+/* 아래 고정 "나만 보기로 · 공개로": 두 버튼이 반씩. 목록 끝이 가리지 않게 아래를 비웁니다. */
+.r-me-pick-actions .r-button {
+  flex: 1;
+}
+.r-me-collections:has(.r-me-pick-actions) .r-me-body {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 /*
  * 나 탭 목록 카드(가볼 곳 13-02 모양을 내 기록·기록할 곳·최근 본 곳·별로였던 곳에도). 카드 겉모양과 틈은 ui.css "목록 카드"가 맡고,
@@ -454,6 +543,10 @@
   background: none;
   color: var(--color-primary);
 }
+/* 최근 본 곳의 아직 가볼 곳이 아닌 빈 하트는 회색입니다(누르면 가볼 곳에 저장). */
+.r-collection-row__heart[aria-pressed="false"] {
+  color: var(--neutral-400);
+}
 /* 하트 크기는 발견·내 지도 목록 하트(discover.css .r-discover-row__save)와 같은 24px입니다. */
 .r-collection-row__heart .icon {
   width: 24px;
@@ -543,6 +636,88 @@
 }
 .r-me-day.is-recorded {
   background: var(--brand-100);
+}
+/* 기록한 날의 대표 사진: 원 안을 사진으로 채우고 날짜는 흰 글씨(그림자), 두 곳 이상이면 오른쪽 위 작은 수 */
+.r-me-day.is-recorded {
+  position: relative;
+}
+.r-me-day.has-photo {
+  color: var(--on-strong);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+.r-me-day.has-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  filter: brightness(0.8);
+  object-fit: cover;
+}
+.r-me-day.is-recorded span {
+  position: relative;
+}
+.r-me-day.is-recorded i {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1.5px solid var(--color-surface);
+  border-radius: 9px;
+  background: var(--color-primary);
+  color: var(--on-strong);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  text-shadow: none;
+}
+/* 사진이 든 날을 고르면 코랄 원 대신 코랄 테두리(사진이 보이게) */
+.r-me-day.has-photo.is-selected {
+  box-shadow: 0 0 0 2.5px var(--color-primary);
+}
+/* 사진 모아 보기: 세 칸 정사각 사진, 아래쪽 어두운 띠에 가게 이름(길면 …) */
+.r-me-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.r-me-photos button {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--neutral-100);
+  padding: 0;
+  font-family: var(--font-body);
+}
+.r-me-photos__thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.r-me-photos b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background: linear-gradient(transparent, rgb(0 0 0 / 60%));
+  padding: 16px 8px 6px;
+  color: var(--on-strong);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .r-me-day.is-today {
   box-shadow: inset 0 0 0 1.5px var(--color-primary);

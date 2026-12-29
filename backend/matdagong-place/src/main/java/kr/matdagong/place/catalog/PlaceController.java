@@ -3,6 +3,8 @@ package kr.matdagong.place.catalog;
 import static kr.matdagong.place.catalog.PlaceModels.*;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.security.AuthenticatedAccount;
 import org.springframework.http.HttpStatus;
@@ -43,6 +45,12 @@ public class PlaceController {
     @PostMapping("/discover")
     public DiscoverPage discover(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DiscoverRequest request) {
         return discover.list(AuthenticatedAccount.id(jwt), request);
+    }
+
+    /** 발견 목록과 같은 거르기에 맞는 곳의 수만입니다(필터 화면의 "N곳 보기", 지도 범위 필수). */
+    @PostMapping("/discover/count")
+    public DiscoverCount discoverCount(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DiscoverRequest request) {
+        return discover.count(AuthenticatedAccount.id(jwt), request);
     }
 
     /** 발견 지도 핀과 묶음 마커입니다(목록과 같은 거르기, 지도 범위·배율 필수). */
@@ -87,6 +95,23 @@ public class PlaceController {
             @PathVariable String tasterId,
             @RequestParam(required = false) String cursor) {
         return browse.byTaster(tasterId, AuthenticatedAccount.id(jwt), cursor);
+    }
+
+    /**
+     * 맛객 프로필 "맛집 지도"의 핀과 묶음입니다. south~east(지도 범위)를 모두 주면 그 안을 배율(zoomLevel)에 맞춰 보내고, 없으면 장소 수와
+     * 모든 장소를 감싸는 범위만 보냅니다.
+     */
+    @GetMapping("/tasters/{tasterId}/pins")
+    public TasterPins tasterPins(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String tasterId,
+            @RequestParam(required = false) Double south,
+            @RequestParam(required = false) Double west,
+            @RequestParam(required = false) Double north,
+            @RequestParam(required = false) Double east,
+            @RequestParam(required = false) @Min(1) @Max(14) Integer zoomLevel) {
+        return browse.tasterPins(
+                tasterId, AuthenticatedAccount.id(jwt), MapArea.of(south, west, north, east), zoomLevel);
     }
 
     /** 카카오 같은 지도 제공자의 가게 ID로 맛다공 장소를 찾습니다. 맛다공에 없는 가게면 404입니다. */

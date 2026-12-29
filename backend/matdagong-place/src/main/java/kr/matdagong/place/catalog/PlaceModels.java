@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /** 장소 모듈이 화면에 제공하는 장소 정보와 맛객별 방문 기록의 응답 자료형입니다. */
 public final class PlaceModels {
@@ -116,6 +115,9 @@ public final class PlaceModels {
      * @param lead 카드의 대표 맛객 기록(한마디·점수 칩). 발견·내 지도·최근 본 곳은 서버 추천 순서(믿고 가는 맛객 → 구독 → 취향 % → 최신,
      *     TasterAffinity.leadOrder) 첫 기록, 피드·스토리·맛객 추천 맛집은 그 카드의 기록입니다. 다른 맛객 기록이 없으면 null
      * @param mine 내 기록(최근 본 곳·내 기록 목록만 담음). 없으면 null
+     * @param subscribedCount 보는 사람이 구독한 맛객 가운데 이 장소에 보이는 공개 기록을 남긴 맛객 수입니다(카드 사진 위 "구독 N명").
+     *     대표 맛객(lead)이 누구인지와 상관없이 셉니다(대표는 믿고 가는 맛객이 먼저라 구독한 맛객이 아닐 수 있음).
+     * @param subscribedTasterId 그 가운데 가장 나중에 기록한 맛객(알약의 얼굴). 없으면 null
      */
     public record PlaceSummaryView(
             String id,
@@ -128,6 +130,8 @@ public final class PlaceModels {
             String photo,
             RecordSummaryView lead,
             RecordSummaryView mine,
+            int subscribedCount,
+            String subscribedTasterId,
             String providerCode,
             String providerPlaceId,
             String providerPhone,
@@ -136,11 +140,21 @@ public final class PlaceModels {
             String lotAddress,
             boolean closed) {}
 
-    /** 발견의 맛객 관계 칩(전체·구독·구독 안 한)입니다. */
+    /** 발견의 구독 여부 칩(전체·구독 중·구독 안 함)입니다. */
     public enum DiscoverScope {
         ALL,
         SUBSCRIBED,
         UNSUBSCRIBED
+    }
+
+    /**
+     * 발견의 분야 칩(전체·식당·카페·디저트)입니다. 가게 분류에 카페 낱말(AppRules.PLACE_CAFE_CATEGORY_WORDS)이 있으면 카페·디저트,
+     * 없으면 식당입니다(맛객 분야 TasterRecordCounts, 화면 models/place isCafeCategory와 같은 기준).
+     */
+    public enum DiscoverFocus {
+        ALL,
+        RESTAURANT,
+        CAFE_DESSERT
     }
 
     /** 발견 목록 정렬: 추천순, 가까운 순(내 위치를 모르면 추천순)입니다. */
@@ -154,8 +168,10 @@ public final class PlaceModels {
      *
      * @param query 검색어. 있으면 목록은 지역과 상관없이 찾고, 핀은 그래도 보이는 지도 범위 안만 보냅니다.
      * @param south 지도 범위(목록은 마커가 2/3 이상 보이는 범위, 핀은 지도 전체 범위). 검색어가 없을 때 목록에, 핀에는 늘 필요합니다.
-     * @param cuisine 음식 종류 태그 하나(빈 값이면 전체)
-     * @param tags 탐색 태그(여행·나들이·뷰·분위기). 고른 관계의 기록이 모두 가져야 맞습니다.
+     * @param focus 분야(없으면 전체). 식당이면 카페·디저트 가게를, 카페·디저트면 그 밖의 가게를 뺍니다.
+     * @param cuisines 음식 종류·카페 종류 태그(없으면 전체). 여러 개면 고른 관계의 기록이 그중 하나라도 가지면 맞습니다("한식이나 일식",
+     *     2026-12-23 사용자 결정. 그전엔 하나만 고름)
+     * @param tags 탐색 태그(여행·나들이·뷰·분위기·누구와·언제). 고른 관계의 기록이 모두 가져야 맞습니다.
      * @param conditions 매장 이용 정보. 고른 관계의 기록이 모두 가져야 맞습니다.
      * @param latitude 내 위치(가까운 순, 추천순의 같은 단계 안 거리). 모르면 null
      * @param cursor 앞 묶음 응답의 nextCursor(목록만)
@@ -169,7 +185,8 @@ public final class PlaceModels {
             Double north,
             Double east,
             DiscoverScope scope,
-            @Size(max = 30) String cuisine,
+            DiscoverFocus focus,
+            @Size(max = 30) List<@Size(max = 30) String> cuisines,
             @Size(max = 30) List<@Size(max = 30) String> tags,
             @Size(max = 30) List<@Size(max = 30) String> conditions,
             DiscoverSort sort,
@@ -186,6 +203,10 @@ public final class PlaceModels {
             return scope == null ? DiscoverScope.ALL : scope;
         }
 
+        public DiscoverFocus focusOrDefault() {
+            return focus == null ? DiscoverFocus.ALL : focus;
+        }
+
         public boolean hasPosition() {
             return latitude != null && longitude != null;
         }
@@ -195,20 +216,23 @@ public final class PlaceModels {
             return sort == DiscoverSort.DISTANCE && hasPosition() ? DiscoverSort.DISTANCE : DiscoverSort.RECOMMENDED;
         }
 
-        /** 음식 종류와 탐색 태그를 합친, 고른 관계의 기록이 모두 가져야 하는 태그 이름입니다. */
+        /** 고른 관계의 기록이 그중 하나라도 가져야 하는 음식 종류·카페 종류 태그 이름입니다. */
+        public String[] cuisineNames() {
+            return namesOf(cuisines);
+        }
+
+        /** 고른 관계의 기록이 모두 가져야 하는 탐색 태그 이름입니다. */
         public String[] tagNames() {
-            Stream<String> cuisinePick = cuisine == null ? Stream.empty() : Stream.of(cuisine);
-            Stream<String> tagPicks = tags == null ? Stream.empty() : tags.stream();
-            return Stream.concat(cuisinePick, tagPicks)
-                    .map(String::trim)
-                    .filter(tag -> !tag.isEmpty())
-                    .distinct()
-                    .toArray(String[]::new);
+            return namesOf(tags);
         }
 
         public String[] conditionNames() {
-            if (conditions == null) return new String[0];
-            return conditions.stream()
+            return namesOf(conditions);
+        }
+
+        private static String[] namesOf(List<String> names) {
+            if (names == null) return new String[0];
+            return names.stream()
                     .map(String::trim)
                     .filter(name -> !name.isEmpty())
                     .distinct()
@@ -222,6 +246,9 @@ public final class PlaceModels {
      * @param totalCount 조건에 맞는 전체 장소 수("검색 결과 N곳"·"지도에 보이는 곳 N곳")
      */
     public record DiscoverPage(List<PlaceSummaryView> items, String nextCursor, int totalCount) {}
+
+    /** 조건에 맞는 곳의 수만입니다(발견 필터 화면의 "N곳 보기", DiscoverPage.totalCount와 같은 수). */
+    public record DiscoverCount(int totalCount) {}
 
     /** 지도 핀 종류: 구독한 맛객의 기록이 있는 곳, 그 밖의 맛객 기록만 있는 곳입니다. */
     public enum PinKind {
@@ -251,6 +278,17 @@ public final class PlaceModels {
 
     /** 묶음 마커 하나: 묶인 장소들의 평균 위치와 수입니다. */
     public record DiscoverCluster(double latitude, double longitude, int count) {}
+
+    /** 맛객 프로필 "맛집 지도"의 핀 하나입니다(그 맛객이 공개로 기록한 장소). */
+    public record TasterPin(String id, String name, double latitude, double longitude) {}
+
+    /**
+     * 맛객 프로필 "맛집 지도"에 그릴 핀과 묶음입니다(PlaceBrowseService.tasterPins). 그 맛객의 공개 기록 장소가 모두 핀이나 묶음에 듭니다.
+     *
+     * @param totalCount 지도에 올릴 수 있는 장소 수(추천 맛집 목록 byTaster와 같은 조건)
+     * @param bounds 그 장소를 모두 감싸는 범위(지도를 처음 맞추고 "전체" 칩으로 다시 맞춤). 장소가 없으면 null
+     */
+    public record TasterPins(List<TasterPin> pins, List<DiscoverCluster> clusters, int totalCount, MapArea bounds) {}
 
     /** 지도에 그릴 핀과 묶음 마커입니다. 조건에 맞는 모든 장소가 핀이나 묶음 중 하나에 들어갑니다(PlaceDiscoverService.pins). */
     public record DiscoverPins(List<DiscoverPin> pins, List<DiscoverCluster> clusters) {}

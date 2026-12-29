@@ -227,6 +227,39 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 큰_추천_카드의_맛객은_같은_순서에서_아직_구독하지_않은_맛객_가운데_맨_앞이다() {
+        UUID me = profile("나");
+        UUID first = profile("구독한일등");
+        UUID second = profile("이등");
+        UUID third = profile("삼등");
+        records(first, 3, 0);
+        records(second, 2, 0);
+        records(third, 1, 0);
+        subscribe(me, first);
+        BrowseRequest byRecords = request(TasterSort.RECORDS, null, null, null, null);
+
+        // 목록은 구독한 맛객도 제 순서대로 담고, 추천 카드에는 구독하지 않은 맛객 가운데 맨 앞을 따로 알려 줍니다.
+        BrowsePage page = service.browse(viewer(me), byRecords, Map.of());
+        assertThat(page.items()).extracting(TasterView::tasterName).containsExactly("구독한일등", "이등", "삼등");
+        assertThat(page.featured().tasterName()).isEqualTo("이등");
+
+        // "구독 중"만 보거나 검색할 때는 추천할 사람이 없습니다.
+        BrowseRequest subscribedOnly = new BrowseRequest(
+                TasterSort.RECORDS, null, null, SubscriptionFilter.SUBSCRIBED, null, null, null, null, null, null);
+        assertThat(service.browse(viewer(me), subscribedOnly, Map.of()).featured())
+                .isNull();
+        BrowseRequest searching = new BrowseRequest(null, null, null, null, "이등", null, null, null, null, null);
+        assertThat(service.browse(viewer(me), searching, Map.of()).featured()).isNull();
+        // 조건에 드는 맛객이 구독한 맛객뿐이어도 없습니다(카페·디저트 분야에는 구독한 일등만 있음).
+        jdbc.update("UPDATE taster_record_stats SET public_cafe_count = 3 WHERE account_id = ?", first);
+        BrowseRequest cafes = request(TasterSort.RECORDS, TasterFocus.CAFE_DESSERT, null, null, null);
+        assertThat(service.browse(viewer(me), cafes, Map.of()).items())
+                .extracting(TasterView::tasterName)
+                .containsExactly("구독한일등");
+        assertThat(service.browse(viewer(me), cafes, Map.of()).featured()).isNull();
+    }
+
+    @Test
     void 취향이_겹치거나_믿고_가는_맛객만_고르면_구독하지_않은_그_맛객만_추천순으로_준다() {
         UUID me = profile("나");
         profileTags(me, "한식");

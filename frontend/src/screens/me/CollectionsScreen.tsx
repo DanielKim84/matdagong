@@ -6,7 +6,9 @@ import ListMore from "../../components/ListMore";
 import PlaceTastersLine from "../../components/PlaceTastersLine";
 import PlaceThumb from "../../components/PlaceThumb";
 import SelectChip from "../../components/SelectChip";
+import SubscribedPhotoBadge from "../../components/SubscribedPhotoBadge";
 import SwipeRow from "../../components/SwipeRow";
+import VisibilityPill from "../../components/VisibilityPill";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { placePhoto, placeRowMeta, type PlaceSummary, type RecordVisibility } from "../../models/place";
@@ -72,6 +74,9 @@ function queryOf(filter: Filter, chip: string): MyPlaceQuery {
  *   기록이 하나도 없을 때만 빈 화면에 "기록 남기기"를 둡니다.
  *   줄을 왼쪽으로 밀거나 꾹 누르면 "지우기"(SwipeRow, 기록할 곳·알림과 같음)가 나오고, 누르면 맛집 상세와 같은 삭제 확인 시트
  *   (DeleteRecordSheet, 보드 18-03)를 엽니다.
+ *   칩 아래 "여러 곳 고르기"를 누르면 고르기 상태가 됩니다: 줄을 누르면 체크(상세로 가지 않음), 위에 "전체 선택 · N곳 선택"과 "취소",
+ *   아래 고정 줄 "나만 보기로 · 공개로"로 고른 기록의 공개 범위를 한 번에 바꿉니다(확인 뒤 한 요청, useRecordVisibilityChange applyMany).
+ *   보드 13-04에는 없지만 보드 적용 때 빠진 기능이라 되살렸습니다(2026-12-28, board-gaps.md). 전체 선택은 지금 받아 둔 줄을 모두 고릅니다.
  * 칩으로 거르면 칩 아래에 날짜 띠와 같은 연한 코랄 띠로 "조건에 맞는 곳 N곳"을 보여 줍니다(제목의 N곳은 그 갈래 전체 수).
  * 거리는 위치 권한이 이미 있을 때만 보입니다(useGrantedPosition).
  * 목록·칩·수는 서버가 거르고 줄 세워 20곳씩 나눠 줍니다(MyPlaceService.list, useMyPlaceList, 2026-12-22 점검 7번). 띠의 "N곳"은 서버가 센
@@ -84,7 +89,11 @@ export default function CollectionsScreen() {
   const [chip, setChip] = useState<string>("all");
   // 같은 화면에서 갈래만 바뀌면(나 탭 숫자 칸 → 다른 갈래) 칩을 처음 값으로 되돌립니다.
   useEffect(() => setChip("all"), [filter]);
-  const { changed, applyChange } = useRecordVisibilityChange();
+  const { changed, isSaving, applyChange, applyMany } = useRecordVisibilityChange();
+  // 여러 곳 고르기: null이면 고르기 상태가 아니고, 배열이면 고른 장소 ID입니다. 갈래·칩이 바뀌면 고르기를 끝냅니다.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  useEffect(() => setPicked(null), [filter, chip]);
+  const isPicking = filter === "record" && picked !== null;
   const position = useGrantedPosition();
   // 내 기록 줄: 지우기가 드러난 줄(한 번에 하나)과 삭제 확인 시트를 연 가게입니다.
   const [swipedId, setSwipedId] = useState<string | null>(null);
@@ -125,6 +134,22 @@ export default function CollectionsScreen() {
   const isLoadingFirst = !shown.length && list.status === "loading";
   const isLoadFailed = !shown.length && list.status === "failed";
 
+  // 고른 것 가운데 지금 목록에 보이는 줄만 셉니다(다시 받아 사라진 줄은 빼고).
+  const pickedShown = isPicking ? picked.filter((id) => shown.some((entry) => entry.place.id === id)) : [];
+  const isAllPicked = shown.length > 0 && pickedShown.length === shown.length;
+  function togglePick(placeId: string) {
+    setPicked((current) =>
+      current === null
+        ? current
+        : current.includes(placeId)
+          ? current.filter((id) => id !== placeId)
+          : [...current, placeId],
+    );
+  }
+  async function changePicked(shouldMakePublic: boolean) {
+    if (await applyMany(pickedShown, shouldMakePublic)) setPicked(null);
+  }
+
   /** 내 기록을 지웁니다. 응답 전에 같은 줄을 또 지우지 않게 지우는 중인 장소는 건너뜁니다. */
   function removeRecord(place: PlaceSummary) {
     if (removingIds.includes(place.id)) return;
@@ -155,6 +180,37 @@ export default function CollectionsScreen() {
             </button>
           ))}
         </div>
+        {/* 내 기록: 여러 곳의 공개 범위를 한 번에 바꾸는 고르기 줄(고르는 중에는 전체 선택 · 취소) */}
+        {filter === "record" && shown.length > 0 && (
+          <div className="r-me-pick-bar">
+            {isPicking ? (
+              <>
+                <button
+                  type="button"
+                  className="r-me-pick-bar__all"
+                  aria-pressed={isAllPicked}
+                  onClick={() => setPicked(isAllPicked ? [] : shown.map((entry) => entry.place.id))}
+                >
+                  <span className={`r-me-pick-check ${isAllPicked ? "is-on" : ""}`} aria-hidden="true">
+                    <Icon name="check" />
+                  </span>
+                  전체 선택
+                  <small>{pickedShown.length}곳 선택</small>
+                </button>
+                <button type="button" className="r-me-pick-bar__button" onClick={() => setPicked(null)}>
+                  취소
+                </button>
+              </>
+            ) : (
+              <>
+                <span>여러 곳의 공개 범위를 한 번에 바꿀 수 있어요.</span>
+                <button type="button" className="r-me-pick-bar__button" onClick={() => setPicked([])}>
+                  여러 곳 고르기
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {/* 내 기록 칩은 칩 글자에 수가 있어 따로 두지 않습니다. */}
         {filter === "wish" && chip !== "all" && (
           <p className="r-date-band">
@@ -189,7 +245,12 @@ export default function CollectionsScreen() {
                     <>
                       <button type="button" className="r-collection-row__main" onClick={() => go("place", place.id)}>
                         <span className="r-collection-row__photo">
-                          <PlaceThumb place={place} photo={photo} fallback="icon" />
+                          <PlaceThumb
+                            place={place}
+                            photo={photo}
+                            fallback="icon"
+                            badge={filter === "wish" ? <SubscribedPhotoBadge place={place} /> : undefined}
+                          />
                         </span>
                         <span className="r-collection-row__copy">
                           <b>{place.name}</b>
@@ -227,6 +288,36 @@ export default function CollectionsScreen() {
                       )}
                     </>
                   );
+                  // 고르는 중: 줄 전체가 고르기 버튼(상세로 가지 않음), 왼쪽 위 체크, 공개 범위는 바꿀 수 없는 알약으로만 보입니다.
+                  if (isPicking) {
+                    const isOn = pickedShown.includes(place.id);
+                    return (
+                      <li key={place.id} className={`r-collection-row is-picking ${isOn ? "is-picked" : ""}`}>
+                        <button
+                          type="button"
+                          className="r-collection-row__main"
+                          aria-pressed={isOn}
+                          onClick={() => togglePick(place.id)}
+                        >
+                          <span className="r-collection-row__photo">
+                            <PlaceThumb place={place} photo={photo} fallback="icon" />
+                          </span>
+                          <span className="r-collection-row__copy">
+                            <b>{place.name}</b>
+                            {meta && <small className="r-list-meta">{meta}</small>}
+                            {quote && <q>{quote}</q>}
+                            {recordedDate && <small className="r-collection-row__date">{recordedDate}</small>}
+                          </span>
+                          <span className={`r-me-pick-check ${isOn ? "is-on" : ""}`} aria-hidden="true">
+                            <Icon name="check" />
+                          </span>
+                          <span className="r-collection-row__visibility">
+                            <VisibilityPill isPublic={isPublic(entry)} />
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  }
                   if (filter !== "record") {
                     return (
                       <li key={place.id} className="r-collection-row">
@@ -272,7 +363,7 @@ export default function CollectionsScreen() {
             }
           />
         )}
-        {filter === "record" && shown.length > 0 && (
+        {filter === "record" && shown.length > 0 && !isPicking && (
           <p className="r-swipe-hint">줄을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>
         )}
         <ListMore
@@ -282,6 +373,27 @@ export default function CollectionsScreen() {
           isLoading={list.isLoadingMore}
         />
       </div>
+
+      {isPicking && (
+        <div className="r-action-bar r-me-pick-actions">
+          <button
+            type="button"
+            className="r-button r-button--secondary"
+            disabled={!pickedShown.length || isSaving}
+            onClick={() => void changePicked(false)}
+          >
+            나만 보기로
+          </button>
+          <button
+            type="button"
+            className="r-button r-button--primary"
+            disabled={!pickedShown.length || isSaving}
+            onClick={() => void changePicked(true)}
+          >
+            공개로
+          </button>
+        </div>
+      )}
 
       {deleting && (
         <DeleteRecordSheet

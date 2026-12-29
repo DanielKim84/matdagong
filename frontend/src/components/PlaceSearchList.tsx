@@ -5,6 +5,7 @@ import { formatNumber } from "../utils/format";
 import type { Coordinates } from "../utils/geo";
 import Icon from "./Icon";
 import PlaceThumb from "./PlaceThumb";
+import SubscribedPhotoBadge from "./SubscribedPhotoBadge";
 
 /**
  * 장소 검색 줄 하나입니다(보드 06-04). 내 지도 "장소 검색"(MyPlacesScreen)과 발견 검색 끝의 "맛객 기록 없는 가게"
@@ -51,6 +52,7 @@ function recordLabel(known: Pick<PlaceSummary, "recordCount" | "mine"> | undefin
 
 /**
  * 장소 검색 줄 목록: 사진 · 이름 · "분류 · 거리 · 동네" · 한 줄 추천 · 알약 · 오른쪽 코랄 "선택"(보드 06-04).
+ * 맛다공 장소의 대표 맛객이 내가 구독한 맛객이면 다른 장소 카드처럼 사진 왼쪽 위에 얼굴 + "구독" 알약을 얹습니다(SubscribedPhotoBadge).
  * 카카오 가게를 여는 동작은 hooks/useKakaoResultOpener입니다.
  */
 export default function PlaceSearchList({ rows }: { rows: PlaceSearchRow[] }) {
@@ -64,6 +66,7 @@ export default function PlaceSearchList({ rows }: { rows: PlaceSearchRow[] }) {
               photo={placePhoto(row.place)}
               fallback="icon"
               className="r-my-places__thumb"
+              badge={<SubscribedPhotoBadge place={row.place} />}
             />
           ) : (
             <PlaceThumb fallback="icon" category={row.category} className="r-my-places__thumb" />

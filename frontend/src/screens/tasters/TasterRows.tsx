@@ -1,3 +1,4 @@
+import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import type { Taster } from "../../models/place";
 import TasterCard from "./TasterCard";
@@ -18,6 +19,7 @@ export default function TasterRows({
   recordCountOf: (taster: Taster) => number;
   sort?: BrowseSort;
 }) {
+  const { subscriptionIds } = useAppData();
   return (
     <ul className="r-tasters-list">
       {tasters.map((taster) => (
@@ -26,6 +28,7 @@ export default function TasterRows({
             taster={taster}
             stats={{ subscriberCount: taster.subscriberCount ?? 0, recordCount: recordCountOf(taster) }}
             sort={sort}
+            isSubscribed={subscriptionIds.includes(taster.tasterId)}
             footer={<q className="r-tasters-row__intro">{introOf(taster)}</q>}
             onClick={() => go("profile", taster.tasterId)}
             label={`${taster.tasterName} 프로필 보기`}

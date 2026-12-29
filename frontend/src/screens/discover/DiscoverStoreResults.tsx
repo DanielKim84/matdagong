@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import ListMore from "../../components/ListMore";
 import PlaceSearchList, { kakaoResultRow } from "../../components/PlaceSearchList";
-import { SectionHead } from "../../components/ui";
+import { EmptyState, SectionHead } from "../../components/ui";
 import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
 import { usePlacePager } from "../../hooks/usePlacePager";
 import { eateryKeywordPager } from "../../services/kakao";
@@ -69,9 +69,7 @@ export default function DiscoverStoreResults({
           {error}
         </p>
       ) : kakao.isLoading ? (
-        <p className="r-discover-stores__note" role="status">
-          찾고 있어요…
-        </p>
+        <EmptyState tone="loading" title="찾고 있어요…" />
       ) : rows.length || kakao.hasMore ? (
         <>
           {/* 첫 묶음이 모두 위 결과와 겹쳐도 더 받을 곳이 있으면 ListMore가 이어 받습니다. */}

@@ -4,6 +4,7 @@ import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceCard from "../../components/PlaceCard";
 import PlaceTastersLine from "../../components/PlaceTastersLine";
+import SubscribedPhotoBadge from "../../components/SubscribedPhotoBadge";
 import { EmptyState, Skeleton } from "../../components/ui";
 import { placePhoto, placeRowMeta, type PlaceSummary } from "../../models/place";
 import type { Coordinates } from "../../utils/geo";
@@ -55,6 +56,7 @@ export default function DiscoverPlaceList({
                     meta={placeRowMeta(place, device)}
                     detail={<PlaceQuote place={place} />}
                     status={<PlaceTastersLine place={place} />}
+                    photoBadge={<SubscribedPhotoBadge place={place} />}
                     onOpen={() => onOpen(place)}
                     trailing={
                       hasMyRecord ? (

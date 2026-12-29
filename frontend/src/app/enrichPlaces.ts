@@ -23,7 +23,7 @@ type PlaceSources = {
 
 /**
  * 장소들에 기록을 남긴 다른 맛객의 ID입니다. App·화면이 이 맛객의 프로필만 받아 두도록(app/useTasterProfiles request) 넘깁니다.
- * 목록 줄은 대표 맛객(lead)만, 상세는 모든 작성자입니다. 내 기록은 내 프로필로 채우므로 뺍니다.
+ * 목록 줄은 대표 맛객(lead)과 사진 위 구독 알약의 맛객(subscribedTasterId), 상세는 모든 작성자입니다. 내 기록은 내 프로필로 채우므로 뺍니다.
  */
 export function authorIdsOf(
   places: (Place | PlaceSummary | null | undefined)[],
@@ -32,7 +32,10 @@ export function authorIdsOf(
   const ids = new Set<string>();
   places.forEach((place) => {
     if (!place) return;
-    const authors = "tasters" in place ? place.tasters.map((taster) => taster.tasterId) : [place.lead?.tasterId];
+    const authors =
+      "tasters" in place
+        ? place.tasters.map((taster) => taster.tasterId)
+        : [place.lead?.tasterId, place.subscribedTasterId];
     authors.forEach((id) => {
       if (id && !isMyTasterId(id)) ids.add(id);
     });

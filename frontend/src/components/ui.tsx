@@ -5,6 +5,7 @@ import { useGuest } from "../app/guestAccess";
 import { back, go } from "../app/navigation";
 import type { Screen } from "../models/place";
 import Icon, { type IconName } from "./Icon";
+import LoadingMark from "./LoadingMark";
 
 type TopBarProps = {
   title: string;
@@ -185,7 +186,7 @@ export type EmptyStateProps = {
   className?: string;
 };
 
-/** 빈 화면·오류·불러오는 중 안내입니다. 목록 자리나 카드 안에 그대로 둡니다. */
+/** 빈 화면·오류·불러오는 중 안내입니다. 목록 자리나 카드 안에 그대로 둡니다. 불러오는 중이면 문구 위에 공통 표시(LoadingMark)를 둡니다. */
 export function EmptyState({
   icon,
   title,
@@ -201,6 +202,7 @@ export function EmptyState({
   const shownIcon = icon ?? (tone === "error" ? "alert" : undefined);
   return (
     <div className={`r-empty ${className}`} role={role}>
+      {tone === "loading" && <LoadingMark />}
       {shownIcon && (
         <span className="r-badge-icon r-empty__icon" aria-hidden="true">
           <Icon name={shownIcon} />

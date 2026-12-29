@@ -255,7 +255,7 @@ export type TasterKind = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
 /** 맛객 탭 정렬(서버 TasterSort): 추천순(믿고 가는 맛객 → 신뢰 % → 취향 % → 입맛 다름) · 구독자 많은 순 · 기록 많은 순 */
 export type BrowseSort = "TASTE" | "SUBSCRIBERS" | "RECORDS";
 
-/** 맛객 탭 분야 거르기(서버 TasterFocus). 둘 다(반반)인 맛객은 어느 분야에도 듭니다. */
+/** 맛객 탭 분야 거르기(서버 TasterFocus, 발견과 같은 값 models/tasteTags FoodFocus). 둘 다(반반)인 맛객은 어느 분야에도 듭니다. */
 export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
 
 /**

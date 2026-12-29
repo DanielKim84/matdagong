@@ -20,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 발견 지도 목록·검색 결과와 지도 핀을 실제 스키마로 확인합니다(PlaceDiscoverService, 2026-12-22 점검 3번): 20곳씩 이어 받기와 끝,
- * 서버가 센 전체 수, 맛객 관계·음식 종류·탐색 태그·매장 이용 거르기, 추천순·가까운 순, 내 기록·가려진 맛객·하트·별로·폐업·피하는 조건
+ * 서버가 센 전체 수, 구독 여부·분야·음식 종류·탐색 태그·매장 이용 거르기, 추천순·가까운 순, 내 기록·가려진 맛객·하트·별로·폐업·피하는 조건
  * 빼기, 검색어 글자 그대로 찾기, 핀과 배율별 묶음.
  */
 class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
@@ -174,7 +174,7 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 음식_종류_탐색_태그_매장_이용은_기록들이_고른_것을_모두_가진_곳만_남긴다() {
+    void 음식_종류는_하나라도_탐색_태그_매장_이용은_기록들이_고른_것을_모두_가진_곳만_남긴다() {
         UUID spread = place("나눠가짐", LATITUDE, LONGITUDE);
         UUID first = record(spread, OTHER);
         tag(first, "국밥·찌개", "CUISINE");
@@ -187,11 +187,40 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         tag(cuisineRecord, "국밥·찌개", "CUISINE");
         condition(cuisineRecord, "주차 편리");
         record(place("태그없음", LATITUDE, LONGITUDE), OTHER);
+        tag(record(place("일식집", LATITUDE, LONGITUDE), OTHER), "일식", "CUISINE");
 
-        assertThat(names(area().cuisine("국밥·찌개").build())).containsExactlyInAnyOrder("나눠가짐", "음식만");
-        assertThat(names(area().cuisine("국밥·찌개").tags("뷰맛집").build())).containsExactly("나눠가짐");
+        assertThat(names(area().cuisines("국밥·찌개").build())).containsExactlyInAnyOrder("나눠가짐", "음식만");
+        // 음식 종류를 여럿 고르면 그중 하나라도 기록된 곳입니다.
+        assertThat(names(area().cuisines("국밥·찌개", "일식").build())).containsExactlyInAnyOrder("나눠가짐", "음식만", "일식집");
+        assertThat(names(area().cuisines("국밥·찌개", "일식").tags("뷰맛집").build())).containsExactly("나눠가짐");
         assertThat(names(area().conditions("주차 편리").build())).containsExactlyInAnyOrder("나눠가짐", "음식만");
         assertThat(names(area().conditions("주차 편리", "단체석").build())).containsExactly("나눠가짐");
+    }
+
+    @Test
+    void 분야를_고르면_가게_분류로_식당만_또는_카페_디저트만_남기고_핀도_같다() {
+        UUID restaurant = place("국숫집", LATITUDE, LONGITUDE);
+        UUID cafe = place("커피집", LATITUDE, LONGITUDE + 0.001, "음식점 > 카페 > 커피전문점");
+        UUID bakery = place("빵집", LATITUDE, LONGITUDE + 0.002, "음식점 > 간식 > 제과,베이커리");
+        for (UUID placeId : List.of(restaurant, cafe, bakery)) record(placeId, UUID.randomUUID());
+
+        assertThat(names(area().build())).containsExactlyInAnyOrder("국숫집", "커피집", "빵집");
+        assertThat(names(area().focus(DiscoverFocus.RESTAURANT).build())).containsExactly("국숫집");
+        assertThat(names(area().focus(DiscoverFocus.CAFE_DESSERT).build())).containsExactlyInAnyOrder("커피집", "빵집");
+        assertThat(discover.list(ME, area().focus(DiscoverFocus.CAFE_DESSERT).build())
+                        .totalCount())
+                .isEqualTo(2);
+        // 필터 화면의 "N곳 보기"는 목록의 전체 수와 같습니다.
+        assertThat(discover.count(ME, area().focus(DiscoverFocus.CAFE_DESSERT).build())
+                        .totalCount())
+                .isEqualTo(2);
+        assertThat(discover.count(ME, area().build()).totalCount()).isEqualTo(3);
+        assertThat(discover.pins(
+                                ME,
+                                area().zoom(3).focus(DiscoverFocus.CAFE_DESSERT).build())
+                        .pins())
+                .extracting(DiscoverPin::name)
+                .containsExactlyInAnyOrder("커피집", "빵집");
     }
 
     @Test
@@ -267,13 +296,44 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                                 ME,
                                 new Request()
                                         .placeId(placeId.toString())
-                                        .cuisine("없는태그")
+                                        .cuisines("없는태그")
                                         .build())
                         .items())
                 .isEmpty();
         assertThat(discover.list(ME, new Request().placeId("not-a-uuid").build())
                         .items())
                 .isEmpty();
+    }
+
+    @Test
+    void 구독한_맛객_수는_대표_맛객과_상관없이_보이는_공개_기록만_세고_얼굴은_가장_나중에_기록한_구독_맛객이다() {
+        discover = service(
+                TestTasterDirectory.empty().withHidden(HIDDEN).withSubscriptions(ME, SUBSCRIBED, MATCHING, HIDDEN));
+        UUID both = place("구독둘", LATITUDE, LONGITUDE);
+        record(both, SUBSCRIBED, 3);
+        record(both, MATCHING, 1);
+        record(both, OTHER, 0);
+        record(both, HIDDEN, 0);
+        UUID hiddenOnly = place("나만보기", LATITUDE, LONGITUDE);
+        record(hiddenOnly, OTHER);
+        privateRecord(hiddenOnly, SUBSCRIBED);
+
+        List<PlaceSummaryView> items = discover.list(ME, area().build()).items();
+
+        assertThat(items)
+                .filteredOn(item -> item.name().equals("구독둘"))
+                .singleElement()
+                .satisfies(item -> {
+                    assertThat(item.subscribedCount()).isEqualTo(2);
+                    assertThat(item.subscribedTasterId()).isEqualTo(MATCHING.toString());
+                });
+        assertThat(items)
+                .filteredOn(item -> item.name().equals("나만보기"))
+                .singleElement()
+                .satisfies(item -> {
+                    assertThat(item.subscribedCount()).isZero();
+                    assertThat(item.subscribedTasterId()).isNull();
+                });
     }
 
     @Test
@@ -370,7 +430,8 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         private Double north;
         private Double east;
         private DiscoverScope scope;
-        private String cuisine;
+        private DiscoverFocus focus;
+        private List<String> cuisines;
         private List<String> tags;
         private List<String> conditions;
         private DiscoverSort sort;
@@ -398,8 +459,13 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
             return this;
         }
 
-        Request cuisine(String value) {
-            cuisine = value;
+        Request focus(DiscoverFocus value) {
+            focus = value;
+            return this;
+        }
+
+        Request cuisines(String... values) {
+            cuisines = List.of(values);
             return this;
         }
 
@@ -448,7 +514,8 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                     north,
                     east,
                     scope,
-                    cuisine,
+                    focus,
+                    cuisines,
                     tags,
                     conditions,
                     sort,
@@ -461,15 +528,20 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     private static UUID place(String name, double latitude, double longitude) {
+        return place(name, latitude, longitude, "한식");
+    }
+
+    private static UUID place(String name, double latitude, double longitude, String category) {
         UUID placeId = UUID.randomUUID();
         jdbc.update(
                 """
                 INSERT INTO restaurant_places (place_id, provider_place_id, place_name, category, address, latitude, longitude)
-                VALUES (?, ?, ?, '한식', '서울 마포구 연남동 1', ?, ?)
+                VALUES (?, ?, ?, ?, '서울 마포구 연남동 1', ?, ?)
                 """,
                 placeId,
                 placeId.toString(),
                 name,
+                category,
                 latitude,
                 longitude);
         return placeId;

@@ -123,7 +123,7 @@
 .r-mymap__stat-icon.is-record {
   background: var(--shared-500);
 }
-/* 내 장소 이름표(MyMapPlaceCard, MyPlacesScreen): 마커·수와 같은 색 */
+/* 내 장소 이름표(MyMapPlaceList, MyPlacesScreen): 마커·수와 같은 색 */
 .r-mymap-tag.is-wish {
   border-color: var(--brand-200);
   background: var(--badge-wish-bg);
@@ -140,41 +140,34 @@
   color: var(--badge-public-fg);
 }
 
-/* "전체 장소 보기 N곳 >"(장소 검색 화면 06-04로): 옅은 테두리 한 줄 */
-.r-mymap__all {
-  display: flex;
-  width: calc(100% - var(--screen-gutter) * 2);
-  min-height: 62px;
+/*
+ * 목록 판(발견과 같은 discover.css .r-discover-sheet, 2026-12-24 되살림): 올린 판은 범위 칩 줄 아래에서 조금 띄워 시작합니다.
+ * 판 머리의 "장소 검색"(장소 검색 화면 06-04로)은 옅은 테두리 알약이고, 제목 오른쪽 "모두 보기" 앞에 둡니다.
+ */
+.r-mymap .r-discover-sheet {
+  top: calc(var(--sheet-top, 60px) + 10px);
+}
+.r-mymap .r-discover-sheet__title h3 {
+  flex: 1;
+}
+.r-mymap__search {
+  display: inline-flex;
+  min-height: 32px;
+  flex: none;
   align-items: center;
-  gap: 12px;
-  margin: 16px var(--screen-gutter) 24px;
+  gap: 4px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
-  padding: 0 14px;
+  padding: 0 11px 0 9px;
   color: var(--color-ink);
   font-family: var(--font-body);
-}
-.r-mymap__all > .icon {
-  width: 24px;
-  height: 24px;
-  flex: none;
-}
-.r-mymap__all b {
-  flex: 1;
-  font-size: 18px;
-  font-weight: 700;
-  text-align: left;
-}
-.r-mymap__all span {
-  font-size: 18px;
+  font-size: 13px;
   font-weight: 700;
 }
-/* 줄 끝 화살표는 20px(.r-me-links와 같음) */
-.r-mymap__all > .icon:last-child {
-  width: 20px;
-  height: 20px;
-  color: var(--color-ink);
+.r-mymap__search .icon {
+  width: 15px;
+  height: 15px;
 }
 
 /* ── 장소 검색(보드 06-04, MyPlacesScreen 전체 화면 · 발견 검색 끝 "맛객 기록 없는 가게"도 같은 줄, components/PlaceSearchList) ── */
@@ -258,7 +251,7 @@
   bottom: 10px;
 }
 
-/* 지금 지도 범위에 내 장소가 없을 때 지도 아래 한 줄 안내 */
+/* 지금 지도 범위(또는 고른 갈래)에 내 장소가 없을 때 목록 판 안 한 줄 안내 */
 .r-mymap__empty-area {
   display: flex;
   align-items: center;

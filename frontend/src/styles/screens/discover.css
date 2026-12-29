@@ -1,6 +1,7 @@
 /* 현재 기본 발견 화면 전용 규칙입니다. 공통 부품은 ui.css를 씁니다. 내 지도(mymap.css)도 같은 틀(.r-discover)을 씁니다. */
 
-/* ── 화면 틀(보드 06-01): 위에서 아래로 스크롤되는 한 장의 화면. 지도는 둥근 카드 안에 둡니다. ── */
+/* ── 화면 틀(보드 06-01): 지도는 둥근 카드 안에 둡니다. 발견 지도는 화면을 스크롤하지 않고 아래 목록을 위로 끌어올리고(아래
+   "위로 끌어올리는 목록 판"), 검색 결과 목록 · 빈 화면 · 내 지도는 위에서 아래로 스크롤되는 한 장의 화면입니다. ── */
 .r-discover {
   display: flex;
   flex-direction: column;
@@ -59,7 +60,7 @@
   color: var(--color-text-sub);
 }
 
-/* 맛객 관계 칩 + 오른쪽 필터 버튼 */
+/* 조건 칩 줄(정렬 · 분야 · 구독 여부) + 오른쪽 필터 버튼(검색 중에는 지도 보기) */
 .r-discover-chips {
   display: flex;
   align-items: center;
@@ -69,13 +70,26 @@
   min-width: 0;
   flex: 1;
 }
-/* 맛객 관계 칩의 작은 ▾(보드 06-01) */
+/* 칩 줄 끝 "AI 추천" 칩의 작은 아이콘 */
 .r-discover-chips .r-chip .icon {
   width: 14px;
   height: 14px;
   margin-right: -4px;
 }
-/* 필터 버튼: 칩 줄 오른쪽 연한 코랄 네모(보드 06-01) */
+/* 검색 결과 제목 줄: 제목(길면 줄바꿈)과 오른쪽 네모 "지도 보기 · 목록 보기" 버튼 */
+.r-discover__result-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.r-discover__result-head .r-home-title {
+  min-width: 0;
+  flex: 1;
+}
+.r-discover__result-head .r-discover-chips__filter {
+  margin-top: 6px;
+}
+/* 필터 버튼: 칩 줄 오른쪽 연한 코랄 네모(보드 06-01). 검색 결과 제목 옆 지도 보기 · 목록 보기 버튼도 같은 모양 */
 .r-discover-chips__filter {
   position: relative;
   display: grid;
@@ -97,28 +111,6 @@
   border-color: var(--brand-200);
   background: var(--brand-100);
   color: var(--color-primary);
-}
-/* 검색 결과의 "지도 보기 / 목록 보기"(보드 05-01): 칩 줄 오른쪽 끝 연한 코랄 알약 */
-.r-discover-chips__map {
-  display: inline-flex;
-  height: var(--pill-height);
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--brand-50);
-  padding: 0 14px;
-  color: var(--color-primary);
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.r-discover-chips__map .icon {
-  width: 20px;
-  height: 20px;
 }
 .r-discover-chips__filter i {
   position: absolute;
@@ -181,15 +173,16 @@
   font-size: 14px;
   line-height: 1.6;
 }
-/* 지도 SDK 부품(MapCanvas)의 내 위치 버튼을 카드 오른쪽 아래 흰 동그라미로 둡니다(글자는 aria-label로 읽음). */
-.r-discover .map-location {
+/* 지도 SDK 부품(MapCanvas)의 내 위치 버튼을 카드 오른쪽 아래 흰 동그라미로 둡니다(글자는 aria-label로 읽음).
+   발견·내 지도와 맛객 프로필 맛집 지도(.r-tasters-map)가 모두 .r-map-card 안이라 함께 씁니다. */
+.r-map-card .map-location {
   top: auto;
   right: 12px;
   bottom: 12px;
   left: auto;
   flex-direction: row-reverse;
 }
-.r-discover .map-location > button {
+.r-map-card .map-location > button {
   display: grid;
   width: 44px;
   height: 44px;
@@ -202,14 +195,14 @@
   font-size: 0;
   box-shadow: 0 3px 10px color-mix(in srgb, var(--shadow-color) 16%, transparent);
 }
-.r-discover .map-location__label {
+.r-map-card .map-location__label {
   display: none;
 }
-.r-discover .map-location > button .icon {
+.r-map-card .map-location > button .icon {
   width: 20px;
   height: 20px;
 }
-.r-discover .map-location > small {
+.r-map-card .map-location > small {
   max-width: 200px;
   border-radius: var(--radius-sm);
   background: var(--color-surface);
@@ -220,28 +213,7 @@
   box-shadow: 0 3px 10px color-mix(in srgb, var(--shadow-color) 12%, transparent);
 }
 
-/* 지도 아래 몇 곳 다음의 "지도에 보이는 곳 N곳 모두 보기"(지도 목록 06-02로) */
-.r-discover__more {
-  display: flex;
-  width: 100%;
-  min-height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  margin-top: 8px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text-sub);
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 700;
-}
-.r-discover__more .icon {
-  width: 16px;
-  height: 16px;
-}
-/* 검색 결과 끝의 "맛객 기록 없는 가게도 찾아보기"(누르면 아래에 카카오 가게를 이어 붙임). 위 "모두 보기"와 같은 흰 칸에 두 줄입니다. */
+/* 검색 결과 끝의 "맛객 기록 없는 가게도 찾아보기"(누르면 아래에 카카오 가게를 이어 붙임). 흰 칸에 두 줄입니다. */
 .r-discover__store-search {
   display: grid;
   width: 100%;
@@ -284,30 +256,148 @@
   font-size: 15px;
 }
 
-/* ── 지도 목록 펼침(보드 06-02, MapListScreen) ── */
-.r-map-list .r-segmented {
-  flex: none;
-}
-.r-map-list__count {
-  display: flex;
+/* 지도 카드 왼쪽 위 "마커 안내" 알약(발견): 지도 위에 떠 있는 흰 알약입니다. 누르면 마커 안내 시트(MarkerGuideSheet)를 엽니다. */
+.r-map-card__guide {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: inline-flex;
+  height: 32px;
   align-items: center;
-  gap: 6px;
-  margin: 14px 0 4px;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  padding: 0 12px 0 9px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 16%, transparent);
   color: var(--color-ink);
-  font-size: 14px;
-  font-weight: 600;
-}
-.r-map-list__count > .icon {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-.r-map-list__count > span {
-  flex: 1;
-}
-.r-map-list__count .r-text-button {
-  min-height: 36px;
+  font-family: var(--font-body);
   font-size: 13px;
+  font-weight: 700;
+}
+.r-map-card__guide .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-sub);
+}
+
+/*
+ * ── 위로 끌어올리는 목록 판(발견 지도, useListSheet) ──
+ * 화면(.has-sheet)은 한 화면 높이로 고정해 스크롤하지 않고, 판은 위쪽 바 아래(--sheet-top)부터 하단 탭 위까지 차지합니다.
+ * 내려 둔 동안(is-peek)은 지도 카드 아래(--sheet-peek만큼 아래)로 밀어 두어 목록이 조금만 보이고, 올리면(is-expanded) 제자리로 올라와
+ * 판 안에서 목록을 스크롤합니다. 하단 탭 높이(88px)는 ui.css .app-view.has-tabbar .r-screen의 아래 여백과 같은 값입니다.
+ */
+.r-discover.has-sheet {
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (min-width: 700px) {
+  .r-discover.has-sheet {
+    height: 100%;
+  }
+}
+.r-discover-sheet {
+  position: absolute;
+  top: var(--sheet-top, 60px);
+  right: 0;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 4;
+  /* 내려 둔 동안에도 "위로 올리는 판"으로 보이게 둥근 윗모서리 · 위쪽 그림자 · 굵은 손잡이를 둡니다(2026-12-23 사용자 의견:
+     회색 막대 하나로는 올리는 건지 알 수 없음). */
+  border: 1px solid var(--color-line);
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 -8px 24px color-mix(in srgb, var(--shadow-color) 12%, transparent);
+  transform: translateY(var(--sheet-peek, 0px));
+  /* 내려 둔 동안은 판 어디서든 위로 끌 수 있게 브라우저 스크롤 동작을 끕니다. */
+  touch-action: none;
+}
+/* 판 안쪽 여백은 머리 · 목록 칸이 따로 가지므로(화면 좌우 여백과 같아 지도 카드와 줄이 맞음) 목록 공통 여백(.r-discover__list)은 끕니다. */
+.r-discover__list.r-discover-sheet {
+  gap: 0;
+  padding: 0;
+}
+/* 자리를 잰 뒤(useListSheet의 isReady)에만 움직임을 켭니다. 판이 새로 나타날 때 위에서 내려오는 것처럼 보이지 않게 합니다. */
+.r-discover-sheet.is-ready {
+  transition: transform 0.28s cubic-bezier(0.22, 0.7, 0.25, 1);
+}
+.r-discover-sheet.is-ready.is-dragging {
+  transition: none;
+}
+.r-discover-sheet.is-expanded {
+  transform: none;
+}
+.r-discover-sheet__head {
+  flex: none;
+  padding: 0 var(--screen-gutter) 2px;
+  cursor: grab;
+  touch-action: none;
+}
+/* 손잡이 막대: 판을 끌 수 있다는 표시입니다. */
+.r-discover-sheet__grip {
+  display: block;
+  width: 52px;
+  height: 5px;
+  margin: 10px auto 2px;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-400);
+}
+.r-discover-sheet__title {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.r-discover-sheet__title h3 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-discover-sheet__title h3 b {
+  color: var(--color-primary-strong);
+}
+.r-discover-sheet__title .r-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 0;
+  color: var(--color-text-sub);
+}
+.r-discover-sheet__title .r-text-button .icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+/* 내려 둔 동안은 "모두 보기 ⌃"(위로 올림), 올린 동안은 "접기 ⌄"입니다. */
+.r-discover-sheet.is-peek .r-discover-sheet__title .r-text-button .icon {
+  transform: rotate(180deg);
+}
+.r-discover-sheet__head .r-segmented {
+  margin: 4px 0 8px;
+}
+.r-discover-sheet__body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  padding: 2px var(--screen-gutter) 16px;
+}
+.r-discover-sheet.is-expanded .r-discover-sheet__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 /* 고른 마커를 키워 앞으로 꺼냅니다. */
@@ -360,7 +450,7 @@
   height: 24px;
 }
 .r-discover-row__save.is-on {
-  /* 내 지도 가볼 곳 카드의 찬 하트(MyMapPlaceCard). 발견 카드의 하트는 늘 빈 하트입니다. */
+  /* 내 지도 가볼 곳 카드의 찬 하트(MyMapPlaceList). 발견 카드의 하트는 늘 빈 하트입니다. */
   color: var(--color-primary);
 }
 .r-discover-row__mine {
@@ -380,95 +470,76 @@
   padding: 22px 20px;
 }
 
-/* ── 지도 마커 안내(보드 05-04, MarkerGuideScreen 전체 화면): 왼쪽 작은 지도 그림 · 오른쪽 마커와 설명 ── */
-.r-discover-guide__title {
-  margin: 4px 0 14px;
-  color: var(--color-ink);
-  /* 작은 묶음 제목(19px, docs/ui/current-design.md 글자 역할) */
-  font-size: 19px;
-  font-weight: 800;
-}
-.r-discover-guide__title small {
+/* ── 지도 마커 안내 시트(MarkerGuideSheet): 묶음마다 작은 제목과 흰 카드, 줄마다 실제 크기 마커 · 이름 · 설명 ── */
+.r-discover-guide__intro {
+  margin: 0 0 14px;
   color: var(--color-text-sub);
   font-size: 14px;
-  font-weight: 600;
+  line-height: 1.6;
+  word-break: keep-all;
 }
-.r-discover-guide__body {
-  display: flex;
-  gap: 12px;
+.r-discover-guide__group + .r-discover-guide__group {
+  margin-top: 16px;
 }
-.r-discover-guide__map {
-  position: relative;
-  width: 40%;
-  min-height: 300px;
-  flex: none;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background: url("/assets/content/intro/map.svg") center / cover no-repeat;
-}
-.r-discover-guide__spot {
-  position: absolute;
-  transform: scale(0.72);
-  transform-origin: top left;
+.r-discover-guide__group-title {
+  margin: 0 4px 8px;
+  color: var(--color-text-sub);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
 }
 .r-discover-guide__list {
   display: flex;
-  min-width: 0;
-  flex: 1;
   flex-direction: column;
-  gap: 4px;
   margin: 0;
-  padding: 0;
+  border: 1px solid var(--neutral-100);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 2px 14px;
   list-style: none;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-color) 5%, transparent);
 }
 .r-discover-guide__row {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 4px 0;
+  min-height: 68px;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--neutral-100);
+  padding: 8px 0;
+}
+.r-discover-guide__row:last-child {
+  border-bottom: 0;
 }
 .r-discover-guide__art {
   display: grid;
-  width: 34px;
-  height: 40px;
+  width: 52px;
+  height: 56px;
   flex: none;
   place-items: center;
 }
-/* 실제 지도와 같은 마커를 줄 안에서는 작게 줄여 그립니다. */
-.r-discover-guide__art > * {
-  transform: scale(0.62);
-}
-/* 내 위치 캐릭터는 핀보다 커서 더 줄입니다. 64px 그림이 34px 칸보다 넓어 칸 왼쪽에 붙은 채 오른쪽 글자를 덮었으므로
-   칸 가운데에 겹쳐 놓고 줄입니다(2026-12-10). */
-.r-discover-guide__art {
-  position: relative;
-}
-.r-discover-guide__art > .my-position-marker {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.42);
+/* 내 위치 캐릭터는 핀보다 커서 조금 줄입니다. */
+.r-discover-guide__art .my-position-marker {
+  transform: scale(0.8);
 }
 .r-discover-guide__copy {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 2px;
-  padding-top: 4px;
 }
 .r-discover-guide__copy b {
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 .r-discover-guide__copy small {
   color: var(--color-text-sub);
-  /* 앱에서 가장 작은 글자 역할(13px)에 맞춤 — 12px는 쓰지 않습니다 */
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
+  word-break: keep-all;
 }
 
-/* ── 필터(보드 05-03, FilterScreen 전체 화면): 카드 없이 굵은 묶음 제목과 흰 칩, 맛객 관계는 세 칸 ── */
+/* ── 필터(보드 05-03, FilterScreen 전체 화면): 카드 없이 굵은 묶음 제목과 흰 칩, 구독 여부 · 분야는 세 칸 ── */
 .r-discover-filter__group {
   min-width: 0;
   margin: 0 0 22px;
@@ -495,6 +566,14 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+/* "내 위치에서 보기" 거리 칩 네 개는 한 줄에 둡니다(500m · 1km · 5km · 10km). */
+.r-discover-filter__scope--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* 칩 없이 안내만 있을 때는 제목 바로 아래라 위 여백을 두지 않습니다. */
+.r-discover-filter__note--only {
+  margin-top: 0;
 }
 .r-discover-filter__note {
   display: flex;

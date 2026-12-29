@@ -15,9 +15,12 @@ import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.common.time.DayCount;
 import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.place.catalog.MapPinGrid;
+import kr.matdagong.place.catalog.PlaceModels.MapArea;
 import kr.matdagong.place.catalog.PlaceModels.PlaceSummaryView;
 import kr.matdagong.place.catalog.PlaceModels.RecordVisibility;
+import kr.matdagong.place.media.PlaceMediaUrls;
 import kr.matdagong.place.mine.MyPlaceService.MyPlaceQuery;
+import kr.matdagong.place.mine.MyPlaceService.Near;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -113,6 +116,68 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 내_위치를_주면_갈래와_상관없이_가까운_곳부터_나오고_이어_받아도_순서가_이어진다() {
+        // 갈래 순서(내 기록 → 가볼 곳)와 최근 순서를 일부러 거리와 반대로 둡니다.
+        record(place("먼 기록", "한식", 37.60, 127.00), ME, "PUBLIC", 1);
+        like(place("가까운 가볼 곳", "한식", 37.501, 127.00), 5);
+        like(place("중간 가볼 곳", "한식", 37.55, 127.00), 2);
+        Near here = new Near(37.50, 127.00);
+
+        MyPlacePage near = service.list(
+                ME, new MyPlaceQuery(MyPlaceList.ALL, null, null, null, null, null, null, here, null, KoreaTime.ZONE));
+        assertThat(near.items()).extracting(item -> item.place().name()).containsExactly("가까운 가볼 곳", "중간 가볼 곳", "먼 기록");
+        assertThat(near.totalCount()).isEqualTo(3);
+
+        for (int index = 0; index < 25; index++) like(place("줄" + index, "한식", 37.51 + index * 0.001, 127.00), 10);
+        MyPlacePage first = service.list(
+                ME, new MyPlaceQuery(MyPlaceList.WISH, null, null, null, null, null, null, here, null, KoreaTime.ZONE));
+        MyPlacePage second = service.list(
+                ME,
+                new MyPlaceQuery(
+                        MyPlaceList.WISH,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        here,
+                        first.nextCursor(),
+                        KoreaTime.ZONE));
+        assertThat(first.items()).hasSize(20);
+        assertThat(first.items().getFirst().place().name()).isEqualTo("가까운 가볼 곳");
+        assertThat(second.items()).hasSize(7);
+        assertThat(second.items().getLast().place().name()).isEqualTo("중간 가볼 곳");
+        assertThat(second.nextCursor()).isNull();
+    }
+
+    @Test
+    void 지도_범위를_주면_그_안의_내_장소만_나오고_수도_그만큼이다() {
+        like(place("안쪽 가볼 곳", "한식", 37.50, 127.00), 1);
+        like(place("바깥 가볼 곳", "한식", 37.70, 127.00), 2);
+        record(place("안쪽 기록", "한식", 37.51, 127.01), ME, "PUBLIC", 3);
+
+        MyPlacePage inArea = service.list(
+                ME,
+                new MyPlaceQuery(
+                        MyPlaceList.ALL,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        MapArea.of(37.49, 126.99, 37.52, 127.02),
+                        null,
+                        null,
+                        KoreaTime.ZONE));
+
+        // 전체 목록 순서(내 기록 → 가볼 곳) 그대로, 범위 밖은 빠집니다.
+        assertThat(inArea.items()).extracting(item -> item.place().name()).containsExactly("안쪽 기록", "안쪽 가볼 곳");
+        assertThat(inArea.totalCount()).isEqualTo(2);
+        assertThat(inArea.allCount()).isEqualTo(3);
+    }
+
+    @Test
     void 분류_칩과_공개_범위_칩은_서버가_거르고_칩_수는_칩을_빼고_센다() {
         like(place("국밥", "음식점 > 한식 > 국밥"), 1);
         like(place("라떼", "음식점 > 카페 > 커피전문점"), 2);
@@ -121,7 +186,7 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         record(place("나만", "한식"), ME, "PRIVATE", 2);
 
         MyPlacePage cafes = service.list(
-                ME, new MyPlaceQuery(MyPlaceList.WISH, "카페", null, null, null, null, null, KoreaTime.ZONE));
+                ME, new MyPlaceQuery(MyPlaceList.WISH, "카페", null, null, null, null, null, null, null, KoreaTime.ZONE));
         assertThat(cafes.items()).extracting(item -> item.place().name()).containsExactly("라떼");
         assertThat(cafes.totalCount()).isEqualTo(1);
         assertThat(cafes.allCount()).isEqualTo(3);
@@ -131,7 +196,16 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         MyPlacePage privates = service.list(
                 ME,
                 new MyPlaceQuery(
-                        MyPlaceList.RECORD, null, RecordVisibility.PRIVATE, null, null, null, null, KoreaTime.ZONE));
+                        MyPlaceList.RECORD,
+                        null,
+                        RecordVisibility.PRIVATE,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        KoreaTime.ZONE));
         assertThat(privates.items()).extracting(item -> item.place().name()).containsExactly("나만");
         assertThat(privates.publicCount()).isEqualTo(1);
         assertThat(privates.privateCount()).isEqualTo(1);
@@ -155,7 +229,9 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(page.totalCount()).isEqualTo(3);
 
         MyPlacePage one = service.list(
-                ME, new MyPlaceQuery(MyPlaceList.WISH, null, null, null, null, today.toString(), null, KoreaTime.ZONE));
+                ME,
+                new MyPlaceQuery(
+                        MyPlaceList.WISH, null, null, null, null, today.toString(), null, null, null, KoreaTime.ZONE));
         assertThat(one.items())
                 .singleElement()
                 .satisfies(item -> assertThat(item.place().name()).isEqualTo("오늘"));
@@ -164,7 +240,9 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         // 하트를 풀면 그 곳 한 곳 요청이 비어 화면이 그 줄을 뺍니다.
         jdbc.update("DELETE FROM user_place_likes WHERE place_id = ?", today);
         MyPlacePage removed = service.list(
-                ME, new MyPlaceQuery(MyPlaceList.WISH, null, null, null, null, today.toString(), null, KoreaTime.ZONE));
+                ME,
+                new MyPlaceQuery(
+                        MyPlaceList.WISH, null, null, null, null, today.toString(), null, null, null, KoreaTime.ZONE));
         assertThat(removed.items()).isEmpty();
         assertThat(removed.totalCount()).isEqualTo(2);
     }
@@ -247,16 +325,27 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
-    void 기록_달력은_요청한_시간대의_날마다_수를_주고_긴_기간은_400이다() {
-        record(place("하나", "한식"), ME, "PUBLIC", 0);
-        record(place("둘", "한식"), ME, "PUBLIC", 0);
+    void 기록_달력은_요청한_시간대의_날마다_수와_가장_나중_기록의_첫_사진을_주고_긴_기간은_400이다() {
+        UUID older = place("하나", "한식");
+        UUID newer = place("둘", "한식");
+        record(older, ME, "PUBLIC", 2);
+        record(newer, ME, "PUBLIC", 0);
+        photo(older, 1);
+        photo(newer, 2);
+        UUID newerFirst = photo(newer, 1);
         record(place("남의것", "한식"), OTHER, "PUBLIC", 0);
         Instant now = Instant.now();
 
-        List<DayCount> days = service.recordDays(
+        // 기준 시각 앞뒤 하루씩이라 두 기록이 자정을 사이에 두고 갈려도 날마다 수의 합은 2이고, 마지막 날의 사진은 나중 기록의 첫 사진입니다.
+        List<RecordDay> days = service.recordDays(
                 ME, now.minus(1, ChronoUnit.DAYS), now.plus(1, ChronoUnit.DAYS), ZoneId.of("Asia/Seoul"));
-        assertThat(days).singleElement().satisfies(day -> assertThat(day.count())
-                .isEqualTo(2));
+        assertThat(days.stream().mapToInt(RecordDay::count).sum()).isEqualTo(2);
+        assertThat(days.getLast().photo()).isEqualTo(PlaceMediaUrls.recordPhoto(newerFirst));
+        // 사진 없는 기록만 있는 날은 사진이 null입니다.
+        jdbc.update("DELETE FROM restaurant_record_photos");
+        assertThat(service.recordDays(
+                        ME, now.minus(1, ChronoUnit.DAYS), now.plus(1, ChronoUnit.DAYS), ZoneId.of("Asia/Seoul")))
+                .allSatisfy(day -> assertThat(day.photo()).isNull());
         assertThatThrownBy(() -> service.recordDays(ME, now.minus(60, ChronoUnit.DAYS), now, KoreaTime.ZONE))
                 .isInstanceOfSatisfying(
                         ResponseStatusException.class,
@@ -304,7 +393,7 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     private static MyPlaceQuery query(MyPlaceList kind, String cursor) {
-        return new MyPlaceQuery(kind, null, null, null, null, null, cursor, KoreaTime.ZONE);
+        return new MyPlaceQuery(kind, null, null, null, null, null, null, null, cursor, KoreaTime.ZONE);
     }
 
     private static MyPinsRequest pins(
@@ -379,6 +468,23 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 accountId,
                 visibility,
                 minutesAgo);
+    }
+
+    /** 그 가게의 내 기록에 사진 한 장을 넣고 사진 ID를 돌려줍니다. */
+    private static UUID photo(UUID placeId, int sortNo) {
+        UUID photoId = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO restaurant_record_photos (photo_id, record_id, photo_data, mime_type, sort_no)
+                SELECT ?, record_id, ?, ?, ? FROM restaurant_records WHERE place_id = ? AND account_id = ?
+                """,
+                photoId,
+                new byte[] {1},
+                "image/jpeg",
+                sortNo,
+                placeId,
+                ME);
+        return photoId;
     }
 
     private static void recent(UUID placeId, String ago) {

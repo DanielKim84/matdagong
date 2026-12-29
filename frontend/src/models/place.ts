@@ -63,7 +63,7 @@ export type RecordSummary = {
  * 모든 기록을 받아 화면이 대표 맛객·사진을 골랐는데(2026-12-22 점검 4번) 이제 서버가 고른 기록만 옵니다. 상세는 Place입니다.
  */
 export type PlaceSummary = PlaceInfo & {
-  /** 나를 뺀 다른 맛객의 보이는 공개 기록 수(카드 "맛객 민지 외 N명"). 발견은 고른 맛객 관계 안의 수입니다. */
+  /** 나를 뺀 다른 맛객의 보이는 공개 기록 수(카드 "맛객 민지 외 N명"). 발견은 고른 구독 여부 안의 수입니다. */
   recordCount: number;
   /** 카드 대표 사진(대표 기록 → 내 기록 → 그 장소의 다른 기록 사진, 서버가 고름). 없으면 null */
   photo: string | null;
@@ -74,6 +74,12 @@ export type PlaceSummary = PlaceInfo & {
   lead: RecordSummary | null;
   /** 내 기록(최근 본 곳·내 기록 목록만 담김). 없으면 null */
   mine: RecordSummary | null;
+  /**
+   * 내가 구독한 맛객 가운데 이 장소에 공개 기록을 남긴 맛객 수와 그중 가장 나중에 기록한 맛객입니다(카드 사진 위 "구독 N명" 알약,
+   * components/SubscribedPhotoBadge). 대표 맛객(lead)은 믿고 가는 맛객이 먼저라 구독한 맛객이 아닐 수 있어 서버가 따로 셉니다.
+   */
+  subscribedCount: number;
+  subscribedTasterId: string | null;
 };
 
 /**
@@ -101,6 +107,9 @@ export function summaryOfPlace(place: Place, isMine: (tasterId: string) => boole
     photo: lead?.photo ?? mineSummary?.photo ?? null,
     lead,
     mine: mineSummary,
+    // 구독한 맛객 수는 서버가 셉니다. 서버가 다시 보낼 때까지는 알약을 그리지 않습니다.
+    subscribedCount: 0,
+    subscribedTasterId: null,
   };
 }
 

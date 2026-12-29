@@ -31,6 +31,8 @@ import kr.matdagong.place.catalog.PlaceModels.RecordVisibility;
 import kr.matdagong.place.catalog.PlaceSummaryLoader;
 import kr.matdagong.place.draft.QuickDraftModels.QuickPlaceDraftView;
 import kr.matdagong.place.draft.QuickDraftService;
+import kr.matdagong.place.location.GeoDistance;
+import kr.matdagong.place.media.PlaceMediaUrls;
 import kr.matdagong.place.recent.RecentPlaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -124,13 +126,17 @@ public class MyPlaceService {
      *
      * <p>placeId가 있으면 그 장소 한 곳만 같은 조건으로 보고 수도 함께 보냅니다. 화면이 하트·기록·공개 범위를 바꾼 뒤 목록 전체를 다시 받지
      * 않고 그 줄과 수만 고칠 때(app/myPlaceChanges), 내 지도에서 고른 핀의 카드를 열 때 씁니다. 조건에 맞지 않으면 items가 비어 화면이
-     * 그 줄을 뺍니다.
+     * 그 줄을 뺍니다. area가 있으면 그 지도 범위 안의 장소만 봅니다(내 지도 아래 목록 판).
+     *
+     * <p>near(내 위치)가 있으면 갈래·시각 대신 그 위치에서 가까운 곳부터 줄 세웁니다(내 지도 목록 판의 "가까운 순", 발견 목록의 가까운
+     * 순과 같은 거리 계산 GeoDistance). 수·칩은 순서와 상관없어 같습니다.
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public MyPlacePage list(UUID accountId, MyPlaceQuery query) {
         UUID onlyPlace = PlaceIdentifiers.uuidOrNull(query.placeId());
         if (query.placeId() != null && onlyPlace == null)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, NOT_FOUND);
+        if (query.near() != null && onlyPlace == null) return nearest(accountId, query);
         boolean ranked = query.kind() == MyPlaceList.ALL;
         Position position = Position.parse(query.cursor(), ranked);
 
@@ -153,9 +159,45 @@ public class MyPlaceService {
                         rs.getObject("place_id", UUID.class),
                         JdbcTimes.instant(rs, "marked_at"),
                         categoryOf(rs.getString("category")),
-                        rs.getInt("rank")),
+                        rs.getInt("rank"),
+                        0),
                 page.args());
         ListSlice<Row> slice = ListSlice.of(rows, PAGE_SIZE, last -> Position.encode(last, ranked));
+        List<MyPlaceView> items = views(accountId, slice.items());
+        if (position != null) return new MyPlacePage(items, slice.nextCursor(), 0, 0, List.of(), List.of(), 0, 0);
+        return withMeta(accountId, query, items, slice.nextCursor());
+    }
+
+    /** list의 가까운 순 묶음입니다: 같은 조건의 줄을 near에서 가까운 곳부터(같으면 장소 ID) 놓고, 이어 볼 위치는 "거리,장소 ID"입니다. */
+    private MyPlacePage nearest(UUID accountId, MyPlaceQuery query) {
+        NearPosition position = NearPosition.parse(query.cursor());
+        Sql page = keyed(accountId, query.kind())
+                .add(
+                        ",\nnear AS (SELECT place_id, marked_at, category, rank, "
+                                + GeoDistance.sql("?::float8", "?::float8", "latitude", "longitude")
+                                + " AS distance FROM keyed WHERE true",
+                        query.near().latitude(),
+                        query.near().latitude(),
+                        query.near().longitude())
+                .add(filters(query, true, true))
+                .add(") SELECT * FROM near");
+        if (position != null) {
+            page.add(
+                    " WHERE (distance, place_id) > (?, ?::uuid)",
+                    position.distance(),
+                    position.placeId().toString());
+        }
+        page.add(" ORDER BY distance, place_id LIMIT ?", PAGE_SIZE + 1);
+        List<Row> rows = jdbc.query(
+                page.text(),
+                (rs, index) -> new Row(
+                        rs.getObject("place_id", UUID.class),
+                        JdbcTimes.instant(rs, "marked_at"),
+                        categoryOf(rs.getString("category")),
+                        rs.getInt("rank"),
+                        rs.getDouble("distance")),
+                page.args());
+        ListSlice<Row> slice = ListSlice.of(rows, PAGE_SIZE, NearPosition::encode);
         List<MyPlaceView> items = views(accountId, slice.items());
         if (position != null) return new MyPlacePage(items, slice.nextCursor(), 0, 0, List.of(), List.of(), 0, 0);
         return withMeta(accountId, query, items, slice.nextCursor());
@@ -235,11 +277,12 @@ public class MyPlaceService {
     }
 
     /**
-     * 기록 달력·나 탭 이번 주의 날마다 내 기록 수입니다(요청한 시간대의 날짜, 오래된 날부터). 그날 기록 목록은 list(kind=RECORD, from·to)로
+     * 기록 달력·나 탭 이번 주의 날마다 내 기록 수와 그날 대표 사진입니다(요청한 시간대의 날짜, 오래된 날부터). 대표 사진은 그날 가장 나중에
+     * 남긴 기록의 첫 사진이고 달력 칸에 넣습니다(2026-12-28: 보드 적용 때 빠진 달력 칸 사진을 되살림). 그날 기록 목록은 list(kind=RECORD, from·to)로
      * 받습니다. 한 번에 {@link #MAX_RECORD_DAYS_RANGE}까지만 묻습니다(400).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
-    public List<DayCount> recordDays(UUID accountId, Instant from, Instant to, ZoneId zone) {
+    public List<RecordDay> recordDays(UUID accountId, Instant from, Instant to, ZoneId zone) {
         if (from == null
                 || to == null
                 || !from.isBefore(to)
@@ -248,11 +291,24 @@ public class MyPlaceService {
         }
         return jdbc.query(
                 """
-                SELECT (reg_dt AT TIME ZONE ?)::date AS day, count(*) AS total FROM restaurant_records
-                WHERE account_id = ? AND reg_dt >= ? AND reg_dt < ?
-                GROUP BY day ORDER BY day
+                SELECT d.day, count(*) AS total,
+                       (array_agg(d.photo_id ORDER BY d.reg_dt DESC) FILTER (WHERE d.photo_id IS NOT NULL))[1] AS photo_id
+                FROM (
+                    SELECT (r.reg_dt AT TIME ZONE ?)::date AS day, r.reg_dt,
+                           (SELECT ph.photo_id FROM restaurant_record_photos ph
+                            WHERE ph.record_id = r.record_id ORDER BY ph.sort_no LIMIT 1) AS photo_id
+                    FROM restaurant_records r
+                    WHERE r.account_id = ? AND r.reg_dt >= ? AND r.reg_dt < ?
+                ) d
+                GROUP BY d.day ORDER BY d.day
                 """,
-                (rs, row) -> new DayCount(rs.getObject("day", LocalDate.class), rs.getInt("total")),
+                (rs, row) -> {
+                    UUID photoId = rs.getObject("photo_id", UUID.class);
+                    return new RecordDay(
+                            rs.getObject("day", LocalDate.class),
+                            rs.getInt("total"),
+                            photoId == null ? null : PlaceMediaUrls.recordPhoto(photoId));
+                },
                 zone.getId(),
                 accountId,
                 from.atOffset(ZoneOffset.UTC),
@@ -341,7 +397,7 @@ public class MyPlaceService {
 
     /**
      * 목록 종류의 줄을 모은 keyed CTE까지(WITH부터, 뒤에 쉼표 없음)입니다. 칼럼: place_id · marked_at · category(내 갈래, 없으면 null) ·
-     * visibility · cuisine(분류 첫 단계) · rank(전체 목록의 갈래 순서, 나머지는 0).
+     * visibility · cuisine(분류 첫 단계) · rank(전체 목록의 갈래 순서, 나머지는 0) · latitude · longitude(지도 범위 조건).
      */
     private static Sql keyed(UUID accountId, MyPlaceList kind) {
         Sql sql = new Sql().add("WITH ").add(myCategories(accountId)).add(",\nbase AS (\n");
@@ -373,7 +429,7 @@ public class MyPlaceService {
 
                 ),
                 keyed AS (
-                    SELECT b.*, %s AS cuisine, %s AS rank
+                    SELECT b.*, %s AS cuisine, %s AS rank, p.latitude, p.longitude
                     FROM base b JOIN restaurant_places p ON p.place_id = b.place_id
                 )"""
                         .formatted(CUISINE_SQL, rank));
@@ -397,7 +453,7 @@ public class MyPlaceService {
         return sql.add("\n)");
     }
 
-    /** 칩·기간 조건입니다. 칩 수(cuisines·publicCount)는 그 칩 조건을 빼고 셉니다. */
+    /** 칩·기간·지도 범위 조건입니다. 칩 수(cuisines·publicCount)는 그 칩 조건을 빼고 셉니다. */
     private static Sql filters(MyPlaceQuery query, boolean withCuisine, boolean withVisibility) {
         Sql sql = new Sql();
         if (withCuisine && query.cuisine() != null && !query.cuisine().isBlank())
@@ -406,6 +462,14 @@ public class MyPlaceService {
             sql.add(" AND visibility = ?", query.visibility().name());
         if (query.from() != null) sql.add(" AND marked_at >= ?", query.from().atOffset(ZoneOffset.UTC));
         if (query.to() != null) sql.add(" AND marked_at < ?", query.to().atOffset(ZoneOffset.UTC));
+        MapArea area = query.area();
+        if (area != null)
+            sql.add(
+                    " AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?",
+                    area.south(),
+                    area.north(),
+                    area.west(),
+                    area.east());
         return sql;
     }
 
@@ -501,6 +565,8 @@ public class MyPlaceService {
      * @param from 이 시각부터(기록 달력의 그 달·그날)
      * @param to 이 시각 전까지
      * @param placeId 그 장소 한 곳만(목록 한 줄 고치기·내 지도 카드)
+     * @param area 이 지도 범위 안만(내 지도 아래 목록 판: 핀의 visibleArea와 같은 범위라 pins의 visibleCount와 같은 곳들). 없으면 전체
+     * @param near 내 위치. 있으면 가까운 곳부터 줄 세움(내 지도 목록 판의 "가까운 순"), 없으면 최근 것부터
      * @param zone dayCounts를 나눌 기기 시간대
      */
     public record MyPlaceQuery(
@@ -510,10 +576,38 @@ public class MyPlaceService {
             Instant from,
             Instant to,
             String placeId,
+            MapArea area,
+            Near near,
             String cursor,
             ZoneId zone) {}
 
-    private record Row(UUID placeId, Instant at, MyPlaceCategory category, int rank) {}
+    /** 가까운 순의 기준 위치입니다. 위도·경도가 모두 있어야 만들어집니다. */
+    public record Near(double latitude, double longitude) {
+        public static Near of(Double latitude, Double longitude) {
+            return latitude == null || longitude == null ? null : new Near(latitude, longitude);
+        }
+    }
+
+    /** 목록 한 줄입니다. distance는 가까운 순일 때만 near에서의 거리(m)이고, 나머지는 0입니다. */
+    private record Row(UUID placeId, Instant at, MyPlaceCategory category, int rank, double distance) {}
+
+    /** 가까운 순의 이어 볼 위치: 앞 묶음 마지막 줄의 "거리,장소 ID"입니다(발견 PlaceDiscoverService.Cursor와 같은 방식). */
+    private record NearPosition(double distance, UUID placeId) {
+        static String encode(Row row) {
+            return row.distance() + "," + row.placeId();
+        }
+
+        static NearPosition parse(String value) {
+            if (value == null || value.isBlank()) return null;
+            int comma = value.indexOf(',');
+            try {
+                return new NearPosition(
+                        Double.parseDouble(value.substring(0, comma)), UUID.fromString(value.substring(comma + 1)));
+            } catch (RuntimeException invalid) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
+            }
+        }
+    }
 
     /**
      * 이어 볼 위치: 앞 묶음 마지막 줄의 (시각, 장소 ID)입니다(ListCursor). 전체 목록은 갈래 순서도 함께 봐야 해 "갈래 순서,시각|ID"로

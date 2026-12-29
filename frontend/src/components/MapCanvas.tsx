@@ -44,6 +44,7 @@ export default function MapCanvas({
   me,
   cameraKey,
   restoreCamera = true,
+  startsAtPosition = true,
   centerOffsetY = 0,
 }: MapCanvasProps) {
   const element = useRef<HTMLDivElement>(null);
@@ -84,6 +85,7 @@ export default function MapCanvas({
     isReady,
     position,
     radiusView,
+    startsAtPosition,
     centerOffsetY,
     hasRestoredCamera,
     manualLocateRequest,

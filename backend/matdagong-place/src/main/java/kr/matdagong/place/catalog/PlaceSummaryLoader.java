@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import kr.matdagong.common.jdbc.JdbcArrays;
@@ -66,7 +67,8 @@ public class PlaceSummaryLoader {
      */
     public List<PlaceSummaryView> loadLed(List<UUID> placeIds, UUID viewerId, boolean withMine) {
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
-        return load(ledRows(placeIds, viewerId, hiddenIds, withMine), viewerId, hiddenIds);
+        Set<UUID> subscribed = tasters.subscribedTasters(viewerId);
+        return load(ledRows(placeIds, viewerId, hiddenIds, withMine, subscribed), viewerId, hiddenIds, subscribed);
     }
 
     /**
@@ -75,6 +77,16 @@ public class PlaceSummaryLoader {
      * @param hiddenIds 신고로 가려진 맛객(HiddenTasters.idsExcept). 기록 수·대표 사진에서 뺍니다.
      */
     public List<PlaceSummaryView> load(List<Row> rows, UUID viewerId, String[] hiddenIds) {
+        if (rows.isEmpty()) return List.of();
+        // 로그인하지 않고 보는 공유 프로필(viewerId null)은 구독이 없어 읽지 않습니다.
+        return load(rows, viewerId, hiddenIds, viewerId == null ? Set.of() : tasters.subscribedTasters(viewerId));
+    }
+
+    /**
+     * 보는 사람이 구독한 맛객(subscribed)을 이미 읽은 쪽이 다시 읽지 않도록 넘겨 받는 모양입니다. 장소마다 구독한 맛객 가운데 보이는 공개
+     * 기록을 남긴 수와 가장 나중에 기록한 한 명을 함께 구합니다(카드 사진 위 "구독 N명" 알약).
+     */
+    public List<PlaceSummaryView> load(List<Row> rows, UUID viewerId, String[] hiddenIds, Set<UUID> subscribed) {
         if (rows.isEmpty()) return List.of();
         String[] placeIds =
                 JdbcArrays.uuidParam(rows.stream().map(Row::placeId).distinct().toList());
@@ -86,7 +98,8 @@ public class PlaceSummaryLoader {
                        (SELECT count(*) FROM restaurant_records r
                         WHERE r.place_id = p.place_id AND r.visibility = 'PUBLIC' AND r.account_id IS DISTINCT FROM ?::uuid
                           AND NOT (r.account_id = ANY(?::uuid[]))) AS other_count,
-                       fallback.photo_id AS fallback_photo_id
+                       fallback.photo_id AS fallback_photo_id,
+                       sub.subscribed_count, sub.subscribed_taster_id
                 FROM restaurant_places p
                 LEFT JOIN LATERAL (
                     SELECT ph.photo_id FROM restaurant_records r
@@ -96,6 +109,13 @@ public class PlaceSummaryLoader {
                     ORDER BY (r.account_id = ?::uuid) IS TRUE, r.reg_dt DESC, ph.sort_no
                     LIMIT 1
                 ) fallback ON true
+                LEFT JOIN LATERAL (
+                    SELECT count(*) AS subscribed_count,
+                           (array_agg(r.account_id ORDER BY r.reg_dt DESC, r.record_id DESC))[1] AS subscribed_taster_id
+                    FROM restaurant_records r
+                    WHERE r.place_id = p.place_id AND r.visibility = 'PUBLIC'
+                      AND r.account_id = ANY(?::uuid[]) AND NOT (r.account_id = ANY(?::uuid[]))
+                ) sub ON true
                 WHERE p.place_id = ANY(?::uuid[])
                 """,
                 rs -> {
@@ -107,6 +127,8 @@ public class PlaceSummaryLoader {
                 hiddenIds,
                 viewerId,
                 viewerId,
+                JdbcArrays.uuidParam(subscribed),
+                hiddenIds,
                 placeIds);
 
         String[] recordIds = JdbcArrays.uuidParam(rows.stream()
@@ -153,6 +175,10 @@ public class PlaceSummaryLoader {
                     photoId == null ? null : PlaceMediaUrls.recordPhoto(photoId),
                     lead == null ? null : lead.view(),
                     mine == null ? null : mine.view(),
+                    place.subscribedCount(),
+                    place.subscribedTasterId() == null
+                            ? null
+                            : place.subscribedTasterId().toString(),
                     place.providerCode(),
                     place.providerPlaceId(),
                     place.phone(),
@@ -168,12 +194,13 @@ public class PlaceSummaryLoader {
      * 내 장소 목록처럼 대표 기록을 따로 정하지 않은 장소들의 목록 줄 재료입니다. 장소마다 보는 사람을 뺀 다른 맛객의 보이는 공개
      * 기록 가운데 서버 추천 순서(TasterAffinity.leadOrder) 첫 기록을 대표로, withMine이면 내 기록도 찾습니다. placeIds 순서를 지킵니다.
      */
-    public List<Row> ledRows(List<UUID> placeIds, UUID viewerId, String[] hiddenIds, boolean withMine) {
+    private List<Row> ledRows(
+            List<UUID> placeIds, UUID viewerId, String[] hiddenIds, boolean withMine, Set<UUID> subscribed) {
         if (placeIds.isEmpty()) return List.of();
         String[] ids = JdbcArrays.uuidParam(placeIds);
         Sql sql = new Sql()
                 .add("WITH ")
-                .add(TasterAffinity.prefix(viewerId, tasters.subscribedTasters(viewerId)))
+                .add(TasterAffinity.prefix(viewerId, subscribed))
                 .add(
                         """
                         recs AS (
@@ -232,7 +259,9 @@ public class PlaceSummaryLoader {
             String lotAddress,
             boolean closed,
             int otherCount,
-            UUID fallbackPhotoId) {
+            UUID fallbackPhotoId,
+            int subscribedCount,
+            UUID subscribedTasterId) {
         PlaceRow(ResultSet rs, UUID placeId) throws SQLException {
             this(
                     placeId,
@@ -249,7 +278,9 @@ public class PlaceSummaryLoader {
                     rs.getString("lot_address"),
                     rs.getObject("closed_at") != null,
                     rs.getInt("other_count"),
-                    rs.getObject("fallback_photo_id", UUID.class));
+                    rs.getObject("fallback_photo_id", UUID.class),
+                    rs.getInt("subscribed_count"),
+                    rs.getObject("subscribed_taster_id", UUID.class));
         }
     }
 

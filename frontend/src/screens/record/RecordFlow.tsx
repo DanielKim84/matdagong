@@ -27,6 +27,7 @@ const NEXT_LABELS: Record<RecordStep, string> = {
 /**
  * 장소 → 사진·메뉴 → 취향 태그·매장 이용 → 추천 이유·공개 범위 → 확인 순서로 한 단계씩 기록합니다(보드 11·12-01).
  * 내 기록 수정(보드 12-03)은 한 화면(ReviewStep의 수정 모양)에서 시작하고, 항목을 누르면 그 단계에서 고친 뒤 "완료"로 돌아옵니다.
+ * 2~4단계에는 맨 위에 가게 줄(핀 · 이름 · "분류 · 동네")을 둡니다.
  * 위쪽은 쓰는 단계에서 "기록 작성"과 번호 단계, 확인·수정 화면에서는 "최종 확인"·"내 기록 수정" 제목만 둡니다.
  */
 export default function RecordFlow({
@@ -113,10 +114,12 @@ export default function RecordFlow({
     back(form.isEditing ? "my" : "home");
   }
 
+  const placeMeta = recordPlaceMeta(form.selectedPlace?.category_name, form.address, form.selectedPlace?.address_name);
+
   async function save() {
     const info = {
       name: form.name,
-      meta: recordPlaceMeta(form.selectedPlace?.category_name, form.address, form.selectedPlace?.address_name),
+      meta: placeMeta,
       photo: form.photos[0],
       visibility: form.visibility,
     };
@@ -190,6 +193,16 @@ export default function RecordFlow({
               </button>
             )}
           </div>
+        )}
+
+        {/* 2~4단계(수정 중 각 단계 포함)에는 어느 가게를 쓰는 중인지 한 줄로 보여 줍니다. 보여 주기만 하고, 가게는 1단계에서 바꿉니다
+            (보드에는 없지만 쓰다가 돌아왔을 때 어느 가게인지 알 수 있게, 2026-12-28: 보드 적용 때 빠진 줄을 되살림). */}
+        {step !== "place" && !isLast && form.name && (
+          <p className="r-record-place-line">
+            <Icon name="pin" />
+            <b>{form.name}</b>
+            {placeMeta && <span>{placeMeta}</span>}
+          </p>
         )}
 
         {step === "place" && <PlaceStep form={form} />}

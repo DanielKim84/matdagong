@@ -3,6 +3,7 @@ import { useAppData } from "../app/AppData";
 import Icon from "../components/Icon";
 import { useNotificationDialog } from "../components/NotificationDialog";
 import SubScreen from "../components/SubScreen";
+import TasterAvatar from "../components/TasterAvatar";
 import { ApiError } from "../services/http";
 import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/tasterData";
 import { formatNumber, withDirectionParticle } from "../utils/format";
@@ -12,13 +13,15 @@ import { errorMessage } from "../utils/errorMessage";
 /**
  * 구독 선택(보드 16-03, 전체 화면): 보드와 같은 사진(오른쪽 인물 · 왼쪽 나무 배경 위 "좋아하는 맛객을 구독하고 더 가까이 만나세요.",
  * 글이 사진에 들어 있어 화면 읽기용 글만 따로 둠), 큰 아이콘과 글의 무료 구독 · 유료 구독 설명 줄, 아래 "무료로 구독하기"와
- * "유료로 구독하기 · 지금은 무료"입니다. 구독할 맛객은 useAppData().subscriptionTarget입니다.
+ * "유료로 구독하기 · 지금은 무료"입니다. 구독할 맛객은 useAppData().subscriptionTarget이고, 사진 바로 아래에 그 맛객의 얼굴 · 이름 ·
+ * "이 맛객을 구독해요"를 둡니다(보드에 없는 줄, 2026-12-28: 보드 적용 전 "○○ 구독하기" 머리글을 되살림 — 누구를 구독하는지 화면에 없었음).
  * - 무료: 버튼은 언제나 "무료로 구독하기"이고, 무료 구독은 한 명만이라 이미 다른 맛객을 무료로 구독 중이면 누르는 순간 확인 창으로
  *   "○○ 맛객의 무료 구독을 풀고 △△ 맛객을 무료로 구독할까요?"를 묻습니다(설명 줄·버튼 글은 바꾸지 않음).
  * - 유료: 판매 중인 상품(관리자 "운영 설정", useAppData().subscriptionPlans)의 기간으로 자동 연장합니다. 상품이 하나면 고르는 칸 없이
  *   그 기간으로, 둘 이상이면 유료 구독 설명 아래 "N개월 · 가격" 칩에서 고릅니다(보드에 없는 칩, 2026-12-17 구독 상품 표). 정식 결제
  *   전이라 가격과 상관없이 지금은 받지 않습니다(docs/subscription-payment.md). 무료는 한 명뿐이라 여러 맛객을 구독할 수 있게 열어
- *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 상품을 못 받았으면 유료 버튼을 막습니다.
+ *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 상품을 못 받았으면 유료 버튼을 막습니다. 자동 연장되는 구독이라 누르면
+ *   확인 창으로 누구를 · 몇 개월마다 · 지금은 돈이 나가지 않음을 알리고 한 번 묻습니다(2026-12-28: 보드 적용 전 확인 창을 되살림).
  */
 export default function SubscriptionOfferSheet() {
   const { subscriptionTarget, freeSubscription, freeAfterEndSubscription, subscriptionPlans, actions } = useAppData();
@@ -68,7 +71,19 @@ export default function SubscriptionOfferSheet() {
     });
   }
 
+  /** 유료 구독은 자동 연장이라 시작 전에 누구를 · 몇 개월마다인지 한 번 묻습니다. */
+  function confirmPaid() {
+    return confirm({
+      title: "유료로 구독할까요?",
+      message: `${taster.tasterName} 맛객을 ${plan?.termMonths ?? 1}개월마다 자동으로 이어지는 유료 구독으로 구독해요. 정식 결제 전까지는 돈이 나가지 않아요.`,
+      tone: "info",
+      icon: "crown",
+      confirmLabel: "구독하기",
+    });
+  }
+
   async function subscribe(type: "FREE" | "PAID") {
+    if (type === "PAID" && !(await confirmPaid())) return;
     const needsReplacement = type === "FREE" && isOtherFree(freeSubscription);
     if (needsReplacement && !(await confirmReplacement(freeSubscription))) return;
     const reserved = type === "FREE" && !needsReplacement ? reservedFreeAfterEnd(freeAfterEndSubscription) : undefined;
@@ -154,6 +169,14 @@ export default function SubscriptionOfferSheet() {
       <div className="r-tasters-offer__cover">
         <img src="/assets/content/subscription-offer.jpg" alt="" />
         <p className="visually-hidden">좋아하는 {taster.tasterName} 맛객을 구독하고 더 가까이 만나세요.</p>
+      </div>
+
+      <div className="r-tasters-offer__who">
+        <TasterAvatar className="r-tasters-avatar r-tasters-avatar--md" taster={taster} />
+        <span>
+          <b>{taster.tasterName}</b>
+          <small>이 맛객을 구독해요</small>
+        </span>
       </div>
 
       <ul className="r-tasters-offer__plans">

@@ -249,6 +249,13 @@
   font-weight: 800;
   line-height: 1.45;
 }
+/* 한 줄 추천 아래 기록한 때(작은 회색 글) */
+.r-place-record__when {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-text-sub);
+  font-size: 13px;
+}
 .r-place-lead__story {
   display: -webkit-box;
   overflow: hidden;
@@ -298,6 +305,13 @@
   margin-top: 4px;
 }
 /* 내 기록 남기기 아래 가운데 작은 글자 버튼(하트 없이 다녀온 곳도 별로였다고 남김) */
+/* 안 가 본 곳의 내 기록 남기기 아래 한 줄 안내 */
+.r-place-records__hint {
+  margin: 8px 0 0;
+  color: var(--color-text-sub);
+  font-size: 13px;
+  text-align: center;
+}
 .r-place-records__dislike {
   align-self: center;
   color: var(--color-muted);

@@ -2,6 +2,7 @@ import { go } from "../../app/navigation";
 import type { IconName } from "../../components/Icon";
 import type { MapKind } from "../../models/place";
 import type { MyMapScopeQuery, ServerPlaceCategory } from "../../services/places";
+import type { SortOrder } from "../discover/discoverModel";
 
 /**
  * 내 지도(MyMapScreen)·나 탭·내 맛집 모음이 함께 쓰는 내 장소 갈래 이름·아이콘·색입니다.
@@ -37,6 +38,15 @@ export function openCategoryList(category: MyPlaceCategory) {
   if (category === "visited") go("drafts");
   else go("saved", category);
 }
+/**
+ * 내 지도 목록 판의 정렬 두 칸입니다(discover/SortToggle). 기본은 내 기록 → 다녀온 곳 → 가볼 곳 순에 갈래마다 최근 것부터(서버
+ * MyPlaceService.list), 가까운 순은 갈래와 상관없이 내 위치에서 가까운 곳부터입니다(2026-12-28: 보드 적용 때 빠진 정렬을 되살림).
+ */
+export const MY_MAP_SORT_OPTIONS: { value: SortOrder; label: string }[] = [
+  { value: "priority", label: "내 기록 먼저" },
+  { value: "distance", label: "가까운 순" },
+];
+
 /** 위쪽 칩의 범위입니다. 전체 또는 세 갈래 중 하나입니다. */
 export type MyMapScope = "all" | MyPlaceCategory;
 /** 내 지도 장소의 종류입니다. 마커 종류(MapKind)와 같은 이름을 씁니다. */

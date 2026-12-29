@@ -26,22 +26,19 @@ const ALL_QUERY: MyPlaceQuery = { kind: "ALL" };
  * "맛다공 기록 N건 / 맛다공 기록 없음" · 오른쪽 코랄 "선택")입니다. 검색어가 없으면 내 장소 전부(가볼 곳·다녀온 곳·내 기록)를,
  * 검색하면 카카오맵처럼 지역과 상관없이 음식점·카페를 20곳씩 보여 주고(끝에 닿으면 더 받음), 고르면 맛집 상세를 엽니다
  * (맛다공에 없는 가게는 카카오 가게 정보로). 내 장소는 서버가 20곳씩 나눠 주고(MyPlaceService.list ALL), 검색 결과의 맛다공 기록 수는
- * 받은 가게만 서버에 묻습니다(MyPlaceService.lookup). 내 지도의 "전체 장소 보기"가 엽니다. 줄 모양과 카카오 가게 열기는 발견 검색 끝의
+ * 받은 가게만 서버에 묻습니다(MyPlaceService.lookup). 내 지도 목록 판 머리의 "장소 검색(보드의 전체 장소 보기)"가 엽니다. 줄 모양과 카카오 가게 열기는 발견 검색 끝의
  * "맛객 기록 없는 가게"(DiscoverStoreResults)와 같이 씁니다(components/PlaceSearchList).
  */
 export default function MyPlacesScreen({
   device,
   mapKey,
   onOpenPlace,
-  onMarkerGuide,
   onClose,
 }: {
   device: Coordinates | null;
   /** 연 화면의 지도 자리 키("mymap"). 카카오 가게 상세에서 돌아올 때 그 지도 자리를 되살립니다. */
   mapKey: string;
   onOpenPlace: (place: { id: string }) => void;
-  /** 막대 오른쪽 ⓘ(지도 마커 안내) */
-  onMarkerGuide: () => void;
   onClose: () => void;
 }) {
   // 나 탭 · 내 지도와 같은 서버 갈래입니다.
@@ -110,17 +107,7 @@ export default function MyPlacesScreen({
   const isMineFailed = !isSearchResult && mine.status === "failed" && !rows.length;
 
   return (
-    <SubScreen
-      title="장소 검색"
-      onClose={onClose}
-      className="r-my-places"
-      // 보드 06-04처럼 목록 위에는 결과 수만 두고, 마커 안내는 막대 오른쪽 ⓘ 버튼으로 엽니다.
-      right={
-        <button type="button" className="r-icon-button" onClick={onMarkerGuide} aria-label="지도 마커 안내">
-          <Icon name="info" />
-        </button>
-      }
-    >
+    <SubScreen title="장소 검색" onClose={onClose} className="r-my-places">
       <form
         className="r-search-field"
         role="search"
@@ -145,10 +132,11 @@ export default function MyPlacesScreen({
         )}
       </form>
 
+      {/* 찾는 동안에는 수 줄을 비우고 목록 자리에 공통 불러오는 중 표시를 둡니다. */}
       <p className="r-my-places__count">
         <span>
           {isSearching || isMineLoading
-            ? "찾고 있어요…"
+            ? ""
             : isSearchResult
               ? `전체 장소 결과 ${rows.length}곳${kakao.hasMore ? " 이상" : ""}`
               : `내 장소 ${mine.first?.totalCount ?? rows.length}곳`}
@@ -187,9 +175,9 @@ export default function MyPlacesScreen({
             />
           )}
         </>
+      ) : isSearching || isMineLoading ? (
+        <EmptyState tone="loading" title="찾고 있어요…" />
       ) : (
-        !isSearching &&
-        !isMineLoading &&
         !isMineFailed && (
           <EmptyState
             icon="pin"

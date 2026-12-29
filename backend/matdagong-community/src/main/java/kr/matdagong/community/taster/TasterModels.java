@@ -164,5 +164,6 @@ public final class TasterModels {
      * @param totalCount 조건에 드는 맛객 전체 수("검색 결과 N명")
      * @param hasTravelers 공개 기록이 있는 맛객 중 여행·드라이브 맛객이 있는지(없으면 지역 고르기에서 그 항목을 숨김, 다른 조건과 상관없음)
      */
-    public record BrowsePage(List<TasterView> items, String nextCursor, int totalCount, boolean hasTravelers) {}
+    public record BrowsePage(
+            List<TasterView> items, String nextCursor, int totalCount, boolean hasTravelers, TasterView featured) {}
 }

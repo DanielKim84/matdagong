@@ -5,12 +5,20 @@ import { useMyPlaceChanged } from "../../app/myPlaceChanges";
 import { rememberPlacePreviews } from "../../app/placePreviews";
 import { useCursorList } from "../../hooks/useCursorList";
 import { getMyPlacePage, type MyPlaceItem, type MyPlacePage, type MyPlaceQuery } from "../../services/places";
+import { distanceMeters, type Coordinates } from "../../utils/geo";
 
 /** 전체 목록(ALL)의 갈래 순서입니다(서버 MyPlaceService가 줄 세우는 순서: 내 기록 → 다녀온 곳 → 가볼 곳). */
 const CATEGORY_RANK: Record<string, number> = { RECORD: 0, VISITED: 1, WISH: 2 };
 
-/** 서버와 같은 순서(전체 목록은 갈래 순서, 그다음 최근 것부터, 같으면 장소 ID 큰 것부터)에서 left가 right보다 앞인지입니다. */
-function comesBefore(left: MyPlaceItem, right: MyPlaceItem, ranked: boolean): boolean {
+/**
+ * 서버와 같은 순서에서 left가 right보다 앞인지입니다: 가까운 순(near)이면 그 위치에서 가까운 곳 먼저(같으면 장소 ID 작은 것부터),
+ * 아니면 전체 목록은 갈래 순서, 그다음 최근 것부터(같으면 장소 ID 큰 것부터)입니다.
+ */
+function comesBefore(left: MyPlaceItem, right: MyPlaceItem, ranked: boolean, near: Coordinates | null): boolean {
+  if (near) {
+    const gap = distanceMeters(near, left.place) - distanceMeters(near, right.place);
+    return gap !== 0 ? gap < 0 : left.place.id < right.place.id;
+  }
   if (ranked) {
     const rank = (CATEGORY_RANK[left.category ?? ""] ?? 3) - (CATEGORY_RANK[right.category ?? ""] ?? 3);
     if (rank !== 0) return rank < 0;
@@ -56,13 +64,15 @@ export function useMyPlaceList(query: MyPlaceQuery | null) {
     getMyPlacePage(accessToken, { ...(JSON.parse(requestedKey) as MyPlaceQuery), placeId }, null)
       .then((one) => {
         received(one.items);
-        const ranked = (JSON.parse(requestedKey) as MyPlaceQuery).kind === "ALL";
+        const requested = JSON.parse(requestedKey) as MyPlaceQuery;
+        const ranked = requested.kind === "ALL";
+        const near = requested.near ?? null;
         update(({ first, items, hasMore }) => {
           const rest = items.filter((item) => item.place.id !== placeId);
           const row = one.items[0];
           let next = rest;
           if (row) {
-            const index = rest.findIndex((item) => comesBefore(row, item, ranked));
+            const index = rest.findIndex((item) => comesBefore(row, item, ranked, near));
             if (index >= 0) next = [...rest.slice(0, index), row, ...rest.slice(index)];
             // 받아 둔 줄보다 뒤쪽이면 다음 묶음에서 오므로, 끝까지 받은 목록일 때만 맨 뒤에 붙입니다.
             else if (!hasMore) next = [...rest, row];

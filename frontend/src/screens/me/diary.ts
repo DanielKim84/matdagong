@@ -41,24 +41,32 @@ export function isSameMonth(date: Date, year: number, month: number): boolean {
   return date.getFullYear() === year && date.getMonth() === month;
 }
 
-/** 기록 달력 주소(#diary/<값>)에 담는 달. month는 0부터 셉니다. */
-type DiaryRoute = { year: number; month: number };
+/** 기록 달력의 보기 방식: 달력 · 사진 모아 보기 */
+export type DiaryView = "calendar" | "photo";
+
+/** 기록 달력 주소(#diary/<값>)에 담는 달과 보기 방식. month는 0부터 셉니다. */
+type DiaryRoute = { year: number; month: number; view: DiaryView };
+
+/** 사진 모아 보기의 주소 값(#diary/photo). 달과 상관없이 내 기록 사진 전부라 달을 담지 않습니다. */
+const PHOTO_ROUTE = "photo";
 
 const DIARY_ROUTE_PATTERN = /^(\d{4})-(\d{2})$/;
 
 /**
- * 주소의 값("2026-03")을 달로 바꿉니다. 상세로 갔다가 뒤로 오면 이 값으로 보던 달을 되살립니다.
- * 값이 없거나 잘못되면 이번 달입니다.
+ * 주소의 값("2026-03" 또는 "photo")을 달과 보기 방식으로 바꿉니다. 상세로 갔다가 뒤로 오면 이 값으로 보던 달·보기 방식을 되살립니다.
+ * 값이 없거나 잘못되면 이번 달의 달력입니다.
  */
 export function parseDiaryRoute(value: string, today = new Date()): DiaryRoute {
   const match = DIARY_ROUTE_PATTERN.exec(value);
   const month = match ? Number(match[2]) - 1 : -1;
+  const view: DiaryView = value === PHOTO_ROUTE ? "photo" : "calendar";
   return match && month >= 0 && month <= 11
-    ? { year: Number(match[1]), month }
-    : { year: today.getFullYear(), month: today.getMonth() };
+    ? { year: Number(match[1]), month, view }
+    : { year: today.getFullYear(), month: today.getMonth(), view };
 }
 
-/** 달을 주소 값으로 바꿉니다. */
-export function formatDiaryRoute({ year, month }: DiaryRoute): string {
+/** 달과 보기 방식을 주소 값으로 바꿉니다. */
+export function formatDiaryRoute({ year, month, view }: DiaryRoute): string {
+  if (view === "photo") return PHOTO_ROUTE;
   return `${year}-${String(month + 1).padStart(2, "0")}`;
 }

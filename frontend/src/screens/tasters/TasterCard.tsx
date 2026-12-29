@@ -22,6 +22,7 @@ export default function TasterCard({
   taster,
   stats,
   sort,
+  isSubscribed = false,
   footer,
   onClick,
   label,
@@ -30,6 +31,8 @@ export default function TasterCard({
   /** 서버가 준 구독자·공개 기록 수(TasterView). 없으면 "아직 공개 기록이 없어요" */
   stats?: { subscriberCount: number; recordCount: number } | null;
   sort?: BrowseSort;
+  /** 내가 구독 중인 맛객인지. 구독자·기록 수 옆에 "구독 중" 표시를 붙입니다(맛객 탭 목록, 2026-12-28: 보드 적용 때 빠진 표시를 되살림). */
+  isSubscribed?: boolean;
   footer: ReactNode;
   onClick?: () => void;
   /** 누를 수 있는 카드의 읽어 주기 이름(없으면 카드 글 전체) */
@@ -56,6 +59,7 @@ export default function TasterCard({
           ) : (
             "아직 공개 기록이 없어요"
           )}
+          {isSubscribed && <em className="r-tag r-subscribed-tag">구독 중</em>}
         </small>
         {area && <small className="r-list-meta">{area}</small>}
         {footer}

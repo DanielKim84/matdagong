@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
+import { FocusChip, SubscriptionChip } from "../../components/FilterChips";
 import SelectChip from "../../components/SelectChip";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
 import type {
@@ -16,7 +17,7 @@ import type { AreaMatch, TasterBrowseQuery } from "../../services/community";
 import { formatNumber } from "../../utils/format";
 import type { Coordinates } from "../../utils/geo";
 import RecommendCard from "./RecommendCard";
-import { TasterFocusChip, TasterRegionChip } from "./TasterFilters";
+import { TasterRegionChip } from "./TasterFilters";
 import TasterRows from "./TasterRows";
 import { ScopeNotice, isScopeReady } from "./TasterScopeNotice";
 import { myAreaLabel } from "./tasterData";
@@ -32,16 +33,11 @@ const SORT_OPTIONS: { value: BrowseSort; label: string }[] = [
   { value: "SUBSCRIBERS", label: "구독자순" },
   { value: "RECORDS", label: "기록순" },
 ];
-const SUBSCRIPTION_OPTIONS: { value: SubscriptionFilter; label: string }[] = [
-  // 기본값 이름이 "구독"이면 구독 중으로 읽혀서, 무엇을 고르는 칩인지 드러나게 "구독 여부"로 둡니다.
-  { value: "ALL", label: "구독 여부" },
-  { value: "SUBSCRIBED", label: "구독 중" },
-  { value: "UNSUBSCRIBED", label: "구독 안 함" },
-];
 
 /**
  * 맛객 탭(#tasters, 보드 08-01·08-02): 로고 아래 맛객 검색창, "나와 잘 맞을 맛객을 추천해요" 제목, 추천 ▾ · 분야 ▾ · 활동 지역 ▾ · 구독 ▾ 칩,
- * 맨 앞 한 명은 큰 추천 카드, 나머지는 맛객 줄로 이어집니다. 서버가 조건대로 거르고 줄 세워 20명씩 주므로 목록 끝("더 보기")에서
+ * 맨 위 큰 추천 카드는 아직 구독하지 않은 맛객 가운데 가장 잘 맞는 한 명이고(서버 BrowsePage.featured, 2026-12-28: 이미 구독한 맛객을
+ * 추천하지 않게), 나머지는 맛객 줄로 이어집니다(구독 중인 맛객은 줄에 "구독 중" 표시). "구독 중"만 골라 보면 큰 카드 없이 줄만 둡니다. 서버가 조건대로 거르고 줄 세워 20명씩 주므로 목록 끝("더 보기")에서
  * 다음 묶음을 받습니다(useTasterBrowse). 검색어를 넣으면 "맛객 검색" 결과 줄만 보여 줍니다(검색은 다른 조건을 보지 않음). 구독 중·나를 구독한 사람 목록은 구독 관리(#subscriptions)에서 봅니다.
  */
 export default function TastersScreen() {
@@ -76,6 +72,9 @@ export default function TastersScreen() {
     app.actions.rememberTasters,
   );
   const list = browse.items;
+  // 큰 추천 카드의 맛객은 아래 줄에 다시 나오지 않게 뺍니다(서버 목록에는 제 순서 자리에 들어 있음).
+  const featured = keyword ? null : browse.featured;
+  const rows = featured ? list.filter((taster) => taster.tasterId !== featured.tasterId) : list;
   // 줄의 "기록 N곳" 알약: 검색 결과는 전체 기록 수, 둘러보기는 고른 지역 안 기록 수(기록순 정렬과 같은 수, 서버가 셈)입니다.
   const isScopeCounted = !keyword && (scope === "NEARBY" || scope === "MY_AREA");
   const recordCountOf = (taster: Taster) => (isScopeCounted ? taster.scopeRecordCount : taster.publicRecordCount) ?? 0;
@@ -154,7 +153,7 @@ export default function TastersScreen() {
              * 기본값이 아닌 조건이 하나라도 있으면 어느 칩을 펼쳐도 목록 맨 아래에 "전체 초기화" 줄이 있어 넷을 한 번에 되돌립니다
              * (2026-12-04: 칩 줄에 초기화 칩을 따로 띄우니 배치가 갑자기 바뀌어 이상했음).
              */}
-            <div className="r-chips r-tasters-filters" role="toolbar" aria-label="맛객 조건">
+            <div className="r-chips r-filter-chips" role="toolbar" aria-label="맛객 조건">
               <SelectChip
                 label="정렬"
                 value={sort}
@@ -163,7 +162,7 @@ export default function TastersScreen() {
                 action={resetAction}
                 className="is-on"
               />
-              <TasterFocusChip focus={focus} onFocusChange={setFocus} action={resetAction} />
+              <FocusChip focus={focus} onChange={setFocus} action={resetAction} />
               <TasterRegionChip
                 scope={scope}
                 onScopeChange={setScope}
@@ -173,14 +172,7 @@ export default function TastersScreen() {
                 hasTravel={browse.hasTravelers}
                 action={resetAction}
               />
-              <SelectChip
-                label="구독"
-                value={subscription}
-                options={SUBSCRIPTION_OPTIONS}
-                onChange={setSubscription}
-                action={resetAction}
-                className={subscription !== "ALL" ? "is-on" : ""}
-              />
+              <SubscriptionChip value={subscription} onChange={setSubscription} action={resetAction} />
             </div>
             {!isScopeReady(scope, location, myArea) ? (
               // 내 주변인데 위치를 모르거나 내 지역이 없으면 목록 대신 안내 하나만 보여 줍니다.
@@ -196,8 +188,8 @@ export default function TastersScreen() {
               />
             ) : list.length ? (
               <>
-                <RecommendCard taster={list[0]} recordCount={recordCountOf(list[0])} />
-                {list.length > 1 && <TasterRows tasters={list.slice(1)} recordCountOf={recordCountOf} sort={sort} />}
+                {featured && <RecommendCard taster={featured} recordCount={recordCountOf(featured)} />}
+                {rows.length > 0 && <TasterRows tasters={rows} recordCountOf={recordCountOf} sort={sort} />}
                 <ListMore
                   hasMore={browse.hasMore}
                   onMore={browse.loadMore}

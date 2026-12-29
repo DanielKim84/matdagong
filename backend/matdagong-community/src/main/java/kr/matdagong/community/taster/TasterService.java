@@ -76,6 +76,10 @@ public class TasterService {
     /**
      * 맛객 탭 한 묶음입니다. 나와 가려진 맛객은 빼고, 공개 기록이 있는(피하는 장소의 기록을 빼고도 남는) 맛객만 담습니다.
      *
+     * <p>둘러보기 첫 묶음에는 큰 "추천 맛객" 카드에 둘 한 명(featured)을 함께 담습니다: 같은 조건·같은 순서에서 아직 구독하지 않은 맛객
+     * 가운데 맨 앞입니다(2026-12-28: 이미 구독한 맛객을 추천하지 않게. 보드 적용 전에는 추천이 구독 안 한 맛객만이었음). 그 맛객이 목록
+     * 뒤쪽이라 첫 묶음에 없으면 한 명만 따로 읽습니다. 검색·이어 받는 묶음·"구독 중"만 볼 때·조건에 드는 구독 안 한 맛객이 없을 때는 null입니다.
+     *
      * @param scopeCounts 내 주변·내 지역을 골랐을 때 그 범위 안 기록 수(장소 모듈 PlaceDirectory.scopedRecordCounts). 다른 범위면 빈 값
      */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
@@ -95,14 +99,19 @@ public class TasterService {
                 scoped ? scopeCounts : Map.of());
 
         // 안쪽: 조건에 드는 맛객과 정렬 열쇠, 조건에 드는 전체 수. 바깥: 이어 볼 위치 뒤에서 한 묶음을 자른 뒤 사진·태그 배열을 붙입니다.
-        sql.add("SELECT p.*, %s, %s FROM (SELECT * FROM (SELECT p.*, "
-                .formatted(ProfileQueries.COVER_PHOTO_IDS, ProfileQueries.PROFILE_TAG_NAMES));
+        // featured_id: 조건에 드는 맛객을 구독 안 한 맛객 먼저, 그 안에서 목록과 같은 순서로 놓았을 때 맨 앞(모두 구독 중이면 null).
+        String order = orderBy(keys.size());
+        sql.add(("SELECT p.*, %s, %s FROM (SELECT listed.*, first_value(CASE WHEN listed.is_subscribed THEN NULL"
+                        + " ELSE listed.account_id END) OVER (ORDER BY listed.is_subscribed, %s) AS featured_id"
+                        + " FROM (SELECT p.*, ")
+                .formatted(ProfileQueries.COVER_PHOTO_IDS, ProfileQueries.PROFILE_TAG_NAMES, order));
         for (int index = 0; index < keys.size(); index++) {
             String key = keys.get(index);
             if (key.equals(NAME_HIT)) sql.add("(p.nickname ILIKE ALL (?::text[]))::int", (Object) words);
             else sql.add(key);
             sql.add(" AS k" + index + ", ");
         }
+        sql.add(SUBSCRIBED + " AS is_subscribed, ", viewer.accountId());
         sql.add(
                 """
                 count(*) OVER () AS total_count,
@@ -127,7 +136,6 @@ public class TasterService {
             for (int value : cursor.keys()) sql.add("?, ", value);
             sql.add("?::uuid)", cursor.accountId());
         }
-        String order = orderBy(keys.size());
         sql.add(" ORDER BY " + order + " LIMIT ?) p ORDER BY " + order, PAGE_SIZE + 1);
 
         List<Row> rows =
@@ -136,7 +144,33 @@ public class TasterService {
         int total = rows.isEmpty() ? 0 : rows.getFirst().totalCount();
         boolean hasTravelers =
                 rows.isEmpty() ? hasTravelers(viewer) : rows.getFirst().hasTravelers();
-        return new BrowsePage(slice.items().stream().map(Row::view).toList(), slice.nextCursor(), total, hasTravelers);
+        List<TasterView> items = slice.items().stream().map(Row::view).toList();
+        return new BrowsePage(
+                items,
+                slice.nextCursor(),
+                total,
+                hasTravelers,
+                featured(viewer, request, searching || cursor != null, rows, items, scoped ? scopeCounts : Map.of()));
+    }
+
+    /** browse의 featured: 첫 줄이 알려 준 맛객(featured_id)을 받은 묶음에서 찾고, 없으면 그 한 명만 읽습니다. */
+    private TasterView featured(
+            Viewer viewer,
+            BrowseRequest request,
+            boolean skipped,
+            List<Row> rows,
+            List<TasterView> items,
+            Map<UUID, Integer> scopeCounts) {
+        if (skipped || rows.isEmpty() || request.subscriptionOrDefault() == SubscriptionFilter.SUBSCRIBED) return null;
+        UUID featuredId = rows.getFirst().featuredId();
+        if (featuredId == null) return null;
+        String id = featuredId.toString();
+        return items.stream()
+                .filter(view -> view.tasterId().equals(id))
+                .findFirst()
+                .orElseGet(() -> tasters(viewer, List.of(featuredId), scopeCounts).stream()
+                        .findFirst()
+                        .orElse(null));
     }
 
     /**
@@ -145,6 +179,11 @@ public class TasterService {
      */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<TasterView> tasters(Viewer viewer, Collection<UUID> accountIds) {
+        return tasters(viewer, accountIds, Map.of());
+    }
+
+    /** tasters에 내 주변·내 지역 안 기록 수(scopeCounts)를 함께 붙여 읽습니다(맛객 탭 추천 맛객 한 명). */
+    private List<TasterView> tasters(Viewer viewer, Collection<UUID> accountIds, Map<UUID, Integer> scopeCounts) {
         if (accountIds.isEmpty()) return List.of();
         Sql sql = TasterQuery.tasters(
                         settings,
@@ -152,7 +191,7 @@ public class TasterService {
                         "p.account_id = ANY(?::uuid[])",
                         new Object[] {JdbcArrays.uuidParam(accountIds)},
                         false,
-                        Map.of())
+                        scopeCounts)
                 .add("SELECT p.*, %s, %s FROM tasters p"
                         .formatted(ProfileQueries.COVER_PHOTO_IDS, ProfileQueries.PROFILE_TAG_NAMES));
         Map<String, TasterView> byId = jdbc.query(sql.text(), (rs, row) -> view(rs), sql.args()).stream()
@@ -315,9 +354,14 @@ public class TasterService {
     }
 
     /** 맛객 탭 한 줄과 그 정렬 열쇠·전체 수입니다. */
-    private record Row(TasterView view, int[] keys, int totalCount, boolean hasTravelers) {
+    private record Row(TasterView view, int[] keys, int totalCount, boolean hasTravelers, UUID featuredId) {
         Row(TasterView view, int[] keys, ResultSet rs) throws SQLException {
-            this(view, keys, rs.getInt("total_count"), rs.getBoolean("has_travelers"));
+            this(
+                    view,
+                    keys,
+                    rs.getInt("total_count"),
+                    rs.getBoolean("has_travelers"),
+                    rs.getObject("featured_id", UUID.class));
         }
     }
 

@@ -19,6 +19,7 @@ import SignupScreen from "../src/screens/onboarding/SignupScreen";
 import { showSignInError, showStartupStatus } from "../src/app/startupView";
 import { STORAGE_KEYS, writeStorage } from "../src/utils/storage";
 import { applyTheme } from "../src/theme/applyTheme";
+import { isCafeCategory } from "../src/models/place";
 import { compareByTrust } from "../src/models/trust";
 import { mainCategory } from "../src/utils/format";
 import { localDayKey } from "../src/utils/dateGroups";
@@ -1114,7 +1115,12 @@ function browseTasters(body: Record<string, unknown>) {
       );
   }
   const page = slicePage(items, new URLSearchParams(typeof body.cursor === "string" ? { cursor: body.cursor } : {}));
-  return { ...page, totalCount: items.length, hasTravelers };
+  // 큰 추천 카드의 맛객: 같은 조건·순서에서 아직 구독하지 않은 맛객 가운데 맨 앞(검색·이어 받기·"구독 중"만 볼 때는 없음)
+  const featured =
+    query || body.cursor || body.subscription === "SUBSCRIBED"
+      ? null
+      : (items.find((taster) => !subscribed.has(taster.tasterId)) ?? null);
+  return { ...page, totalCount: items.length, hasTravelers, featured };
 }
 
 /** 위·경도 두 점 사이 거리(m). 서버 PlaceBrowseService.distanceMeters와 같은 하버사인 식입니다. */
@@ -1166,19 +1172,25 @@ const briefOf = (record: Rec) => ({
 
 /**
  * 목록 줄(서버 PlaceSummaryView)입니다. lead를 주지 않으면 서버 추천 순서의 첫 다른 맛객 기록, withMine이면 내 기록도 담습니다.
- * records는 세고 대표를 고를 기록(발견 맛객 관계 칩)이고, 주지 않으면 다른 맛객의 공개 기록 전부입니다.
+ * records는 세고 대표를 고를 기록(발견 구독 여부 칩)이고, 주지 않으면 다른 맛객의 공개 기록 전부입니다.
  */
 function summaryOf(p: MockPlace, options: { lead?: Rec | null; withMine?: boolean; records?: Rec[] } = {}) {
   const { tasters, visitConditions: _conditions, recordCount: _count, ...info } = p;
   const records = options.records ?? otherPublic(p);
   const lead = options.lead !== undefined ? options.lead : ([...records].sort(byLead)[0] ?? null);
   const mine = options.withMine ? tasters.find((t) => t.tasterId === ME) : undefined;
+  const subscribedRecords = otherPublic(p)
+    .filter((t) => subscribedIds().has(t.tasterId))
+    .sort((left, right) => Date.parse(right.recordedAt) - Date.parse(left.recordedAt));
   return {
     ...info,
     recordCount: records.length,
     photo: lead?.photos[0] ?? mine?.photos[0] ?? records.flatMap((t) => t.photos)[0] ?? null,
     lead: lead ? briefOf(lead) : null,
     mine: mine ? briefOf(mine) : null,
+    // 구독한 맛객 가운데 공개 기록을 남긴 수와 가장 나중에 기록한 한 명(서버 PlaceSummaryLoader, 대표 맛객과 따로 셈)
+    subscribedCount: subscribedRecords.length,
+    subscribedTasterId: subscribedRecords[0]?.tasterId ?? null,
   };
 }
 
@@ -1190,6 +1202,26 @@ function tasterPlaces(tasterId: string, query: URLSearchParams) {
   }).sort((left, right) => Date.parse(right.record.recordedAt) - Date.parse(left.record.recordedAt));
   const page = slicePage(rows, query);
   return { ...page, items: page.items.map(({ p, record }) => summaryOf(p, { lead: record })) };
+}
+
+/** 맛객 프로필 "맛집 지도"의 핀(서버 PlaceBrowseService.tasterPins): 범위가 없으면 수와 감싸는 범위만, 있으면 그 안의 핀입니다. */
+function tasterPins(tasterId: string, query: URLSearchParams) {
+  const rows = PLACES.filter((p) => p.tasters.some((t) => t.tasterId === tasterId && t.visibility === "PUBLIC"));
+  if (!rows.length) return { pins: [], clusters: [], totalCount: 0, bounds: null };
+  const lats = rows.map((p) => p.latitude);
+  const lngs = rows.map((p) => p.longitude);
+  const box = ["south", "west", "north", "east"].map((name) => query.get(name));
+  const [south, west, north, east] = box.map(Number);
+  return {
+    pins: box.some((value) => value === null)
+      ? []
+      : rows
+          .filter((p) => p.latitude >= south && p.latitude <= north && p.longitude >= west && p.longitude <= east)
+          .map((p) => ({ id: p.id, name: p.name, latitude: p.latitude, longitude: p.longitude })),
+    clusters: [],
+    totalCount: rows.length,
+    bounds: { south: Math.min(...lats), west: Math.min(...lngs), north: Math.max(...lats), east: Math.max(...lngs) },
+  };
 }
 
 type DiscoverBody = Record<string, unknown>;
@@ -1207,7 +1239,7 @@ const inArea = (p: MockPlace, body: DiscoverBody) =>
   p.longitude <= (body.east as number);
 
 /**
- * 서버 PlaceDiscoverService의 거르기입니다: 다른 맛객의 공개 기록이 있는 곳만, 하트·별로였던 곳은 빼고, 맛객 관계 칩의 기록만 남겨
+ * 서버 PlaceDiscoverService의 거르기입니다: 다른 맛객의 공개 기록이 있는 곳만, 하트·별로였던 곳은 빼고, 분야(가게 분류)에 맞는 곳에서 구독 여부 칩의 기록만 남겨
  * 음식 종류·탐색 태그·매장 이용을 그 기록으로 봅니다. where가 장소 범위(지도 범위와 그 안의 검색어·한 곳)를 정합니다.
  */
 function discoverMatches(body: DiscoverBody, where: (p: MockPlace) => boolean) {
@@ -1215,16 +1247,18 @@ function discoverMatches(body: DiscoverBody, where: (p: MockPlace) => boolean) {
   const scope = body.scope ?? "ALL";
   const tags = (body.tags as string[] | undefined) ?? [];
   const conditions = (body.conditions as string[] | undefined) ?? [];
-  const cuisine = typeof body.cuisine === "string" ? body.cuisine : "";
+  const cuisines = (body.cuisines as string[] | undefined) ?? [];
   return PLACES.flatMap((p) => {
     if (DISCOVER_HIDDEN_IDS.includes(p.id) || !where(p)) return [];
+    if (body.focus === "RESTAURANT" && isCafeCategory(p.category)) return [];
+    if (body.focus === "CAFE_DESSERT" && !isCafeCategory(p.category)) return [];
     const records = otherPublic(p).filter(
       (record) => scope === "ALL" || subscribed.has(record.tasterId) === (scope === "SUBSCRIBED"),
     );
     if (!records.length) return [];
     const recordTags = new Set(records.flatMap((record) => record.tags));
     const recordConditions = new Set(records.flatMap((record) => record.visitConditions));
-    if (cuisine && !recordTags.has(cuisine)) return [];
+    if (cuisines.length && !cuisines.some((name) => recordTags.has(name))) return [];
     if (!tags.every((tag) => recordTags.has(tag))) return [];
     if (!conditions.every((condition) => recordConditions.has(condition))) return [];
     return [{ p, records, lead: [...records].sort(byLead)[0] }];
@@ -1376,6 +1410,8 @@ function respondPublic(api: string, query: URLSearchParams): unknown {
       throw new Response(JSON.stringify({ detail: "장소를 찾을 수 없어요." }), { status: 404 });
     return crowdDetail(onlyPublic(place));
   }
+  const pinsMatch = api.match(/^\/places\/tasters\/(.+)\/pins$/);
+  if (pinsMatch) return tasterPins(decodeURIComponent(pinsMatch[1]), query);
   const tasterMatch = api.match(/^\/places\/tasters\/(.+)$/);
   if (tasterMatch) return tasterPlaces(decodeURIComponent(tasterMatch[1]), query);
   if (api === "/tasters") return tastersByIds(query).map(publicView);
@@ -1462,16 +1498,33 @@ function mineList(query: URLSearchParams) {
   const from = query.get("from");
   const to = query.get("to");
   const placeId = query.get("placeId");
+  const [south, west, north, east] = ["south", "west", "north", "east"].map((name) => query.get(name));
+  const inArea = (row: MineRow) =>
+    south === null ||
+    west === null ||
+    north === null ||
+    east === null ||
+    (row.p.latitude >= Number(south) &&
+      row.p.latitude <= Number(north) &&
+      row.p.longitude >= Number(west) &&
+      row.p.longitude <= Number(east));
   const filtered = all.filter(
     (row) =>
       (!cuisine || cuisineOf(row) === cuisine) &&
       (!visibility || visibilityOf(row) === visibility) &&
       (!from || Date.parse(row.at) >= Date.parse(from)) &&
       (!to || Date.parse(row.at) < Date.parse(to)) &&
-      (!placeId || row.p.id === placeId),
+      inArea(row),
   );
+  // 내 위치를 주면 가까운 곳부터입니다(서버 MyPlaceService.list near, 내 지도 목록 판의 "가까운 순").
+  const [nearLatitude, nearLongitude] = [query.get("latitude"), query.get("longitude")];
+  if (nearLatitude !== null && nearLongitude !== null && !placeId) {
+    const far = (row: MineRow) => meters(Number(nearLatitude), Number(nearLongitude), row.p.latitude, row.p.longitude);
+    filtered.sort((left, right) => far(left) - far(right));
+  }
   const start = Number(query.get("cursor") ?? 0);
-  const shown = filtered.slice(start, start + 20);
+  // 한 곳만 물으면(placeId) 줄만 그 한 곳이고, 수·날마다 수는 조건 전체 그대로입니다(서버 MyPlaceService.list와 같음).
+  const shown = placeId ? filtered.filter((row) => row.p.id === placeId) : filtered.slice(start, start + 20);
   const days = new Map<string, number>();
   filtered
     .filter((row) => Date.parse(row.at) >= NOW - 16 * DAY)
@@ -1487,7 +1540,7 @@ function mineList(query: URLSearchParams) {
       place: summaryOf(row.p, { withMine: true }),
       draft: row.category === "VISITED" ? (DRAFTS.find((item) => item.placeId === row.p.id) ?? null) : null,
     })),
-    nextCursor: start + 20 < filtered.length ? String(start + 20) : null,
+    nextCursor: !placeId && start + 20 < filtered.length ? String(start + 20) : null,
     totalCount: first ? filtered.length : 0,
     allCount: first ? all.length : 0,
     dayCounts: first ? [...days].map(([day, count]) => ({ day, count })) : [],
@@ -1560,15 +1613,22 @@ function respondMine(method: string, api: string, query: URLSearchParams, body: 
   if (method === "GET" && api === "/places/mine/record-days") {
     const from = Date.parse(query.get("from") ?? "");
     const to = Date.parse(query.get("to") ?? "");
-    const days = new Map<string, number>();
+    // 그날 대표 사진은 그날 가장 나중에 남긴 기록의 첫 사진입니다(서버 MyPlaceService.recordDays와 같은 규칙).
+    const days = new Map<string, { count: number; at: string; photo: string | null }>();
     mine()
-      .map((p) => myRecordOf(p)!.recordedAt)
-      .filter((at) => Date.parse(at) >= from && Date.parse(at) < to)
-      .forEach((at) => {
-        const key = localDayKey(at)!;
-        days.set(key, (days.get(key) ?? 0) + 1);
+      .map((p) => myRecordOf(p)!)
+      .filter((record) => Date.parse(record.recordedAt) >= from && Date.parse(record.recordedAt) < to)
+      .forEach((record) => {
+        const key = localDayKey(record.recordedAt)!;
+        const day = days.get(key);
+        const isLater = !day || record.recordedAt > day.at;
+        days.set(key, {
+          count: (day?.count ?? 0) + 1,
+          at: isLater ? record.recordedAt : day.at,
+          photo: isLater ? (record.photos[0] ?? null) : day.photo,
+        });
       });
-    return [...days].sort().map(([day, count]) => ({ day, count }));
+    return [...days].sort().map(([day, { count, photo }]) => ({ day, count, photo }));
   }
   if (method === "POST" && api === "/places/mine/providers/lookup") {
     const ids = (body.providerPlaceIds as string[]) ?? [];
@@ -1631,8 +1691,12 @@ function storyPage(query: URLSearchParams) {
 function respondBrowse(method: string, api: string, query: URLSearchParams, body: Record<string, unknown>): unknown {
   if (method === "POST" && api === "/places/discover") return discoverList(body);
   if (method === "POST" && api === "/places/discover/pins") return discoverPinsOf(body);
+  if (method === "POST" && api === "/places/discover/count")
+    return { totalCount: discoverList({ ...body, cursor: null, placeId: null }).totalCount };
   const mineApi = respondMine(method, api, query, body);
   if (mineApi !== undefined) return mineApi;
+  const pinsMatch = api.match(/^\/places\/tasters\/(.+)\/pins$/);
+  if (method === "GET" && pinsMatch) return tasterPins(decodeURIComponent(pinsMatch[1]), query);
   const tasterMatch = api.match(/^\/places\/tasters\/(.+)$/);
   if (method === "GET" && tasterMatch) return tasterPlaces(decodeURIComponent(tasterMatch[1]), query);
   if (method === "GET" && api === "/places/feed") {
@@ -1653,6 +1717,7 @@ function respondBrowse(method: string, api: string, query: URLSearchParams, body
 const READ_ONLY_POSTS = [
   "/places/discover",
   "/places/discover/pins",
+  "/places/discover/count",
   "/places/mine/pins",
   "/places/mine/providers/lookup",
   "/tasters/browse",
@@ -1684,6 +1749,7 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
     if (api === "/notifications") return notificationFeed([], query);
     if (api === "/notifications/unread-count") return { unreadCount: 0 };
     if (api === "/subscriptions/subscribers") return incomingPage([], query);
+    if (/^\/places\/tasters\/.+\/pins$/.test(api)) return { pins: [], clusters: [], totalCount: 0, bounds: null };
     if (api.startsWith("/places/tasters/")) return { items: [], nextCursor: null };
     if (["/tasters", "/places/mine/record-days"].includes(api)) return [];
     if (api === "/places/mine/marks") return { liked: [], visited: [], disliked: [], recorded: [] };
@@ -1703,10 +1769,12 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
   if (params.get("empty") === "1") {
     if (api === "/places/discover") return { items: [], nextCursor: null, totalCount: 0 };
     if (api === "/places/discover/pins") return { pins: [], clusters: [] };
+    if (api === "/places/discover/count") return { totalCount: 0 };
     if (api === "/places/mine/pins") return { pins: [], clusters: [], visibleCount: 0, bounds: null };
     if (api === "/places/mine/providers/lookup") return [];
     if (api === "/places/feed" || api === "/places/stories") return { items: [], nextCursor: null };
-    if (api === "/tasters/browse") return { items: [], nextCursor: null, totalCount: 0, hasTravelers: false };
+    if (api === "/tasters/browse")
+      return { items: [], nextCursor: null, totalCount: 0, hasTravelers: false, featured: null };
   }
   // 스토리 뷰어가 띄운 기록을 본 기록으로 남깁니다(서버처럼 본문 없는 204).
   if (method === "POST" && api === "/places/stories/seen") {

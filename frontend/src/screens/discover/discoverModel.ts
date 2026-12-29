@@ -1,6 +1,6 @@
 import type { TasteTag } from "../../models/community";
-import { isSeekableVisitTag, type TasteTagGroup } from "../../models/tasteTags";
-import type { DiscoverQuery } from "../../services/places";
+import { isSeekableVisitTag, type FoodFocus, type TasteTagGroup } from "../../models/tasteTags";
+import type { DiscoverQuery, DiscoverScope } from "../../services/places";
 import type { Coordinates } from "../../utils/geo";
 
 /**
@@ -9,30 +9,68 @@ import type { Coordinates } from "../../utils/geo";
  * 탭 저장소에 남기는 화면 상태(고른 조건·정렬)는 discoverStorage.ts가 맡습니다.
  */
 
-/** 상단 칩의 "누구의 기록" 범위입니다. 내 기록·하트한 곳은 발견이 아니라 내 지도 탭에서 봅니다. */
-type Scope = "all" | "subscribed" | "unsubscribed";
+/**
+ * 필터 "내 위치에서 보기"에서 고르는 거리(m)입니다. 맛집을 거르지 않고, 적용할 때 내 위치를 가운데 두고 그 거리가 꼭 차게 지도만
+ * 맞춥니다(2026-12-28: 보드 적용 전 반경 고르기를 되살림). 첫 값은 지도가 처음 열릴 때의 거리(MY_LOCATION_RADIUS_METERS)와 같습니다.
+ */
+export const VIEW_RADIUS_OPTIONS = [
+  { value: 500, label: "500m" },
+  { value: 1000, label: "1km" },
+  { value: 5000, label: "5km" },
+  { value: 10000, label: "10km" },
+] as const;
+export type ViewRadius = (typeof VIEW_RADIUS_OPTIONS)[number]["value"];
 export type SortOrder = "priority" | "distance";
 /** 지도에 보이는 영역(위도·경도) */
 export type VisibleBounds = { south: number; west: number; north: number; east: number };
 
 export type DiscoverFilters = {
-  scope: Scope;
-  /** 취향 사전의 큰 음식 종류 태그 하나. 빈 문자열이면 전체 */
-  cuisine: string;
-  /** 맛객 기록의 탐색 태그(여행·나들이·뷰·분위기). 모두 맞아야 보입니다. */
+  /** 칩 줄 "구독 여부": 누구의 기록을 볼지(전체 · 구독 중 · 구독 안 함). 내 기록·하트한 곳은 발견이 아니라 내 지도 탭에서 봅니다. */
+  scope: DiscoverScope;
+  /** 칩 줄 "분야": 식당만 · 카페·디저트만(가게 분류 기준, 서버 DiscoverFocus) */
+  focus: FoodFocus;
+  /**
+   * 음식 종류와 카페 종류 태그(여러 개 고름). 고른 것 중 하나라도 기록된 곳을 찾습니다(2026-12-23 사용자 결정, 그전엔 하나만 고름).
+   * 분야에 맞는 묶음의 태그만 담습니다(식당이면 음식 종류, 카페·디저트면 카페 종류, withFocus).
+   */
+  cuisines: string[];
+  /** 맛객 기록의 탐색 태그(여행·나들이·뷰·분위기·누구와·언제). 모두 맞아야 보입니다. */
   tags: string[];
   /** 방문해 확인한 매장 정보(태그 사전의 매장 이용 태그 이름). 모두 맞아야 보입니다. */
   conditions: string[];
 };
 
-export const DEFAULT_FILTERS: DiscoverFilters = { scope: "all", cuisine: "", tags: [], conditions: [] };
+export const DEFAULT_FILTERS: DiscoverFilters = { scope: "ALL", focus: "ALL", cuisines: [], tags: [], conditions: [] };
 
-/** label은 발견 위쪽 칩(보드 06-01), sheetLabel은 필터 화면 "맛객 관계"(보드 05-03)의 이름입니다. */
-export const SCOPE_OPTIONS: { value: Scope; label: string; sheetLabel: string }[] = [
-  { value: "all", label: "전체", sheetLabel: "전체" },
-  { value: "subscribed", label: "구독", sheetLabel: "구독" },
-  { value: "unsubscribed", label: "구독 안 한", sheetLabel: "구독 안 함" },
+/** 목록 정렬 이름입니다. 칩 줄의 정렬 칩(DiscoverSearchPanel)과 올린 목록 위 두 칸(SortToggle)이 같은 값을 함께 씁니다. */
+export const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
+  { value: "priority", label: "추천순" },
+  { value: "distance", label: "가까운 순" },
 ];
+
+/**
+ * 분야마다 필터 화면에 보이는 "종류" 태그 묶음입니다: 식당은 음식 종류, 카페·디저트는 카페 종류, 전체는 둘 다. 기록하기가 가게 종류로
+ * 태그 묶음을 정하는 짝(models/tasteTags GROUPS_BY_FOOD_KIND)과 같은 뜻입니다.
+ */
+export const KIND_TAG_GROUPS: Record<FoodFocus, readonly TasteTagGroup[]> = {
+  ALL: ["CUISINE", "CAFE"],
+  RESTAURANT: ["CUISINE"],
+  CAFE_DESSERT: ["CAFE"],
+};
+
+/** 그 묶음들에서 고를 수 있는 태그 이름입니다(관리자가 숨긴 태그는 뺌). */
+function tagNamesIn(tasteTags: TasteTag[], groups: readonly TasteTagGroup[]): Set<string> {
+  return new Set(tasteTags.filter((tag) => groups.includes(tag.tagGroup) && !tag.hidden).map((tag) => tag.name));
+}
+
+/**
+ * 분야를 바꾼 필터입니다. 새 분야에 보이지 않는 종류 태그(식당으로 바꿨는데 남은 카페 종류 등)는 풀어 줍니다. 필터 화면에 보이지 않는
+ * 조건이 남아 결과가 0곳이 되지 않게 하려는 것입니다.
+ */
+export function withFocus(filters: DiscoverFilters, focus: FoodFocus, tasteTags: TasteTag[]): DiscoverFilters {
+  const allowed = tagNamesIn(tasteTags, KIND_TAG_GROUPS[focus]);
+  return { ...filters, focus, cuisines: filters.cuisines.filter((name) => allowed.has(name)) };
+}
 
 /**
  * 필터로 고를 만한 매장 이용 정보입니다. 태그 사전에서 찾아가는 이유가 될 수 있는 것(visitRole SEEK·BOTH)만 사전 순서로 두고,
@@ -44,10 +82,11 @@ export function filterConditionsOf(tasteTags: TasteTag[]): string[] {
 }
 
 /**
- * 발견 필터의 취향 태그 묶음입니다. 보드 05-03대로 여행·나들이와 뷰·분위기만 둡니다(누구와·언제는 기록·프로필에서만 씀).
- * 관리자가 바꾸는 값이 아니라 화면 구성(보드) 규칙입니다. 음식 종류·매장 이용은 필터 화면이 따로 묶음을 둡니다.
+ * 발견 필터의 취향 태그 묶음입니다: 여행·나들이 · 뷰·분위기 · 누구와·언제. 누구와·언제는 보드 05-03 그림에 없어 보드에 맞추며 뺐다가
+ * 되살렸습니다(2026-12-28 사용자 지적: 보드는 디자인 기준일 뿐이고 원래 있던 기능은 지켜야 함. 보드 적용 전 필터에 있던 묶음).
+ * 관리자가 바꾸는 값이 아니라 화면 구성 규칙입니다. 음식 종류·카페 종류(KIND_TAG_GROUPS)·매장 이용은 필터 화면이 따로 묶음을 둡니다.
  */
-export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD"];
+export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD", "OCCASION"];
 
 /**
  * 이전 필터 이름이 세션에 남아 있으면 현재 취향 사전에 있는 선택만 살립니다. 관리자가 숨긴 태그도 필터 칩에 없어(DiscoverScreen cuisineOptions·tagSections)
@@ -55,22 +94,18 @@ export const FILTER_TAG_GROUPS: readonly TasteTagGroup[] = ["TRAVEL", "MOOD"];
  */
 export function normalizeDiscoverFilters(filters: DiscoverFilters, tasteTags: TasteTag[]): DiscoverFilters {
   if (!tasteTags.length) return filters;
-  const shown = tasteTags.filter((tag) => !tag.hidden);
-  const cuisineNames = new Set(shown.filter((tag) => tag.tagGroup === "CUISINE").map((tag) => tag.name));
-  const exploreNames = new Set(shown.filter((tag) => FILTER_TAG_GROUPS.includes(tag.tagGroup)).map((tag) => tag.name));
+  const cuisineNames = tagNamesIn(tasteTags, KIND_TAG_GROUPS[filters.focus]);
+  const exploreNames = tagNamesIn(tasteTags, FILTER_TAG_GROUPS);
   const conditionNames = new Set<string>(filterConditionsOf(tasteTags));
-  const cuisine = cuisineNames.has(filters.cuisine) ? filters.cuisine : "";
+  const cuisines = filters.cuisines.filter((name) => cuisineNames.has(name));
   const tags = filters.tags.filter((tag) => exploreNames.has(tag));
   const conditions = filters.conditions.filter((condition) => conditionNames.has(condition));
-  return cuisine === filters.cuisine &&
+  return cuisines.length === filters.cuisines.length &&
     tags.length === filters.tags.length &&
     conditions.length === filters.conditions.length
     ? filters
-    : { ...filters, cuisine, tags, conditions };
+    : { ...filters, cuisines, tags, conditions };
 }
-
-/** 화면 칩 값을 서버 요청 값(DiscoverScope·DiscoverSort)으로 바꿉니다. */
-const SCOPE_REQUEST = { all: "ALL", subscribed: "SUBSCRIBED", unsubscribed: "UNSUBSCRIBED" } as const;
 
 /**
  * 고른 필터·정렬을 서버 발견 요청의 거르기 칸으로 바꿉니다(services/places DiscoverQuery). 가까운 순은 내 위치를 모르면 서버가
@@ -80,10 +115,11 @@ export function discoverFilterQuery(
   filters: DiscoverFilters,
   sort: SortOrder,
   position: Coordinates | null,
-): Pick<DiscoverQuery, "scope" | "cuisine" | "tags" | "conditions" | "sort" | "position"> {
+): Pick<DiscoverQuery, "scope" | "focus" | "cuisines" | "tags" | "conditions" | "sort" | "position"> {
   return {
-    scope: SCOPE_REQUEST[filters.scope],
-    cuisine: filters.cuisine,
+    scope: filters.scope,
+    focus: filters.focus,
+    cuisines: filters.cuisines,
     tags: filters.tags,
     conditions: filters.conditions,
     sort: sort === "distance" ? "DISTANCE" : "RECOMMENDED",
@@ -102,7 +138,7 @@ export function isInBounds(place: Coordinates, bounds: VisibleBounds | null): bo
   );
 }
 
-/** 범위(상단 칩)를 뺀 세부 조건 수입니다. */
+/** 칩 줄에서 고르는 것(구독 여부 · 분야)을 뺀, 필터 화면의 세부 조건 수입니다(필터 버튼 위 숫자). */
 export function detailFilterCount(filters: DiscoverFilters): number {
-  return (filters.cuisine ? 1 : 0) + filters.tags.length + filters.conditions.length;
+  return filters.cuisines.length + filters.tags.length + filters.conditions.length;
 }

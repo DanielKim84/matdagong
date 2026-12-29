@@ -29,3 +29,17 @@
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
 }
+
+/*
+ * 앱 소개(가입 전 소개 6쪽)의 보조 설명 전용 글꼴 "나눔스퀘어라운드 Bold"입니다(네이버, SIL OFL). 가는 둥근바람은 사진 위에서
+ * "신문 같다"는 의견이 있어, 제목(주아)의 둥근 느낌과 이어지면서 획이 굵은 이 글꼴로 바꿨습니다(2026-12-23 사용자가 시안 중 선택).
+ * 다른 화면에는 쓰지 않습니다(styles/screens/onboarding.css .r-intro__copy p). 배포본 태그가 없어 커밋 번호로 버전을 고정합니다.
+ */
+@font-face {
+  font-family: "MatdagongIntroBody";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@1c6bf0ee5e0e17e2552311aac31ba157dcb805e8/NanumSquareRoundB.woff2")
+    format("woff2");
+}

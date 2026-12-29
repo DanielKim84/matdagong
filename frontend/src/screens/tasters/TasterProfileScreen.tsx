@@ -9,8 +9,9 @@ import TasterAvatar from "../../components/TasterAvatar";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
 import { incomingTotalOf } from "../../models/community";
 import type { Taster } from "../../models/place";
-import { hasSettledTrust } from "../../models/trust";
-import { formatNumber } from "../../utils/format";
+import HashTag from "../../components/HashTag";
+import { hasSettledTrust, TRUST_LEVEL_GUIDE } from "../../models/trust";
+import { formatNumber, formatRelativeTime } from "../../utils/format";
 import { shareTasterWithNotice } from "../../utils/placeLinks";
 import ProfileActionBar from "./ProfileActionBar";
 import ProfileCoverGallery from "./ProfileCoverGallery";
@@ -19,6 +20,7 @@ import TasteGroups from "./TasteGroups";
 import TasterRecords from "./TasterRecords";
 import TasterRecordsScreen from "./TasterRecordsScreen";
 import TasterReportButton from "./TasterReportButton";
+import TasterMapCard from "./TasterMapCard";
 import { useTasterPlaces } from "./useTasterPlaces";
 import { useTasterSubscription } from "./useTasterSubscription";
 import { useMyPlaceList } from "../me/useMyPlaceList";
@@ -145,6 +147,12 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
   const recordCount = isOwn
     ? (myRecords.first?.totalCount ?? records.length)
     : (taster.publicRecordCount ?? records.length);
+  // 목록은 서버가 최신순으로 주므로 첫 줄이 가장 나중 기록입니다.
+  const latestRecorded = formatRelativeTime(records[0]?.entry.recordedAt);
+  // 신뢰 등급 설명은 신뢰 숫자 칸과 같은 기준(hasSettledTrust)일 때만, 겹치는 취향은 내가 고른 취향 태그와 이 맛객 태그가 겹칠 때만 보입니다.
+  const trustGuide = hasSettledTrust(taster) && taster.trustLevel ? TRUST_LEVEL_GUIDE[taster.trustLevel] : undefined;
+  const myTags = app.myProfile?.profileTags ?? [];
+  const sharedTags = tagsOf(taster).filter((tag) => myTags.includes(tag));
   const isRecordsLoading = list.status === "loading";
   const isRecordsFailed = list.status === "failed";
   // 구독 상태 줄·구독 버튼은 그 맛객 한 건만 물어 씁니다(구독 전체를 받지 않음).
@@ -223,6 +231,31 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           </div>
         </dl>
 
+        {/* 나와의 비교: 신뢰 등급 이름표(한 줄 고정) · 그 아래 설명, "나와 겹치는 취향" 태그. 보드 08-03에는 없지만 숫자의 뜻을 알 수 있게
+            되살렸습니다(2026-12-28, board-gaps.md). 보여 줄 것이 없으면 상자를 그리지 않습니다. */}
+        {!isOwn && (trustGuide || sharedTags.length > 0) && (
+          <section className="r-tasters-compare" aria-label="나와의 비교">
+            {trustGuide && (
+              <p className="r-tasters-compare__trust">
+                {trustGuide.label && (
+                  <em className={taster.trustLevel === "DIFFERENT" ? "is-different" : ""}>{trustGuide.label}</em>
+                )}
+                {trustGuide.hint}
+              </p>
+            )}
+            {sharedTags.length > 0 && (
+              <div className="r-tasters-compare__tags">
+                <b>나와 겹치는 취향</b>
+                <span>
+                  {sharedTags.map((tag) => (
+                    <HashTag key={tag} tag={tag} />
+                  ))}
+                </span>
+              </div>
+            )}
+          </section>
+        )}
+
         <dl className="r-tasters-facts">
           <div>
             <dt>
@@ -241,7 +274,23 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
               <dd>{focus}</dd>
             </div>
           )}
+          {/* 가장 나중 공개 기록을 남긴 때("어제", "3일 전", 일주일이 지나면 날짜). 기록 목록을 받은 뒤에 보입니다. */}
+          {latestRecorded && (
+            <div>
+              <dt>
+                <Icon name="clock" />
+                최근 기록
+              </dt>
+              <dd>{latestRecorded}</dd>
+            </div>
+          )}
         </dl>
+
+        <TasterMapCard
+          taster={taster}
+          tasterId={isOwn ? (app.myProfile?.accountId ?? null) : taster.tasterId}
+          isOwn={isOwn}
+        />
 
         <section className="r-tasters-section" aria-labelledby="taster-records-title">
           <SectionHead

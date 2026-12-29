@@ -82,6 +82,9 @@ export const PROFILE_TASTE_GROUPS: readonly TasteTagGroup[] = [
 /** 기록하기에서 태그 묶음을 정하는 가게 종류(식당·카페)입니다. 가게 분류로만 정합니다(record/recordModel initialFoodKind). */
 export type FoodKind = "RESTAURANT" | "CAFE_DESSERT";
 
+/** 발견·맛객 탭의 분야 고르기 값입니다(전체 또는 가게 종류 하나, 서버 DiscoverFocus · TasterFocus). 칩은 components/FilterChips FocusChip입니다. */
+export type FoodFocus = "ALL" | FoodKind;
+
 /**
  * 가게 종류별로 기록하기에 보이는 분류입니다. 여행·뷰·"누구와·언제"는 어느 가게에나 보입니다.
  * 관리자가 바꾸는 값이 아니라 코드 규칙입니다: 음식 종류·맛은 식당, 카페·디저트는 카페라는 분류의 뜻으로 정한 짝이고(분류 코드는

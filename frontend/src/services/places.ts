@@ -1,4 +1,5 @@
 /** 장소 모듈(맛집 목록·내 장소·내 기록·빠른 저장·하트·다녀온 곳·별로였던 곳) API 요청입니다. */
+import type { FoodFocus } from "../models/tasteTags";
 import type { CursorPage } from "../utils/cursorPage";
 import {
   KAKAO_PROVIDER_CODE,
@@ -110,11 +111,11 @@ export function kakaoPlaceFromPlace(place: PlaceInfo): KakaoPlaceResult | null {
 /** 발견 지도에 지금 보이는 범위입니다(위도 south~north, 경도 west~east). */
 export type MapArea = { south: number; west: number; north: number; east: number };
 
-/** 발견의 맛객 관계 칩(서버 DiscoverScope)입니다. */
+/** 발견의 구독 여부 칩(서버 DiscoverScope)입니다. */
 export type DiscoverScope = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
 
 /**
- * 발견 목록·지도 핀 요청입니다(서버 PlaceModels.DiscoverRequest). 거르기(맛객 관계·음식 종류·탐색 태그·매장 이용)와 정렬은 서버 SQL이
+ * 발견 목록·지도 핀 요청입니다(서버 PlaceModels.DiscoverRequest). 거르기(구독 여부·분야·음식 종류·탐색 태그·매장 이용)와 정렬은 서버 SQL이
  * 합니다(2026-12-22 점검 3번). 목록은 늘 area(지금 보이는 지도) 안만 보고 query가 있으면 그 안에서 찾습니다. 핀은 늘 area(지도 전체 범위)와 zoomLevel이
  * 필요합니다.
  */
@@ -122,7 +123,10 @@ export type DiscoverQuery = {
   query?: string;
   area?: MapArea | null;
   scope: DiscoverScope;
-  cuisine: string;
+  /** 분야: 가게 분류로 식당만 · 카페·디저트만(서버 DiscoverRequest.focus) */
+  focus: FoodFocus;
+  /** 음식 종류·카페 종류. 여러 개면 그중 하나라도 기록된 곳(서버 DiscoverRequest.cuisines) */
+  cuisines: string[];
   tags: string[];
   conditions: string[];
   sort?: "RECOMMENDED" | "DISTANCE";
@@ -168,7 +172,8 @@ function discoverBody(discover: DiscoverQuery) {
     north: area?.north ?? null,
     east: area?.east ?? null,
     scope: discover.scope,
-    cuisine: discover.cuisine || null,
+    focus: discover.focus,
+    cuisines: discover.cuisines,
     tags: discover.tags,
     conditions: discover.conditions,
     sort: discover.sort ?? "RECOMMENDED",
@@ -195,6 +200,16 @@ export function discoverPlaces(
     signal,
     errorMessage: retryLaterMessage("맛집을 불러오지 못했어요."),
   });
+}
+
+/** 목록과 같은 거르기에 맞는 곳의 수만 받습니다(서버 PlaceDiscoverService.count, 필터 화면의 "N곳 보기"). */
+export function discoverCount(accessToken: string, discover: DiscoverQuery, signal?: AbortSignal): Promise<number> {
+  return request<{ totalCount: number }>("/discover/count", accessToken, {
+    method: "POST",
+    body: JSON.stringify(discoverBody(discover)),
+    signal,
+    errorMessage: retryLaterMessage("맛집 수를 불러오지 못했어요."),
+  }).then((count) => count.totalCount);
 }
 
 /** 발견 지도 핀과 묶음 마커입니다(서버 PlaceDiscoverService.pins, 목록과 같은 거르기). */
@@ -286,6 +301,35 @@ export function getTasterPlaces(
   return request<CursorPage<PlaceSummary>>(path, accessToken, { signal, errorMessage });
 }
 
+/** 맛객 프로필 "맛집 지도"의 핀 하나(그 맛객이 공개로 기록한 장소)입니다. */
+export type TasterPin = { id: string; name: string; latitude: number; longitude: number };
+/**
+ * 맛객 프로필 "맛집 지도"의 핀과 묶음입니다(서버 PlaceBrowseService.tasterPins). totalCount는 지도에 올릴 수 있는 모든 장소 수,
+ * bounds는 그 장소를 모두 감싸는 범위(없으면 null)입니다.
+ */
+export type TasterPins = { pins: TasterPin[]; clusters: DiscoverCluster[]; totalCount: number; bounds: MapArea | null };
+
+/**
+ * 맛객 프로필 "맛집 지도"의 핀을 받습니다. area(지도 범위)가 없으면 핀 없이 수와 감싸는 범위만 옵니다(지도를 처음 맞출 때).
+ * 토큰이 없으면(둘러보기) 공개 주소로 받습니다.
+ */
+export function getTasterPins(
+  accessToken: string,
+  tasterId: string,
+  pinsRequest: { area: MapArea | null; zoomLevel: number },
+  signal?: AbortSignal,
+): Promise<TasterPins> {
+  const { area, zoomLevel } = pinsRequest;
+  const query = area
+    ? `?south=${area.south}&west=${area.west}&north=${area.north}&east=${area.east}&zoomLevel=${zoomLevel}`
+    : "";
+  const path = `/tasters/${encodeURIComponent(tasterId)}/pins${query}`;
+  const errorMessage = "맛집 지도를 불러오지 못했어요.";
+  if (!accessToken)
+    return publicApiRequest<TasterPins>(`${API_BASE_URL}/v1/public/places${path}`, { signal, errorMessage });
+  return request<TasterPins>(path, accessToken, { signal, errorMessage });
+}
+
 export function getPlace(accessToken: string, id: string): Promise<Place> {
   return requestPlace(`/${encodeURIComponent(id)}`, accessToken, { errorMessage: "맛집 정보를 불러오지 못했어요." });
 }
@@ -366,7 +410,7 @@ export function getMyPlaceCounts(accessToken: string, signal?: AbortSignal): Pro
 
 /**
  * 내 장소 목록 종류입니다(서버 MyPlaceModels.MyPlaceList). TO_RECORD는 다녀온 곳 갈래(나 탭 "기록할 곳"), DRAFTS는 그 가운데 빠른
- * 저장이 있는 곳(기록하기 1단계 "빠른 저장한 곳 이어서 쓰기"), ALL은 세 갈래 모두(내 지도 "전체 장소 보기", 내 기록 → 다녀온 곳 →
+ * 저장이 있는 곳(기록하기 1단계 "빠른 저장한 곳 이어서 쓰기"), ALL은 세 갈래 모두(내 지도 아래 목록 판 · "장소 검색", 내 기록 → 다녀온 곳 →
  * 가볼 곳 순)입니다.
  */
 export type MyPlaceListKind = "WISH" | "RECORD" | "TO_RECORD" | "DRAFTS" | "DISLIKED" | "RECENT" | "ALL";
@@ -398,7 +442,10 @@ export type MyPlacePage = CursorPage<MyPlaceItem> & {
   privateCount: number;
 };
 
-/** 내 장소 목록 조건입니다. from·to는 기록 달력의 그 달·그날(ISO-8601), placeId는 그 장소 한 줄만(한 줄 고치기·내 지도 카드)입니다. */
+/**
+ * 내 장소 목록 조건입니다. from·to는 기록 달력의 그 달·그날(ISO-8601), placeId는 그 장소 한 줄만(한 줄 고치기·내 지도 카드), area는 그
+ * 지도 범위 안만, near는 그 위치에서 가까운 곳부터(내 지도 목록 판의 "가까운 순")입니다.
+ */
 export type MyPlaceQuery = {
   kind: MyPlaceListKind;
   cuisine?: string | null;
@@ -406,6 +453,10 @@ export type MyPlaceQuery = {
   from?: string | null;
   to?: string | null;
   placeId?: string | null;
+  /** 이 지도 범위 안만(내 지도 아래 목록 판). 핀 요청의 visibleArea와 같은 범위를 줍니다. */
+  area?: MapArea | null;
+  /** 내 위치. 주면 갈래·최근 순 대신 가까운 곳부터 줄 세웁니다(서버 MyPlaceService.list near). */
+  near?: Coordinates | null;
 };
 
 /** 내 장소 목록 한 묶음입니다(서버 MyPlaceService.list). cursor는 앞 묶음의 nextCursor(첫 묶음은 null)입니다. */
@@ -421,6 +472,16 @@ export function getMyPlacePage(
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);
   if (query.placeId) params.set("placeId", query.placeId);
+  if (query.area) {
+    params.set("south", String(query.area.south));
+    params.set("west", String(query.area.west));
+    params.set("north", String(query.area.north));
+    params.set("east", String(query.area.east));
+  }
+  if (query.near) {
+    params.set("latitude", String(query.near.latitude));
+    params.set("longitude", String(query.near.longitude));
+  }
   if (cursor) params.set("cursor", cursor);
   return request<MyPlacePage>(`/mine/list?${params}`, accessToken, {
     signal,
@@ -470,13 +531,16 @@ export function getMyPins(
   });
 }
 
-/** 기록 달력·나 탭 이번 주의 날마다 내 기록 수입니다(서버 MyPlaceService.recordDays, from 이상 to 미만, 45일까지). */
+/**
+ * 기록 달력·나 탭 이번 주의 날마다 내 기록 수와 그날 대표 사진입니다(서버 MyPlaceService.recordDays, from 이상 to 미만, 45일까지).
+ * photo는 그날 가장 나중에 남긴 기록의 첫 사진 주소이고 사진이 없으면 null입니다(기록 달력 칸에 넣음).
+ */
 export function getRecordDays(
   accessToken: string,
   from: string,
   to: string,
   signal?: AbortSignal,
-): Promise<{ day: string; count: number }[]> {
+): Promise<{ day: string; count: number; photo: string | null }[]> {
   const params = new URLSearchParams({ from, to, zone: deviceTimeZone() });
   return request(`/mine/record-days?${params}`, accessToken, {
     signal,

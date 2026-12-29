@@ -7,6 +7,16 @@ import type { Taster } from "./place";
  */
 export type TrustLevel = "LEARNING" | "NORMAL" | "TRUSTED" | "DIFFERENT";
 
+/**
+ * 맛객 프로필 "나와의 비교" 상자에 쓰는 신뢰 등급 이름과 한 줄 설명입니다. 아직 흔들리는 신뢰(LEARNING, hasSettledTrust가 아님)는
+ * 어디서나 숨기므로 두지 않고, 보통 등급은 이름표 없이 설명만 둡니다.
+ */
+export const TRUST_LEVEL_GUIDE: Partial<Record<TrustLevel, { label?: string; hint: string }>> = {
+  TRUSTED: { label: "믿고 가는 맛객", hint: "이 맛객이 기록한 곳이라면 믿고 가도 좋아요." },
+  NORMAL: { hint: "같은 맛집을 다녀온 경험을 견줘 신뢰를 계산했어요." },
+  DIFFERENT: { label: "입맛이 다른 편", hint: "같은 맛집에서 입맛이 엇갈린 적이 많았어요." },
+};
+
 export type TrustTaster = Pick<Taster, "trustScore" | "trustLevel" | "matchScore">;
 
 /** '믿고 가는 맛객'(서버가 운영 설정 기준으로 정한 TRUSTED)인지 확인합니다. 지도 핀 별 표식은 서버가 정해 보냅니다(DiscoverPin.trusted). */
