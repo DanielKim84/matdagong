@@ -317,6 +317,8 @@ public class PlaceBrowseService {
      * 공개 기록, 보는 사람이 피하는 장소 빼기, 가려진 맛객이면 본인 말고 비어 있음)를 지도 범위 안에서 배율에 맞춰 핀·묶음으로 보내고
      * (발견·내 지도와 같은 MapPinGrid, 어떤 장소도 버리지 않음), 모든 장소 수와 그 장소를 감싸는 범위를 함께 보냅니다. 지도 범위(area)가
      * 없으면 핀 없이 수와 범위만 보냅니다(화면이 그 범위로 지도를 처음 맞춤). viewerId가 null이면 로그인하지 않은 공개 보기입니다.
+     * 내 프로필(viewerId가 그 맛객)이면 나만 보기 기록 장소도 넣습니다(2026-12-29: 내 프로필의 추천 맛집이 나만 보기 기록도 보여 줘
+     * 지도와 수가 달랐음).
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public TasterPins tasterPins(String tasterId, UUID viewerId, MapArea area, Integer zoomLevel) {
@@ -385,7 +387,8 @@ public class PlaceBrowseService {
 
     /**
      * 그 맛객이 공개로 기록한 장소(보는 사람이 피하는 장소 빼기)를 scoped CTE로 엽니다(칼럼 place_id·place_name·latitude·longitude).
-     * byTaster와 같은 조건이라, 조건을 바꾸면 두 곳을 함께 맞춥니다. 계정마다 장소 하나에 기록은 하나라 장소가 겹치지 않습니다.
+     * byTaster와 같은 조건에, 보는 사람이 그 맛객 본인이면 나만 보기 기록도 넣습니다(viewerId가 null이면 그 비교는 거짓).
+     * 계정마다 장소 하나에 기록은 하나라 장소가 겹치지 않습니다.
      */
     private Sql tasterPlaces(UUID tasterId, UUID viewerId, String[] hiddenIds) {
         return new Sql()
@@ -394,8 +397,9 @@ public class PlaceBrowseService {
                         WITH scoped AS (
                             SELECT p.place_id, p.place_name, p.latitude, p.longitude
                             FROM restaurant_records r JOIN restaurant_places p ON p.place_id = r.place_id
-                            WHERE r.account_id = ? AND r.visibility = 'PUBLIC' AND NOT """,
-                        tasterId)
+                            WHERE r.account_id = ? AND (r.visibility = 'PUBLIC' OR r.account_id = ?) AND NOT """,
+                        tasterId,
+                        viewerId)
                 .add(avoidedPlaces.condition("r.place_id", viewerId, hiddenIds))
                 .add(")");
     }

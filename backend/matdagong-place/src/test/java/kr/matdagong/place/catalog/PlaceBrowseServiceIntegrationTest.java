@@ -372,6 +372,14 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(browse.tasterPins("not-a-uuid", ME, null, null).bounds()).isNull();
         assertThat(browse.tasterPins(TASTER.toString(), null, null, null).totalCount())
                 .isEqualTo(2);
+
+        // 내 프로필(보는 사람이 그 맛객)에서는 나만 보기 기록 장소도 지도에 나옵니다.
+        assertThat(browse.tasterPins(TASTER.toString(), TASTER, null, null).totalCount())
+                .isEqualTo(3);
+        assertThat(browse.tasterPins(TASTER.toString(), TASTER, new MapArea(37.5, 126.9, 37.6, 127.0), 5)
+                        .pins())
+                .extracting(TasterPin::name)
+                .containsExactlyInAnyOrder("가까운집", "나만보기집");
     }
 
     private static List<String> names(StoryGroupView group) {
