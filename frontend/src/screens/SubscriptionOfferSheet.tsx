@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useAppData } from "../app/AppData";
 import Icon from "../components/Icon";
+import RetryNote from "../components/RetryNote";
 import { useNotificationDialog } from "../components/NotificationDialog";
 import SubScreen from "../components/SubScreen";
 import TasterAvatar from "../components/TasterAvatar";
 import { ApiError } from "../services/http";
-import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/tasterData";
-import { formatNumber, withDirectionParticle } from "../utils/format";
 import type { SubscriptionSlot } from "../models/community";
+import { formatNumber, withDirectionParticle } from "../utils/format";
 import { errorMessage } from "../utils/errorMessage";
+import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/tasterData";
 
 /**
  * 구독 선택(보드 16-03, 전체 화면): 보드와 같은 사진(오른쪽 인물 · 왼쪽 나무 배경 위 "좋아하는 맛객을 구독하고 더 가까이 만나세요.",
@@ -20,11 +21,19 @@ import { errorMessage } from "../utils/errorMessage";
  * - 유료: 판매 중인 상품(관리자 "운영 설정", useAppData().subscriptionPlans)의 기간으로 자동 연장합니다. 상품이 하나면 고르는 칸 없이
  *   그 기간으로, 둘 이상이면 유료 구독 설명 아래 "N개월 · 가격" 칩에서 고릅니다(보드에 없는 칩, 2026-12-17 구독 상품 표). 정식 결제
  *   전이라 가격과 상관없이 지금은 받지 않습니다(docs/subscription-payment.md). 무료는 한 명뿐이라 여러 맛객을 구독할 수 있게 열어
- *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 상품을 못 받았으면 유료 버튼을 막습니다. 자동 연장되는 구독이라 누르면
+ *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 상품을 못 받았으면 유료 버튼을 막고 버튼 위에 이유와 "다시 불러오기"를
+ *   둡니다(RetryNote). 자동 연장되는 구독이라 누르면
  *   확인 창으로 누구를 · 몇 개월마다 · 지금은 돈이 나가지 않음을 알리고 한 번 묻습니다(2026-12-28: 보드 적용 전 확인 창을 되살림).
  */
 export default function SubscriptionOfferSheet() {
-  const { subscriptionTarget, freeSubscription, freeAfterEndSubscription, subscriptionPlans, actions } = useAppData();
+  const {
+    subscriptionTarget,
+    freeSubscription,
+    freeAfterEndSubscription,
+    subscriptionPlans,
+    subscriptionPlansState,
+    actions,
+  } = useAppData();
   const { confirm } = useNotificationDialog();
   const [submitting, setSubmitting] = useState<"FREE" | "PAID" | null>(null);
   const [error, setError] = useState("");
@@ -43,9 +52,9 @@ export default function SubscriptionOfferSheet() {
     return confirm({
       title: "무료 구독은 한 명만 할 수 있어요",
       message: [
-        `지금 ${freeName} 맛객을 무료로 구독 중이에요. ${freeName} 맛객의 무료 구독을 풀고 ${taster.tasterName} 맛객을 무료로 구독할까요?`,
+        `지금 ${freeName}님을 무료로 구독 중이에요. ${freeName}님의 무료 구독을 풀고 ${taster.tasterName}님을 무료로 구독할까요?`,
         reserved
-          ? `${reserved.targetNickname} 맛객 유료 구독이 끝나면 무료로 이어 가기로 한 것도 풀려서 ${reservedFreeAfterEndEnds(reserved)}`
+          ? `${reserved.targetNickname}님 유료 구독이 끝나면 무료로 이어 가기로 한 것도 풀려서 ${reservedFreeAfterEndEnds(reserved)}`
           : "",
         "둘 다 구독하려면 유료 구독(지금은 무료)을 골라 주세요.",
       ]
@@ -64,7 +73,7 @@ export default function SubscriptionOfferSheet() {
   function confirmReleaseFreeAfterEnd(reserved: SubscriptionSlot) {
     return confirm({
       title: "무료로 구독할 맛객을 바꿀까요?",
-      message: `지금은 ${reserved.targetNickname} 맛객 유료 구독이 끝나면 무료로 이어 가기로 해 뒀어요. 무료는 한 명만이라 ${taster.tasterName} 맛객을 지금 무료로 구독하면 ${reservedFreeAfterEndEnds(reserved)}`,
+      message: `지금은 ${reserved.targetNickname}님 유료 구독이 끝나면 무료로 이어 가기로 해 뒀어요. 무료는 한 명만이라 ${taster.tasterName}님을 지금 무료로 구독하면 ${reservedFreeAfterEndEnds(reserved)}`,
       tone: "warning",
       icon: "people",
       confirmLabel: `${withDirectionParticle(taster.tasterName)} 바꾸기`,
@@ -75,7 +84,7 @@ export default function SubscriptionOfferSheet() {
   function confirmPaid() {
     return confirm({
       title: "유료로 구독할까요?",
-      message: `${taster.tasterName} 맛객을 ${plan?.termMonths ?? 1}개월마다 자동으로 이어지는 유료 구독으로 구독해요. 정식 결제 전까지는 돈이 나가지 않아요.`,
+      message: `${taster.tasterName}님을 ${plan?.termMonths ?? 1}개월마다 자동으로 이어지는 유료 구독으로 구독해요. 정식 결제 전까지는 돈이 나가지 않아요.`,
       tone: "info",
       icon: "crown",
       confirmLabel: "구독하기",
@@ -146,6 +155,12 @@ export default function SubscriptionOfferSheet() {
               {error}
             </p>
           )}
+          {subscriptionPlansState === "error" && (
+            <RetryNote
+              message="유료 구독 상품을 불러오지 못해 지금은 무료 구독만 할 수 있어요."
+              onRetry={actions.reloadPublicInfo}
+            />
+          )}
           <button
             type="button"
             className="r-button r-button--primary r-button--block"
@@ -168,7 +183,7 @@ export default function SubscriptionOfferSheet() {
       {/* 보드 16-03에서 잘라 낸 사진(public/assets/content/subscription-offer.jpg)에 큰 글이 들어 있습니다. */}
       <div className="r-tasters-offer__cover">
         <img src="/assets/content/subscription-offer.jpg" alt="" />
-        <p className="visually-hidden">좋아하는 {taster.tasterName} 맛객을 구독하고 더 가까이 만나세요.</p>
+        <p className="visually-hidden">좋아하는 {taster.tasterName}님을 구독하고 더 가까이 만나세요.</p>
       </div>
 
       <div className="r-tasters-offer__who">

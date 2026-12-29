@@ -198,7 +198,7 @@ public class NotificationService {
     }
 
     /**
-     * 새 기록을 남긴 본인에게 등록 완료 알림을 만듭니다(설정과 관계없이). 장소 모듈이 저장을 마친 뒤 부르고(RecordNotifier),
+     * 새 기록을 남긴 본인에게 기록 완료 알림을 만듭니다(설정과 관계없이). 장소 모듈이 저장을 마친 뒤 부르고(RecordNotifier),
      * 기록 ID를 이벤트 키로 써서 같은 기록은 한 번만 알립니다. 지웠다가 다시 남긴 기록은 새 기록이라 다시 알립니다.
      */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
@@ -207,7 +207,7 @@ public class NotificationService {
         insert(
                 authorId,
                 NotificationType.PLACE_RECORD_CREATED,
-                "맛집 등록이 완료됐어요.",
+                "맛집 기록을 남겼어요.",
                 placeName + "의 맛있는 이야기를 확인해 보세요.",
                 PLACE_TARGET,
                 record.placeId(),
@@ -235,7 +235,7 @@ public class NotificationService {
                         .formatted(SUBSCRIBERS_TO_NOTIFY, ON_EVENT_CONFLICT),
                 NotificationType.TASTER_NEW_PLACE.name(),
                 "구독 중인 맛객이 새 기록을 남겼어요.",
-                tasterName + " 맛객이 " + placeName + Texts.objectParticle(placeName) + " 등록했어요.",
+                tasterName + "님이 " + placeName + Texts.objectParticle(placeName) + " 기록했어요.",
                 PLACE_TARGET,
                 record.placeId(),
                 "record-published:" + record.recordId() + ":",

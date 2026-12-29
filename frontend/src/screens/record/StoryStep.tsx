@@ -23,7 +23,7 @@ export default function StoryStep({ form }: { form: RecordForm }) {
         <span className="r-record-story-field__head">
           <b>한 줄 추천 문장</b>
           <small>
-            {form.headline.length} / {HEADLINE_MAX}
+            {form.headline.length}/{HEADLINE_MAX}
           </small>
         </span>
         <input
@@ -48,7 +48,7 @@ export default function StoryStep({ form }: { form: RecordForm }) {
           />
           {/* 한 줄 추천과 따로 세고 한도도 따로입니다(DETAIL_MAX). */}
           <small>
-            {form.detail.length} / {DETAIL_MAX}
+            {form.detail.length}/{DETAIL_MAX}
           </small>
         </span>
       </label>

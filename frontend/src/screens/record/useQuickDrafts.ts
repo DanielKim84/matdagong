@@ -1,5 +1,5 @@
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
 import type { MyPlaceQuery, QuickPlaceDraft } from "../../services/places";
-import { useMyPlaceList } from "../me/useMyPlaceList";
 
 /** 기록하기 1단계 "빠른 저장한 곳 이어서 쓰기" 목록입니다(서버 목록 종류 DRAFTS). */
 const DRAFTS_QUERY: MyPlaceQuery = { kind: "DRAFTS" };

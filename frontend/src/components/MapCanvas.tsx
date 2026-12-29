@@ -14,7 +14,7 @@ import type { Coordinates } from "../utils/geo";
 import { readMapCamera, saveMapCamera } from "../utils/mapCamera";
 import { MyPositionMarker } from "./BrandAssets";
 import Icon from "./Icon";
-import { fitMapToPlaces, offsetKakaoMapForVisibleArea } from "./mapFit";
+import { fitMapToPlaces } from "./mapFit";
 import { CLUSTER_LEVEL } from "./mapMarkers";
 
 const MAP_LOAD_ERROR = "지도를 불러오지 못했어요.";
@@ -37,6 +37,7 @@ export default function MapCanvas({
   onBoundsChange,
   onPositionChange,
   onManualLocate,
+  onLoadFailedChange,
   focused = null,
   radiusView = null,
   fitRequest = null,
@@ -45,7 +46,6 @@ export default function MapCanvas({
   cameraKey,
   restoreCamera = true,
   startsAtPosition = true,
-  centerOffsetY = 0,
 }: MapCanvasProps) {
   const element = useRef<HTMLDivElement>(null);
   const instance = useRef<MapInstance | null>(null);
@@ -61,6 +61,10 @@ export default function MapCanvas({
   const userMapMoveTimer = useRef<number | undefined>(undefined);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState("");
+  // 지도를 못 불러왔을 때 "다시 불러오기"로 다시 받는 번호입니다(카카오 SDK는 실패하면 다음 호출 때 다시 받음, services/kakao loadMapSdk).
+  const [loadRound, setLoadRound] = useState(0);
+  const loadFailedCallback = useRef(onLoadFailedChange);
+  loadFailedCallback.current = onLoadFailedChange;
   const [zoomLevel, setZoomLevel] = useState(DEFAULT_LEVEL);
   // 내 위치 마커를 React로 그려 넣을 자리입니다. 지도 SDK가 이 요소를 오버레이로 붙입니다.
   const [meNode] = useState(() => document.createElement("div"));
@@ -79,14 +83,13 @@ export default function MapCanvas({
   });
   const map = instance.current;
   const maps = window.kakao?.maps;
-  const { pendingCenterOffset } = useMapPositionCamera({
+  useMapPositionCamera({
     map,
     maps,
     isReady,
     position,
     radiusView,
     startsAtPosition,
-    centerOffsetY,
     hasRestoredCamera,
     manualLocateRequest,
     onBoundsChange,
@@ -129,15 +132,6 @@ export default function MapCanvas({
         setZoomLevel(map.getLevel());
         maps.event.addListener(map, "idle", () => {
           if (!active) return;
-          if (pendingCenterOffset.current !== null) {
-            const offset = pendingCenterOffset.current;
-            pendingCenterOffset.current = null;
-            if (offset) {
-              // 중심 좌표를 보이는 영역 쪽으로 내리면, 그 기준인 내 위치는 화면에서 위로 이동합니다.
-              offsetKakaoMapForVisibleArea(map, offset);
-              return;
-            }
-          }
           const center = map.getCenter();
           saveMapCamera(cameraKey, { latitude: center.getLat(), longitude: center.getLng(), level: map.getLevel() });
           boundsCallback.current?.(map.getBounds(), isFocusMove.current, isUserMapMove.current, map.getLevel());
@@ -158,7 +152,9 @@ export default function MapCanvas({
         setIsReady(true);
       })
       .catch((cause: unknown) => {
-        if (active) setError(errorMessage(cause, MAP_LOAD_ERROR));
+        if (!active) return;
+        setError(errorMessage(cause, MAP_LOAD_ERROR));
+        loadFailedCallback.current?.(true);
       });
     return () => {
       active = false;
@@ -177,7 +173,7 @@ export default function MapCanvas({
       window.clearTimeout(focusMoveTimer.current);
       window.clearTimeout(userMapMoveTimer.current);
     };
-  }, [cameraKey, restoreCamera]);
+  }, [cameraKey, restoreCamera, loadRound]);
 
   useEffect(() => {
     if (!isReady || !element.current) return;
@@ -195,7 +191,6 @@ export default function MapCanvas({
     window.clearTimeout(focusMoveTimer.current);
     focusMoveTimer.current = window.setTimeout(() => (isFocusMove.current = false), FOCUS_MOVE_HOLD_MS);
     const center = new maps.LatLng(focused.latitude, focused.longitude);
-    pendingCenterOffset.current = null;
     // 묶음 마커로 보이는 배율이면 고른 곳의 핀이 숫자 묶음에 숨으므로, 핀이 따로 보이는 배율까지 당겨 가운데 둡니다(목록에서 고를 때).
     if (map.getLevel() >= CLUSTER_LEVEL) {
       map.setLevel(CLUSTER_LEVEL - 1);
@@ -247,6 +242,17 @@ export default function MapCanvas({
       {error && (
         <div className="map-error" role="alert">
           {error}
+          <button
+            type="button"
+            className="r-text-button"
+            onClick={() => {
+              setError("");
+              loadFailedCallback.current?.(false);
+              setLoadRound((value) => value + 1);
+            }}
+          >
+            다시 불러오기
+          </button>
         </div>
       )}
       <div className="map-location">

@@ -60,7 +60,7 @@ const SLIDES: Slide[] = [
     key: "nearby",
     title: ["믿는 맛객이", "다녀온 곳이면", <mark key="go">바로 출발</mark>],
     body: ["여기저기 후기를 찾아볼 필요 없이", "내 주변 믿는 맛객의 맛집과 카페로", "편하게 다녀올 수 있어요."],
-    photo: { src: `${PHOTO}/table.jpg`, width: 576, height: 384 },
+    photo: { src: `${PHOTO}/table-hd.jpg`, width: 1024, height: 683 },
     cards: <NearbyCards />,
   },
   {
@@ -75,14 +75,14 @@ const SLIDES: Slide[] = [
       </>,
     ],
     body: ["내 주변 지도에서 맛객들이", "실제로 다녀온 진짜 방문 기록만", "볼 수 있어요."],
-    photo: { src: `${PHOTO}/map-records.jpg`, width: 576, height: 448 },
+    photo: { src: `${PHOTO}/map-records-hd.jpg`, width: 1024, height: 796 },
     cards: <PlaceCard />,
   },
   {
     key: "record",
     title: ["좋아하는 곳을", "기록하고", <mark key="earn">수익으로</mark>],
     body: ["내가 좋아하는 맛집을 기록하고,", "내 기록을 구독하는 팬들로부터", "구독 수익도 얻을 수 있어요."],
-    photo: { src: `${PHOTO}/room.jpg`, width: 576, height: 216 },
+    photo: { src: `${PHOTO}/room-hd.jpg`, width: 1024, height: 384 },
     cards: <RecordCards />,
   },
 ];

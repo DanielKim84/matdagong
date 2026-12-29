@@ -5,12 +5,14 @@ import { PHOTO_RULES } from "../models/appRules";
  */
 export const MAX_ORIGINAL_PHOTO_MB = 15;
 const MAX_ORIGINAL_PHOTO_BYTES = MAX_ORIGINAL_PHOTO_MB * 1024 * 1024;
+/** 고를 수 있는 사진 형식의 안내 이름입니다(형식 자체는 PHOTO_RULES.imageTypes). 기록 사진 · 프로필 · 배경 사진 안내가 같이 씁니다. */
+export const IMAGE_TYPE_LABEL = "JPG, PNG, WebP";
 const MAX_PHOTO_EDGE_PX = 960;
 const JPEG_QUALITY = 0.8;
 
 /** 고른 사진을 긴 변 960px 이하 JPEG data URL로 줄여 등록 요청과 입력 보관 크기를 줄입니다. */
 export async function loadPhoto(file: File): Promise<string> {
-  if (!PHOTO_RULES.imageTypes.includes(file.type)) throw new Error("JPG, PNG, WebP 사진을 선택해 주세요.");
+  if (!PHOTO_RULES.imageTypes.includes(file.type)) throw new Error(`${IMAGE_TYPE_LABEL} 사진을 선택해 주세요.`);
   if (!isAllowedOriginalSize(file)) throw new Error(`사진 한 장은 ${MAX_ORIGINAL_PHOTO_MB}MB 이하로 선택해 주세요.`);
   const canvas = await drawShrunk(file, MAX_PHOTO_EDGE_PX);
   return canvas.toDataURL("image/jpeg", JPEG_QUALITY);

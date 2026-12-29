@@ -1,36 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
-import { go } from "../../app/navigation";
 import GroupIcon from "../../components/GroupIcon";
 import Icon from "../../components/Icon";
 import MapCanvas from "../../components/MapCanvas";
+import MapListSheet from "../../components/MapListSheet";
+import { fitRequestOf } from "../../components/mapFit";
+import RetryNote from "../../components/RetryNote";
 import RecordMenuButton from "../../components/RecordMenuButton";
 import { EmptyState } from "../../components/ui";
-import type { FitRequest, MapMarker, MapMe } from "../../models/map";
-import type { PlaceSummary } from "../../models/place";
-import type { MapArea, MyPlaceCounts, MyPlaceListKind } from "../../services/places";
-import type { Coordinates } from "../../utils/geo";
-import { clearMapReturn, prepareMapReturn, readMapReturn } from "../../utils/mapCamera";
-import MarkerGuideSheet from "../discover/MarkerGuideSheet";
-import SortToggle from "../discover/SortToggle";
-import { isInBounds, type SortOrder } from "../discover/discoverModel";
-import { useListSheet } from "../discover/useListSheet";
-import { mapBoundsOf, markerVisibleBounds } from "../discover/mapBounds";
-import { useMyPlaceCounts } from "../me/useMyPlaceCounts";
-import { useMyPlaceList } from "../me/useMyPlaceList";
+import MarkerGuideSheet from "../../components/MarkerGuideSheet";
+import { useKeptState } from "../../hooks/useKeptState";
+import { useListSheet } from "../../hooks/useListSheet";
+import { roundedPosition } from "../../hooks/useMapPins";
+import { useMapPlaceSelect } from "../../hooks/useMapPlaceSelect";
+import { useMyPlaceCounts } from "../../hooks/useMyPlaceCounts";
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
+import type { MyPlaceCounts, MyPlaceListKind } from "../../services/places";
+import { mapMeOf, type FitRequest, type MapMarker, type SortOrder } from "../../models/map";
+import {
+  MY_PLACE_CATEGORY_ICONS,
+  MY_PLACE_CATEGORY_LABELS,
+  MY_PLACES_EMPTY_TITLE,
+  MY_PLACES_LOAD_FAILED_TITLE,
+  categoryOfServer,
+  type MyPlaceCategory,
+} from "../../models/myPlace";
+import type { Coordinates, GeoBounds } from "../../utils/geo";
+import { clearMapReturn, readMapReturn } from "../../utils/mapCamera";
+import { isInBounds, mapBoundsOf, markerVisibleBounds } from "../../utils/mapBounds";
 import MyMapPlaceList from "./MyMapPlaceList";
 import MyPlacesScreen from "./MyPlacesScreen";
 import {
   MY_MAP_SCOPES,
   MY_MAP_SORT_OPTIONS,
-  MY_PLACE_CATEGORY_ICONS,
-  MY_PLACE_CATEGORY_LABELS,
-  categoryOfServer,
+  MY_PLACE_CATEGORY_TONES,
   markerKindOf,
   openCategoryList,
   serverScopeOf,
   type MyMapScope,
-  type MyPlaceCategory,
 } from "./myMapModel";
 import { useMyPins } from "./useMyPins";
 
@@ -55,7 +62,7 @@ const LIST_KINDS: Record<MyMapScope, MyPlaceListKind> = {
  * 모음의 그 칩)가 이어지고, 그 아래에 발견과 같은 "위로 끌어올리는 목록 판"(useListSheet)이 지도에 보이는 내 장소를 보여 줍니다
  * (2026-12-24 사용자 결정: 보드 06-03을 맞추며 빠졌던 목록을 되살림, 보드의 "전체 장소 보기 N곳" 줄은 판 머리의 "장소 검색" 버튼으로
  * 옮김. 장소 검색 화면은 보드 06-04: 내 장소 전부와 카카오맵처럼 지역과 상관없는 가게 검색).
- * 판을 올리면 "내 기록 먼저 | 가까운 순"으로 순서를 바꿉니다(2026-12-28: 보드 적용 전에 있던 정렬을 되살림).
+ * 판을 올리면 "내 기록 먼저 | 가까운순"으로 순서를 바꿉니다(2026-12-28: 보드 적용 전에 있던 정렬을 되살림).
  * 마커나 목록 줄을 누르면 그 맛집을 목록 맨 위에 연한 코랄로 보여 주고, 한 번 더 누르면 맛집 상세로 갑니다(발견과 같은 규칙).
  * 핀·묶음·지도 안 수·"내 장소 모두 보기" 범위는 서버가 정하고(MyPlaceService.pins, useMyPins), 세 칸 수는 MyPlaceService.counts,
  * 목록은 지도 범위 안만 20곳씩(MyPlaceService.list area), 고른 곳의 카드는 그 장소 한 줄(placeId)로 받습니다.
@@ -67,18 +74,21 @@ export default function MyMapScreen() {
   const [scope, setScope] = useState<MyMapScope>("all");
   const [device, setDevice] = useState<Coordinates | null>(null);
   // 지금 지도 범위(핀 요청)와 마커가 2/3 이상 보이는 범위(지도 안 수)·배율입니다. 이 지역에 내 장소가 없으면 "내 장소 모두 보기"를 띄웁니다.
-  const [mapView, setMapView] = useState<{ area: MapArea; visibleArea: MapArea; zoomLevel: number } | null>(null);
+  const [mapView, setMapView] = useState<{ area: GeoBounds; visibleArea: GeoBounds; zoomLevel: number } | null>(null);
   const bounds = mapView?.visibleArea ?? null;
   const [focusedId, setFocusedId] = useState<string | null>(mapReturn?.placeId ?? null);
-  // 목록 판의 정렬(내 기록 먼저 · 가까운 순). 내 위치를 모르면 가까운 순을 고를 수 없어 늘 내 기록 먼저입니다.
+  // 목록 판의 정렬(내 기록 먼저 · 가까운순). 내 위치를 모르면 가까운순을 고를 수 없어 늘 내 기록 먼저입니다.
   const [sort, setSort] = useState<SortOrder>("priority");
   const [isGuideOpen, setIsGuideOpen] = useState(false);
-  const [isPlacesOpen, setIsPlacesOpen] = useState(false);
+  // 장소 검색에서 가게 상세를 다녀오면 검색 화면이 열린 채로 돌아옵니다(검색어·결과는 MyPlacesScreen이 남김, hooks/useKeptState).
+  const [isPlacesOpen, setIsPlacesOpen] = useKeptState("mymap.placesOpen", false);
   const mapCard = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLElement>(null);
   const statsRow = useRef<HTMLUListElement>(null);
-  // 지금 보는 지역에 내 장소가 없을 때 "내 장소 모두 보기"로 지도를 내 장소 전체에 맞춥니다(발견의 검색 맞추기와 같은 방식).
+  // 지금 보는 지역에 내 장소가 없을 때 "내 장소 모두 보기"로 지도를 내 장소 전체에 맞춥니다(맛객 프로필 맛집 지도와 같은 fitRequest).
   const [fitMine, setFitMine] = useState<FitRequest | null>(null);
+  // 지도를 못 불러오면 지도 범위를 알 수 없어 목록도 받지 못하므로, 목록 판 대신 안내를 둡니다(지도 안에 "다시 불러오기").
+  const [isMapFailed, setIsMapFailed] = useState(false);
 
   // 세 칸 수(별로였던 곳은 빠짐)와 지도 핀입니다. 나 탭 · 기록할 곳과 같은 서버 갈래입니다.
   const { counts, status: countsStatus, retry: retryCounts } = useMyPlaceCounts();
@@ -120,24 +130,18 @@ export default function MyMapScreen() {
   const areaCount = pins.visibleCount;
   // 아래 목록 판: 지도에 보이는 범위(핀의 지도 안 수와 같은 범위)의 내 장소를 고른 갈래대로 받습니다. 지도를 옮겨 다시 받는 동안에는
   // 앞 범위의 목록을 그대로 두어 목록이 비었다 차지 않게 합니다.
-  // 가까운 순이면 내 위치를 함께 보내 서버가 거리순으로 줄 세웁니다. 위치는 약 100m 단위로만 봐 걷는 동안 목록을 계속 다시 받지 않습니다
-  // (발견 useDiscoverList와 같은 기준).
-  const near = useMemo(
-    () =>
-      sort === "distance" && device
-        ? { latitude: Math.round(device.latitude * 1000) / 1000, longitude: Math.round(device.longitude * 1000) / 1000 }
-        : null,
-    [sort, device],
-  );
+  // 가까운순이면 내 위치를 함께 보내 서버가 거리순으로 줄 세웁니다. 위치는 약 100m 단위로만 봐 걷는 동안 목록을 계속 다시 받지 않습니다
+  // (발견 목록과 같은 기준, hooks/useMapPins roundedPosition).
+  const near = useMemo(() => (sort === "distance" && device ? roundedPosition(device) : null), [sort, device]);
   const list = useMyPlaceList(bounds ? { kind: LIST_KINDS[scope], area: bounds, near } : null);
   const isListLoading = !bounds || list.status === "loading";
-  const listed = list.status === "loading" ? list.previousItems : list.items;
+  const isListFailed = list.status === "failed";
+  // 받는 중이거나 못 받았으면 앞 범위의 목록을 그대로 둡니다.
+  const listed = list.status === "loaded" ? list.items : list.previousItems;
   const listItems = cardItem ? [cardItem, ...listed.filter((item) => item.place.id !== cardItem.place.id)] : listed;
   const totalCount = counts ? counts.wish + counts.toRecord + counts.record : 0;
 
-  const me: MapMe | undefined = app.myProfile
-    ? { name: app.myProfile.nickname, variant: app.myProfile.avatarVariant }
-    : undefined;
+  const me = mapMeOf(app.myProfile);
   // 가볼 곳 · 다녀온 곳 · 내 기록 수(지도 범위와 상관없이 전체). 누르면 그 갈래 목록(openCategoryList)으로 갑니다.
   const stats = (["wish", "visited", "record"] as const).map((category) => ({
     category,
@@ -146,28 +150,6 @@ export default function MyMapScreen() {
     icon: MY_PLACE_CATEGORY_ICONS[category],
   }));
 
-  function selectFromMap(placeId: string) {
-    // 이미 고른 마커를 다시 누르면 상세로, 처음 누르면 지도 아래에 그 장소 카드를 보여 줍니다.
-    if (focusedId === placeId) {
-      prepareMapReturn("mymap", placeId);
-      go("place", placeId);
-      return;
-    }
-    setFocusedId(placeId);
-  }
-  function openPlace(place: Pick<PlaceSummary, "id">) {
-    prepareMapReturn("mymap", place.id);
-    go("place", place.id);
-  }
-  /** 목록 줄: 처음 누르면 지도를 그곳으로 옮기고(판을 올려 뒀으면 내려서 지도가 보이게), 한 번 더 누르면 상세로 갑니다(발견과 같음). */
-  function selectFromList(place: PlaceSummary) {
-    if (focusedId === place.id && listSheet.state === "peek") {
-      openPlace(place);
-      return;
-    }
-    setFocusedId(place.id);
-    listSheet.setState("peek");
-  }
   function changeBounds(next: MapBounds, isFocusMove: boolean, isUserMove: boolean, zoomLevel: number) {
     // 고른 마커로 지도가 따라간 경우는 선택을 유지합니다. 지도 범위 안 수는 마커가 2/3 이상 보이는 곳만 셉니다(서버가 셈).
     const element = mapCard.current;
@@ -185,14 +167,9 @@ export default function MyMapScreen() {
     setFocusedId(null);
   }
   function fitAllMine() {
-    // 서버가 고른 갈래 모든 장소를 감싸는 범위를 줍니다(MyPins.bounds). 두 모서리가 보이게 맞춥니다.
+    // 서버가 고른 갈래 모든 장소를 감싸는 범위를 줍니다(MyPins.bounds). 두 모서리가 보이게 맞추고, 한 곳뿐이면 그곳을 가까이 봅니다.
     const all = pins.bounds;
-    if (!all) return;
-    const points = [
-      { latitude: all.south, longitude: all.west },
-      { latitude: all.north, longitude: all.east },
-    ];
-    setFitMine((current) => ({ points, requestId: (current?.requestId ?? 0) + 1 }));
+    if (all) setFitMine((current) => fitRequestOf(all, (current?.requestId ?? 0) + 1));
   }
 
   // 세 칸 수를 받아야 빈 화면인지 알 수 있습니다(내 맛집 모음 CollectionsScreen과 같은 서버 수).
@@ -201,9 +178,16 @@ export default function MyMapScreen() {
   // 고른 갈래(가볼 곳 등)에만 장소가 없으면 "모두 보기"로 맞출 곳이 없으므로 버튼 없이 알립니다.
   const isScopeEmpty = !!totalCount && scope !== "all" && !categoryCount(counts, scope);
   // 내 장소가 하나라도 있으면 목록을 위로 끌어올리는 판으로 둡니다. 올린 판은 범위 칩 아래에서 시작해, 올린 채로도 갈래를 바꿀 수 있습니다.
-  const isSheet = !isLoadFailed && !isEmpty;
+  const isSheet = !isLoadFailed && !isEmpty && !isMapFailed;
   const listSheet = useListSheet({ enabled: isSheet, root: screen, anchor: statsRow, topBar: ".r-mymap__scopes" });
   const isSheetUp = listSheet.state === "expanded";
+  // 마커·목록 줄은 처음 누르면 고르고 한 번 더 누르면 상세로 갑니다(발견과 같은 규칙).
+  const { openPlace, selectFromMap, selectFromList } = useMapPlaceSelect({
+    mapKey: "mymap",
+    focusedId,
+    onFocus: setFocusedId,
+    listSheet,
+  });
 
   return (
     <main
@@ -232,10 +216,12 @@ export default function MyMapScreen() {
             aria-pressed={scope === option.value}
             onClick={() => changeScope(option.value)}
           >
-            {/* 갈래 칩 아이콘은 색 원 없이 갈래 색 그림만(mymap.css, 지도 마커 · 아래 세 칸과 같은 색: 가볼 곳 코랄 · 다녀온 곳 탠저린 · 내 기록 스카이) */}
-            {option.value === "wish" && <GroupIcon look={{ icon: "heart", tone: "brand" }} />}
-            {option.value === "visited" && <GroupIcon look={{ icon: "paw", tone: "visited" }} />}
-            {option.value === "record" && <GroupIcon look={{ icon: "record-pencil", tone: "shared" }} />}
+            {/* 갈래 칩 아이콘은 색 원 없이 갈래 색 그림만 둡니다(mymap.css, 그림·색은 갈래 상수 그대로). */}
+            {option.value !== "all" && (
+              <GroupIcon
+                look={{ icon: MY_PLACE_CATEGORY_ICONS[option.value], tone: MY_PLACE_CATEGORY_TONES[option.value] }}
+              />
+            )}
             {option.label}
           </button>
         ))}
@@ -252,6 +238,7 @@ export default function MyMapScreen() {
           me={me}
           onPositionChange={setDevice}
           onManualLocate={() => setFocusedId(null)}
+          onLoadFailedChange={setIsMapFailed}
           onBoundsChange={changeBounds}
           onSelect={selectFromMap}
         />
@@ -260,12 +247,25 @@ export default function MyMapScreen() {
           <Icon name="info" />
           마커 안내
         </button>
+        {/* 마커 받기만 실패했을 때의 작은 안내입니다(받아 둔 마커와 목록은 그대로 둠, 발견 지도와 같음). */}
+        {myPins.isFailed && (
+          <button type="button" className="r-map-card__notice" onClick={myPins.retry}>
+            <Icon name="alert" />
+            마커를 불러오지 못했어요 <b>다시 불러오기</b>
+          </button>
+        )}
       </div>
 
-      {isLoadFailed ? (
+      {isMapFailed ? (
         <EmptyState
           tone="error"
-          title="내 장소를 불러오지 못했어요"
+          title="지도를 불러오지 못했어요"
+          message="지도를 불러와야 내 장소를 보여 줄 수 있어요. 지도의 ‘다시 불러오기’를 눌러 주세요."
+        />
+      ) : isLoadFailed ? (
+        <EmptyState
+          tone="error"
+          title={MY_PLACES_LOAD_FAILED_TITLE}
           message={RETRY_LATER_MESSAGE}
           action={{
             label: "다시 불러오기",
@@ -279,7 +279,7 @@ export default function MyMapScreen() {
         isEmpty && (
           <EmptyState
             icon="pin"
-            title="아직 내 지도에 표시할 곳이 없어요"
+            title={MY_PLACES_EMPTY_TITLE}
             message="장소 검색에서 가고 싶은 가게를 찾아 하트를 누르면 가볼 곳으로 저장돼요. 다녀온 곳은 기록해 보세요."
             action={{ label: "장소 검색", onClick: () => setIsPlacesOpen(true) }}
           />
@@ -303,68 +303,53 @@ export default function MyMapScreen() {
       </ul>
 
       {isSheet && (
-        <section
-          className={`r-discover__list r-discover-sheet is-${listSheet.state} ${listSheet.isReady ? "is-ready" : ""}`}
-          aria-label="지도에 보이는 내 장소"
-          ref={listSheet.sheet}
-          {...listSheet.handlers}
+        <MapListSheet
+          listSheet={listSheet}
+          label="지도에 보이는 내 장소"
+          count={areaCount}
+          // 보드 06-03의 "전체 장소 보기 N곳" 줄 자리: 내 장소 전부와 가게 검색(장소 검색 화면)으로 갑니다.
+          titleAction={
+            <button type="button" className="r-mymap__search" onClick={() => setIsPlacesOpen(true)}>
+              <Icon name="search" />
+              장소 검색
+            </button>
+          }
+          sortOptions={MY_MAP_SORT_OPTIONS}
+          sort={device ? sort : "priority"}
+          canSortByDistance={!!device}
+          onSortChange={setSort}
         >
-          <div className="r-discover-sheet__head" ref={listSheet.head}>
-            <span className="r-discover-sheet__grip" aria-hidden="true" />
-            <div className="r-discover-sheet__title">
-              <h3>
-                지도에 보이는 곳 <b>{areaCount}곳</b>
-              </h3>
-              {/* 보드 06-03의 "전체 장소 보기 N곳" 줄 자리: 내 장소 전부와 가게 검색(장소 검색 화면)으로 갑니다. */}
-              <button type="button" className="r-mymap__search" onClick={() => setIsPlacesOpen(true)}>
-                <Icon name="search" />
-                장소 검색
-              </button>
-              <button type="button" className="r-text-button" onClick={listSheet.toggle} aria-expanded={isSheetUp}>
-                {isSheetUp ? "접기" : "모두 보기"}
-                <Icon name="chevron-down" />
-              </button>
-            </div>
-            {/* 발견 목록 판과 같이 올렸을 때만 정렬 두 칸을 둡니다. */}
-            {isSheetUp && (
-              <SortToggle
-                options={MY_MAP_SORT_OPTIONS}
-                sort={device ? sort : "priority"}
-                canSortByDistance={!!device}
-                onSortChange={setSort}
-              />
-            )}
-          </div>
-          <div className="r-discover-sheet__body" ref={listSheet.body}>
-            <MyMapPlaceList
-              items={listItems}
-              focusedId={focusedId}
-              device={device}
-              isLoading={isListLoading}
-              // 내려 둔 동안은 보이는 몇 곳이면 되므로, 올렸을 때만 목록 끝에서 다음 20곳을 이어 받습니다.
-              paging={isSheetUp ? list : undefined}
-              onOpen={selectFromList}
-            />
-            {isScopeEmpty ? (
-              <p className="r-mymap__empty-area">{MY_PLACE_CATEGORY_LABELS[scope as MyPlaceCategory]}이 아직 없어요.</p>
-            ) : (
-              !isListLoading &&
-              myPins.isReady &&
-              !listItems.length && (
-                <p className="r-mymap__empty-area">
-                  이 지역엔 표시할 내 장소가 없어요.
-                  <button type="button" className="r-text-button" onClick={fitAllMine}>
-                    내 장소 모두 보기
-                  </button>
-                </p>
-              )
-            )}
-          </div>
-        </section>
+          {/* 지도를 옮긴 뒤 새 목록 받기가 실패하면 앞 범위 목록은 그대로 두고 알립니다(발견의 "새 목록을 불러오지 못했어요"와 같음). */}
+          {isListFailed && <RetryNote message="새 목록을 불러오지 못했어요." onRetry={list.retry} />}
+          <MyMapPlaceList
+            items={listItems}
+            focusedId={focusedId}
+            device={device}
+            isLoading={isListLoading}
+            // 내려 둔 동안은 보이는 몇 곳이면 되므로, 올렸을 때만 목록 끝에서 다음 20곳을 이어 받습니다.
+            paging={isSheetUp ? list : undefined}
+            onOpen={selectFromList}
+          />
+          {isScopeEmpty ? (
+            <p className="r-mymap__empty-area">{MY_PLACE_CATEGORY_LABELS[scope as MyPlaceCategory]}이 아직 없어요.</p>
+          ) : (
+            // 목록과 핀을 모두 받은 뒤에만 "없어요"를 말합니다(받는 중·실패를 없음으로 알리지 않음).
+            list.status === "loaded" &&
+            myPins.isReady &&
+            !listItems.length && (
+              <p className="r-mymap__empty-area">
+                이 지역엔 표시할 내 장소가 없어요.
+                <button type="button" className="r-text-button" onClick={fitAllMine}>
+                  내 장소 모두 보기
+                </button>
+              </p>
+            )
+          )}
+        </MapListSheet>
       )}
 
       {isPlacesOpen && (
-        <MyPlacesScreen device={device} mapKey="mymap" onOpenPlace={openPlace} onClose={() => setIsPlacesOpen(false)} />
+        <MyPlacesScreen device={device} onOpenPlace={openPlace} onClose={() => setIsPlacesOpen(false)} />
       )}
       {isGuideOpen && <MarkerGuideSheet variant="mymap" me={me} onClose={() => setIsGuideOpen(false)} />}
     </main>

@@ -61,7 +61,7 @@ export default function PlaceDetailScreen() {
           <EmptyState
             icon="store"
             title="맛집 정보를 찾을 수 없어요"
-            message="삭제되었거나 볼 수 없는 맛집이에요."
+            message="지워졌거나 볼 수 없는 맛집이에요."
             action={home}
           />
         )}
@@ -134,7 +134,7 @@ function PlaceDetail({ place }: { place: Place }) {
   }
 
   // 다녀온 곳(내 기록이 있거나, 빠른 저장·별로였어요로 다녀온 곳)은 이미 가 본 곳이라 하트(가볼 곳 저장)를 두지 않고,
-  // 내 기록 남기기는 내 기록이 없으면 둡니다(안 가 본 곳은 가게 근처에서만 열림). 위쪽 "다녀온 곳" 뱃지가 하트가 없는 이유를 알려 줍니다.
+  // 기록 남기기는 내 기록이 없으면 둡니다(안 가 본 곳은 가게 근처에서만 열림). 위쪽 "다녀온 곳" 뱃지가 하트가 없는 이유를 알려 줍니다.
   // 내 기록이 있으면 수정·공개 범위·지우기는 "맛객의 추천 이유" 오른쪽 "내 기록 관리" 메뉴(PlaceRecordMenu)에서 합니다.
   const hasVisited = hasOwnRecord || isVisited || isDisliked;
   const ownRecord = records.find(isMyTaster);
@@ -260,7 +260,7 @@ function PlaceDetail({ place }: { place: Place }) {
               다녀왔는데 별로였던 곳이라 발견·내 지도의 지도에서 뺐어요. 이 맛집을 추천한 맛객과의 신뢰에도 반영돼요.
             </p>
           )}
-          {/* 별로였던 곳은 기록하기 대신 되돌리기를 먼저 둡니다(별로라고 해 둔 채 좋은 기록을 남기지 않게). 되돌리면 내 기록 남기기가 나옵니다. */}
+          {/* 별로였던 곳은 기록하기 대신 되돌리기를 먼저 둡니다(별로라고 해 둔 채 좋은 기록을 남기지 않게). 되돌리면 기록 남기기가 나옵니다. */}
           {isDisliked && !hasOwnRecord && (
             <button
               type="button"
@@ -271,7 +271,7 @@ function PlaceDetail({ place }: { place: Place }) {
               별로였던 곳에서 되돌리기
             </button>
           )}
-          {/* 내 기록 남기기는 내 기록이 없는 곳이면 둡니다(별로였던 곳은 되돌린 뒤). 다녀온 곳은 바로 열리고, 안 가 본 곳은 지금
+          {/* 기록 남기기는 내 기록이 없는 곳이면 둡니다(별로였던 곳은 되돌린 뒤). 다녀온 곳은 바로 열리고, 안 가 본 곳은 지금
               위치가 가게 근처일 때만 열립니다(usePlaceDetailActions startNewRecord, 2026-12-28 사용자 결정). */}
           {!hasOwnRecord && !isDisliked && (
             <button
@@ -281,7 +281,7 @@ function PlaceDetail({ place }: { place: Place }) {
               onClick={() => void startNewRecord()}
             >
               <Icon name="pencil" />
-              {isBusy ? "위치를 확인하고 있어요…" : "내 기록 남기기"}
+              {isBusy ? "위치를 확인하고 있어요…" : "기록 남기기"}
             </button>
           )}
           {!isVisited && !hasOwnRecord && !isDisliked && (

@@ -81,7 +81,7 @@ class PlaceRecordContentWriter {
             }
         }
         if (photoBytes > MAX_TOTAL_PHOTO_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진 전체 용량은 20MB 이하로 등록해 주세요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진 전체 용량은 20MB 이하로 올려 주세요.");
         }
         return tagGroups;
     }

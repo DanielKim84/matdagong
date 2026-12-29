@@ -27,7 +27,7 @@ export default function AvoidTagsTab({
     <section className="settings-panel taste-settings-panel" aria-label="피하고 싶은 조건 설정">
       <EditNotice
         icon="lock"
-        title="나만 보는 설정입니다"
+        title="나만 보는 설정이에요"
         message={`${avoidRuleText ? `${avoidRuleText} ` : ""}다른 사람에게는 보이지 않아요.`}
       />
       <section className="taste-settings-block" aria-labelledby="avoid-visit-title">
@@ -36,7 +36,7 @@ export default function AvoidTagsTab({
           <Icon name="ban" className="r-tone--slate" />
           피하고 싶은 조건{" "}
           <small>
-            {form.excludedTags.length} / {limit}
+            {form.excludedTags.length}/{limit}
           </small>
         </h2>
         <p>가기 싫은 조건을 골라 주세요. 예를 들어 웨이팅이 싫다면 "웨이팅 있는 곳"을 골라요.</p>

@@ -27,7 +27,7 @@ export default function TasteTagsTab({
     <section className="settings-panel taste-settings-panel" aria-label="취향 태그 설정">
       <EditNotice
         icon="globe"
-        title="내 취향 태그입니다"
+        title="내 취향 태그예요"
         message="맛객 프로필에 보이고, 나와 입맛이 맞는 맛객을 찾는 데에도 쓰여요."
       />
       <section className="taste-settings-block" aria-labelledby="taste-like-title">

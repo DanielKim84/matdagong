@@ -9,6 +9,8 @@ import {
   getSubscriptionMarks,
   getTasterSubscription,
   reportTaster,
+  blockTaster,
+  unblockTaster,
   updateSubscriptionRenewal,
 } from "../services/community";
 import { ApiError } from "../services/http";
@@ -295,6 +297,16 @@ export function useCommunity(
     }
   }
 
+  /**
+   * 맛객을 차단하거나 차단을 풉니다. 차단하면 서버가 서로의 구독을 끊고 그 맛객을 목록에서 빼므로, 구독 ID 묶음·나를 구독한 사람·받아 둔
+   * 맛객 프로필을 다시 맞춥니다(refreshCommunity, 못 받아도 다음에 화면을 열 때 다시 받음). 발견 목록은 부른 쪽(App)이 다시 받습니다.
+   * 실패하면 오류를 던집니다.
+   */
+  async function setTasterBlocked(tasterId: string, blocked: boolean) {
+    await (blocked ? blockTaster(accessToken, tasterId) : unblockTaster(accessToken, tasterId));
+    await refreshCommunity().catch(() => undefined);
+  }
+
   async function saveProfile(changes: ProfileChanges) {
     // 저장된 프로필은 화면 상태에 바로 반영하고 저장 완료를 알립니다. 취향이 바뀌면 달라지는 맛객 정보(취향 %)·구독 정보는
     // 원격 DB라 다시 받는 데 시간이 걸려, 기다리지 않고 뒤에서 받습니다(못 받아도 다음에 화면을 열 때 다시 받음).
@@ -326,6 +338,7 @@ export function useCommunity(
     resumeSubscription,
     upgradeToPaid,
     reportTaster: reportTasterById,
+    setTasterBlocked,
     saveProfile,
   };
 }

@@ -4,18 +4,10 @@ import { useGuest } from "../../app/guestAccess";
 import TasterReportSheet from "./TasterReportSheet";
 
 /**
- * 맛객 프로필 아래의 "신고하기" 글자 버튼입니다(맛집 기록 단위 신고는 PlaceRecordMenu가 시트를 직접 엽니다).
+ * 맛객 프로필 아래의 "신고하기" 글자 버튼입니다(차단하기 TasterBlockButton 오른쪽, 맛집 기록 단위 신고는 PlaceRecordMenu가 시트를 직접 엽니다).
  * 이미 신고해 확인을 기다리는 맛객이면 다시 누를 수 없게 "신고했어요"로 막습니다.
  */
-export default function TasterReportButton({
-  tasterId,
-  tasterName,
-  className = "",
-}: {
-  tasterId: string;
-  tasterName: string;
-  className?: string;
-}) {
+export default function TasterReportButton({ tasterId, tasterName }: { tasterId: string; tasterName: string }) {
   const app = useAppData();
   const guest = useGuest();
   const [isOpen, setIsOpen] = useState(false);
@@ -25,7 +17,7 @@ export default function TasterReportButton({
     <>
       <button
         type="button"
-        className={`r-text-button r-report-button ${className}`.trim()}
+        className="r-text-button r-report-button"
         disabled={isReported}
         // 로그인 없이 보기에서는 신고 대신 가입 안내 시트를 엽니다(app/GuestApp).
         onClick={() => (guest ? guest.openJoin() : setIsOpen(true))}

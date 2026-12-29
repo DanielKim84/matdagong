@@ -1,19 +1,14 @@
-import { useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
-import Icon from "../../components/Icon";
+import SearchField from "../../components/SearchField";
 import ListMore from "../../components/ListMore";
-import { FocusChip, SubscriptionChip } from "../../components/FilterChips";
-import SelectChip from "../../components/SelectChip";
+import { FocusChip, SortChip, SubscriptionChip } from "../../components/FilterChips";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
-import type {
-  BrowseSort,
-  TasterFocusFilter,
-  TasterScope,
-  TasterSubscriptionFilter as SubscriptionFilter,
-} from "../../models/community";
+import { useKeptState } from "../../hooks/useKeptState";
+import type { AreaMatch, TasterBrowseQuery } from "../../services/community";
+import type { FoodFocus } from "../../models/tasteTags";
+import type { BrowseSort, TasterScope, SubscriptionFilter } from "../../models/community";
 import type { Taster } from "../../models/place";
 import { areaMatchOf } from "../../models/region";
-import type { AreaMatch, TasterBrowseQuery } from "../../services/community";
 import { formatNumber } from "../../utils/format";
 import type { Coordinates } from "../../utils/geo";
 import RecommendCard from "./RecommendCard";
@@ -28,25 +23,26 @@ import { useTasterBrowse } from "./useTasterBrowse";
  * "추천 ▾": 추천순은 믿고 가는 맛객 → 신뢰 % → 취향 % → 입맛 다름, 그다음 구독자 · 기록 많은 순입니다. 줄 세우기는 서버가 합니다
  * (커뮤니티 TasterService.browse, 같은 기준을 화면에서 쓰는 곳은 models/trust compareByTrust).
  */
-const SORT_OPTIONS: { value: BrowseSort; label: string }[] = [
+const BROWSE_SORT_OPTIONS: { value: BrowseSort; label: string }[] = [
   { value: "TASTE", label: "추천" },
   { value: "SUBSCRIBERS", label: "구독자순" },
   { value: "RECORDS", label: "기록순" },
 ];
 
 /**
- * 맛객 탭(#tasters, 보드 08-01·08-02): 로고 아래 맛객 검색창, "나와 잘 맞을 맛객을 추천해요" 제목, 추천 ▾ · 분야 ▾ · 활동 지역 ▾ · 구독 ▾ 칩,
+ * 맛객 탭(#tasters, 보드 08-01·08-02): 로고 아래 맛객 검색창, "나와 잘 맞을 맛객을 추천해요" 제목, 추천 ▾ · 분야 ▾ · 활동 지역 ▾ · 구독 여부 ▾ 칩,
  * 맨 위 큰 추천 카드는 아직 구독하지 않은 맛객 가운데 가장 잘 맞는 한 명이고(서버 BrowsePage.featured, 2026-12-28: 이미 구독한 맛객을
  * 추천하지 않게), 나머지는 맛객 줄로 이어집니다(구독 중인 맛객은 줄에 "구독 중" 표시). "구독 중"만 골라 보면 큰 카드 없이 줄만 둡니다. 서버가 조건대로 거르고 줄 세워 20명씩 주므로 목록 끝("더 보기")에서
  * 다음 묶음을 받습니다(useTasterBrowse). 검색어를 넣으면 "맛객 검색" 결과 줄만 보여 줍니다(검색은 다른 조건을 보지 않음). 구독 중·나를 구독한 사람 목록은 구독 관리(#subscriptions)에서 봅니다.
  */
 export default function TastersScreen() {
   const app = useAppData();
-  const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<TasterScope>("ALL");
-  const [focus, setFocus] = useState<TasterFocusFilter>("ALL");
-  const [sort, setSort] = useState<BrowseSort>("TASTE");
-  const [subscription, setSubscription] = useState<SubscriptionFilter>("ALL");
+  // 검색어와 칩 넷은 프로필을 다녀오거나 다른 탭에 갔다 와도 그대로 둡니다(앱을 켜 둔 동안, hooks/useKeptState, 2026-12-29 사용자 결정).
+  const [query, setQuery] = useKeptState("tasters.query", "");
+  const [scope, setScope] = useKeptState<TasterScope>("tasters.scope", "ALL");
+  const [focus, setFocus] = useKeptState<FoodFocus>("tasters.focus", "ALL");
+  const [sort, setSort] = useKeptState<BrowseSort>("tasters.sort", "TASTE");
+  const [subscription, setSubscription] = useKeptState<SubscriptionFilter>("tasters.subscription", "ALL");
   // 조건이 하나라도 기본값(추천 · 분야 전체 · 전체 지역 · 구독 여부 전체)이 아니면 고르기 목록 맨 아래 "전체 초기화"로 한 번에 되돌립니다.
   const isFiltered = sort !== "TASTE" || focus !== "ALL" || scope !== "ALL" || subscription !== "ALL";
   function resetFilters() {
@@ -92,26 +88,7 @@ export default function TastersScreen() {
       )}
 
       <div className="r-tasters-body">
-        <label className="r-search-field">
-          <Icon name="search" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="맛객을 찾아보세요."
-            aria-label="맛객 검색어"
-          />
-          {query && (
-            <button
-              type="button"
-              className="r-search-field__clear"
-              aria-label="검색어 지우기"
-              onClick={() => setQuery("")}
-            >
-              <Icon name="close" />
-            </button>
-          )}
-        </label>
+        <SearchField label="맛객 검색" value={query} onChange={setQuery} placeholder="맛객을 찾아보세요." />
 
         {keyword ? (
           <section className="r-tasters-section" aria-label="검색 결과">
@@ -123,7 +100,7 @@ export default function TastersScreen() {
                 tone="error"
                 title="맛객을 찾지 못했어요"
                 message={RETRY_LATER_MESSAGE}
-                action={{ label: "다시 찾기", onClick: browse.retry }}
+                action={{ label: "다시 불러오기", onClick: browse.retry }}
               />
             ) : list.length ? (
               <>
@@ -154,14 +131,7 @@ export default function TastersScreen() {
              * (2026-12-04: 칩 줄에 초기화 칩을 따로 띄우니 배치가 갑자기 바뀌어 이상했음).
              */}
             <div className="r-chips r-filter-chips" role="toolbar" aria-label="맛객 조건">
-              <SelectChip
-                label="정렬"
-                value={sort}
-                options={SORT_OPTIONS}
-                onChange={setSort}
-                action={resetAction}
-                className="is-on"
-              />
+              <SortChip value={sort} options={BROWSE_SORT_OPTIONS} onChange={setSort} action={resetAction} />
               <FocusChip focus={focus} onChange={setFocus} action={resetAction} />
               <TasterRegionChip
                 scope={scope}
@@ -213,8 +183,8 @@ export default function TastersScreen() {
                     ? "위쪽 칩에서 다른 조건을 골라 보세요."
                     : "맛객이 맛집을 기록하면 여기에 보여요."
                 }
-                // 발견의 "조건 초기화"와 같은 이름으로 조건을 한 번에 되돌립니다.
-                action={isFiltered ? { label: "조건 초기화", onClick: resetFilters } : undefined}
+                // 발견의 "전체 초기화"와 같은 이름으로 조건을 한 번에 되돌립니다.
+                action={isFiltered ? { label: "전체 초기화", onClick: resetFilters } : undefined}
               />
             )}
           </>
@@ -230,7 +200,7 @@ export default function TastersScreen() {
  */
 function browseQuery(
   sort: BrowseSort,
-  focus: TasterFocusFilter,
+  focus: FoodFocus,
   scope: TasterScope,
   subscription: SubscriptionFilter,
   position: Coordinates | null,

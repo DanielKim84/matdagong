@@ -37,7 +37,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PlaceRecordService {
     private static final String NEW_RECORD_TOO_FAR =
-            "현재 위치에서 " + NearbyPlaceGuard.MAX_VISIT_DISTANCE_LABEL + " 안에 있는 장소만 등록할 수 있어요.";
+            "현재 위치에서 " + NearbyPlaceGuard.MAX_VISIT_DISTANCE_LABEL + " 안에 있는 가게만 기록할 수 있어요.";
     static final String ALREADY_RECORDED = "이미 기록한 가게예요. 내 기록에서 고쳐 주세요.";
     static final String RECORD_NOT_FOUND = "고칠 기록을 찾을 수 없어요. 이미 지워진 기록일 수 있어요.";
 
@@ -120,6 +120,7 @@ public class PlaceRecordService {
         // 기록(인정)과 고른 태그·매장 이용 조건이 바뀌었으므로 이 맛집의 신뢰 재료를 다시 셉니다.
         trust.refresh(accountId, placeId);
         boolean isFirstPublished = markFirstPublished(recordId);
+        markPhotosShown(new UUID[] {recordId});
         PlaceView place = places.findById(placeId, accountId).orElseThrow();
         return new SavedRecord(place, new RecordEvent(recordId, place.id(), place.name()), isFirstPublished);
     }
@@ -160,6 +161,30 @@ public class PlaceRecordService {
     }
 
     /**
+     * 공개된 적 있는 기록의 사진·메뉴 사진 가운데 아직 적지 않은 줄에 "보이기 시작한 시각"을 적습니다(사진 올린 시각과 기록이 처음 공개된
+     * 시각 중 늦은 쪽). 관리자 "새 사진"이 이 칸의 색인으로 찾습니다(PlacePhotoModeration, V1_9). 사진을 새로 넣는 곳(저장)과 기록을
+     * 처음 공개하는 곳(저장 · 공개 범위 바꾸기) 뒤에 꼭 부릅니다.
+     */
+    private void markPhotosShown(UUID[] recordIds) {
+        jdbc.update(
+                """
+                UPDATE restaurant_record_photos p SET shown_at = GREATEST(p.reg_dt, r.first_published_at)
+                FROM restaurant_records r
+                WHERE r.record_id = p.record_id AND p.record_id = ANY(?::uuid[])
+                  AND p.shown_at IS NULL AND r.first_published_at IS NOT NULL
+                """,
+                (Object) recordIds);
+        jdbc.update(
+                """
+                UPDATE restaurant_record_menus m SET photo_shown_at = GREATEST(m.photo_reg_dt, r.first_published_at)
+                FROM restaurant_records r
+                WHERE r.record_id = m.record_id AND m.record_id = ANY(?::uuid[])
+                  AND m.photo_shown_at IS NULL AND r.first_published_at IS NOT NULL
+                """,
+                (Object) recordIds);
+    }
+
+    /**
      * 내 기록 여러 곳의 공개 범위를 한 번에 바꿉니다. 내 기록이 없는 장소는 건너뜁니다. 공개로 바꾸면서 처음 공개된 기록은
      * 처음 공개된 시각을 남기고 돌려줍니다(구독자 알림, 기록마다 한 번). 공개 범위만 바꾼 것은 "수정됨"(edited_at)에 넣지 않습니다.
      */
@@ -193,6 +218,7 @@ public class PlaceRecordService {
                         rs.getString("place_name")),
                 ids,
                 accountId);
+        markPhotosShown(firstPublished.stream().map(RecordEvent::recordId).toArray(UUID[]::new));
         return new VisibilityChange(changed, firstPublished);
     }
 

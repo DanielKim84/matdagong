@@ -1,4 +1,6 @@
 /** 장소 모듈(맛집 목록·내 장소·내 기록·빠른 저장·하트·다녀온 곳·별로였던 곳) API 요청입니다. */
+import { MY_PLACES_LOAD_FAILED_TITLE } from "../models/myPlace";
+import type { SubscriptionFilter } from "../models/community";
 import type { FoodFocus } from "../models/tasteTags";
 import type { CursorPage } from "../utils/cursorPage";
 import {
@@ -12,7 +14,7 @@ import {
 } from "../models/place";
 import { deviceTimeZone } from "../utils/dateGroups";
 import { retryLaterMessage } from "../utils/errorMessage";
-import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
+import { kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates, type GeoBounds } from "../utils/geo";
 import { API_BASE_URL, ApiError, apiRequest, publicApiRequest, type ApiRequestOptions } from "./http";
 
 export type QuickPlaceDraft = {
@@ -27,13 +29,10 @@ export type QuickPlaceDraft = {
   providerUrl: string | null;
   roadAddress: string | null;
   lotAddress: string | null;
-  savedAt: string;
-  /** 저장할 때 함께 만든 맛다공 장소 ID. 빠른 기록을 별로였어요로 바꿀 때 씁니다(장소 모듈 QuickPlaceDraftView.placeId). */
-  placeId: string | null;
 };
 
 /** 기록 응답(서버 TasterRecordView)입니다. 작성자 사진·캐릭터와 커뮤니티 프로필 값은 담겨 있지 않습니다. */
-export type TasterRecordResponse = Pick<
+type TasterRecordResponse = Pick<
   Taster,
   | "tasterId"
   | "tasterName"
@@ -108,12 +107,6 @@ export function kakaoPlaceFromPlace(place: PlaceInfo): KakaoPlaceResult | null {
   };
 }
 
-/** 발견 지도에 지금 보이는 범위입니다(위도 south~north, 경도 west~east). */
-export type MapArea = { south: number; west: number; north: number; east: number };
-
-/** 발견의 구독 여부 칩(서버 DiscoverScope)입니다. */
-export type DiscoverScope = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
-
 /**
  * 발견 목록·지도 핀 요청입니다(서버 PlaceModels.DiscoverRequest). 거르기(구독 여부·분야·음식 종류·탐색 태그·매장 이용)와 정렬은 서버 SQL이
  * 합니다(2026-12-22 점검 3번). 목록은 늘 area(지금 보이는 지도) 안만 보고 query가 있으면 그 안에서 찾습니다. 핀은 늘 area(지도 전체 범위)와 zoomLevel이
@@ -121,8 +114,9 @@ export type DiscoverScope = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
  */
 export type DiscoverQuery = {
   query?: string;
-  area?: MapArea | null;
-  scope: DiscoverScope;
+  area?: GeoBounds | null;
+  /** 구독 여부 칩(서버 DiscoverScope) */
+  scope: SubscriptionFilter;
   /** 분야: 가게 분류로 식당만 · 카페·디저트만(서버 DiscoverRequest.focus) */
   focus: FoodFocus;
   /** 음식 종류·카페 종류. 여러 개면 그중 하나라도 기록된 곳(서버 DiscoverRequest.cuisines) */
@@ -143,7 +137,7 @@ export type DiscoverPage = CursorPage<PlaceSummary> & {
 };
 
 /** 지도 핀 하나(서버 DiscoverPin): 좌표와 핀 가운데 얼굴입니다. 얼굴은 서버가 골랐습니다(구독 → 믿고 가는 맛객 → 최신). */
-export type DiscoverPin = {
+type DiscoverPin = {
   id: string;
   /** 가게 이름(핀의 화면 읽기용 이름) */
   name: string;
@@ -158,7 +152,7 @@ export type DiscoverPin = {
   avatarVariant: number;
 };
 /** 묶음 마커(서버 DiscoverCluster): 묶인 장소들의 평균 위치와 수입니다. */
-export type DiscoverCluster = { latitude: number; longitude: number; count: number };
+type DiscoverCluster = { latitude: number; longitude: number; count: number };
 /** 지도에 그릴 핀과 묶음입니다. 조건에 맞는 모든 장소가 둘 중 하나에 들어갑니다(서버가 배율에 맞춰 묶음). */
 export type DiscoverPins = { pins: DiscoverPin[]; clusters: DiscoverCluster[] };
 
@@ -302,12 +296,17 @@ export function getTasterPlaces(
 }
 
 /** 맛객 프로필 "맛집 지도"의 핀 하나(그 맛객이 공개로 기록한 장소)입니다. */
-export type TasterPin = { id: string; name: string; latitude: number; longitude: number };
+type TasterPin = { id: string; name: string; latitude: number; longitude: number };
 /**
  * 맛객 프로필 "맛집 지도"의 핀과 묶음입니다(서버 PlaceBrowseService.tasterPins). totalCount는 지도에 올릴 수 있는 모든 장소 수,
  * bounds는 그 장소를 모두 감싸는 범위(없으면 null)입니다.
  */
-export type TasterPins = { pins: TasterPin[]; clusters: DiscoverCluster[]; totalCount: number; bounds: MapArea | null };
+export type TasterPins = {
+  pins: TasterPin[];
+  clusters: DiscoverCluster[];
+  totalCount: number;
+  bounds: GeoBounds | null;
+};
 
 /**
  * 맛객 프로필 "맛집 지도"의 핀을 받습니다. area(지도 범위)가 없으면 핀 없이 수와 감싸는 범위만 옵니다(지도를 처음 맞출 때).
@@ -316,7 +315,7 @@ export type TasterPins = { pins: TasterPin[]; clusters: DiscoverCluster[]; total
 export function getTasterPins(
   accessToken: string,
   tasterId: string,
-  pinsRequest: { area: MapArea | null; zoomLevel: number },
+  pinsRequest: { area: GeoBounds | null; zoomLevel: number },
   signal?: AbortSignal,
 ): Promise<TasterPins> {
   const { area, zoomLevel } = pinsRequest;
@@ -330,6 +329,7 @@ export function getTasterPins(
   return request<TasterPins>(path, accessToken, { signal, errorMessage });
 }
 
+/** 맛집 상세 한 곳(장소 정보 + 보이는 맛객 기록)입니다. 맛객이 많으면 일부 기록은 메뉴·태그를 빼고 오고(partial) 펼칠 때 getPlaceRecord로 받습니다. */
 export function getPlace(accessToken: string, id: string): Promise<Place> {
   return requestPlace(`/${encodeURIComponent(id)}`, accessToken, { errorMessage: "맛집 정보를 불러오지 못했어요." });
 }
@@ -384,6 +384,7 @@ function request<T>(path: string, accessToken: string, init: ApiRequestOptions =
   });
 }
 
+/** 맛집 상세를 열었다고 알려 "최근 본 곳"에 남깁니다. */
 export function rememberRecentPlace(accessToken: string, placeId: string): Promise<void> {
   return request("/recent", accessToken, { method: "POST", body: JSON.stringify({ placeId }) });
 }
@@ -394,13 +395,15 @@ export function rememberRecentPlace(accessToken: string, placeId: string): Promi
  */
 export type MyMarks = { liked: string[]; visited: string[]; disliked: string[]; recorded: string[] };
 
+/** 로그인할 때 한 번 받는 내 표시 ID 묶음입니다(MyMarks). */
 export function getMyMarks(accessToken: string): Promise<MyMarks> {
-  return request<MyMarks>("/mine/marks", accessToken, { errorMessage: "내 장소를 불러오지 못했어요." });
+  return request<MyMarks>("/mine/marks", accessToken, { errorMessage: `${MY_PLACES_LOAD_FAILED_TITLE}.` });
 }
 
 /** 나 탭 숫자 칸·바로 가기 줄과 내 지도 세 칸의 수입니다(서버 MyPlaceService.counts). */
 export type MyPlaceCounts = { wish: number; toRecord: number; record: number; disliked: number; recent: number };
 
+/** 내 장소 갈래별 수를 받습니다(MyPlaceCounts). 내 장소가 바뀌면 hooks/useMyPlaceCounts가 다시 받습니다. */
 export function getMyPlaceCounts(accessToken: string, signal?: AbortSignal): Promise<MyPlaceCounts> {
   return request<MyPlaceCounts>("/mine/counts", accessToken, {
     signal,
@@ -444,7 +447,7 @@ export type MyPlacePage = CursorPage<MyPlaceItem> & {
 
 /**
  * 내 장소 목록 조건입니다. from·to는 기록 달력의 그 달·그날(ISO-8601), placeId는 그 장소 한 줄만(한 줄 고치기·내 지도 카드), area는 그
- * 지도 범위 안만, near는 그 위치에서 가까운 곳부터(내 지도 목록 판의 "가까운 순")입니다.
+ * 지도 범위 안만, near는 그 위치에서 가까운 곳부터(내 지도 목록 판의 "가까운순")입니다.
  */
 export type MyPlaceQuery = {
   kind: MyPlaceListKind;
@@ -454,7 +457,7 @@ export type MyPlaceQuery = {
   to?: string | null;
   placeId?: string | null;
   /** 이 지도 범위 안만(내 지도 아래 목록 판). 핀 요청의 visibleArea와 같은 범위를 줍니다. */
-  area?: MapArea | null;
+  area?: GeoBounds | null;
   /** 내 위치. 주면 갈래·최근 순 대신 가까운 곳부터 줄 세웁니다(서버 MyPlaceService.list near). */
   near?: Coordinates | null;
 };
@@ -485,14 +488,14 @@ export function getMyPlacePage(
   if (cursor) params.set("cursor", cursor);
   return request<MyPlacePage>(`/mine/list?${params}`, accessToken, {
     signal,
-    errorMessage: "내 장소를 불러오지 못했어요.",
+    errorMessage: `${MY_PLACES_LOAD_FAILED_TITLE}.`,
   });
 }
 
 /** 내 지도 범위 칩(서버 MyMapScope)입니다. */
 export type MyMapScopeQuery = "ALL" | ServerPlaceCategory;
 /** 내 지도 핀 하나(서버 MyPin)입니다. privateRecord는 내 기록이 나만 보기인 곳(자물쇠)입니다. */
-export type MyPin = {
+type MyPin = {
   id: string;
   name: string;
   latitude: number;
@@ -504,11 +507,16 @@ export type MyPin = {
  * 내 지도에 그릴 핀과 묶음입니다(서버 MyPlaceService.pins). visibleCount는 마커가 2/3 이상 보이는 범위 안 수, bounds는 고른 갈래 모든
  * 장소를 감싸는 범위("내 장소 모두 보기")입니다.
  */
-export type MyPins = { pins: MyPin[]; clusters: DiscoverCluster[]; visibleCount: number; bounds: MapArea | null };
+export type MyPins = { pins: MyPin[]; clusters: DiscoverCluster[]; visibleCount: number; bounds: GeoBounds | null };
 
+/**
+ * 내 지도 마커를 받습니다. area는 마커를 받을 범위(보이는 범위보다 넉넉히, 조금 옮겨도 다시 받지 않게), visibleArea는 지금 화면에
+ * 보이는 범위("지도에 보이는 곳 N곳"의 수 visibleCount를 셈)입니다. area가 없으면 서버는 마커 없이 수와 내 장소 전체 범위만 보냅니다
+ * (MyPlaceService.pins).
+ */
 export function getMyPins(
   accessToken: string,
-  pinsRequest: { scope: MyMapScopeQuery; area: MapArea | null; visibleArea: MapArea | null; zoomLevel: number },
+  pinsRequest: { scope: MyMapScopeQuery; area: GeoBounds | null; visibleArea: GeoBounds | null; zoomLevel: number },
   signal?: AbortSignal,
 ): Promise<MyPins> {
   const { scope, area, visibleArea, zoomLevel } = pinsRequest;
@@ -624,6 +632,7 @@ export function saveWishPlace(accessToken: string, place: KakaoPlaceResult): Pro
   });
 }
 
+/** 빠른 저장한 곳 하나를 지웁니다. 맛다공 장소 ID가 아니라 제공처(카카오) 가게 ID와 제공처 코드로 가리킵니다. */
 export function deleteQuickPlaceDraft(
   accessToken: string,
   providerPlaceId: string,

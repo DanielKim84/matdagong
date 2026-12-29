@@ -8,7 +8,9 @@ import type { Taster } from "../models/place";
  *
  * - request(ids): 아직 받지 않은(또는 invalidate 뒤 다시 받아야 하는) 맛객만 묻습니다. 화면은 보이는 맛객이 바뀔 때 효과에서 부르고,
  *   invalidate하면 request가 새 함수가 되어 같은 효과가 다시 돌며 보이는 맛객만 새로 받습니다.
- * - invalidate(): 하트·기록(신뢰 %)·구독(구독자 수)·내 취향 태그(취향 %)가 바뀐 뒤 부릅니다. 받아 둔 값은 새 값이 올 때까지 그대로 둡니다.
+ * - invalidate(): 신뢰 %·취향 %가 달라질 일이 생긴 뒤 부릅니다: 기록을 저장하거나 지움(app/recordActions), 별로였어요로 두거나
+ *   되돌림(app/useLikeChoice), 내 프로필·구독 정보를 다시 맞춤(app/useCommunity reload). 하트 저장은 신뢰와 무관해 부르지 않고,
+ *   구독을 바꾸면 그 맛객 한 명만 다시 받습니다(App의 구독 변경 처리). 받아 둔 값은 새 값이 올 때까지 그대로 둡니다.
  * - remember(tasters): 다른 길로 받은 맛객(맛객 탭 한 묶음·프로필 한 명)을 담습니다.
  * 서버가 돌려주지 않은 맛객(탈퇴·신고로 가려짐)은 지우고, 다음 invalidate 전까지 다시 묻지 않습니다.
  */

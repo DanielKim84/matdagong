@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import ListMore from "../../components/ListMore";
+import RetryNote from "../../components/RetryNote";
 import PlaceSearchList, { kakaoResultRow } from "../../components/PlaceSearchList";
 import { EmptyState, SectionHead } from "../../components/ui";
 import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
+import { roundedArea } from "../../hooks/useMapPins";
 import { usePlacePager } from "../../hooks/usePlacePager";
+import { useKakaoMatches } from "../../hooks/useKakaoMatches";
 import { eateryKeywordPager } from "../../services/kakao";
-import type { MapArea } from "../../services/places";
 import { isSameKakaoPlace, type PlaceSummary } from "../../models/place";
-import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
-import type { Coordinates } from "../../utils/geo";
-import { useKakaoMatches } from "../me/myPlaceCollection";
-import { roundedArea } from "./useDiscoverList";
+import { errorMessage } from "../../utils/errorMessage";
+import type { Coordinates, GeoBounds } from "../../utils/geo";
 
 /**
  * 발견 검색 결과 아래에 이어 붙이는 "맛객 기록 없는 가게"(2026-12-16, 사용자 결정)입니다. 결과 끝 "맛객 기록 없는 가게도
@@ -28,7 +28,7 @@ export default function DiscoverStoreResults({
 }: {
   query: string;
   /** 지금 보이는 지도 범위(발견 목록이 쓰는 범위와 같음) */
-  area: MapArea;
+  area: GeoBounds;
   device: Coordinates | null;
   /** 위 발견 검색 결과(맛객 추천, 지금까지 받은 묶음). 같은 가게를 두 번 보이지 않게 뺍니다. */
   shownPlaces: PlaceSummary[];
@@ -37,6 +37,8 @@ export default function DiscoverStoreResults({
   const kakao = usePlacePager();
   const matches = useKakaoMatches(kakao.places.map((result) => result.id));
   const [error, setError] = useState("");
+  // "다시 불러오기"로 같은 검색을 다시 보내는 번호입니다.
+  const [round, setRound] = useState(0);
   const openKakaoResult = useKakaoResultOpener(onOpenPlace);
   // 위치가 바뀔 때마다 다시 찾지 않도록 검색을 시작할 때의 위치만 씁니다(거리 순 정렬 기준).
   const deviceRef = useRef(device);
@@ -48,12 +50,12 @@ export default function DiscoverStoreResults({
 
   useEffect(() => {
     setError("");
-    const within = JSON.parse(areaKey) as MapArea;
+    const within = JSON.parse(areaKey) as GeoBounds;
     // 늦게 온 앞 검색은 usePlacePager가 버립니다(null).
     startSearch
       .current(() => eateryKeywordPager(query, deviceRef.current, within))
-      .catch((cause) => setError(errorMessage(cause, retryLaterMessage("가게를 찾지 못했어요."))));
-  }, [query, areaKey]);
+      .catch((cause) => setError(errorMessage(cause, "가게를 찾지 못했어요.")));
+  }, [query, areaKey, round]);
 
   const rows = kakao.places
     .filter((result) => !shownPlaces.some((place) => isSameKakaoPlace(place, result.id)))
@@ -65,9 +67,7 @@ export default function DiscoverStoreResults({
     <section className="r-discover-stores" aria-labelledby="discover-stores-title">
       <SectionHead title="맛객 기록 없는 가게" titleId="discover-stores-title" />
       {error ? (
-        <p className="r-error-box" role="alert">
-          {error}
-        </p>
+        <RetryNote message={error} onRetry={() => setRound((value) => value + 1)} />
       ) : kakao.isLoading ? (
         <EmptyState tone="loading" title="찾고 있어요…" />
       ) : rows.length || kakao.hasMore ? (
@@ -79,6 +79,7 @@ export default function DiscoverStoreResults({
             onMore={() => void kakao.loadMore()}
             itemCount={kakao.places.length}
             isLoading={kakao.isLoadingMore}
+            isFailed={kakao.isMoreFailed}
           />
         </>
       ) : (

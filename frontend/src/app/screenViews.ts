@@ -34,6 +34,7 @@ export const SCREEN_VIEWS: Record<Screen, LazyExoticComponent<ComponentType<{ ro
   wallet: lazy(() => import("../screens/me/WalletScreen")),
   drafts: lazy(() => import("../screens/me/QuickDraftsScreen")),
   disliked: lazy(() => import("../screens/me/DislikedPlacesScreen")),
+  blocked: lazy(() => import("../screens/me/BlockedTastersScreen")),
   notifications: lazy(() => import("../screens/feed/NotificationsScreen")),
   settings: lazy(() => import("../screens/me/AccountSettingsScreen")),
   policy: lazy(() => import("../screens/me/PolicyScreen")),

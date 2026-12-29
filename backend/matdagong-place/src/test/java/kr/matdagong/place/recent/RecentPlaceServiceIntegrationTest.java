@@ -5,14 +5,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.place.profile.TestOperationSettings;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 최근 본 장소를 남길 때 15일 지난 행·30곳 넘친 행을 본 사람 것만 정리하는지 실제 스키마로 확인합니다. 목록(순서·목록 줄 모양·기간)은
+ * 최근 본 장소를 남길 때 운영 설정의 기간(처음 15일)이 지난 행·수(처음 30곳)를 넘친 행을 본 사람 것만 정리하는지 실제 스키마로 확인합니다. 목록(순서·목록 줄 모양·기간)은
  * MyPlaceServiceIntegrationTest가 봅니다.
  */
 class RecentPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
@@ -24,7 +26,7 @@ class RecentPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     @BeforeEach
     void setUp() {
         truncate("restaurant_places, user_recent_places");
-        recentPlaces = new RecentPlaceService(jdbc);
+        recentPlaces = new RecentPlaceService(jdbc, TestOperationSettings.standard());
     }
 
     @Test
@@ -50,6 +52,27 @@ class RecentPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         }
 
         assertThat(placeIds(SECOND)).hasSize(30).doesNotContain(oldest);
+    }
+
+    @Test
+    void 운영_설정에서_보관_일수와_수를_줄이면_그_기준으로_지운다() {
+        RecentPlaceService shorter = new RecentPlaceService(
+                jdbc,
+                TestOperationSettings.standard()
+                        .with(OperationSetting.RECENT_PLACE_KEEP_DAYS, 3)
+                        .with(OperationSetting.RECENT_PLACE_MAX, 2));
+        String old = publicPlace("나흘 전에 본 곳");
+        shorter.remember(SECOND, old);
+        jdbc.update("UPDATE user_recent_places SET viewed_at = now() - INTERVAL '4 days'");
+        String first = publicPlace("첫 곳");
+        shorter.remember(SECOND, first);
+        assertThat(placeIds(SECOND)).containsExactly(first);
+
+        jdbc.update("UPDATE user_recent_places SET viewed_at = now() - INTERVAL '1 hour'");
+        List<String> latest = List.of(publicPlace("둘째 곳"), publicPlace("셋째 곳"));
+        latest.forEach(placeId -> shorter.remember(SECOND, placeId));
+
+        assertThat(placeIds(SECOND)).containsExactlyInAnyOrderElementsOf(latest);
     }
 
     @Test

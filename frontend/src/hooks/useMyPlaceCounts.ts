@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useAppData } from "../../app/AppData";
-import { useMyPlaceChanged } from "../../app/myPlaceChanges";
-import { getMyPlaceCounts, type MyPlaceCounts } from "../../services/places";
+import { useAppData } from "../app/AppData";
+import { useMyPlaceChanged } from "../app/myPlaceChanges";
+import { getMyPlaceCounts, type MyPlaceCounts } from "../services/places";
 
 /**
  * 나 탭 숫자 칸·바로 가기 줄과 내 지도 세 칸의 수입니다(서버 MyPlaceService.counts). 화면을 열 때 받고, 내 장소 한 곳이 바뀌면

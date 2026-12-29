@@ -21,7 +21,6 @@ public final class PlaceModels {
      * 맛집 상세의 장소 하나와 그 장소의 맛객별 기록(최신순)입니다(PlaceViewLoader.loadDetail). 목록은 그리는 것만 담은
      * {@link PlaceSummaryView}를 씁니다.
      *
-     * @param recordCount 보이는 기록 수(공개 기록과 내 기록)입니다.
      * @param providerCode 지도 제공자(KAKAO 등)입니다.
      * @param closed 관리자가 폐업으로 표시한 가게면 true입니다. 발견 지도·검색에는 나오지 않고, 상세·내 기록에서 "폐업한 가게예요"로
      *     보여 줍니다(restaurant_places.closed_at).
@@ -33,7 +32,6 @@ public final class PlaceModels {
             String address,
             double latitude,
             double longitude,
-            int recordCount,
             List<TasterRecordView> tasters,
             String providerCode,
             String providerPlaceId,
@@ -166,8 +164,9 @@ public final class PlaceModels {
     /**
      * 발견 지도 목록·검색 결과(POST /places/discover)와 지도 핀(POST /places/discover/pins) 요청입니다. 거르기는 둘이 같습니다.
      *
-     * @param query 검색어. 있으면 목록은 지역과 상관없이 찾고, 핀은 그래도 보이는 지도 범위 안만 보냅니다.
-     * @param south 지도 범위(목록은 마커가 2/3 이상 보이는 범위, 핀은 지도 전체 범위). 검색어가 없을 때 목록에, 핀에는 늘 필요합니다.
+     * @param query 검색어. 있어도 목록·핀 모두 지도 범위 안에서만 찾습니다(전국에서 찾지 않음, 2026-12-22 사용자 지시).
+     * @param south 지도 범위(목록은 마커가 2/3 이상 보이는 범위, 핀은 지도 전체 범위). 목록·핀 모두 늘 필요하고, 없으면 빈 묶음입니다
+     *     (목록에서 placeId로 한 곳만 받을 때는 없어도 됨).
      * @param focus 분야(없으면 전체). 식당이면 카페·디저트 가게를, 카페·디저트면 그 밖의 가게를 뺍니다.
      * @param cuisines 음식 종류·카페 종류 태그(없으면 전체). 여러 개면 고른 관계의 기록이 그중 하나라도 가지면 맞습니다("한식이나 일식",
      *     2026-12-23 사용자 결정. 그전엔 하나만 고름)
@@ -279,13 +278,14 @@ public final class PlaceModels {
     /** 묶음 마커 하나: 묶인 장소들의 평균 위치와 수입니다. */
     public record DiscoverCluster(double latitude, double longitude, int count) {}
 
-    /** 맛객 프로필 "맛집 지도"의 핀 하나입니다(그 맛객이 공개로 기록한 장소). */
+    /** 맛객 프로필 "맛집 지도"의 핀 하나입니다(그 맛객이 공개로 기록한 장소, 내 프로필이면 나만 보기 기록 장소도 포함). */
     public record TasterPin(String id, String name, double latitude, double longitude) {}
 
     /**
-     * 맛객 프로필 "맛집 지도"에 그릴 핀과 묶음입니다(PlaceBrowseService.tasterPins). 그 맛객의 공개 기록 장소가 모두 핀이나 묶음에 듭니다.
+     * 맛객 프로필 "맛집 지도"에 그릴 핀과 묶음입니다(PlaceBrowseService.tasterPins). 그 맛객의 공개 기록 장소(내 프로필이면
+     * 나만 보기 기록 장소도 포함)가 모두 핀이나 묶음에 듭니다.
      *
-     * @param totalCount 지도에 올릴 수 있는 장소 수(추천 맛집 목록 byTaster와 같은 조건)
+     * @param totalCount 지도에 올릴 수 있는 장소 수(추천 맛집 목록 byTaster와 같은 조건, 내 프로필이면 나만 보기 기록 장소를 더한 수)
      * @param bounds 그 장소를 모두 감싸는 범위(지도를 처음 맞추고 "전체" 칩으로 다시 맞춤). 장소가 없으면 null
      */
     public record TasterPins(List<TasterPin> pins, List<DiscoverCluster> clusters, int totalCount, MapArea bounds) {}

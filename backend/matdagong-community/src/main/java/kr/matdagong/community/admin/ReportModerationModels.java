@@ -1,14 +1,12 @@
 package kr.matdagong.community.admin;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import kr.matdagong.common.jdbc.JdbcArrays;
+import kr.matdagong.common.moderation.ReasonCounts;
 import kr.matdagong.community.report.ReportModels.ReportReason;
 import kr.matdagong.community.report.TasterAppealService.AppealStatus;
 
@@ -32,7 +30,10 @@ public final class ReportModerationModels {
 
     public record ReasonCount(ReportReason reason, int count) {}
 
-    /** 확인할 맛객 한 줄입니다. reporters는 남은 신고를 낸 사람 수(자동 가림 기준)입니다. */
+    /**
+     * 확인할 맛객 한 줄입니다. reporters는 남은 신고를 낸 사람 수(자동 가림 기준)입니다. requestedAt(가장 먼저 온 확인 전 신고 시각)은
+     * 목록 이어 읽기 위치를 만드는 데만 쓰고 응답에는 싣지 않습니다.
+     */
     public record ReportedTaster(
             UUID accountId,
             String nickname,
@@ -40,7 +41,7 @@ public final class ReportModerationModels {
             int reporters,
             List<ReasonCount> reasons,
             boolean hidden,
-            Instant requestedAt) {}
+            @JsonIgnore Instant requestedAt) {}
 
     /** 맛객 신고 "처리 끝" 한 줄입니다. 한 번의 처리로 바꾼 신고를 묶습니다. */
     public record ReportDecisionRow(
@@ -71,7 +72,10 @@ public final class ReportModerationModels {
         }
     }
 
-    /** 맛객 신고 오른쪽 칸입니다. publicRecords·photos는 장소 DB 값이라 matdagong-api가 채웁니다. */
+    /**
+     * 맛객 신고 오른쪽 칸입니다. 공개 기록 수(장소 DB)와 "이 맛객의 사진"(두 DB를 합침)은 matdagong-api가 이 값 옆에 붙여 보냅니다
+     * (AdminTasterReportController.TasterReportView).
+     */
     public record ReportedTasterDetail(
             String nickname,
             String intro,
@@ -129,16 +133,8 @@ public final class ReportModerationModels {
         }
     }
 
-    /** SQL의 array_agg(reason) 칼럼을 이유별 건수(많은 것부터)로 바꿉니다. */
+    /** SQL의 array_agg(reason) 칼럼을 이유별 건수(많은 것부터)로 바꿉니다. 세는 규칙은 가게 제보와 같은 공통 ReasonCounts입니다. */
     static List<ReasonCount> reasonCounts(ResultSet rs, String column) throws SQLException {
-        Map<ReportReason, Integer> counts = new LinkedHashMap<>();
-        for (String reason : JdbcArrays.strings(rs, column)) {
-            counts.merge(ReportReason.valueOf(reason), 1, Integer::sum);
-        }
-        return counts.entrySet().stream()
-                .map(entry -> new ReasonCount(entry.getKey(), entry.getValue()))
-                .sorted(Comparator.comparingInt(ReasonCount::count).reversed().thenComparing(count -> count.reason()
-                        .ordinal()))
-                .toList();
+        return ReasonCounts.of(rs, column, ReportReason.class, ReasonCount::new);
     }
 }

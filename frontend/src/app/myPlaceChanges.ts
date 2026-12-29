@@ -4,11 +4,11 @@ import { useEffect, useRef } from "react";
  * 내 장소 한 곳이 바뀌었음을 앱 안에 알리는 길입니다(2026-12-22 점검 7번). 그동안은 하트·기록·빠른 저장 같은 활동이 끝날 때마다 내 기록·
  * 하트·다녀온 곳·별로였던 곳·최근 본 곳을 모두 다시 받았는데, 이제 바뀐 한 곳만 알립니다.
  * - marks: 표시용 ID 묶음(app/useMyPlaces)에 바로 반영할 바뀐 표시입니다(true면 넣고 false면 뺌, 없는 칸은 그대로).
- * - 열려 있는 내 장소 목록(screens/me/useMyPlaceList)은 그 한 곳만 서버에 다시 물어 그 줄과 수를 고치고, 나 탭 수·내 지도 핀은 수와 핀만
+ * - 열려 있는 내 장소 목록(hooks/useMyPlaceList)은 그 한 곳만 서버에 다시 물어 그 줄과 수를 고치고, 나 탭 수·내 지도 핀은 수와 핀만
  *   다시 받습니다.
  */
 export type MarkPatch = Partial<Record<"liked" | "visited" | "disliked" | "recorded", boolean>>;
-export type MyPlaceChange = { placeId: string; marks: MarkPatch };
+type MyPlaceChange = { placeId: string; marks: MarkPatch };
 
 const MY_PLACE_CHANGED_EVENT = "matdagong:my-place-changed";
 

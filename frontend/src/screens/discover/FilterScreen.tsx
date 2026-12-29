@@ -8,8 +8,11 @@ import type { TasteTag } from "../../models/community";
 import { TASTE_TAG_GROUP_LABELS, type TasteTagGroup } from "../../models/tasteTags";
 import {
   DEFAULT_FILTERS,
+  FILTER_TAG_GROUPS,
   KIND_TAG_GROUPS,
   VIEW_RADIUS_OPTIONS,
+  filterConditionsOf,
+  tagSectionsOf,
   withFocus,
   type DiscoverFilters,
   type ViewRadius,
@@ -73,20 +76,18 @@ function FilterChip({
 export default function FilterScreen({
   initial,
   tasteTags,
-  tagSections,
-  conditionOptions,
   countMatches,
   hasPosition,
   onApply,
   onClose,
 }: {
   initial: DiscoverFilters;
-  /** 태그 사전. 종류 태그 묶음(음식 종류 · 카페 종류)을 분야에 맞춰 보여 주고, 분야를 바꾸면 안 보이게 된 종류 태그를 푸는 데 씁니다. */
+  /**
+   * 태그 사전. 종류 태그 묶음(분야에 맞춘 음식 종류 · 카페 종류) · 취향 태그 묶음(여행·나들이 · 뷰·분위기 · 누구와·언제) · 매장 이용
+   * 칩(찾아가는 이유가 될 수 있는 것, filterConditionsOf)을 여기서 만들고, 분야를 바꾸면 안 보이게 된 종류 태그를 푸는 데도 씁니다.
+   * 묶음 안 태그는 늘 관리자 "태그 관리"에서 정한 순서입니다(2026-12-22 사용자 결정, 그전엔 지금 지도 범위에서 많이 기록된 순).
+   */
   tasteTags: TasteTag[];
-  /** 취향 태그 묶음(여행·나들이 · 뷰·분위기 · 누구와·언제). 태그는 관리자 "태그 관리"에서 정한 순서입니다. */
-  tagSections: { group: TasteTagGroup; tags: string[] }[];
-  /** 매장 이용 칩: 태그 사전의 찾아가는 이유가 될 수 있는 것(discoverModel filterConditionsOf) */
-  conditionOptions: string[];
   /**
    * 그 조건에 맞는 곳의 수(지금 지도에 보이는 범위·검색어 기준, 목록의 "N곳"과 같은 수). radius를 골랐으면 그 거리로 지도를 맞춘
    * 뒤 보이게 될 범위로 셉니다. 지도를 아직 모르면 null
@@ -123,14 +124,10 @@ export default function FilterScreen({
   }, [draftKey, radius, countKey, countMatches]);
   const isEmptyResult = counted?.key === countKey && counted.total === 0;
   const applyLabel = !counted ? "적용하기" : counted.total > 0 ? `${counted.total}곳 보기` : "맞는 곳이 없어요";
-  // 종류 태그는 취향 설정·기록하기와 같은 사전 순서를 씁니다(장소 제공처의 세부 분류는 필터로 노출하지 않음). 관리자가 숨긴 태그는
-  // 새로 고를 수 없는 태그라 두지 않습니다(TasteTagPicker와 같은 기준).
-  const kindSections = KIND_TAG_GROUPS[draft.focus]
-    .map((group) => ({
-      group,
-      tags: tasteTags.filter((tag) => tag.tagGroup === group && !tag.hidden).map((tag) => tag.name),
-    }))
-    .filter((section) => section.tags.length > 0);
+  // 종류 태그는 고른 분야에 맞는 묶음만 보여 줍니다(장소 제공처의 세부 분류는 필터로 노출하지 않음).
+  const kindSections = tagSectionsOf(tasteTags, KIND_TAG_GROUPS[draft.focus]);
+  const tagSections = tagSectionsOf(tasteTags, FILTER_TAG_GROUPS);
+  const conditionOptions = filterConditionsOf(tasteTags);
 
   return (
     <SubScreen
@@ -144,7 +141,7 @@ export default function FilterScreen({
           disabled={isDefault}
           onClick={() => setDraft(DEFAULT_FILTERS)}
         >
-          초기화
+          전체 초기화
         </button>
       }
       footer={

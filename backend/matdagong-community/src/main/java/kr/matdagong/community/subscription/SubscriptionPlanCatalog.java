@@ -75,7 +75,7 @@ public class SubscriptionPlanCatalog {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
     public void update(int termMonths, long priceAmt, boolean onSale, UUID adminId) {
         if (priceAmt < 0 || priceAmt > MAX_PRICE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가격은 0원부터 1,000,000원까지 정할 수 있어요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가격은 0원부터 %,d원까지 정할 수 있어요.".formatted(MAX_PRICE));
         }
         List<SubscriptionPlan> current = load();
         SubscriptionPlan before = current.stream()

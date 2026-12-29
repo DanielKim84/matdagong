@@ -1,17 +1,17 @@
 import { useCallback } from "react";
-import { useAppData } from "../../app/AppData";
-import { authorIdsOf } from "../../app/enrichPlaces";
-import { useMyPlaceChanged } from "../../app/myPlaceChanges";
-import { rememberPlacePreviews } from "../../app/placePreviews";
-import { useCursorList } from "../../hooks/useCursorList";
-import { getMyPlacePage, type MyPlaceItem, type MyPlacePage, type MyPlaceQuery } from "../../services/places";
-import { distanceMeters, type Coordinates } from "../../utils/geo";
+import { useAppData } from "../app/AppData";
+import { authorIdsOf } from "../app/enrichPlaces";
+import { useMyPlaceChanged } from "../app/myPlaceChanges";
+import { rememberPlacePreviews } from "../app/placePreviews";
+import { getMyPlacePage, type MyPlaceItem, type MyPlacePage, type MyPlaceQuery } from "../services/places";
+import { distanceMeters, type Coordinates } from "../utils/geo";
+import { useCursorList } from "./useCursorList";
 
 /** 전체 목록(ALL)의 갈래 순서입니다(서버 MyPlaceService가 줄 세우는 순서: 내 기록 → 다녀온 곳 → 가볼 곳). */
 const CATEGORY_RANK: Record<string, number> = { RECORD: 0, VISITED: 1, WISH: 2 };
 
 /**
- * 서버와 같은 순서에서 left가 right보다 앞인지입니다: 가까운 순(near)이면 그 위치에서 가까운 곳 먼저(같으면 장소 ID 작은 것부터),
+ * 서버와 같은 순서에서 left가 right보다 앞인지입니다: 가까운순(near)이면 그 위치에서 가까운 곳 먼저(같으면 장소 ID 작은 것부터),
  * 아니면 전체 목록은 갈래 순서, 그다음 최근 것부터(같으면 장소 ID 큰 것부터)입니다.
  */
 function comesBefore(left: MyPlaceItem, right: MyPlaceItem, ranked: boolean, near: Coordinates | null): boolean {

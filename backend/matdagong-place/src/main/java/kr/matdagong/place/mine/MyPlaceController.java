@@ -80,7 +80,7 @@ public class MyPlaceController {
                         RequestZones.zoneOf(zone)));
     }
 
-    /** 내 지도 핀입니다. 지도 범위가 바뀔 때마다 부르므로 본문(POST)으로 받습니다(발견 지도 핀 POST /places/pins와 같음). */
+    /** 내 지도 핀입니다. 지도 범위가 바뀔 때마다 부르므로 본문(POST)으로 받습니다(발견 지도 핀 POST /places/discover/pins와 같음). */
     @PostMapping("/pins")
     public MyPins pins(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody MyPinsRequest request) {
         return service.pins(AuthenticatedAccount.id(jwt), request);

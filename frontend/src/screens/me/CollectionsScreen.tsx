@@ -11,14 +11,14 @@ import SwipeRow from "../../components/SwipeRow";
 import VisibilityPill from "../../components/VisibilityPill";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
-import { placePhoto, placeRowMeta, type PlaceSummary, type RecordVisibility } from "../../models/place";
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
 import type { MyPlaceItem, MyPlacePage, MyPlaceQuery } from "../../services/places";
+import { placePhoto, placeRowMeta, type PlaceSummary, type RecordVisibility } from "../../models/place";
+import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS, MY_PLACES_LOAD_FAILED_TITLE } from "../../models/myPlace";
+import { placeQuote } from "../../models/recordReason";
 import { countByPeriodGroups, groupByPeriod } from "../../utils/dateGroups";
 import { formatDotDate } from "../../utils/format";
-import { MY_PLACE_CATEGORY_ICONS, MY_PLACE_CATEGORY_LABELS } from "../mymap/myMapModel";
 import DeleteRecordSheet from "../place/DeleteRecordSheet";
-import { placeQuote } from "./placeQuote";
-import { useMyPlaceList } from "./useMyPlaceList";
 import { useRecordVisibilityChange } from "./useRecordVisibilityChange";
 
 /**
@@ -70,7 +70,7 @@ function queryOf(filter: Filter, chip: string): MyPlaceQuery {
  * - 가볼 곳: 하트한 날로 나눔. 분류 칩(전체 · 한식 · …), 줄은 사진 · 이름 · "분류 · 거리 · 동네" · 한마디 · 오른쪽 코랄 하트(누르면 하트 풀기 시트).
  * - 내 기록: 기록한 날로 나눔. 전체 · 공개 · 나만 보기 칩, 줄마다 기록 날짜 · 한마디 · 공개 범위 고르기(공개 파랑 / 나만 보기 회색,
  *   바꾸기 전에 확인 useRecordVisibilityChange, 다시 받기 전까지 바꾼 값으로 먼저 보임, 목록 맨 아래 "기록 수정").
- *   이미 남긴 기록을 보는 화면이라 아래 "내 기록 남기기" 버튼은 두지 않습니다(2026-12-04 사용자 결정, 보드 13-04와 다름).
+ *   이미 남긴 기록을 보는 화면이라 아래 "기록 남기기" 버튼은 두지 않습니다(2026-12-04 사용자 결정, 보드 13-04와 다름).
  *   기록이 하나도 없을 때만 빈 화면에 "기록 남기기"를 둡니다.
  *   줄을 왼쪽으로 밀거나 꾹 누르면 "지우기"(SwipeRow, 기록할 곳·알림과 같음)가 나오고, 누르면 맛집 상세와 같은 삭제 확인 시트
  *   (DeleteRecordSheet, 보드 18-03)를 엽니다.
@@ -223,7 +223,7 @@ export default function CollectionsScreen() {
         ) : isLoadFailed ? (
           <EmptyState
             tone="error"
-            title="내 장소를 불러오지 못했어요"
+            title={MY_PLACES_LOAD_FAILED_TITLE}
             message={RETRY_LATER_MESSAGE}
             action={{ label: "다시 불러오기", onClick: list.retry }}
           />
@@ -233,7 +233,7 @@ export default function CollectionsScreen() {
               <p className="r-date-band">
                 {band.label} <small>{bandCounts?.[band.key as keyof typeof bandCounts] ?? band.items.length}곳</small>
               </p>
-              {/* 줄마다 흰 카드(보드 13-02 가볼 곳 모양, 내 기록도 같은 카드로 시험 적용 2026-12-02) */}
+              {/* 줄마다 흰 카드(보드 13-02 가볼 곳 모양, 내 기록도 같은 카드, 2026-12-02) */}
               <ul className="r-collection-rows r-collection-rows--cards">
                 {band.items.map((entry) => {
                   const { place } = entry;
@@ -274,7 +274,7 @@ export default function CollectionsScreen() {
                           <Icon name="heart" filled />
                         </button>
                       ) : (
-                        // 공개 범위 목록 맨 아래 "기록 수정": 맛집 상세에 들어가지 않고 바로 내 기록 수정 화면(#register/장소)으로 갑니다.
+                        // 공개 범위 목록 맨 아래 "기록 수정": 맛집 상세에 들어가지 않고 바로 기록 수정 화면(#register/장소)으로 갑니다.
                         // 수정 버튼을 따로 두면 줄 오른쪽이 두 칸으로 쌓여 어수선해서 목록 안에 넣었습니다(2026-11-30).
                         <SelectChip
                           label={`${place.name} 공개 범위`}

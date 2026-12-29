@@ -91,8 +91,8 @@ export function useLikeChoice(options: Options) {
     if (options.isOwnRecord(placeId)) {
       notify({
         kind: "info",
-        title: "이미 내가 등록한 맛집이에요",
-        message: "내가 기록한 맛집은 하트 없이도 내 맛집에 있어요. 공개 범위는 맛집 상세의 내 기록에서 바꿀 수 있어요.",
+        title: "이미 내가 기록한 맛집이에요",
+        message: "내가 기록한 맛집은 하트 없이도 내 기록에 있어요. 공개 범위는 맛집 상세의 내 기록에서 바꿀 수 있어요.",
       });
       return Promise.resolve();
     }

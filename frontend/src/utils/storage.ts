@@ -39,7 +39,12 @@ export const STORAGE_KEYS = {
   mapCamera: "matdagong.map.camera",
   /** session: 맛집 상세에서 돌아올 때 복원할 지도 카드 선택 */
   mapReturn: "matdagong.map.return",
+  /** session: 화면 파일을 못 받아 새로 고친 시각(ms). 새로 고침이 되풀이되지 않게 봅니다(main.tsx). */
+  chunkReloadedAt: "matdagong.app.chunk-reloaded-at",
 } as const;
+
+/** 로그인 만료 때 보관한 입력(기록하기 services/registerDraft · 프로필 편집 services/profileEditDraft)을 되살리는 기한입니다. 지나면 버립니다. */
+export const FORM_DRAFT_TTL_MS = 6 * 60 * 60 * 1000;
 
 /** local: 계정별 첫 소개·가입 완료 표시 */
 export function onboardingCompletedKey(accountId?: string | null): string {

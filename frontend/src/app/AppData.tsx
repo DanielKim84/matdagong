@@ -19,8 +19,10 @@ import type {
 import type { IconName } from "../components/Icon";
 import type { NewPlace, Place, PlaceSummary, RecordVisibility, Taster } from "../models/place";
 import type { TagLimits } from "../models/tasteTags";
+import type { PublicInfoState } from "./usePublicInfo";
 
 /** 안내창 종류입니다. 확인창 tone으로 같은 이름 그대로 띄웁니다(실패는 느낌표, 안내는 i, 끝남은 체크). icon으로 뜻에 맞는 아이콘을 고릅니다. */
+/** 알림 종류입니다. 알림창(components/NotificationDialog)의 색 이름(NoticeTone)과 같은 값이라 그대로 넘깁니다. */
 type NoticeKind = "info" | "success" | "error";
 /** 맛집 상세 요청 상태: 불러오는 중 · 받음 · 없는 맛집(404, 지웠거나 볼 수 없음) · 그 밖의 실패 */
 export type PlaceDetailStatus = "loading" | "loaded" | "missing" | "failed";
@@ -28,11 +30,6 @@ export type PlaceDetailStatus = "loading" | "loaded" | "missing" | "failed";
 export type CommunityStatus = "loading" | "loaded" | "failed";
 
 export type AppNotice = { kind: NoticeKind; title: string; message: string; icon?: IconName };
-/** 알림 종류를 알림창(components/NotificationDialog) 색으로 바꿉니다. 로그인한 앱과 둘러보기(app/GuestApp)가 같이 씁니다. */
-export const NOTICE_TONES = { info: "info", success: "success", error: "error" } as const satisfies Record<
-  NoticeKind,
-  string
->;
 
 /** 서버가 이유를 알려 주지 않은 실패 안내의 기본 문구입니다. 정의는 utils/errorMessage 한 곳이고, 화면이 앱 데이터와 함께 꺼내 쓰도록 여기서도 내보냅니다. */
 export { RETRY_LATER_MESSAGE } from "../utils/errorMessage";
@@ -51,7 +48,7 @@ export type AppData = {
 
   /**
    * 화면 표시용 내 장소 ID 묶음입니다(app/useMyPlaces, 로그인할 때 한 번 받고 활동마다 바뀐 곳만 고침). 장소 내용(목록)은 화면마다 서버에서
-   * 나눠 받습니다(screens/me/useMyPlaceList, 2026-12-22 점검 7번).
+   * 나눠 받습니다(hooks/useMyPlaceList, 2026-12-22 점검 7번).
    */
   likedPlaceIds: string[];
   /** 다녀온 곳(빠른 저장·기록한 적 있는 곳). 기록을 지워도 남아 내 지도의 다녀온 곳·나 탭의 기록할 곳에 보입니다. */
@@ -105,6 +102,8 @@ export type AppData = {
   avoidRuleText: string;
   /** 판매 중인 유료 구독 상품(기간 순). 구독 선택 화면이 여기서만 고릅니다. */
   subscriptionPlans: SubscriptionPlan[];
+  /** 구독 상품을 받는 중·받음·못 받음. 못 받았으면 유료 버튼 위에 안내와 "다시 불러오기"(actions.reloadPublicInfo)를 둡니다. */
+  subscriptionPlansState: PublicInfoState;
   /** 구독 시트를 열어 둔 맛객. 없으면 null */
   subscriptionTarget: Taster | null;
 
@@ -121,7 +120,7 @@ export type AppData = {
   query: string;
   setQuery: (query: string) => void;
   /**
-   * 발견 목록·지도 핀을 다시 받을 차례입니다(app/usePlaceSearch). 기록을 저장·수정하거나 actions.retry를 부르면 바뀌고, 발견 화면은
+   * 발견 목록·지도 핀을 다시 받을 차례입니다(app/useDiscoverSearch). 기록을 저장·수정하거나 actions.retry를 부르면 바뀌고, 발견 화면은
    * 이 값이 바뀌면 지금 조건으로 처음 묶음부터 다시 받습니다.
    */
   discoverRound: number;
@@ -183,13 +182,20 @@ export type AppData = {
     upgradeToPaid: (subscription: ActiveSubscription, termMonths: number) => Promise<boolean>;
     /** 맛객을 신고합니다. 기록에서 신고했으면 placeId를 넘깁니다. 실패하면 오류를 던집니다. */
     reportTaster: (tasterId: string, reason: TasterReportReason, memo: string, placeId?: string) => Promise<void>;
-    /** 저장된 장소를 돌려줍니다. 새 기록은 부른 화면이 완료 화면을 그리고, 수정은 저장 뒤 상세로 옮깁니다. */
+    /**
+     * 맛객을 차단하거나(blocked true) 차단을 풉니다. 차단하면 내 발견·피드·맛객 탭·맛집 상세에서 그 맛객과 기록이 빠지고 서로의
+     * 구독이 끊깁니다. 실패하면 오류를 던집니다.
+     */
+    setTasterBlocked: (tasterId: string, blocked: boolean) => Promise<void>;
+    /** 저장된 장소를 돌려줍니다. 새 기록은 부른 화면이 완료 화면을 그리고, 수정은 부른 화면이 상세로 옮깁니다(RecordFlow.save). */
     register: (place: NewPlace) => Promise<Place>;
     /** 내 기록의 공개 범위만 바꿉니다. 기록 내용은 그대로 남습니다. */
     changeOwnRecordVisibility: (place: Place, visibility: RecordVisibility) => Promise<void>;
     /** 이 장소의 내 기록을 지웁니다. 이미 지워진 기록(404)이면 화면을 맞추고 알립니다. */
     deleteOwnRecord: (place: Pick<Place, "id">) => Promise<void>;
     refreshCommunity: () => Promise<void>;
+    /** 못 받은 공통 정보(태그 사전·안내 문장·구독 상품, app/usePublicInfo)를 다시 받습니다. */
+    reloadPublicInfo: () => void;
     refreshNotifications: (shouldShowLoading?: boolean) => Promise<NotificationFeed | null>;
     /** 알림함 다음 묶음을 받아 붙입니다(목록 끝 ListMore). */
     loadMoreNotifications: () => Promise<void>;

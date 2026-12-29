@@ -5,7 +5,6 @@ import type { NewPlace, Place, RecordVisibility, Screen } from "../models/place"
 import { errorMessage } from "../utils/errorMessage";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
 import { notifyMyPlaceChanged, type MarkPatch } from "./myPlaceChanges";
-import { go } from "./navigation";
 
 type Context = {
   accessToken: string;
@@ -13,17 +12,17 @@ type Context = {
   /** 신고로 가려진 맛객인지(내 프로필 hiddenByReports). 공개로 바꿀 때 안내를 맞춥니다. */
   isHiddenByReports: boolean;
   notify: (notice: AppNotice) => void;
-  /** 알림 종 점을 바로 새로 읽습니다(서버가 기록을 저장하면서 만든 등록 완료 알림을 1분 기다리지 않고 보이게). */
+  /** 알림 종 점을 바로 새로 읽습니다(서버가 기록을 저장하면서 만든 기록 완료 알림을 1분 기다리지 않고 보이게). */
   checkNotifications: () => void;
   refreshTasters: () => void;
-  /** 발견 목록·지도 핀을 다시 받게 합니다(app/usePlaceSearch round). 저장한 기록이 발견에 바로 보이게 합니다. */
+  /** 발견 목록·지도 핀을 다시 받게 합니다(app/useDiscoverSearch round). 저장한 기록이 발견에 바로 보이게 합니다. */
   retryPlaces: () => void;
   setDetail: Dispatch<SetStateAction<Place | null>>;
 };
 
 /**
  * 공개 범위를 바꾼 뒤의 완료 안내입니다. 맛집 상세(changeOwnRecordVisibility)와 내 기록 모음(useRecordVisibilityChange)이 같은
- * 말(공개 추천 · 나만 보기, 보드 10-03)로 알리도록 한곳에 둡니다(2026-12-11 사용자 결정).
+ * 말(공개 · 나만 보기, 보드 10-03)로 알리도록 한곳에 둡니다(2026-12-11 사용자 결정).
  * 신고로 가려진 동안에는 공개로 바꿔도 다른 맛객에게 보이지 않으므로(서버 HiddenTasters) 그렇게 알립니다.
  */
 export function visibilityChangedNotice(visibility: RecordVisibility, isHiddenByReports: boolean): AppNotice {
@@ -35,7 +34,7 @@ export function visibilityChangedNotice(visibility: RecordVisibility, isHiddenBy
     };
   return {
     kind: "success",
-    title: "공개 추천으로 바꿨어요",
+    title: "공개로 바꿨어요",
     message: isHiddenByReports
       ? "지금은 신고 확인 중이라 다른 맛객에게 보이지 않아요. 확인이 끝나면 발견과 피드에 보여요."
       : "남긴 사진·메뉴·태그 그대로 다른 맛객의 발견과 피드에 보여요.",
@@ -54,7 +53,7 @@ export function recordActions(context: Context) {
   const { accessToken, route, notify } = context;
 
   /**
-   * 기록을 저장하고 저장된 장소를 돌려줍니다. 새 기록은 상세로 옮기지 않고 호출한 화면이 완료 화면을 그리며, 수정은 상세로 옮깁니다.
+   * 기록을 저장하고 저장된 장소를 돌려줍니다. 새 기록은 호출한 화면이 완료 화면을 그리고, 수정은 호출한 화면이 상세로 옮깁니다(RecordFlow.save).
    * 하트한 곳이면 기록하기 화면이 직접 다녀왔는지 먼저 확인합니다(recordValidation).
    * 저장 실패는 알리지 않고 그대로 던집니다. 부르는 기록 폼(useRecordForm)이 위쪽 오류 상자와 재시도로 알립니다(보드 18-02).
    */
@@ -62,7 +61,7 @@ export function recordActions(context: Context) {
     // 등록 화면 주소에 기록 ID가 있으면(#register/<id>) 기존 기록 수정입니다.
     const isEditing = route.screen === "register" && !!route.id;
     const created = await savePlaceRecord(accessToken, place, isEditing);
-    // 등록 완료·구독자 새 기록 알림은 서버가 저장하면서 만듭니다(PlaceRecordController → RecordNotifier). 내 알림 점만 새로 읽습니다.
+    // 기록 완료·구독자 새 기록 알림은 서버가 저장하면서 만듭니다(PlaceRecordController → RecordNotifier). 내 알림 점만 새로 읽습니다.
     if (!isEditing) context.checkNotifications();
     // 기록하면 다녀온 곳이 되고, 내 기록이 있는 곳은 하트·별로였던 곳으로 두지 않아 서버가 둘 다 지웠습니다. 바뀐 한 곳만 알려
     // 표시 ID와 열려 있는 내 장소 목록의 그 줄을 고칩니다(app/myPlaceChanges). 같은 맛집 맛객과의 신뢰도 달라집니다.
@@ -71,11 +70,9 @@ export function recordActions(context: Context) {
     // 발견 목록은 서버가 조건대로 다시 보내야 맞으므로 지금 조건으로 다시 받게 합니다(공개 범위가 바뀐 수정도 같음).
     context.retryPlaces();
     context.setDetail(created);
+    // 수정을 마치면 기록 화면(RecordFlow.save)이 뒤로가기 받이 칸을 걷어낸 뒤 상세로 옮깁니다.
     if (isEditing) {
-      // 수정을 마친 상세에서 뒤로 가면 기록 폼 대신 지도로 돌아가도록 경로를 정리합니다.
-      go("map", "", true);
-      go("place", created.id);
-      notify({ kind: "success", title: "맛집 내용을 수정했어요", message: "변경한 내용을 저장했어요." });
+      notify({ kind: "success", title: "기록을 수정했어요", message: "변경한 내용을 저장했어요." });
     }
     return created;
   }
@@ -103,7 +100,7 @@ export function recordActions(context: Context) {
     notify(ALREADY_DELETED_NOTICE);
   }
 
-  /** 내 기록의 공개 범위만 바꿉니다(공개 추천 ↔ 나만 보기). 사진·메뉴·태그·추천 이유는 그대로 남습니다. */
+  /** 내 기록의 공개 범위만 바꿉니다(공개 ↔ 나만 보기). 사진·메뉴·태그·추천 이유는 그대로 남습니다. */
   async function changeOwnRecordVisibility(place: Place, visibility: RecordVisibility) {
     try {
       const { changed } = await changeRecordVisibility(accessToken, [place.id], visibility);

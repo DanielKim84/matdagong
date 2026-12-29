@@ -304,8 +304,8 @@
 .r-place-records__write {
   margin-top: 4px;
 }
-/* 내 기록 남기기 아래 가운데 작은 글자 버튼(하트 없이 다녀온 곳도 별로였다고 남김) */
-/* 안 가 본 곳의 내 기록 남기기 아래 한 줄 안내 */
+/* 기록 남기기 아래 가운데 작은 글자 버튼(하트 없이 다녀온 곳도 별로였다고 남김) */
+/* 안 가 본 곳의 기록 남기기 아래 한 줄 안내 */
 .r-place-records__hint {
   margin: 8px 0 0;
   color: var(--color-text-sub);

@@ -1,7 +1,7 @@
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import { isMyTaster } from "../../models/place";
-import { splitReason } from "../record/recordModel";
+import { splitReason } from "../../models/recordReason";
 import PlaceTasterIdentity from "./PlaceTasterIdentity";
 import type { PlaceRecord } from "./placeRecords";
 

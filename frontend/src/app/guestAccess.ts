@@ -2,6 +2,7 @@
  * 로그인 없이 보기(공유 링크로 들어온 사람)의 공통 값입니다. 정한 범위(docs/planned-features.md 2-5, 2026-12-16):
  * 링크로 연 맛집 상세·맛객 프로필과 그 안에서 누른 맛집·맛객만 보고, 탭·저장·구독·신고는 가입한 뒤에 씁니다.
  */
+import { ROUTE_ID_PATTERN } from "./navigation";
 import { createContext, useContext } from "react";
 import type { Screen } from "../models/place";
 
@@ -19,10 +20,10 @@ const SHARED_SCREENS = Object.keys(SHARE_PATHS) as SharedScreen[];
 export const GUEST_SCREENS: readonly Screen[] = SHARED_SCREENS;
 
 /**
- * 토큰 없이 들어온 주소가 둘러보기로 열 화면인지 봅니다(main.tsx). 아이디 모양은 signIn의 돌아올 주소 규칙(SAFE_RETURN_HASH)처럼
- * 영문·숫자·-·_만 받습니다. 그 밖의 주소는 지금처럼 바로 로그인으로 보냅니다.
+ * 토큰 없이 들어온 주소가 둘러보기로 열 화면인지 봅니다(main.tsx). 아이디 모양은 signIn의 돌아올 주소 규칙(SAFE_RETURN_HASH)과
+ * 같은 ROUTE_ID_PATTERN입니다. 그 밖의 주소는 지금처럼 바로 로그인으로 보냅니다.
  */
-const GUEST_ENTRY_HASH = new RegExp(`^#(${GUEST_SCREENS.join("|")})/[A-Za-z0-9_-]+$`);
+const GUEST_ENTRY_HASH = new RegExp(`^#(${GUEST_SCREENS.join("|")})/${ROUTE_ID_PATTERN}$`);
 
 export function isGuestEntryHash(hash: string): boolean {
   return GUEST_ENTRY_HASH.test(hash);

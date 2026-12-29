@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CursorPage } from "../utils/cursorPage";
+import { appendPage, type CursorPage } from "../utils/cursorPage";
+
+/** 검색어를 치는 동안은 이만큼 멈춘 뒤에 묻습니다(글자마다 요청이 쏟아지지 않게). 발견 검색과 맛객 탭 검색이 debounceMs로 넘깁니다. */
+export const SEARCH_DEBOUNCE_MS = 250;
 
 type CursorListStatus = "loading" | "failed" | "loaded";
 
@@ -11,7 +14,7 @@ type CursorListStatus = "loading" | "failed" | "loaded";
  * - fetchPage는 cursor(첫 묶음은 null)로 한 묶음을 받습니다. 같은 key 동안 같은 조건으로 받아야 합니다(key에 조건을 다 담음).
  * - 첫 묶음에만 오는 값(전체 수 등)은 page로 그대로 돌려줍니다(첫 묶음 응답). 다음 묶음은 items만 붙입니다.
  * - debounceMs만큼 멈춘 뒤 묻습니다(검색어를 치거나 지도를 끄는 동안 요청이 쏟아지지 않게).
- * - update로 받아 둔 목록과 첫 묶음 값을 고칩니다(내 장소 목록이 바뀐 한 줄만 고칠 때, screens/me/useMyPlaceList).
+ * - update로 받아 둔 목록과 첫 묶음 값을 고칩니다(내 장소 목록이 바뀐 한 줄만 고칠 때, hooks/useMyPlaceList).
  */
 export function useCursorList<T, P extends CursorPage<T>>({
   key,
@@ -84,12 +87,7 @@ export function useCursorList<T, P extends CursorPage<T>>({
         if (keyRef.current !== requestedKey) return;
         setPage((shown) => {
           if (shown?.key !== requestedKey || shown.nextCursor !== nextCursor) return shown;
-          const seen = new Set(shown.items.map(idOf));
-          return {
-            ...shown,
-            items: [...shown.items, ...next.items.filter((item) => !seen.has(idOf(item)))],
-            nextCursor: next.nextCursor,
-          };
+          return { ...shown, ...appendPage(shown, next, idOf) };
         });
         onReceivedRef.current?.(next.items);
       })

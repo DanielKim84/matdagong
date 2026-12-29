@@ -27,7 +27,8 @@ public final class TestMyPlaces {
                 jdbc,
                 new PlaceSummaryLoader(
                         jdbc, TestOperationSettings.standard(), TestTasterDirectory.empty(), TestHiddenTasters.none()),
-                new QuickDraftService(jdbc, new NearbyPlaceGuard(jdbc), new PlaceVisitService(jdbc)));
+                new QuickDraftService(jdbc, new NearbyPlaceGuard(jdbc), new PlaceVisitService(jdbc)),
+                TestOperationSettings.standard());
     }
 
     /** 조건 없는 요청입니다. */

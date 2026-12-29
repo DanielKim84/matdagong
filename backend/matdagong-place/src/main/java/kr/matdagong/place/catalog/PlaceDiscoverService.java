@@ -14,17 +14,15 @@ import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.module.TasterDirectory.Face;
-import kr.matdagong.common.rules.AppRules;
+import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.location.GeoDistance;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.HiddenTasters;
 import kr.matdagong.place.trust.TasterAffinity;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 발견 탭의 지도 목록·검색 결과와 지도 핀입니다(2026-12-22 점검 3번). 그동안은 지도 범위 300곳·검색 100곳(기록 많은 곳부터)까지 모든
@@ -40,11 +38,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class PlaceDiscoverService {
     /** 목록 한 묶음 수(앱 목록 공통 수). */
     static final int PAGE_SIZE = ListSlice.APP_PAGE_SIZE;
-
-    static final String INVALID_CURSOR = "목록 위치를 확인해 주세요.";
-
-    /** 가게 분류에 이 낱말이 있으면 카페·디저트입니다(분야 칩, 맛객 분야 TasterRecordCounts와 같은 낱말). */
-    private static final String[] CAFE_WORDS = AppRules.PLACE_CAFE_CATEGORY_WORDS.toArray(String[]::new);
 
     private final JdbcTemplate jdbc;
     private final PlaceSummaryLoader summaries;
@@ -267,9 +260,9 @@ public class PlaceDiscoverService {
         DiscoverFocus focus = request.focusOrDefault();
         if (focus != DiscoverFocus.ALL) {
             sql.add(
-                    "      AND " + (focus == DiscoverFocus.RESTAURANT ? "NOT " : "")
-                            + "EXISTS (SELECT 1 FROM unnest(?::text[]) word WHERE strpos(p.category, word) > 0)\n",
-                    (Object) CAFE_WORDS);
+                    // 카페·디저트인지는 맛객 분야(TasterRecordCounts)와 같은 조각(CafeCategory)으로 가립니다.
+                    "      AND " + (focus == DiscoverFocus.RESTAURANT ? "NOT " : "") + CafeCategory.IS_CAFE + "\n",
+                    (Object) CafeCategory.WORDS);
         }
         if (words.length > 0) {
             // 이름 · 분류 · 주소를 이은 글(idx_restaurant_places_search_trgm과 같은 식)에 낱말마다 들어 있어야 합니다. 낱말에는 공백이 없어
@@ -395,13 +388,13 @@ public class PlaceDiscoverService {
         static Cursor parse(String value) {
             if (value == null || value.isBlank()) return null;
             String[] parts = value.split(",", -1);
-            if (parts.length != 5) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_CURSOR);
+            if (parts.length != 5) throw ApiErrors.invalidCursor();
             try {
                 double[] keys = new double[4];
                 for (int index = 0; index < 4; index++) keys[index] = Double.parseDouble(parts[index]);
                 return new Cursor(keys, UUID.fromString(parts[4]));
             } catch (IllegalArgumentException invalid) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_CURSOR);
+                throw ApiErrors.invalidCursor();
             }
         }
     }

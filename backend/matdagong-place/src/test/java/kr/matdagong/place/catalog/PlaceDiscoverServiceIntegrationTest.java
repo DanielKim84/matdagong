@@ -132,6 +132,26 @@ class PlaceDiscoverServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 내가_차단한_맛객의_기록은_나에게만_빠진다() {
+        record(place("차단맛객만", LATITUDE, LONGITUDE), OTHER);
+        UUID shared = place("함께간곳", LATITUDE, LONGITUDE);
+        record(shared, OTHER);
+        UUID third = UUID.randomUUID();
+        record(shared, third);
+        PlaceDiscoverService blocking = service(TestTasterDirectory.empty().withBlocked(ME, OTHER));
+
+        DiscoverPage mine = blocking.list(ME, area().build());
+
+        assertThat(mine.items()).singleElement().satisfies(item -> {
+            assertThat(item.name()).isEqualTo("함께간곳");
+            assertThat(item.recordCount()).isOne();
+            assertThat(item.lead().tasterId()).isEqualTo(third.toString());
+        });
+        // 다른 사람에게는 그대로 보입니다.
+        assertThat(blocking.list(third, area().build()).totalCount()).isEqualTo(2);
+    }
+
+    @Test
     void 피하고_싶은_조건을_맛객_3명_이상_중_3분의_2_이상이_고른_곳은_빼고_내가_다녀온_곳은_남긴다() {
         discover = service(TestTasterDirectory.empty().withHidden(HIDDEN).withExcluded(ME, "주차 어려움"));
         UUID most = place("주차집", LATITUDE, LONGITUDE);

@@ -10,7 +10,7 @@ import { checkVisitNow, visitCheckMessage } from "../../utils/visitCheck";
 import { isKakaoOnlyPlaceId } from "./kakaoPlaceDetail";
 
 /**
- * 맛집 상세의 동작(위쪽 바의 하트, 기록 카드 아래 내 기록 남기기 · 별로였어요)입니다.
+ * 맛집 상세의 동작(위쪽 바의 하트, 기록 카드 아래 기록 남기기 · 별로였어요)입니다.
  * isBusy는 맛다공에 아직 없는 카카오 가게를 가볼 곳으로 저장하는 동안과, 안 가 본 곳을 기록하려고 지금 위치를 확인하는 동안입니다.
  */
 export function usePlaceDetailActions(place: Place) {
@@ -69,7 +69,7 @@ export function usePlaceDetailActions(place: Place) {
           ? {
               kind: "info",
               title: "이미 내가 기록한 맛집이에요",
-              message: "내가 기록한 맛집은 하트 없이도 내 맛집에 있어요.",
+              message: "내가 기록한 맛집은 하트 없이도 내 기록에 있어요.",
             }
           : { kind: "success", title: "가볼 곳에 저장했어요", message: "내 지도의 가볼 곳에서 다시 볼 수 있어요." },
       );

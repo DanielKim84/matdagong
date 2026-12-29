@@ -66,9 +66,9 @@ const COPY: Record<
     noun: "태그",
   },
   PLACE_INFO: {
-    title: "매장 이용 조건 제안",
+    title: "조건 제안",
     // 음식이 아니라 매장(자리·공간)에 관한 제안이라 빈 가게 안 사진을 둡니다.
-    photo: "/assets/content/intro/room.jpg",
+    photo: "/assets/content/intro/room-hd.jpg",
     heading: ["새로운 매장 이용 조건을", "제안해 주세요."],
     lead: ["주차·예약·좌석처럼 가게를 고를 때", "알아 두면 좋은 조건을 알려주세요."],
     nameLabel: "조건명",
@@ -231,7 +231,7 @@ export default function TasteTagRequestScreen({
             disabled={isSending}
           />
           <small>
-            {reason.length} / {MAX_REASON_LENGTH}
+            {reason.length}/{MAX_REASON_LENGTH}
           </small>
         </span>
       </label>
@@ -258,7 +258,7 @@ export default function TasteTagRequestScreen({
 
       <section className="r-tag-request__history" aria-labelledby="tag-request-history-title">
         <h3 id="tag-request-history-title">
-          내 제안 <small>제안은 즉시 전체 사전에 등록되는 것이 아닙니다.</small>
+          내 제안 <small>제안은 검토를 거친 뒤 사전에 들어가요.</small>
         </h3>
         {/* 불러오는 중·실패는 앱 공용 EmptyState로 둡니다. 실패해도 방금 보낸 제안(requests)은 아래 목록에 그대로 보입니다. */}
         {isLoading && !requests.length && (

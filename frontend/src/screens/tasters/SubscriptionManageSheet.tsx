@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { useNotificationDialog } from "../../components/NotificationDialog";
+import RetryNote from "../../components/RetryNote";
 import Sheet from "../../components/Sheet";
 import TasterAvatar from "../../components/TasterAvatar";
 import type { ActiveSubscription } from "../../models/community";
@@ -98,6 +99,10 @@ export default function SubscriptionManageSheet({
         </div>
       )}
       <div className="r-tasters-manage-sheet__actions">
+        {/* 유료 상품을 못 받아 "유료 구독으로 바꾸기"가 막혔으면 이유를 알리고 다시 받게 합니다. */}
+        {!isPaid && app.subscriptionPlansState === "error" && (
+          <RetryNote message="유료 구독 상품을 불러오지 못했어요." onRetry={app.actions.reloadPublicInfo} />
+        )}
         {!isPaid && (
           <button
             type="button"
@@ -133,7 +138,7 @@ export default function SubscriptionManageSheet({
             disabled={isBusy}
             onClick={() => void end()}
           >
-            {isBusy ? "처리하는 중…" : "구독 해지"}
+            {isBusy ? "처리하는 중…" : isPaid ? "해지 예약" : "구독 해지"}
           </button>
         )}
       </div>

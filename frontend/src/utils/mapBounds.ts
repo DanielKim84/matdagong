@@ -1,8 +1,7 @@
-import { boundsForRadius, type Coordinates } from "../../utils/geo";
-import type { VisibleBounds } from "./discoverModel";
+import { boundsForRadius, type Coordinates, type GeoBounds } from "./geo";
 
 /** 지도 마커와 아래 장소 목록이 같은 지도 영역을 계산하도록 Kakao 경계를 그대로 씁니다. */
-export function mapBoundsOf(bounds: MapBounds): VisibleBounds {
+export function mapBoundsOf(bounds: MapBounds): GeoBounds {
   const southWest = bounds.getSouthWest();
   const northEast = bounds.getNorthEast();
   return {
@@ -24,10 +23,7 @@ const VISIBLE_MARKER_RATIO = 2 / 3;
  * 핀은 좌표 위로 솟으므로 위쪽은 마커 높이의 2/3, 양옆은 마커 폭의 1/6만큼 안쪽으로 당깁니다.
  * 지도 크기(px)를 모르면 경계를 그대로 씁니다. 지도 핀 자체는 원래 경계로 그립니다.
  */
-export function markerVisibleBounds(
-  bounds: VisibleBounds,
-  size: { width: number; height: number } | null,
-): VisibleBounds {
+export function markerVisibleBounds(bounds: GeoBounds, size: { width: number; height: number } | null): GeoBounds {
   if (!size?.width || !size.height) return bounds;
   const latPerPx = (bounds.north - bounds.south) / size.height;
   const lngPerPx = (bounds.east - bounds.west) / size.width;
@@ -54,12 +50,12 @@ const DEFAULT_FIT_PADDING_PX = 32;
  * 방법을 바꾸면(여백·가운데 보정) 여기도 함께 맞춥니다.
  */
 export function areaAfterRadiusFit(
-  current: { area: VisibleBounds; zoomLevel: number },
+  current: { area: GeoBounds; zoomLevel: number },
   center: Coordinates,
   meters: number,
   /** 지도 크기(px). 모르면 여백 없이 계산합니다. */
   size: { width: number; height: number } | null,
-): VisibleBounds {
+): GeoBounds {
   const range = boundsForRadius(center, meters);
   const latSpan = current.area.north - current.area.south;
   const lngSpan = current.area.east - current.area.west;
@@ -81,4 +77,15 @@ export function areaAfterRadiusFit(
     west: center.longitude - (lngSpan * factor) / 2,
     east: center.longitude + (lngSpan * factor) / 2,
   };
+}
+
+/** 좌표가 범위 안인지입니다. 범위를 아직 모르면(null) 모든 장소를 안에 있는 것으로 봅니다. */
+export function isInBounds(place: Coordinates, bounds: GeoBounds | null): boolean {
+  return (
+    !bounds ||
+    (place.latitude >= bounds.south &&
+      place.latitude <= bounds.north &&
+      place.longitude >= bounds.west &&
+      place.longitude <= bounds.east)
+  );
 }

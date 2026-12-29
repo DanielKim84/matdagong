@@ -4,8 +4,9 @@
 
 ## 지금 상태와 남은 일
 
-- 끝(2026-12-15): 1~3쪽 큰 사진을 새 사진 `ramen-hd.jpg` · `steak-hd.jpg` · `stew-hd.jpg`로 바꿨습니다(`IntroScreen.tsx`, 원본은 저장소 밖 `C:\workspace\_backup\matdagong-intro-originals`).
-- 남은 일: 4~6쪽 큰 사진(`table.jpg` · `map-records.jpg` · `room.jpg`), 카드 안 작은 사진 전부와 1쪽 제목 오른쪽 불빛(`ramen-scene.jpg`), 새로 만들 `visit-3.jpg` · `subscriber-1.jpg` · `subscriber-2.jpg`, 공통 로그인 화면의 비빔밥 사진(아래 "바꾼 뒤 할 일").
+- 끝(2026-12-15): 1~3쪽 큰 사진을 새 사진 `ramen-hd.jpg` · `steak-hd.jpg` · `stew-hd.jpg`로 바꿨습니다.
+- 끝(2026-12-29): 나머지를 모두 바꿨습니다. 4~6쪽 큰 사진은 `table-hd.jpg` · `map-records-hd.jpg` · `room-hd.jpg`(옛 `table.jpg` · `map-records.jpg` · `room.jpg`는 지움), 카드 안 작은 사진 전부와 1쪽 불빛 `ramen-scene.jpg`, 새 파일 `visit-3.jpg` · `subscriber-1.jpg` · `subscriber-2.jpg`, 공통 로그인 화면의 `login-bibimbap.jpg`(1536×768)입니다. 원본 PNG 21장은 저장소 밖 `C:\workspace\_backup\matdagong-intro-originals`로 옮겼습니다.
+- 남은 일: 없습니다. 아래는 사진을 다시 만들 때 쓰는 기록입니다("왜 새로 만들어야 하나"는 바꾸기 전 상태 설명).
 
 ## 왜 새로 만들어야 하나
 
@@ -19,7 +20,7 @@
 ## 만드는 방법
 
 1. 아래 그림마다 이미지 생성 도구(보드를 만든 ChatGPT 이미지 등)에 "공통 조건"과 그 그림의 설명을 함께 넣어 만듭니다. 실제 사람이나 가게가 아닌 생성 이미지여야 합니다.
-2. 만든 파일을 `frontend/public/assets/content/intro/new/`에 아래 파일 이름으로 넣습니다.
+2. 만든 파일을 `frontend/public/assets/content/intro/new/`에 넣습니다. 지금 받아 둔 파일은 아래 표의 이름에서 `-`를 `_`로, 확장자를 `.png`로 쓴 이름입니다(`thumb_ad.png` · `taster_minji.png` · `pick_1.png` 등). 큰 사진은 `table_hero.png` · `map_hero.png` · `room_hero.png`(이미 적용한 1~3쪽 원본은 `ramen_hero.png` · `steak_hero.png` · `stew_hero.png`)이고 로그인 화면용 `login_bibimbap.png`도 함께 있습니다. 아직 앱에 적용하기 전입니다.
 3. 넣은 원본은 Claude가 화면 비율로 잘라 `이름-hd.jpg`로 저장하고, 원본(장당 2MB 안팎)은 배포에 섞이지 않게 저장소 밖 `C:\workspace\_backup\matdagong-intro-originals`로 옮깁니다. 화면 비율에 맞게 자르고 용량을 줄여 지금 파일과 바꾸는 일은 Claude가 합니다. 파일 이름이 바뀌면 브라우저가 옛 사진을 쓰지 않습니다.
 
 ### 공통 조건(모든 그림에 붙임)

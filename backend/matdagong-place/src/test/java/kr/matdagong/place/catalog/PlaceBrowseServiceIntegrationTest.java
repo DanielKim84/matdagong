@@ -271,6 +271,51 @@ class PlaceBrowseServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     @Test
+    void 카드의_구독_맛객_수는_피드_스토리_맛객_추천_맛집에_모두_붙고_가려진_구독_맛객과_로그인_없는_보기는_뺀다() {
+        // 구독은 요청마다 한 번만 읽어 거르기와 카드가 함께 씁니다(PlaceBrowseService → PlaceSummaryLoader).
+        browse = service(TestTasterDirectory.empty().withHidden(HIDDEN).withSubscriptions(ME, TASTER, OTHER, HIDDEN));
+        UUID shared = place("구독맛객집", "한식", "서울 마포구 연남동 1");
+        record(shared, TASTER, 2);
+        record(shared, OTHER, 1);
+        record(shared, HIDDEN, 0);
+        record(place("모르는집", "한식", "서울 마포구 연남동 2"), UUID.randomUUID(), 3);
+
+        // 전체 갈래: 구독한 맛객 둘이 기록한 곳은 2명(가려진 구독 맛객은 빼고), 얼굴은 가장 나중에 기록한 맛객입니다.
+        assertThat(browse.feed(ME, FeedScope.ALL, null).items())
+                .satisfiesExactly(
+                        first -> {
+                            assertThat(first.lead().tasterId()).isEqualTo(OTHER.toString());
+                            assertThat(first.subscribedCount()).isEqualTo(2);
+                            assertThat(first.subscribedTasterId()).isEqualTo(OTHER.toString());
+                        },
+                        second -> {
+                            assertThat(second.lead().tasterId()).isEqualTo(TASTER.toString());
+                            assertThat(second.subscribedCount()).isEqualTo(2);
+                        },
+                        third -> {
+                            assertThat(third.name()).isEqualTo("모르는집");
+                            assertThat(third.subscribedCount()).isZero();
+                            assertThat(third.subscribedTasterId()).isNull();
+                        });
+        assertThat(browse.feed(ME, FeedScope.SUBSCRIBED, null).items())
+                .hasSize(2)
+                .allSatisfy(item -> assertThat(item.subscribedCount()).isEqualTo(2));
+        assertThat(browse.stories(ME, null).items()).hasSize(2).allSatisfy(group -> assertThat(group.records())
+                .singleElement()
+                .satisfies(card -> assertThat(card.subscribedCount()).isEqualTo(2)));
+        assertThat(browse.byTaster(TASTER.toString(), ME, null).items())
+                .singleElement()
+                .satisfies(card -> assertThat(card.subscribedCount()).isEqualTo(2));
+        // 로그인하지 않은 공개 보기는 구독이 없습니다.
+        assertThat(browse.publicByTaster(TASTER.toString(), null).items())
+                .singleElement()
+                .satisfies(card -> {
+                    assertThat(card.subscribedCount()).isZero();
+                    assertThat(card.subscribedTasterId()).isNull();
+                });
+    }
+
+    @Test
     void 맛객_추천_맛집은_최신순_20곳씩_이어_받고_끝이면_다음_위치가_없다() {
         for (int day = 1; day <= 45; day++) record(place("추천" + day, "한식", "서울 마포구 연남동 1"), TASTER, day);
 

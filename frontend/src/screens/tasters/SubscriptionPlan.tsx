@@ -31,7 +31,7 @@ export default function SubscriptionPlan({
       )}
       {!isFree && subscription.endAt && (
         <small>
-          {subscription.autoRenew ? "다음 연장" : "만료"} {formatDotDate(subscription.endAt)}
+          {subscription.autoRenew ? "자동 연장" : "이용 종료"} {formatDotDate(subscription.endAt)}
         </small>
       )}
       {children}

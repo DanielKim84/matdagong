@@ -111,8 +111,6 @@ export type IncomingSubscription = {
   subscribedAt: string;
   /** 유료가 종료일에 이어지는지. false면 해지 예약(종료일까지 이용). 무료는 늘 true */
   autoRenew: boolean;
-  /** 구독한 사람이 신고로 임시로 가려졌는지(IncomingSubscriptionView). 닉네임 · 사진 대신 HIDDEN_TASTER_NAME으로 보입니다. */
-  hiddenByReports: boolean;
 };
 export type UserNotification = {
   /** 알림 종류입니다. 커뮤니티 모듈 NotificationType, DB ck_user_notifications_type과 같은 값입니다. */
@@ -130,7 +128,7 @@ export type UserNotification = {
   readAt: string | null;
 };
 /** 하루(기기 시간대의 날짜 "2026-12-18")의 알림 수입니다(서버 NotificationModels.DayCount). */
-export type NotificationDayCount = { day: string; count: number };
+type NotificationDayCount = { day: string; count: number };
 /**
  * 알림함입니다. 서버가 20개씩 나눠 주고(NotificationService.list) 화면은 받은 묶음을 이어 붙여 둡니다(app/useNotifications).
  * 아래 수는 받은 만큼이 아니라 보관 기간 안 알림 전체 기준이라, 날짜 띠의 "N개"·"지난 알림 N개"와 빈 알림함 안내가 다 받기 전에도 맞습니다.
@@ -149,7 +147,7 @@ export const EMPTY_NOTIFICATION_FEED: NotificationFeed = {
   totalCount: 0,
   dayCounts: [],
 };
-/** 알림 수신 설정. 본인 맛집 등록 완료 알림은 설정과 관계없이 받습니다. */
+/** 알림 수신 설정. 본인 맛집 기록 완료 알림은 설정과 관계없이 받습니다. */
 export type NotificationSettings = {
   /** 구독 중인 맛객의 새 공개 기록 */
   tasterNewPlace: boolean;
@@ -226,12 +224,20 @@ export function reportReasonShort(reason: TasterReportReason): string {
   return TASTER_REPORT_REASONS.find((item) => item.value === reason)?.short ?? "기타";
 }
 
+/** 설정 "차단한 맛객" 목록의 한 줄입니다(서버 BlockModels.BlockedTasterView). avatar가 없으면 기본 캐릭터(avatarVariant)를 그립니다. */
+export type BlockedTaster = {
+  tasterId: string;
+  tasterName: string;
+  avatar: string | null;
+  avatarVariant: number;
+  blockedAt: string;
+};
+
 /**
  * 신고로 가려진 내 상태입니다(커뮤니티 TasterAppealService.ModerationStatus). reports는 남은 신고의 이유별 건수이고, 누가 신고했는지는
  * 오지 않습니다. 이의 신청은 가려진 동안 한 번에 하나이고, 처리된 뒤에는 nextAppealAt(운영 설정의 날 수, 처음 15일 뒤)부터 다시 낼 수 있습니다.
  */
 export type ModerationStatus = {
-  hidden: boolean;
   hiddenAt: string | null;
   reports: { reason: TasterReportReason; count: number }[];
   appeal: {
@@ -244,7 +250,8 @@ export type ModerationStatus = {
   nextAppealAt: string | null;
 };
 
-export type ActivityScope = "LOCAL" | "TRAVEL" | "BOTH";
+export const ACTIVITY_SCOPES = ["LOCAL", "TRAVEL", "BOTH"] as const;
+export type ActivityScope = (typeof ACTIVITY_SCOPES)[number];
 
 /**
  * 맛객의 분야: 공개 기록의 가게 분류로 서버가 정한 식당 · 카페·디저트 · 둘 다(반반)입니다(서버 TasterView.kind). 스스로 고르게 하지
@@ -255,17 +262,14 @@ export type TasterKind = "RESTAURANT" | "CAFE_DESSERT" | "BOTH";
 /** 맛객 탭 정렬(서버 TasterSort): 추천순(믿고 가는 맛객 → 신뢰 % → 취향 % → 입맛 다름) · 구독자 많은 순 · 기록 많은 순 */
 export type BrowseSort = "TASTE" | "SUBSCRIBERS" | "RECORDS";
 
-/** 맛객 탭 분야 거르기(서버 TasterFocus, 발견과 같은 값 models/tasteTags FoodFocus). 둘 다(반반)인 맛객은 어느 분야에도 듭니다. */
-export type TasterFocusFilter = "ALL" | "RESTAURANT" | "CAFE_DESSERT";
-
 /**
  * 맛객 탭의 지역 조건(서버 TasterScope): 전체 지역 · 내 주변(지금 위치 가까이에 기록) · 내 지역(프로필에 등록한 내 활동 지역) ·
  * 여행·드라이브 맛객
  */
 export type TasterScope = "ALL" | "NEARBY" | "MY_AREA" | "TRAVEL";
 
-/** 맛객 탭 구독 여부 거르기(서버 SubscriptionFilter) */
-export type TasterSubscriptionFilter = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
+/** 구독 여부 거르기(전체 · 구독 중 · 구독 안 함)입니다. 발견(서버 DiscoverScope)과 맛객 탭(서버 SubscriptionFilter)이 같은 값을 씁니다. 칩은 components/FilterChips SubscriptionChip입니다. */
+export type SubscriptionFilter = "ALL" | "SUBSCRIBED" | "UNSUBSCRIBED";
 export type TasteTag = {
   name: string;
   /**

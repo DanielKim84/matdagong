@@ -1,19 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RETRY_LATER_MESSAGE, useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { Avatar } from "../../components/BrandAssets";
 import GroupIcon, { type GroupTone } from "../../components/GroupIcon";
 import Icon, { type IconName } from "../../components/Icon";
 import { useNotificationDialog } from "../../components/NotificationDialog";
+import Sheet from "../../components/Sheet";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState, Skeleton, TopBar } from "../../components/ui";
 import { cancelMembership } from "../../services/auth";
 import { deleteMyMatdagongData } from "../../services/account";
+import { loadAppSettings, type AppSettings } from "../../services/publicInfo";
 import type { NotificationSettings } from "../../models/community";
 import { LOGIN_PROVIDERS } from "../../models/loginProviders";
 import { accountIdFromAccessToken } from "../../utils/accessToken";
 import { errorMessage } from "../../utils/errorMessage";
 import { onboardingCompletedKey, removeStorage } from "../../utils/storage";
+import { version as APP_VERSION } from "../../../package.json";
 import { useNotificationSettings } from "./useNotificationSettings";
 
 // 알림 줄의 왼쪽 코랄 아이콘(보드 17-02: 새 기록 연필 · 새 구독자 사람들 · 서비스 소식 확성기)
@@ -24,6 +27,7 @@ const NOTIFICATION_OPTIONS: {
   description: string;
   icon: IconName;
   tone: GroupTone;
+  isPending?: boolean;
 }[] = [
   {
     key: "tasterNewPlace",
@@ -39,10 +43,13 @@ const NOTIFICATION_OPTIONS: {
     icon: "people",
     tone: "green",
   },
+  // 공지를 보내는 기능이 아직 없어 스위치를 잠그고 "준비 중"으로 둡니다(보드 17-02에 있는 줄이라 지우지 않음, 2026-12-29 사용자 결정).
+  // 서버는 값을 저장만 하고 알림을 만들 때 보지 않습니다(NotificationService). 공지 기능을 만들면 isPending을 빼고 설명을 되돌립니다.
   {
     key: "serviceNews",
     label: "서비스 소식",
-    description: "맛다공의 새로운 기능과 중요한 소식을 알려드려요.",
+    description: "공지 기능을 준비하고 있어요. 열리면 알려 드릴게요.",
+    isPending: true,
     icon: "megaphone",
     tone: "amber",
   },
@@ -50,7 +57,8 @@ const NOTIFICATION_OPTIONS: {
 
 /**
  * 설정(#settings, 보드 17-01): 뒤로 옆 "설정", 내 프로필 줄("나의 맛다공"), 연결 계정(카카오·네이버 아이콘과 연결됨 알약),
- * 바로 가기 줄(프로필 정보 · 알림 설정 · 이용약관·개인정보 · 서비스 소개(준비 중) · 맛다공 앱 소개), 코랄 로그아웃, 맨 아래 작은 "맛다공 탈퇴".
+ * 바로 가기 줄(프로필 정보 · 알림 설정 · 차단한 맛객 · 이용약관·개인정보 · 사업자 정보 · 맛다공 앱 소개 · 문의하기), 코랄 로그아웃, 맨 아래 작은 "맛다공 탈퇴"와 앱 버전.
+ * 사업자 정보는 아래에서 올라오는 시트(상호 · 개인정보 보호책임자 · 문의 메일, 관리자 "운영 설정" 값), 문의하기는 문의 메일로 메일 쓰기를 엽니다.
  * 알림 설정은 알림 수신 설정 화면(17-02), 탈퇴는 탈퇴 확인 화면(18-04)을 전체 화면으로 엽니다.
  * 바로 가기 줄은 나 탭(MeScreen)의 줄(.r-me-links)과 같은 모양입니다.
  */
@@ -59,7 +67,32 @@ export default function AccountSettingsScreen() {
   const { confirm } = useNotificationDialog();
   const notificationSettings = useNotificationSettings();
   const [isWithdrawing, setIsWithdrawing] = useState(false);
-  const [open, setOpen] = useState<"alerts" | "withdraw" | null>(null);
+  const [open, setOpen] = useState<"alerts" | "withdraw" | "business" | null>(null);
+  // 사업자 정보·문의 메일은 관리자 "운영 설정"의 값입니다(공개 정보라 앱을 연 동안 한 번만 받음, services/publicInfo). 못 받으면 null로 둡니다.
+  const [operator, setOperator] = useState<AppSettings | null>(null);
+  useEffect(() => {
+    let active = true;
+    loadAppSettings()
+      .then((settings) => active && setOperator(settings))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /** 문의하기: 문의 메일로 메일 쓰기를 엽니다. 메일 주소를 아직 못 받았거나 비어 있으면 알립니다. */
+  function contact() {
+    if (operator?.contactEmail) {
+      window.location.href = `mailto:${operator.contactEmail}?subject=${encodeURIComponent("[맛다공] 문의")}`;
+      return;
+    }
+    app.actions.notify({
+      kind: "info",
+      title: "문의처를 불러오지 못했어요",
+      icon: "clock",
+      message: RETRY_LATER_MESSAGE,
+    });
+  }
 
   const connectedLabel = LOGIN_PROVIDERS.filter((provider) => app.loginProviders.includes(provider.code))
     .map((provider) => provider.label)
@@ -108,21 +141,13 @@ export default function AccountSettingsScreen() {
   const links: { icon: IconName; tone: GroupTone; label: string; onClick: () => void }[] = [
     { icon: "user", tone: "brand", label: "프로필 정보", onClick: () => go("profile-edit") },
     { icon: "bell", tone: "amber", label: "알림 설정", onClick: () => setOpen("alerts") },
+    // 차단한 맛객(보드 17-01에는 없는 줄, board-gaps): 맛객 프로필에서 차단한 맛객을 보고 풉니다(2026-12-29).
+    { icon: "ban", tone: "slate", label: "차단한 맛객", onClick: () => go("blocked") },
     { icon: "file-text", tone: "slate", label: "이용약관 · 개인정보", onClick: () => go("policy", "terms") },
-    // 서비스 소개(다공·맛다공 운영 정보)는 보드 17-01 자리만 두고 내용은 준비 중입니다.
-    {
-      icon: "info",
-      tone: "blue",
-      label: "서비스 소개",
-      onClick: () =>
-        app.actions.notify({
-          kind: "info",
-          title: "서비스 소개는 준비 중이에요",
-          icon: "clock",
-          message: "곧 이곳에서 맛다공을 소개해 드릴게요.",
-        }),
-    },
+    // 보드 17-01의 "서비스 소개" 자리는 사업자 정보(상호 · 개인정보 보호책임자 · 문의 메일)로 씁니다(2026-12-29 사용자 결정, board-gaps).
+    { icon: "info", tone: "blue", label: "사업자 정보", onClick: () => setOpen("business") },
     { icon: "help", tone: "teal", label: "맛다공 앱 소개", onClick: () => go("intro") },
+    { icon: "message", tone: "green", label: "문의하기", onClick: contact },
   ];
 
   return (
@@ -136,7 +161,7 @@ export default function AccountSettingsScreen() {
             variant={app.myProfile?.avatarVariant ?? 1}
           />
           <span>
-            <b className="r-display">나의 맛다공</b>
+            <b className="r-display">{app.nickname}</b>
             <small>
               내가 가본 맛집과
               <br />
@@ -194,7 +219,38 @@ export default function AccountSettingsScreen() {
         <button type="button" className="r-me-withdraw" onClick={() => setOpen("withdraw")}>
           맛다공 탈퇴
         </button>
+        <p className="r-me-version">버전 {APP_VERSION}</p>
       </div>
+
+      {open === "business" && (
+        <Sheet title="사업자 정보" onClose={() => setOpen(null)}>
+          {/* 관리자가 비워 둔 칸은 줄을 그리지 않습니다. 못 받았으면 서비스 이름만 보입니다. */}
+          <dl className="r-me-business">
+            <div>
+              <dt>서비스</dt>
+              <dd>맛다공</dd>
+            </div>
+            {operator?.operatorName && (
+              <div>
+                <dt>상호</dt>
+                <dd>{operator.operatorName}</dd>
+              </div>
+            )}
+            {operator?.privacyOfficer && (
+              <div>
+                <dt>개인정보 보호책임자</dt>
+                <dd>{operator.privacyOfficer}</dd>
+              </div>
+            )}
+            {operator?.contactEmail && (
+              <div>
+                <dt>문의</dt>
+                <dd>{operator.contactEmail}</dd>
+              </div>
+            )}
+          </dl>
+        </Sheet>
+      )}
 
       {open === "alerts" && (
         <SubScreen title="알림 수신 설정" onClose={() => setOpen(null)} className="r-me-alerts">
@@ -221,7 +277,10 @@ export default function AccountSettingsScreen() {
                     <div className="r-row r-me-setting r-me-setting--alert" key={option.key}>
                       <GroupIcon look={option} />
                       <span className="r-row__copy">
-                        <b>{option.label}</b>
+                        <b>
+                          {option.label}
+                          {option.isPending && <em className="r-me-setting__pending">준비 중</em>}
+                        </b>
                         <small>{option.description}</small>
                       </span>
                       <button
@@ -230,8 +289,8 @@ export default function AccountSettingsScreen() {
                         aria-checked={isOn}
                         aria-label={option.label}
                         aria-busy={notificationSettings.savingKey === option.key}
-                        disabled={!!notificationSettings.savingKey}
-                        className={`r-me-switch ${isOn ? "is-on" : ""}`}
+                        disabled={!!notificationSettings.savingKey || option.isPending}
+                        className={`r-me-switch ${option.isPending ? "is-pending" : isOn ? "is-on" : ""}`}
                         onClick={() => void notificationSettings.toggle(option.key)}
                       >
                         <span />
@@ -243,6 +302,13 @@ export default function AccountSettingsScreen() {
                 <Skeleton shape="row" count={3} label="알림 설정을 불러오고 있어요…" />
               )}
             </div>
+          )}
+          {/* 신고·이의 신청·태그 제안·가게 제보 결과 같은 운영 안내는 설정과 상관없이 보냅니다(NotificationService). */}
+          {!notificationSettings.error && (
+            <p className="r-me-alerts__fixed">
+              <Icon name="info" />
+              신고·제안 결과 같은 운영 안내는 끌 수 없어요.
+            </p>
           )}
         </SubScreen>
       )}
@@ -287,17 +353,17 @@ export default function AccountSettingsScreen() {
           <p className="r-me-withdraw-screen__lead">
             탈퇴하면 맛다공에 저장한 모든 데이터가
             <br />
-            삭제돼요. 이 작업은 되돌릴 수 없어요.
+            지워져요. 이 작업은 되돌릴 수 없어요.
           </p>
-          <section className="r-me-withdraw-screen__box is-danger" aria-label="삭제되는 데이터">
+          <section className="r-me-withdraw-screen__box is-danger" aria-label="지워지는 데이터">
             <b>
               <Icon name="trash" />
-              삭제되는 데이터
+              지워지는 데이터
             </b>
             <ul>
               <li>내가 작성한 모든 기록과 사진, 태그</li>
               <li>프로필 정보(소개, 프로필 사진 등)</li>
-              <li>구독 정보(이용권, 혜택 등)</li>
+              <li>구독 정보</li>
             </ul>
           </section>
           <section className="r-me-withdraw-screen__box" aria-label="다공 공통 계정">
@@ -306,7 +372,7 @@ export default function AccountSettingsScreen() {
               다공 공통 계정은 남아요
             </b>
             <p>
-              맛다공을 탈퇴해도 다공의 공통 계정은 삭제되지 않아요. 다른 다공 서비스는 지금처럼 계속 이용할 수 있어요.
+              맛다공을 탈퇴해도 다공의 공통 계정은 지워지지 않아요. 다른 다공 서비스는 지금처럼 계속 이용할 수 있어요.
             </p>
           </section>
         </SubScreen>

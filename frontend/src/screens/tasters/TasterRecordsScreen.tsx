@@ -6,7 +6,7 @@ import SubScreen from "../../components/SubScreen";
 import VisibilityPill from "../../components/VisibilityPill";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { placeRowMeta } from "../../models/place";
-import { splitReason } from "../record/recordModel";
+import { tasterQuote } from "../../models/recordReason";
 import type { TasterRecord } from "./tasterData";
 
 /**
@@ -34,8 +34,7 @@ export default function TasterRecordsScreen({
     <SubScreen title={`${tasterName}의 추천 맛집`} onClose={onClose} className="r-taster-records-screen">
       <ul className="r-taster-records-screen__list">
         {records.map(({ place, entry }) => {
-          const note = entry.note.trim();
-          const headline = splitReason(note).headline;
+          const headline = tasterQuote(entry);
           return (
             <li key={place.id}>
               <PlaceCard

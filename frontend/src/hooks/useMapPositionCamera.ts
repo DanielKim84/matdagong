@@ -14,7 +14,6 @@ export function useMapPositionCamera({
   position,
   radiusView,
   startsAtPosition,
-  centerOffsetY,
   hasRestoredCamera,
   manualLocateRequest,
   onBoundsChange,
@@ -26,24 +25,19 @@ export function useMapPositionCamera({
   radiusView: RadiusView | null;
   /** 내 위치를 처음 알았을 때 지도를 그곳으로 옮길지(MapCanvasProps.startsAtPosition) */
   startsAtPosition: boolean;
-  centerOffsetY: number;
   hasRestoredCamera: { current: boolean };
   manualLocateRequest: { current: Coordinates | null };
   onBoundsChange?: (bounds: MapBounds, isFocusMove: boolean, isUserMove: boolean, zoomLevel: number) => void;
 }) {
-  const pendingCenterOffset = useRef<number | null>(null);
-  const centerOffsetRef = useRef(centerOffsetY);
   const boundsCallback = useRef(onBoundsChange);
   const manuallyFittedPosition = useRef<Coordinates | null>(null);
   const hasInitialPositionCamera = useRef(false);
   const initialRadiusRequestId = useRef(radiusView?.requestId ?? null);
   const skippedInitialRadius = useRef(false);
-  centerOffsetRef.current = centerOffsetY;
   boundsCallback.current = onBoundsChange;
 
   function fitRadius(center: Coordinates, meters: number) {
     if (!map || !maps) return;
-    pendingCenterOffset.current = centerOffsetRef.current;
     fitMapToRadius(map, maps, center, meters);
   }
 
@@ -63,6 +57,9 @@ export function useMapPositionCamera({
       return;
     }
     if (!radiusView || manualLocateRequest.current === position) return;
+    // 상세를 다녀와 보던 자리를 되살린 지도(hasRestoredCamera)는, 화면이 처음부터 들고 있던 반경 요청(initialRadiusRequestId)으로
+    // 다시 맞추지 않습니다(되살린 자리가 덮이지 않게). 그 한 번만 건너뛰고(skippedInitialRadius), 그 뒤 사용자가 반경을 새로 고르면
+    // (요청 번호가 달라짐) 평소처럼 맞춥니다.
     if (
       hasRestoredCamera.current &&
       !skippedInitialRadius.current &&
@@ -81,10 +78,7 @@ export function useMapPositionCamera({
     if (!startsAtPosition || !isReady || !position || !map || !maps || hasRestoredCamera.current || radiusView) return;
     if (manualLocateRequest.current === position || hasInitialPositionCamera.current) return;
     hasInitialPositionCamera.current = true;
-    pendingCenterOffset.current = centerOffsetRef.current;
     map.setCenter(new maps.LatLng(position.latitude, position.longitude));
     boundsCallback.current?.(map.getBounds(), false, false, map.getLevel());
   }, [isReady, position, map, maps, radiusView]);
-
-  return { pendingCenterOffset };
 }

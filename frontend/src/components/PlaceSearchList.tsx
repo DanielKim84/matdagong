@@ -1,6 +1,6 @@
 import { kakaoRowMeta, placePhoto, type PlaceSummary } from "../models/place";
-import { placeQuote } from "../screens/me/placeQuote";
-import type { MyPlaceCategory } from "../screens/mymap/myMapModel";
+import { placeQuote } from "../models/recordReason";
+import type { MyPlaceCategory } from "../models/myPlace";
 import { formatNumber } from "../utils/format";
 import type { Coordinates } from "../utils/geo";
 import Icon from "./Icon";

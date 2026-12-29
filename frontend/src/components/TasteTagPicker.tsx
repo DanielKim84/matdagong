@@ -70,7 +70,7 @@ export default function TasteTagPicker({
               {hasIcon && <GroupIcon look={tagGroupLook(section.id)} />}
               {section.label}
               <span>
-                <em>{section.names.filter((name) => value.includes(name)).length}</em> / {section.limit}
+                <em>{section.names.filter((name) => value.includes(name)).length}</em>/{section.limit}
               </span>
             </h3>
             <TagChips section={section} value={value} onToggle={toggle} />

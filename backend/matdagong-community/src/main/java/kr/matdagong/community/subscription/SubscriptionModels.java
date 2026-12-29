@@ -5,8 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.moderation.ListCursor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import kr.matdagong.common.web.ApiErrors;
 
 /** 구독 신청·해지·해지 예약, 내 구독(ID 묶음·목록·맛객 한 명)·구독자 API의 요청·응답 자료형입니다. */
 public final class SubscriptionModels {
@@ -106,8 +105,8 @@ public final class SubscriptionModels {
      *
      * @param subscribedAt 이번 구독을 시작한 시각(started_dt)입니다. 해지 뒤 다시 구독하면 그날로 바뀌고, 무료·유료를 바꿔도 그대로입니다. 화면은 "N부터 구독" 한 줄로 보여 줍니다("N개월째"는 2026-12-03에 뺌).
      * @param autoRenew 유료 구독이 종료일에 다시 이어지는지입니다. false면 해지 예약이라 화면이 "해지 예약" 알약을 붙입니다. 무료는 늘 true입니다.
-     * @param hiddenByReports 구독한 사람이 신고로 임시로 가려졌는지입니다. 가려진 동안에는 닉네임 · 사진을 보내지 않고(null) 화면이
-     *     "임시로 가려진 맛객"으로 보입니다(2026-12-11 사용자 결정).
+     * @param subscriberNickname 구독한 사람이 신고로 임시로 가려진 동안에는 닉네임 · 사진(avatar)을 보내지 않고(null) 화면이
+     *     "임시로 가려진 맛객"으로 보입니다(2026-12-11 사용자 결정). 가려졌는지는 따로 싣지 않습니다.
      */
     public record IncomingSubscriptionView(
             UUID subscriptionId,
@@ -117,8 +116,7 @@ public final class SubscriptionModels {
             int avatarVariant,
             SubscriptionType subscriptionType,
             Instant subscribedAt,
-            boolean autoRenew,
-            boolean hiddenByReports) {}
+            boolean autoRenew) {}
 
     /**
      * 나를 구독한 사람 한 묶음입니다(SubscriptionService.subscribers). 유료 구독자부터, 그 안에서 최근에 구독한 사람부터입니다.
@@ -144,18 +142,14 @@ public final class SubscriptionModels {
         static SubscriberCursor parseOrNull(String value) {
             if (value == null || value.isBlank()) return null;
             String[] parts = value.split("\\|", 2);
-            if (parts.length < 2) throw invalid();
+            if (parts.length < 2) throw ApiErrors.invalidCursor();
             SubscriptionType type;
             try {
                 type = SubscriptionType.valueOf(parts[0]);
             } catch (IllegalArgumentException exception) {
-                throw invalid();
+                throw ApiErrors.invalidCursor();
             }
             return new SubscriberCursor(type, ListCursor.parseOr(parts[1], ListCursor.NEWEST));
-        }
-
-        private static ResponseStatusException invalid() {
-            return new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
         }
 
         String encode() {

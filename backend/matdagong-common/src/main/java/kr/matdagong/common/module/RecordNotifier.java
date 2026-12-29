@@ -8,7 +8,7 @@ import java.util.UUID;
  * 그대로 둡니다(화면이 따로 알림 만들기를 요청하지 않음).
  */
 public interface RecordNotifier {
-    /** 새 기록을 남겼습니다. 본인에게 "맛집 등록 완료" 알림을 만듭니다(기록마다 한 번). */
+    /** 새 기록을 남겼습니다. 본인에게 "맛집 기록을 남겼어요" 알림을 만듭니다(기록마다 한 번). */
     void recordCreated(UUID authorId, RecordEvent record);
 
     /**

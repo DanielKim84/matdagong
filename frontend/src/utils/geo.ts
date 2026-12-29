@@ -1,8 +1,11 @@
 /** 좌표 자료형과 거리 계산, 지금 위치 한 번 받기, 카카오 장소 결과의 좌표·주소입니다. */
 export type Coordinates = { latitude: number; longitude: number };
-type GeoBounds = { south: number; west: number; north: number; east: number };
+/** 지도 사각형 범위(위도·경도)입니다. 지도 경계·서버에 보내는 범위·카카오 검색 범위가 모두 이 모양입니다. */
+export type GeoBounds = { south: number; west: number; north: number; east: number };
 
 const EARTH_RADIUS_METERS = 6_371_000;
+/** 위도 1도의 거리(m)입니다. 경도 1도는 여기에 cos(위도)를 곱합니다(반경 범위·카카오 칸 나누기에 쓰는 근사값). */
+export const METERS_PER_LAT_DEGREE = 111_320;
 
 /** 두 좌표 사이의 지표면 거리(m)를 하버사인 공식으로 계산합니다. */
 export function distanceMeters(from: Coordinates, to: Coordinates): number {
@@ -17,8 +20,8 @@ export function distanceMeters(from: Coordinates, to: Coordinates): number {
 
 /** center를 가운데 두고 meters 반경이 꼭 들어오는 지도 범위입니다. 지도 이동과 반경별 결과 미리보기가 함께 씁니다. */
 export function boundsForRadius(center: Coordinates, meters: number): GeoBounds {
-  const latitudeDelta = meters / 111_320;
-  const longitudeDelta = meters / (111_320 * Math.cos((center.latitude * Math.PI) / 180));
+  const latitudeDelta = meters / METERS_PER_LAT_DEGREE;
+  const longitudeDelta = meters / (METERS_PER_LAT_DEGREE * Math.cos((center.latitude * Math.PI) / 180));
   return {
     south: center.latitude - latitudeDelta,
     west: center.longitude - longitudeDelta,
@@ -30,9 +33,16 @@ export function boundsForRadius(center: Coordinates, meters: number): GeoBounds 
 /** 지도·맛객 탭처럼 위치를 자주 묻는 곳은 5분 안에 얻은 위치면 다시 묻지 않습니다. */
 export const RECENT_POSITION_MS = 5 * 60_000;
 
+/** 위치 권한이 꺼져 있어 위치를 못 받은 실패입니다(시간 초과·신호 없음과 나눠 안내하려고 따로 둠, hooks/useCurrentLocation). */
+export class LocationDeniedError extends Error {}
+
+/** 위치 권한을 켜는 곳 안내입니다(권한을 한 번 거부하면 브라우저가 다시 묻지 않아 설정에서 켜야 함). */
+export const LOCATION_PERMISSION_GUIDE =
+  "브라우저 주소창 왼쪽의 자물쇠(휴대폰은 설정 › 앱 › 위치)에서 위치를 허용해 주세요.";
+
 /**
  * 지금 기기 위치를 한 번 받습니다. 대략의 위치로 충분해 빠른 응답을 고르고(10초까지 기다림),
- * maximumAge(기본 1분) 안에 얻은 위치면 그대로 씁니다.
+ * maximumAge(기본 1분) 안에 얻은 위치면 그대로 씁니다. 권한이 꺼져 있으면 LocationDeniedError로, 그 밖의 실패는 Error로 알립니다.
  */
 export function currentPosition(maximumAge = 60_000): Promise<Coordinates> {
   return new Promise((resolve, reject) => {
@@ -42,7 +52,12 @@ export function currentPosition(maximumAge = 60_000): Promise<Coordinates> {
     }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
-      () => reject(new Error("현재 위치를 확인하지 못했어요.")),
+      (error) =>
+        reject(
+          error.code === error.PERMISSION_DENIED
+            ? new LocationDeniedError("위치 권한이 꺼져 있어요.")
+            : new Error("현재 위치를 확인하지 못했어요."),
+        ),
       { enableHighAccuracy: false, timeout: 10_000, maximumAge },
     );
   });

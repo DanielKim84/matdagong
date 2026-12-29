@@ -27,8 +27,6 @@ export type Place = {
   address: string;
   latitude: number;
   longitude: number;
-  /** 보이는 기록 수(내 기록 포함) */
-  recordCount: number;
   /** 맛객별 기록(최신순). 상세의 기록 순서는 screens/place/placeRecords가 정합니다. */
   tasters: Taster[];
   /**
@@ -39,7 +37,7 @@ export type Place = {
 };
 
 /** 목록 줄과 상세가 함께 가진 장소 정보(기록 빼고)입니다. 지도 마커·거리·주소 줄은 이것만 봅니다. */
-export type PlaceInfo = Omit<Place, "tasters" | "recordCount">;
+export type PlaceInfo = Omit<Place, "tasters">;
 
 /**
  * 목록 카드에 그리는 기록 하나입니다(장소 모듈 RecordSummaryView). 작성자 사진·신뢰·취향 %는 담지 않고 화면이 보이는 맛객만
@@ -132,7 +130,7 @@ export function previewPlace(summary: PlaceSummary, myTasterId: string): Place {
     partial: true,
   });
   const tasters = [...(mine ? [asTaster(mine, myTasterId)] : []), ...(lead ? [asTaster(lead, lead.tasterId)] : [])];
-  return { ...info, recordCount: summary.recordCount + (mine ? 1 : 0), tasters };
+  return { ...info, tasters };
 }
 
 /** 동네(읍·면·동·가)입니다. "종로3가"·"천호2동"처럼 숫자가 붙은 것도 받고, 숫자로 시작하는 아파트 "101동"은 뺍니다. */
@@ -160,7 +158,7 @@ export function placeNeighborhood(place: Pick<PlaceInfo, "lotAddress" | "address
  * 카카오 검색 결과의 동네입니다(placeNeighborhood). 대표 주소(kakaoPlaceAddress)는 도로명이라 동이 없어서
  * 지번 주소(address_name)에서 동을 찾습니다. 기록하기·빠른 저장 가게 목록과 내 지도 장소 검색이 씁니다.
  */
-export function kakaoNeighborhood(result: Pick<KakaoPlaceResult, "address_name" | "road_address_name">): string {
+function kakaoNeighborhood(result: Pick<KakaoPlaceResult, "address_name" | "road_address_name">): string {
   return placeNeighborhood({
     address: result.road_address_name || result.address_name,
     lotAddress: result.address_name || null,
@@ -249,7 +247,7 @@ export type Taster = {
   partial?: boolean;
 };
 
-/** 기록의 공개 범위(서버 RecordVisibility): 공개 추천 · 나만 보기 */
+/** 기록의 공개 범위(서버 RecordVisibility): 공개 · 나만 보기 */
 export type RecordVisibility = "PUBLIC" | "PRIVATE";
 
 /**
@@ -325,32 +323,36 @@ export type NewPlace = {
  * visited(기록 없는 다녀온 곳: 빠른 저장했거나 기록을 지운 곳).
  */
 export type MapKind = "other" | "subscribed" | "liked" | "own" | "visited";
-export type Screen =
-  | "home"
-  | "map"
-  | "mymap"
-  | "register"
-  | "my"
-  | "place"
-  | "profile"
-  | "notifications"
-  | "diary"
-  | "saved"
-  | "subscriptions"
-  | "taster-recommendations"
-  | "settings"
-  | "profile-edit"
-  | "intro"
-  | "recent"
-  | "feed"
-  | "tasters"
-  | "wallet"
-  | "drafts"
-  | "disliked"
-  | "policy";
+/** 해시 주소의 첫 마디로 올 수 있는 화면 이름입니다(app/navigation이 주소를 읽을 때 이 목록에 없으면 home으로 봅니다). */
+export const SCREENS = [
+  "home",
+  "map",
+  "mymap",
+  "register",
+  "my",
+  "place",
+  "profile",
+  "notifications",
+  "diary",
+  "saved",
+  "subscriptions",
+  "taster-recommendations",
+  "settings",
+  "profile-edit",
+  "intro",
+  "recent",
+  "feed",
+  "tasters",
+  "wallet",
+  "drafts",
+  "disliked",
+  "blocked",
+  "policy",
+] as const;
+export type Screen = (typeof SCREENS)[number];
 
 /**
- * 목록 줄의 대표 사진입니다. 내 기록 사진(내 기록이 있는 줄은 한마디도 내 기록이라 같은 기록의 사진, discover/PlaceQuote) → 서버가 고른
+ * 목록 줄의 대표 사진입니다. 내 기록 사진(내 기록이 있는 줄은 한마디도 내 기록이라 같은 기록의 사진, components/PlaceQuote) → 서버가 고른
  * 사진(대표 기록 → 내 기록 → 그 장소의 다른 기록) 순서이고, 모두 없으면 undefined입니다(PlaceThumb가 fallback에 따라 음식 그림이나
  * "사진 없음" 칸으로 채움). 내 사진은 서버가 줄마다 mine에 담아 보내므로 따로 찾지 않습니다(2026-12-22 점검 7번).
  */

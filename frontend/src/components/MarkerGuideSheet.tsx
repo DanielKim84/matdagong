@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { MyPositionMarker, TasterMapMarker } from "../../components/BrandAssets";
-import { symbolMarkerHtml, type SymbolMarkerKind } from "../../components/mapMarkerArt";
-import Sheet from "../../components/Sheet";
-import type { MapMe } from "../../models/map";
+import type { MapMe } from "../models/map";
+import { MyPositionMarker, TasterMapMarker } from "./BrandAssets";
+import { symbolMarkerHtml, type SymbolMarkerKind } from "./mapMarkerArt";
+import Sheet from "./Sheet";
 
 type GuideRow = { art: ReactNode; title: string; description: string };
 type GuideGroup = { title: string; rows: GuideRow[] };
@@ -53,8 +53,8 @@ export default function MarkerGuideSheet({
           description: "하트 표식이 붙은 코랄 핀이에요.",
         },
         {
-          art: <TasterMapMarker kind="subscribed" isTrusted name="구독 중인 신뢰 맛객" />,
-          title: "구독 중인 신뢰 맛객",
+          art: <TasterMapMarker kind="subscribed" isTrusted name="구독 중인 믿고 가는 맛객" />,
+          title: "구독 중인 믿고 가는 맛객",
           description: "같은 맛집에서 입맛이 맞아 신뢰가 쌓인 구독 맛객이에요. 하트 대신 별이 붙어요.",
         },
       ],
@@ -68,8 +68,8 @@ export default function MarkerGuideSheet({
           description: "아직 구독하지 않은 맛객의 기록이에요. 표식 없는 주황 핀이에요.",
         },
         {
-          art: <TasterMapMarker kind="other" isTrusted name="구독하지 않은 신뢰 맛객" />,
-          title: "구독하지 않은 신뢰 맛객",
+          art: <TasterMapMarker kind="other" isTrusted name="구독하지 않은 믿고 가는 맛객" />,
+          title: "구독하지 않은 믿고 가는 맛객",
           description: "신뢰가 쌓였지만 아직 구독하지 않은 맛객이에요. 주황 별이 붙어요.",
         },
       ],

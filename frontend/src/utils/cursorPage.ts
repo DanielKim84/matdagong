@@ -1,5 +1,5 @@
 /**
- * 서버가 정해진 수만큼씩 나눠 주는 앱 목록(알림함 · 나를 구독한 사람)의 한 묶음입니다. 서버 ListSlice와 같은 모양으로,
+ * 서버가 정해진 수만큼씩 나눠 주는 앱 목록(발견 · 피드 · 스토리 · 내 장소 · 맛객 탭 · 알림함 · 구독 목록 등, 받는 훅은 hooks/useCursorList)의 한 묶음입니다. 서버 ListSlice와 같은 모양으로,
  * nextCursor를 다음 요청의 cursor로 그대로 보내고 null이면 끝입니다(서버가 한 번에 20개, common ListSlice.APP_PAGE_SIZE).
  */
 export type CursorPage<T> = { items: T[]; nextCursor: string | null };

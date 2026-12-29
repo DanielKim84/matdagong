@@ -12,10 +12,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.jdbc.LikePatterns;
 import kr.matdagong.common.moderation.AdminActionLogs;
 import kr.matdagong.common.moderation.ListCursor;
+import kr.matdagong.common.module.OperationSettings;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.activity.UserActivityRecorder;
@@ -38,12 +41,6 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class UserAdministration {
-    /** "지금 쓰는 사람"으로 세는 최근 시간입니다(관리자 시안 "최근 5분 안에 앱을 쓴 사람"). */
-    static final Duration ACTIVE_NOW = Duration.ofMinutes(5);
-
-    /** "최근 14일 새 가입" 막대 수입니다. */
-    static final int SIGNUP_DAYS = 14;
-
     private static final String ROW_COLUMNS =
             """
             SELECT p.account_id, p.nickname, p.profile_img_id, p.reg_dt, a.last_seen_at,
@@ -53,7 +50,7 @@ public class UserAdministration {
             LEFT JOIN user_activity a ON a.account_id = p.account_id
             """;
 
-    /** 칩·찾는 글자·이메일로 찾은 계정 목록을 거르는 조건입니다. 자리표시자는 filter, pattern 두 번, ids 두 번 순서입니다. */
+    /** 칩·찾는 글자·이메일로 찾은 계정 목록을 거르는 조건입니다. 자리표시자는 filter 세 번, pattern 두 번, ids 두 번 순서입니다(filterArgs). */
     private static final String ROW_FILTER =
             """
             WHERE (?::text = 'ALL' OR (?::text = 'HIDDEN' AND m.hidden_at IS NOT NULL)
@@ -75,15 +72,17 @@ public class UserAdministration {
     };
 
     private final JdbcTemplate jdbc;
+    private final OperationSettings settings;
     private final Clock clock;
 
     @Autowired
-    public UserAdministration(@CommunityDatabase JdbcTemplate jdbc) {
-        this(jdbc, Clock.systemUTC());
+    public UserAdministration(@CommunityDatabase JdbcTemplate jdbc, OperationSettings settings) {
+        this(jdbc, settings, Clock.systemUTC());
     }
 
-    UserAdministration(JdbcTemplate jdbc, Clock clock) {
+    UserAdministration(JdbcTemplate jdbc, OperationSettings settings, Clock clock) {
         this.jdbc = jdbc;
+        this.settings = settings;
         this.clock = clock;
     }
 
@@ -192,7 +191,10 @@ public class UserAdministration {
         if (changed > 0) AdminActionLogs.write(jdbc, adminId, "USER_UNBLOCK", "TASTER", accountId, null, null);
     }
 
-    /** 사용자 현황 숫자입니다. 관리자 화면이 1분마다 다시 부릅니다. */
+    /**
+     * 사용자 현황 숫자입니다. 관리자 화면이 1분마다 다시 부릅니다. "지금 쓰는 사람"으로 세는 시간(분)과 새 가입 막대 수(일)는 관리자 "운영
+     * 설정"에서 정합니다(STATS_ACTIVE_NOW_MINUTES 처음 5분, STATS_SIGNUP_DAYS 처음 14일). 화면 안내에 쓰도록 그 분 수도 함께 보냅니다.
+     */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public UserStats stats() {
         Instant now = clock.instant();
@@ -201,6 +203,7 @@ public class UserAdministration {
         Timestamp days7 = Timestamp.from(now.minus(Duration.ofDays(7)));
         Timestamp days30 = Timestamp.from(now.minus(Duration.ofDays(30)));
         Timestamp days90 = Timestamp.from(now.minus(Duration.ofDays(90)));
+        int activeNowMinutes = settings.number(OperationSetting.STATS_ACTIVE_NOW_MINUTES);
         Map<String, Integer> numbers = jdbc.queryForObject(
                 """
                 SELECT (SELECT count(*) FROM user_profiles) AS total,
@@ -217,7 +220,7 @@ public class UserAdministration {
                         "activeToday", rs.getInt("active_today"),
                         "activeYesterday", rs.getInt("active_yesterday")),
                 todayStart,
-                Timestamp.from(now.minus(ACTIVE_NOW)),
+                Timestamp.from(now.minus(Duration.ofMinutes(activeNowMinutes))),
                 today,
                 today.minusDays(1),
                 Timestamp.from(now.minus(Duration.ofDays(1))));
@@ -269,13 +272,14 @@ public class UserAdministration {
                 """
                         .formatted(KoreaTime.ZONE_NAME),
                 (rs, row) -> new DailyCount(rs.getObject("day", LocalDate.class), rs.getInt("users")),
-                today.minusDays(SIGNUP_DAYS - 1),
+                today.minusDays(settings.number(OperationSetting.STATS_SIGNUP_DAYS) - 1),
                 today);
 
         return new UserStats(
                 numbers.get("total"),
                 numbers.get("joinedToday"),
                 numbers.get("activeNow"),
+                activeNowMinutes,
                 numbers.get("activeToday"),
                 numbers.get("activeYesterday"),
                 inactivity.get("WITHIN_90") + inactivity.get("OVER_90"),
@@ -353,7 +357,7 @@ public class UserAdministration {
 
     private static List<Object> filterArgs(UserFilter filter, String query, List<UUID> ids) {
         String pattern = LikePatterns.containsOrNull(query);
-        UUID[] idArray = ids == null ? null : ids.toArray(UUID[]::new);
+        String[] idArray = ids == null ? null : JdbcArrays.uuidParam(ids);
         List<Object> args = new ArrayList<>();
         args.add(filter.name());
         args.add(filter.name());

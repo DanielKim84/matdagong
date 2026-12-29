@@ -8,8 +8,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import kr.matdagong.common.moderation.ListCursor;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.community.activity.UserActivityRecorder;
 import kr.matdagong.community.activity.UserActivityRecorder.DeviceKind;
@@ -31,12 +33,13 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
 
     private UserAdministration users;
     private TasterReportService reports;
+    private OperationSettingsStore settings;
 
     @BeforeEach
     void setUp() {
         truncate("user_profiles, admin_action_logs, taster_moderations");
-        users = new UserAdministration(jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
-        OperationSettingsStore settings = new OperationSettingsStore(jdbc);
+        settings = new OperationSettingsStore(jdbc);
+        users = new UserAdministration(jdbc, settings, Clock.fixed(NOW, ZoneOffset.UTC));
         reports = new TasterReportService(
                 jdbc, new ReportThresholds(jdbc, new NotificationService(jdbc, settings), settings));
         profile(TASTER, "홍보왕", NOW.minus(Duration.ofDays(12)));
@@ -152,7 +155,7 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
 
     @Test
     void 앱_사용은_한_사람당_1분에_한_번만_쓰고_현황_숫자로_센다() {
-        UserActivityRecorder now = new UserActivityRecorder(jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
+        UserActivityRecorder now = new UserActivityRecorder(jdbc, settings, Clock.fixed(NOW, ZoneOffset.UTC));
         now.record(TASTER, DeviceKind.ANDROID);
         jdbc.update("UPDATE user_activity SET last_seen_at = last_seen_at - interval '10 seconds'");
         // 1분 안에 다시 와도 쓰지 않으므로 위에서 바꾼 시각이 그대로입니다.
@@ -163,13 +166,14 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
         // 가입하지 않은 계정은 남지 않습니다.
         now.record(UUID.randomUUID(), DeviceKind.PC);
         // 어제 같은 시각보다 이른 시각에 OTHER가 아이폰으로 썼습니다.
-        new UserActivityRecorder(jdbc, Clock.fixed(NOW.minus(Duration.ofHours(25)), ZoneOffset.UTC))
+        new UserActivityRecorder(jdbc, settings, Clock.fixed(NOW.minus(Duration.ofHours(25)), ZoneOffset.UTC))
                 .record(OTHER, DeviceKind.IOS);
 
         UserStats stats = users.stats();
 
         assertThat(stats.total()).isEqualTo(2);
         assertThat(stats.activeNow()).isEqualTo(1);
+        assertThat(stats.activeNowMinutes()).isEqualTo(5);
         assertThat(stats.activeToday()).isEqualTo(1);
         assertThat(stats.activeYesterdaySameTime()).isEqualTo(1);
         assertThat(stats.devices())
@@ -183,6 +187,43 @@ class UserAdministrationIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(stats.signups().stream().mapToInt(DailyCount::count).sum()).isEqualTo(1);
         assertThat(UserActivityRecorder.DeviceKind.fromUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)"))
                 .isEqualTo(DeviceKind.IOS);
+    }
+
+    @Test
+    void 운영_설정을_바꾸면_지금_쓰는_사람_기준과_새_가입_막대_수와_사용_기록_보관이_바뀐다() {
+        // 7분 전에 쓴 사람은 처음 기준(5분)으로는 "지금 쓰는 사람"이 아닙니다. 이틀 전에 쓴 기록도 하나 둡니다.
+        new UserActivityRecorder(jdbc, settings, Clock.fixed(NOW.minus(Duration.ofMinutes(7)), ZoneOffset.UTC))
+                .record(TASTER, DeviceKind.ANDROID);
+        new UserActivityRecorder(jdbc, settings, Clock.fixed(NOW.minus(Duration.ofDays(2)), ZoneOffset.UTC))
+                .record(OTHER, DeviceKind.PC);
+        assertThat(users.stats().activeNow()).isZero();
+
+        settings.update(
+                Map.of(
+                        OperationSetting.STATS_ACTIVE_NOW_MINUTES, "10",
+                        OperationSetting.STATS_SIGNUP_DAYS, "7",
+                        OperationSetting.ACTIVITY_KEEP_DAYS, "2"),
+                ADMIN);
+        try {
+            UserStats stats = users.stats();
+            assertThat(stats.activeNow()).isEqualTo(1);
+            assertThat(stats.activeNowMinutes()).isEqualTo(10);
+            assertThat(stats.signups()).hasSize(7);
+
+            // 보관 2일: 이틀 전 날짜까지는 남고 그 전 날만 지웁니다.
+            jdbc.update("UPDATE user_daily_activity SET activity_day = activity_day - 1 WHERE account_id = ?", OTHER);
+            new UserActivityRecorder(jdbc, settings, Clock.fixed(NOW, ZoneOffset.UTC)).deleteOldDays();
+            assertThat(jdbc.queryForList("SELECT account_id FROM user_daily_activity", UUID.class))
+                    .containsExactly(TASTER);
+        } finally {
+            // 설정 표는 테스트마다 비우지 않으므로 처음 값으로 돌려놓습니다.
+            settings.update(
+                    Map.of(
+                            OperationSetting.STATS_ACTIVE_NOW_MINUTES, "5",
+                            OperationSetting.STATS_SIGNUP_DAYS, "14",
+                            OperationSetting.ACTIVITY_KEEP_DAYS, "90"),
+                    ADMIN);
+        }
     }
 
     @Test

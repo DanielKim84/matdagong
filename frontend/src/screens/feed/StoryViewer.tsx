@@ -9,6 +9,7 @@ import PlaceThumb from "../../components/PlaceThumb";
 import { useModalLock } from "../../hooks/useModalLock";
 import { formatRelativeTime } from "../../utils/format";
 import { sharePlaceWithNotice } from "../../utils/placeLinks";
+import TasterReportSheet from "../tasters/TasterReportSheet";
 import { type FeedRecord, type StoryGroup } from "./feedRecords";
 
 /** 사진이 화면보다 이 비율 넘게 가로로 넓으면(가로·정사각 사진) 꽉 채우지 않고 전체를 보여 줍니다. */
@@ -49,7 +50,11 @@ export default function StoryViewer({
   onSeen: (record: FeedRecord) => void;
   onClose: () => void;
 }) {
-  const { likedPlaceIds, actions } = useAppData();
+  const { likedPlaceIds, reportedTasterIds, isMyTasterId, actions } = useAppData();
+  // 신고 시트를 연 기록(연 동안 넘김을 멈추고, 그 사이 다른 기록으로 바뀌지 않게 대상을 잡아 둠)
+  const [reportTarget, setReportTarget] = useState<{ tasterId: string; tasterName: string; placeId: string } | null>(
+    null,
+  );
   const myRecordIds = useMyRecordIds();
   const [position, setPosition] = useState({ group: startGroup, item: 0 });
   const [isPaused, setIsPaused] = useState(false);
@@ -188,7 +193,7 @@ export default function StoryViewer({
             {index === position.item && (
               <i
                 key={`${position.group}-${position.item}`}
-                className={isPaused ? "is-paused" : ""}
+                className={isPaused || reportTarget ? "is-paused" : ""}
                 onAnimationEnd={next}
               />
             )}
@@ -231,6 +236,17 @@ export default function StoryViewer({
           >
             <Icon name="share" />
           </button>
+          {/* 신고(맛집 상세·피드 ⋯ 메뉴와 같은 신고 시트): 내 기록과 이미 신고해 확인 중인 맛객에게는 두지 않습니다(2026-12-29 사용자 결정). */}
+          {!isMyTasterId(group.tasterId) && !reportedTasterIds.includes(group.tasterId) && (
+            <button
+              type="button"
+              className="r-icon-button"
+              aria-label={`${group.name} 기록 신고하기`}
+              onClick={() => setReportTarget({ tasterId: group.tasterId, tasterName: group.name, placeId: place.id })}
+            >
+              <Icon name="alert" />
+            </button>
+          )}
           <button
             type="button"
             ref={closeRef}
@@ -282,6 +298,7 @@ export default function StoryViewer({
           맛집 보기
         </button>
       </div>
+      {reportTarget && <TasterReportSheet {...reportTarget} onClose={() => setReportTarget(null)} />}
     </div>,
     document.body,
   );

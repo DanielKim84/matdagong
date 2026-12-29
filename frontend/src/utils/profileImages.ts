@@ -1,4 +1,4 @@
-import { MAX_ORIGINAL_PHOTO_MB, isAllowedOriginalSize } from "../services/photos";
+import { MAX_ORIGINAL_PHOTO_MB } from "../services/photos";
 import { PHOTO_RULES, PROFILE_RULES } from "../models/appRules";
 
 /** 프로필 사진·배경 파일 검사(가입 화면·프로필 편집)와 배경 사진 주소의 id 읽기입니다. */
@@ -18,10 +18,6 @@ export const DEFAULT_COVER_URL = "/assets/content/covers/profile-cover.jpg";
 
 export function isAllowedImageType(file: File): boolean {
   return PHOTO_RULES.imageTypes.includes(file.type);
-}
-
-export function isAllowedImageSize(file: File): boolean {
-  return isAllowedOriginalSize(file);
 }
 
 /** 서버 배경 사진 주소(/media/profiles/<계정>/covers/<id>)에서 사진 id를 꺼냅니다. 형식이 다르면 undefined입니다. */

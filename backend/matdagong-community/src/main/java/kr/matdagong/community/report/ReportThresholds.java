@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>"남은 신고"는 확인 전(PENDING)과 관리자가 신고 맞음으로 남긴(ACTIONED) 신고를 낸 사람 수입니다. 지운 신고(DISMISSED)는
  * 세지 않아, 해명된 신고만 지워도 5명 아래가 되면 가림이 저절로 풀립니다(2026-12-16 사용자 결정). 기준 인원은 관리자 "운영 설정"에서
- * 정합니다(REPORT_REVIEW_REPORTERS 처음 3명이면 확인 목록, REPORT_HIDE_REPORTERS 처음 5명이면 자동 가림). 기준을 바꾸면 다음에 신고가
+ * 정합니다(REPORT_REVIEW_REPORTERS 처음 3명이면 확인 목록, REPORT_HIDE_REPORTERS 처음 5명이면 자동 가림, 불법·음란 사진은 확인 전 신고를 낸
+ * 사람이 REPORT_ILLEGAL_PHOTO_REPORTERS 처음 1명이면 확인 목록). 기준을 바꾸면 다음에 신고가
  * 들어오거나 처리될 때 그 맛객부터 새 기준으로 다시 셉니다. 부르는 쪽 트랜잭션 안에서 맛객 프로필을 잠근 뒤 불러야 합니다.
  */
 @Component
@@ -51,17 +52,19 @@ public class ReportThresholds {
                 """
                 SELECT count(DISTINCT reporter_account_id) AS reporters,
                        count(*) FILTER (WHERE status = 'PENDING') AS pending,
-                       COALESCE(bool_or(status = 'PENDING' AND reason = 'ILLEGAL_PHOTO'), FALSE) AS pending_illegal_photo
+                       count(DISTINCT reporter_account_id) FILTER (WHERE status = 'PENDING' AND reason = 'ILLEGAL_PHOTO')
+                           AS pending_illegal_photo
                 FROM taster_reports
                 WHERE target_account_id = ? AND %s
                 """
                         .formatted(remainingReports("taster_reports")),
-                (rs, row) -> new Counts(
-                        rs.getInt("reporters"), rs.getInt("pending"), rs.getBoolean("pending_illegal_photo")),
+                (rs, row) ->
+                        new Counts(rs.getInt("reporters"), rs.getInt("pending"), rs.getInt("pending_illegal_photo")),
                 targetId);
         boolean needsReview = counts.pending() > 0
                 && (counts.reporters() >= settings.number(OperationSetting.REPORT_REVIEW_REPORTERS)
-                        || counts.pendingIllegalPhoto());
+                        || counts.pendingIllegalPhotoReporters()
+                                >= settings.number(OperationSetting.REPORT_ILLEGAL_PHOTO_REPORTERS));
         boolean shouldHide = counts.reporters() >= settings.number(OperationSetting.REPORT_HIDE_REPORTERS);
 
         // 부르는 쪽이 프로필을 잠갔으므로 읽은 뒤 바꾸는 사이에 다른 처리가 끼지 않습니다. 이미 채운 시각은 그대로 둡니다.
@@ -106,5 +109,5 @@ public class ReportThresholds {
         }
     }
 
-    private record Counts(int reporters, int pending, boolean pendingIllegalPhoto) {}
+    private record Counts(int reporters, int pending, int pendingIllegalPhotoReporters) {}
 }

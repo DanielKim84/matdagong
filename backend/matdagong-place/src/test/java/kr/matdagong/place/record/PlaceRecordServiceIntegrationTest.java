@@ -195,7 +195,6 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 request("폐업", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
         PlaceView afterUnverified = places.findById(created.id(), SECOND).orElseThrow();
         assertThat(afterUnverified.name()).isEqualTo("국밥집");
-        assertThat(afterUnverified.recordCount()).isEqualTo(2);
         assertThat(afterUnverified.tasters())
                 .extracting(TasterRecordView::tasterName)
                 .containsExactlyInAnyOrder("첫맛객", "둘맛객");
@@ -207,7 +206,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 request("국밥집 본점", RecordVisibility.PUBLIC, List.of(), List.of(PNG)));
         PlaceView afterVerified = places.findById(created.id(), FIRST).orElseThrow();
         assertThat(afterVerified.name()).isEqualTo("국밥집 본점");
-        assertThat(afterVerified.recordCount()).isEqualTo(2);
+        assertThat(afterVerified.tasters()).hasSize(2);
     }
 
     @Test
@@ -234,7 +233,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThatThrownBy(() -> likes.setLiked(FIRST, place.id(), true))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-                    assertThat(exception.getReason()).isEqualTo("내가 기록한 맛집은 하트 없이도 내 맛집에 있어요.");
+                    assertThat(exception.getReason()).isEqualTo("내가 기록한 맛집은 하트 없이도 내 기록에 있어요.");
                 });
     }
 
@@ -252,10 +251,15 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 unverified("국밥집"),
                 request("국밥집", RecordVisibility.PRIVATE, List.of(), List.of(PNG)));
 
+        // 공개된 적 없는 기록의 사진은 "보이기 시작한 시각"이 비어 있다가(관리자 새 사진에 안 나옴) 처음 공개할 때 그 기록 것만 채워집니다.
+        assertThat(shownPhotoCount()).isZero();
+
         VisibilityChange change = service.changeVisibility(
                 FIRST,
                 List.of(created.id(), created.id(), UUID.randomUUID().toString(), "없는-ID"),
                 RecordVisibility.PUBLIC);
+
+        assertThat(shownPhotoCount()).isEqualTo(1);
 
         assertThat(change.changed()).isEqualTo(1);
         // 나만 보기로 남긴 기록이 처음 공개되면 구독자 알림 재료로 돌려주고, 다시 나만 보기 → 공개로 바꿔도 또 돌려주지 않습니다.
@@ -288,7 +292,7 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                         request("국밥집", RecordVisibility.PUBLIC, List.of(), List.of(notImage))))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-                    assertThat(exception.getReason()).isEqualTo("등록할 사진 형식을 확인해 주세요.");
+                    assertThat(exception.getReason()).isEqualTo("올릴 사진 형식을 확인해 주세요.");
                 });
         assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_places", Integer.class))
                 .isZero();
@@ -506,6 +510,16 @@ class PlaceRecordServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     }
 
     /** 내 기록 하나의 전체 내용입니다. 내 기록 목록은 목록 줄 모양이라 화면이 기록을 고칠 때처럼 상세로 받습니다. */
+    /** 보이기 시작한 시각이 적힌 기록 사진·메뉴 사진 수입니다(restaurant_record_photos.shown_at · restaurant_record_menus.photo_shown_at). */
+    private int shownPhotoCount() {
+        return jdbc.queryForObject(
+                """
+                SELECT (SELECT count(*) FROM restaurant_record_photos WHERE shown_at IS NOT NULL)
+                     + (SELECT count(*) FROM restaurant_record_menus WHERE photo_shown_at IS NOT NULL)
+                """,
+                Integer.class);
+    }
+
     private TasterRecordView mineFull(UUID accountId) {
         String placeId =
                 TestMyPlaces.places(mine, accountId, MyPlaceList.RECORD).get(0).id();

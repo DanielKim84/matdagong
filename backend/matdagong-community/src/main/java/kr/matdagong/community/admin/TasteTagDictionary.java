@@ -240,7 +240,7 @@ public class TasteTagDictionary {
                 tag.name());
     }
 
-    /** 이름으로 태그를 찾습니다(장소 DB 기록 수를 셀 때 씀). */
+    /** 태그 번호로 이름을 찾습니다(지우기 전에 장소 DB에서 그 이름의 기록 수를 셀 때 씀). */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public String nameOf(int tagId) {
         return jdbc

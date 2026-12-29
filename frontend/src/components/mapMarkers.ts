@@ -81,10 +81,10 @@ export function createPlaceMarker(marker: MapMarker): HTMLButtonElement {
     kind === "own"
       ? isPrivateOwn
         ? "나만 보는 내 기록"
-        : "내가 등록한"
+        : "내가 기록한"
       : kind === "other"
-        ? `구독하지 않은 ${markerTaster.name} 맛객이 추천한`
-        : `${markerTaster.name} 맛객이 추천한`;
+        ? `구독하지 않은 ${markerTaster.name}님이 추천한`
+        : `${markerTaster.name}님이 추천한`;
   const trustNote = trusted ? ", 믿고 가는 맛객의 기록" : "";
   button.setAttribute("aria-label", `${owner} ${marker.name}${trustNote}`);
 

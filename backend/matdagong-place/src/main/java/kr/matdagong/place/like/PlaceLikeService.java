@@ -46,7 +46,7 @@ public class PlaceLikeService {
             return;
         }
         if (hasOwnRecord(accountId, placeId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "내가 기록한 맛집은 하트 없이도 내 맛집에 있어요.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "내가 기록한 맛집은 하트 없이도 내 기록에 있어요.");
         }
         removeDislike(accountId, placeId);
         jdbc.update(

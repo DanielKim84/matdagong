@@ -232,8 +232,7 @@ public class SubscriptionService {
                             rs.getInt("avatar_variant"),
                             SubscriptionType.valueOf(rs.getString("subscription_type")),
                             JdbcTimes.instant(rs, "started_dt"),
-                            rs.getBoolean("auto_renew"),
-                            hidden);
+                            rs.getBoolean("auto_renew"));
                 },
                 args.toArray());
         ListSlice<IncomingSubscriptionView> slice = ListSlice.of(
@@ -310,6 +309,11 @@ public class SubscriptionService {
         // 신고가 쌓여 가려진 맛객은 맛객 목록에서 빠지므로, 화면에 남은 링크로 들어와도 없는 맛객처럼 구독을 받지 않습니다.
         // 이미 구독 중인 관계는 그대로 둡니다(가림은 운영팀 확인 전 임시 조치라 구독자의 구독을 끊지 않음).
         if (!ProfileQueries.exists(jdbc, targetId) || ProfileQueries.isHiddenFromOthers(jdbc, targetId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독할 맛객을 찾을 수 없어요.");
+        }
+        // 둘 중 한쪽이 상대를 차단했으면 구독을 받지 않습니다(TasterBlockService). 차단당한 쪽에 차단 사실을 알리지 않도록 없는
+        // 맛객과 같은 답을 줍니다. 내가 차단한 맛객은 프로필이 열리지 않아 화면에서는 이 요청이 오지 않습니다.
+        if (isBlockedBetween(subscriberId, targetId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "구독할 맛객을 찾을 수 없어요.");
         }
         // 한 구독자의 신청을 하나씩 처리해 무료 자리가 둘 생기거나, 두 번 누른 유료 신청이 동시에 열리지 않게 합니다(뒤 요청은 409).
@@ -623,6 +627,42 @@ public class SubscriptionService {
                 WHERE subscription_id = ?
                 """,
                 subscriptionId);
+    }
+
+    /** 두 계정 가운데 한쪽이라도 상대를 차단했는지입니다(taster_blocks). */
+    private boolean isBlockedBetween(UUID first, UUID second) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM taster_blocks
+                    WHERE (blocker_account_id = ? AND blocked_account_id = ?)
+                       OR (blocker_account_id = ? AND blocked_account_id = ?)
+                )
+                """,
+                Boolean.class,
+                first,
+                second,
+                second,
+                first));
+    }
+
+    /**
+     * 두 계정 사이의 구독을 양쪽 모두 지웁니다(맛객 차단, TasterBlockService.block). 탈퇴(WithdrawalService)처럼 회차 이력을 먼저
+     * 지우고 구독 행을 지웁니다. 해지 예약과 달리 남은 기간 없이 바로 끊깁니다. 정식 결제를 붙이면 남은 기간 환불을 여기서 함께
+     * 정합니다(docs/subscription-payment.md).
+     */
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    public void endBetween(UUID first, UUID second) {
+        String between =
+                "(subscriber_id = ? AND target_account_id = ?) OR (subscriber_id = ? AND target_account_id = ?)";
+        jdbc.update(
+                "DELETE FROM user_subscription_history WHERE subscription_id IN"
+                        + " (SELECT subscription_id FROM user_subscriptions WHERE " + between + ")",
+                first,
+                second,
+                second,
+                first);
+        jdbc.update("DELETE FROM user_subscriptions WHERE " + between, first, second, second, first);
     }
 
     /** 이 맛객을 지금 구독 중이면 그 종류, 아니면 null입니다. */

@@ -33,7 +33,7 @@ public class PlacePhotoService {
     private static final Pattern RECORD_PHOTO_REFERENCE = photoReference(PlaceMediaUrls.RECORD_PHOTO);
     private static final Pattern MENU_PHOTO_REFERENCE = photoReference(PlaceMediaUrls.MENU_PHOTO);
     private static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-    private static final String INVALID_PHOTO_FORMAT = "등록할 사진 형식을 확인해 주세요.";
+    private static final String INVALID_PHOTO_FORMAT = "올릴 사진 형식을 확인해 주세요.";
     private static final RowMapper<Photo> PHOTO_MAPPER = (rs, row) -> new Photo(rs.getBytes(1), rs.getString(2));
 
     private final JdbcTemplate jdbc;
@@ -101,10 +101,10 @@ public class PlacePhotoService {
         try {
             bytes = Base64.getDecoder().decode(matcher.group(2));
         } catch (IllegalArgumentException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "등록할 사진 데이터를 읽을 수 없어요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "올린 사진 데이터를 읽을 수 없어요.");
         }
         if (bytes.length == 0 || bytes.length > MAX_PHOTO_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진 한 장은 5MB 이하로 등록해 주세요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진 한 장은 5MB 이하로 올려 주세요.");
         }
         String mimeType = matcher.group(1);
         if (!ImageFiles.matchesSignature(mimeType, bytes)) {

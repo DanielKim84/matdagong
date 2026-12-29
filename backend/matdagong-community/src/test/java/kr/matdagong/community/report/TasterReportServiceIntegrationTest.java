@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.community.notification.NotificationService;
@@ -80,6 +82,23 @@ class TasterReportServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         assertThat(reviewRequested()).isTrue();
         assertThat(reports.hiddenTasters()).isEmpty();
+    }
+
+    @Test
+    void 불법_사진_확인_인원을_운영_설정에서_올리면_그만큼_신고돼야_확인_목록에_오른다() {
+        OperationSettingsStore settings = new OperationSettingsStore(jdbc);
+        settings.update(Map.of(OperationSetting.REPORT_ILLEGAL_PHOTO_REPORTERS, "2"), REPORTERS.get(5));
+        try {
+            reports = new TasterReportService(jdbc, new ReportThresholds(jdbc, notifications, settings));
+            reports.report(REPORTERS.get(0), TARGET, request(ReportReason.ILLEGAL_PHOTO));
+            assertThat(reviewRequested()).isFalse();
+
+            reports.report(REPORTERS.get(1), TARGET, request(ReportReason.ILLEGAL_PHOTO));
+            assertThat(reviewRequested()).isTrue();
+        } finally {
+            // 설정 표는 테스트마다 비우지 않으므로 처음 값으로 돌려놓습니다.
+            settings.update(Map.of(OperationSetting.REPORT_ILLEGAL_PHOTO_REPORTERS, "1"), REPORTERS.get(5));
+        }
     }
 
     @Test

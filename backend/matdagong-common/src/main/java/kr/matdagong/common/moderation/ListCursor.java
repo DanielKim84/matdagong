@@ -4,8 +4,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import kr.matdagong.common.web.ApiErrors;
 
 /**
  * 시각과 ID로 줄을 세우는 목록의 "더 보기" 위치입니다. 다공 관리자 목록(사진 말고 맛객 신고·이의 신청 등)과 앱 목록(알림함, 나를
@@ -27,7 +26,7 @@ public record ListCursor(Instant at, UUID id) {
             Instant at = fromMicros(Long.parseLong(parts[0]));
             return new ListCursor(at, UUID.fromString(parts[1]));
         } catch (RuntimeException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
+            throw ApiErrors.invalidCursor();
         }
     }
 

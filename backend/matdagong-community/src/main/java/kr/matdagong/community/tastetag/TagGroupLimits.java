@@ -3,7 +3,7 @@ package kr.matdagong.community.tastetag;
 import static kr.matdagong.community.tastetag.TasteTagModels.TagGroupLimit;
 
 import java.time.Duration;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,7 +37,7 @@ public class TagGroupLimits {
         this.limits = new CachedValue<>(this::load, Duration.ofMinutes(1));
     }
 
-    /** 분류 순서(enum 순서)대로 모두 줍니다. */
+    /** 분류 표시 순서(taste_tag_groups.sort_order, 태그 순서의 분류 시작값과 같은 기준)대로 모두 줍니다. */
     public List<TagGroupLimit> all() {
         return List.copyOf(limits.get().values());
     }
@@ -80,7 +80,8 @@ public class TagGroupLimits {
     }
 
     private Map<TasteTagGroup, TagGroupLimit> load() {
-        Map<TasteTagGroup, TagGroupLimit> loaded = new EnumMap<>(TasteTagGroup.class);
+        // 넣은 순서를 지키는 Map이라 all()이 DB의 분류 순서(sort_order)대로 나갑니다(EnumMap이면 enum 순서로 바뀜).
+        Map<TasteTagGroup, TagGroupLimit> loaded = new LinkedHashMap<>();
         jdbc.query("SELECT tag_group, profile_max, record_max FROM taste_tag_groups ORDER BY sort_order", rs -> {
             TasteTagGroup group = TasteTagGroup.valueOf(rs.getString("tag_group"));
             loaded.put(group, new TagGroupLimit(group, rs.getInt("profile_max"), rs.getInt("record_max")));

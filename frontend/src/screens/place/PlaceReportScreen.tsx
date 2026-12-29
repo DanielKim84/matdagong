@@ -72,7 +72,7 @@ export default function PlaceReportScreen({
           ? {
               kind: "success",
               title: result.duplicate ? "이미 맛객에게 알렸어요" : "맛객에게 알려 드렸어요",
-              message: `${menuTaster?.tasterName ?? "맛객"} 맛객이 확인하고 메뉴를 고칠 수 있게 알렸어요.`,
+              message: `${menuTaster?.tasterName ?? "맛객"}님이 확인하고 메뉴를 고칠 수 있게 알렸어요.`,
             }
           : result.memoUpdated
             ? { kind: "success", title: "제보 내용을 새로 바꿨어요", message: "새로 적어 주신 설명으로 확인할게요." }

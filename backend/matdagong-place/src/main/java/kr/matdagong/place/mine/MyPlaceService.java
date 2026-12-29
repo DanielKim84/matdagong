@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,12 +18,14 @@ import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.jdbc.Sql;
 import kr.matdagong.common.moderation.ListCursor;
 import kr.matdagong.common.moderation.ListSlice;
+import kr.matdagong.common.module.OperationSettings;
 import kr.matdagong.common.rules.AppRules;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.time.DayCount;
+import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.MapPinGrid;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
-import kr.matdagong.place.catalog.PlaceModels.DiscoverCluster;
 import kr.matdagong.place.catalog.PlaceModels.MapArea;
 import kr.matdagong.place.catalog.PlaceModels.PlaceSummaryView;
 import kr.matdagong.place.catalog.PlaceModels.RecordVisibility;
@@ -33,7 +34,6 @@ import kr.matdagong.place.draft.QuickDraftModels.QuickPlaceDraftView;
 import kr.matdagong.place.draft.QuickDraftService;
 import kr.matdagong.place.location.GeoDistance;
 import kr.matdagong.place.media.PlaceMediaUrls;
-import kr.matdagong.place.recent.RecentPlaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
@@ -72,11 +72,17 @@ public class MyPlaceService {
     private final JdbcTemplate jdbc;
     private final PlaceSummaryLoader summaries;
     private final QuickDraftService drafts;
+    private final OperationSettings settings;
 
-    public MyPlaceService(@PlaceDatabase JdbcTemplate jdbc, PlaceSummaryLoader summaries, QuickDraftService drafts) {
+    public MyPlaceService(
+            @PlaceDatabase JdbcTemplate jdbc,
+            PlaceSummaryLoader summaries,
+            QuickDraftService drafts,
+            OperationSettings settings) {
         this.jdbc = jdbc;
         this.summaries = summaries;
         this.drafts = drafts;
+        this.settings = settings;
     }
 
     /**
@@ -204,76 +210,30 @@ public class MyPlaceService {
     }
 
     /**
-     * 내 지도 핀입니다. 고른 갈래의 장소 가운데 지도 범위 안을 배율에 맞춰 묶어 보내고(발견 지도와 같은 MapPinGrid), 마커가 2/3 이상
+     * 내 지도 핀입니다. 고른 갈래의 장소 가운데 지도 범위 안을 배율에 맞춰 묶어 보내고(맛객 프로필 맛집 지도와 같은 MapPinGrid.extent·marks), 마커가 2/3 이상
      * 보이는 범위 안 수와 고른 갈래 모든 장소를 감싸는 범위를 함께 보냅니다. 지도 범위가 없으면 핀 없이 수와 범위만 보냅니다.
      */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public MyPins pins(UUID accountId, MyPinsRequest request) {
-        MapArea visible = request.visibleArea();
-        Sql summary = scoped(accountId, request.scopeOrDefault())
-                .add(
-                        """
-                         SELECT count(*) FILTER (WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?) AS visible_count,
-                                count(*) AS total_count,
-                                min(latitude) AS min_latitude, max(latitude) AS max_latitude,
-                                min(longitude) AS min_longitude, max(longitude) AS max_longitude
-                         FROM scoped""",
-                        visible == null ? 0 : visible.south(),
-                        visible == null ? -1 : visible.north(),
-                        visible == null ? 0 : visible.west(),
-                        visible == null ? -1 : visible.east());
-        Object[] totals = jdbc.queryForObject(
-                summary.text(),
-                (rs, row) -> new Object[] {
-                    rs.getInt("visible_count"),
-                    rs.getInt("total_count") == 0
-                            ? null
-                            : new MapArea(
-                                    rs.getDouble("min_latitude"),
-                                    rs.getDouble("min_longitude"),
-                                    rs.getDouble("max_latitude"),
-                                    rs.getDouble("max_longitude"))
-                },
-                summary.args());
-        int visibleCount = (int) totals[0];
-        MapArea bounds = (MapArea) totals[1];
-
+        MapPinGrid.Extent extent =
+                MapPinGrid.extent(jdbc, scoped(accountId, request.scopeOrDefault()), request.visibleArea());
         MapArea area = request.area();
-        if (area == null || bounds == null) return new MyPins(List.of(), List.of(), visibleCount, bounds);
-        MapPinGrid grid = MapPinGrid.of(request.zoomLevel());
-        Sql sql = scoped(accountId, request.scopeOrDefault())
-                .add(
-                        """
-                        , filtered AS (
-                            SELECT * FROM scoped WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?
-                        )""",
-                        area.south(),
-                        area.north(),
-                        area.west(),
-                        area.east());
-        grid.appendTo(sql, "filtered");
-        List<MyPin> pins = new ArrayList<>();
-        List<DiscoverCluster> clusters = new ArrayList<>();
-        jdbc.query(
-                sql.text(),
-                (RowCallbackHandler) rs -> {
-                    if (grid.isPin(rs.getInt("total_count"), rs.getInt("cell_count"))) {
-                        pins.add(new MyPin(
-                                rs.getObject("place_id", UUID.class).toString(),
-                                rs.getString("place_name"),
-                                rs.getDouble("latitude"),
-                                rs.getDouble("longitude"),
-                                categoryOf(rs.getString("category")),
-                                RecordVisibility.PRIVATE.name().equals(rs.getString("visibility"))));
-                    } else {
-                        clusters.add(new DiscoverCluster(
-                                rs.getDouble("cell_latitude"),
-                                rs.getDouble("cell_longitude"),
-                                rs.getInt("cell_count")));
-                    }
-                },
-                sql.args());
-        return new MyPins(pins, clusters, visibleCount, bounds);
+        if (area == null || extent.bounds() == null) {
+            return new MyPins(List.of(), List.of(), extent.visibleCount(), extent.bounds());
+        }
+        MapPinGrid.Marks<MyPin> marks = MapPinGrid.marks(
+                jdbc,
+                scoped(accountId, request.scopeOrDefault()),
+                area,
+                request.zoomLevel(),
+                rs -> new MyPin(
+                        rs.getObject("place_id", UUID.class).toString(),
+                        rs.getString("place_name"),
+                        rs.getDouble("latitude"),
+                        rs.getDouble("longitude"),
+                        categoryOf(rs.getString("category")),
+                        RecordVisibility.PRIVATE.name().equals(rs.getString("visibility"))));
+        return new MyPins(marks.pins(), marks.clusters(), extent.visibleCount(), extent.bounds());
     }
 
     /**
@@ -382,8 +342,11 @@ public class MyPlaceService {
                         accountId);
     }
 
-    /** 최근 본 곳(기간 안, 최대 수까지) 줄입니다: place_id · viewed_at. RecentPlaceService가 남기는 기준과 같습니다. */
-    private static Sql recentRows(UUID accountId) {
+    /**
+     * 최근 본 곳(기간 안, 최대 수까지) 줄입니다: place_id · viewed_at. RecentPlaceService가 남길 때와 같은 운영 설정(최근 본 곳 보관 일수·
+     * 수)을 읽습니다.
+     */
+    private Sql recentRows(UUID accountId) {
         return new Sql()
                 .add(
                         """
@@ -391,15 +354,15 @@ public class MyPlaceService {
                         WHERE account_id = ? AND viewed_at >= now() - make_interval(days => ?)
                         ORDER BY viewed_at DESC LIMIT ?""",
                         accountId,
-                        RecentPlaceService.RETENTION_DAYS,
-                        RecentPlaceService.MAX_RECENT_PLACES);
+                        settings.number(OperationSetting.RECENT_PLACE_KEEP_DAYS),
+                        settings.number(OperationSetting.RECENT_PLACE_MAX));
     }
 
     /**
      * 목록 종류의 줄을 모은 keyed CTE까지(WITH부터, 뒤에 쉼표 없음)입니다. 칼럼: place_id · marked_at · category(내 갈래, 없으면 null) ·
      * visibility · cuisine(분류 첫 단계) · rank(전체 목록의 갈래 순서, 나머지는 0) · latitude · longitude(지도 범위 조건).
      */
-    private static Sql keyed(UUID accountId, MyPlaceList kind) {
+    private Sql keyed(UUID accountId, MyPlaceList kind) {
         Sql sql = new Sql().add("WITH ").add(myCategories(accountId)).add(",\nbase AS (\n");
         switch (kind) {
             case WISH, RECORD, TO_RECORD -> sql.add(
@@ -604,7 +567,7 @@ public class MyPlaceService {
                 return new NearPosition(
                         Double.parseDouble(value.substring(0, comma)), UUID.fromString(value.substring(comma + 1)));
             } catch (RuntimeException invalid) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
+                throw ApiErrors.invalidCursor();
             }
         }
     }
@@ -628,7 +591,7 @@ public class MyPlaceService {
                         Integer.parseInt(value.substring(0, comma)),
                         ListCursor.parseOr(value.substring(comma + 1), ListCursor.NEWEST));
             } catch (RuntimeException invalid) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
+                throw ApiErrors.invalidCursor();
             }
         }
     }

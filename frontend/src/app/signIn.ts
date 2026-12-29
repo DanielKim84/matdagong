@@ -5,13 +5,15 @@
 import { clearServerSession, clearStoredAccessToken, exchangeAuthorizationCode } from "../services/auth";
 import { clearRegisterDraft } from "../services/registerDraft";
 import { STORAGE_KEYS, readStorage, removeStorage, writeStorage } from "../utils/storage";
-import { resetRouteHistory } from "./navigation";
+import { resetRouteHistory, ROUTE_ID_PATTERN } from "./navigation";
 
 const AUTHORIZATION_SERVER = import.meta.env.VITE_AUTH_SERVER_URL ?? "http://localhost:4840";
 const CLIENT_ID = import.meta.env.VITE_AUTH_CLIENT_ID ?? "matdagong-web-dev";
-const REDIRECT_URI = import.meta.env.VITE_AUTH_REDIRECT_URI ?? `${window.location.origin}/auth/callback`;
+/** 인증 서버가 인가 코드를 붙여 돌려보내는 경로입니다(main.tsx가 이 경로면 completeSignIn을 부름). */
+export const AUTH_CALLBACK_PATH = "/auth/callback";
+const REDIRECT_URI = import.meta.env.VITE_AUTH_REDIRECT_URI ?? `${window.location.origin}${AUTH_CALLBACK_PATH}`;
 // 로그인 뒤 돌아갈 주소는 앱 내부 해시 경로(#화면 또는 #화면/ID)만 허용해 외부 주소로 이동하지 않게 합니다.
-const SAFE_RETURN_HASH = /^#[a-z-]+(\/[A-Za-z0-9_-]+)?$/;
+const SAFE_RETURN_HASH = new RegExp(`^#[a-z-]+(/${ROUTE_ID_PATTERN})?$`);
 
 function base64Url(bytes: Uint8Array): string {
   let binary = "";

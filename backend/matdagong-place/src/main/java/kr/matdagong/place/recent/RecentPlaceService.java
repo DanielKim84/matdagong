@@ -1,6 +1,8 @@
 package kr.matdagong.place.recent;
 
 import java.util.UUID;
+import kr.matdagong.common.module.OperationSettings;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
 import org.springframework.http.HttpStatus;
@@ -10,21 +12,17 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 계정별로 최근 15일 안에 본 장소를 최대 30곳까지 기억합니다(DB user_recent_places 설명과 같은 기준). 목록은 내 장소 목록
- * (MyPlaceService, kind=RECENT)이 같은 기준으로 20곳씩 나눠 보냅니다.
+ * 계정별로 최근에 본 장소를 기억합니다. 남기는 기간과 수는 관리자 "운영 설정"에서 정합니다(RECENT_PLACE_KEEP_DAYS 처음 15일,
+ * RECENT_PLACE_MAX 처음 30곳). 목록은 내 장소 목록(MyPlaceService, kind=RECENT)이 같은 설정으로 20곳씩 나눠 보냅니다.
  */
 @Service
 public class RecentPlaceService {
-    /** 최근 본 곳으로 남기는 기간(일)입니다. 내 장소 목록(MyPlaceService)도 이 기간 안만 봅니다. */
-    public static final int RETENTION_DAYS = 15;
-
-    /** 최근 본 곳으로 남기는 최대 수입니다(저장하는 양의 기준이며, 목록은 이 안에서 20곳씩 나눠 보냄). */
-    public static final int MAX_RECENT_PLACES = 30;
-
     private final JdbcTemplate jdbc;
+    private final OperationSettings settings;
 
-    public RecentPlaceService(@PlaceDatabase JdbcTemplate jdbc) {
+    public RecentPlaceService(@PlaceDatabase JdbcTemplate jdbc, OperationSettings settings) {
         this.jdbc = jdbc;
+        this.settings = settings;
     }
 
     /** 있는 장소인지 확인한 뒤 최근 본 목록에 기록하고, 오래되거나 넘친 항목을 지웁니다. */
@@ -43,7 +41,7 @@ public class RecentPlaceService {
                 accountId,
                 placeId);
         // 이 사람 것만 정리합니다. 다른 사람의 지난 행은 조회 조건이 이미 가리고, 그 사람이 다음에 볼 때 지워집니다.
-        // 지난 행은 가장 오래된 행이라 "기간 지남"과 "최근 30곳 밖"을 한 번에 지워도 따로 지울 때와 남는 행이 같습니다.
+        // 지난 행은 가장 오래된 행이라 "기간 지남"과 "남기는 수 밖"을 한 번에 지워도 따로 지울 때와 남는 행이 같습니다.
         jdbc.update(
                 """
                 DELETE FROM user_recent_places
@@ -55,8 +53,8 @@ public class RecentPlaceService {
                        ))
                 """,
                 accountId,
-                RETENTION_DAYS,
+                settings.number(OperationSetting.RECENT_PLACE_KEEP_DAYS),
                 accountId,
-                MAX_RECENT_PLACES);
+                settings.number(OperationSetting.RECENT_PLACE_MAX));
     }
 }

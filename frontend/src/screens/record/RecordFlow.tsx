@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { back } from "../../app/navigation";
+import { back, go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import { useNotificationDialog } from "../../components/NotificationDialog";
 import Sheet from "../../components/Sheet";
 import StepProgress from "../../components/StepProgress";
+import { useBackGuard } from "../../hooks/useBackGuard";
 import type { Place } from "../../models/place";
 import MediaStep from "./MediaStep";
 import PlaceStep from "./PlaceStep";
@@ -26,9 +27,9 @@ const NEXT_LABELS: Record<RecordStep, string> = {
 
 /**
  * 장소 → 사진·메뉴 → 취향 태그·매장 이용 → 추천 이유·공개 범위 → 확인 순서로 한 단계씩 기록합니다(보드 11·12-01).
- * 내 기록 수정(보드 12-03)은 한 화면(ReviewStep의 수정 모양)에서 시작하고, 항목을 누르면 그 단계에서 고친 뒤 "완료"로 돌아옵니다.
+ * 기록 수정(보드 12-03)은 한 화면(ReviewStep의 수정 모양)에서 시작하고, 항목을 누르면 그 단계에서 고친 뒤 "완료"로 돌아옵니다.
  * 2~4단계에는 맨 위에 가게 줄(핀 · 이름 · "분류 · 동네")을 둡니다.
- * 위쪽은 쓰는 단계에서 "기록 작성"과 번호 단계, 확인·수정 화면에서는 "최종 확인"·"내 기록 수정" 제목만 둡니다.
+ * 위쪽은 쓰는 단계에서 "기록 작성"과 번호 단계, 확인·수정 화면에서는 "최종 확인"·"기록 수정" 제목만 둡니다.
  */
 export default function RecordFlow({
   editPlace,
@@ -111,8 +112,13 @@ export default function RecordFlow({
       }))
     )
       return;
-    back(form.isEditing ? "my" : "home");
+    // 받이 칸(useBackGuard)을 먼저 걷어낸 뒤 앞 화면으로 갑니다. 스스로 그만둔 입력은 보관하지 않습니다.
+    form.discardDraft();
+    leave(() => back(form.isEditing ? "my" : "home"));
   }
+
+  // 휴대폰·브라우저 뒤로가기도 화면의 뒤로 버튼과 같은 길을 갑니다(앞 단계로, 첫 단계에서는 "그만둘까요?" 확인. 2026-12-29 사용자 결정).
+  const leave = useBackGuard(goBack);
 
   const placeMeta = recordPlaceMeta(form.selectedPlace?.category_name, form.address, form.selectedPlace?.address_name);
 
@@ -126,6 +132,14 @@ export default function RecordFlow({
     const result = await form.submit();
     if (result.isSaved) {
       if (!form.isEditing) onSaved({ ...info, placeId: result.placeId });
+      else {
+        const placeId = result.placeId;
+        // 수정을 마친 상세에서 뒤로 가면 기록 폼 대신 지도로 돌아가도록, 받이 칸을 걷어낸 뒤 이 화면 자리를 지도로 바꾸고 상세로 갑니다.
+        leave(() => {
+          go("map", "", true);
+          go("place", placeId);
+        });
+      }
       return;
     }
     if (result.step) {
@@ -151,7 +165,7 @@ export default function RecordFlow({
             >
               <Icon name="back" />
             </button>
-            <h1>{form.isEditing ? "내 기록 수정" : "최종 확인"}</h1>
+            <h1>{form.isEditing ? "기록 수정" : "최종 확인"}</h1>
             <span className="r-topbar__spacer" aria-hidden="true" />
           </div>
         ) : (
@@ -189,7 +203,7 @@ export default function RecordFlow({
             </span>
             {form.canRetrySave && (
               <button type="button" disabled={form.isSaving} onClick={() => void save()}>
-                재시도
+                다시 저장
               </button>
             )}
           </div>
@@ -243,7 +257,7 @@ export default function RecordFlow({
       </div>
 
       {form.isVisitPromptOpen && form.selectedPlace && (
-        <Sheet title="내 맛집에 저장한 장소예요" onClose={form.cancelLikedPlaceRegistration} className="r-record-sheet">
+        <Sheet title="가볼 곳에 저장한 가게예요" onClose={form.cancelLikedPlaceRegistration} className="r-record-sheet">
           <p className="r-record-sheet__lead">
             ‘{form.selectedPlace.place_name}’은 하트로 저장했지만 아직 직접 방문한 기록은 없어요. 실제로 방문한 경우에만
             맛집 기록을 남길 수 있어요. 방문하셨나요?

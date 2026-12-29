@@ -11,6 +11,10 @@
   border-bottom: 1px solid var(--color-line);
   padding: 4px 0 14px;
 }
+/* 스토리 줄을 못 받았을 때의 한 줄 안내(components/RetryNote): 화면 좌우 여백만 맞춥니다. */
+.r-feed-story-failed {
+  margin: 4px 20px 0;
+}
 .r-feed-stories {
   display: flex;
   gap: 10px;

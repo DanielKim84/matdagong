@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAppData } from "../../app/AppData";
-import { HIDDEN_BY_REPORTS_NOTICE, reportReasonShort, type ModerationStatus } from "../../models/community";
 import { getMyModeration } from "../../services/community";
+import { HIDDEN_BY_REPORTS_NOTICE, reportReasonShort, type ModerationStatus } from "../../models/community";
 import { formatDotDate, formatNumber } from "../../utils/format";
 import AppealScreen from "./AppealScreen";
 
@@ -16,11 +16,17 @@ export default function HiddenByReportsNotice() {
   const app = useAppData();
   const [status, setStatus] = useState<ModerationStatus | null>(null);
   const [isAppealOpen, setIsAppealOpen] = useState(false);
+  // 신고 내용·이의 신청 상태를 못 받았는지. 못 받으면 이의 신청 버튼 자리에 "다시 불러오기"를 둡니다(버튼이 말없이 사라지지 않게).
+  const [isFailed, setIsFailed] = useState(false);
 
   const load = useCallback(() => {
+    setIsFailed(false);
     getMyModeration(app.accessToken)
       .then(setStatus)
-      .catch(() => setStatus(null));
+      .catch(() => {
+        setStatus(null);
+        setIsFailed(true);
+      });
   }, [app.accessToken]);
 
   useEffect(load, [load]);
@@ -60,6 +66,14 @@ export default function HiddenByReportsNotice() {
             <small>운영팀 답변 · {formatDotDate(appeal.handledAt)}</small>
             {appeal.reply}
           </p>
+        )}
+        {isFailed && (
+          <div className="r-me-hidden-notice__actions r-me-hidden-notice__actions--failed" role="alert">
+            <span>신고 내용과 이의 신청을 불러오지 못했어요.</span>
+            <button type="button" className="r-button r-button--secondary" onClick={load}>
+              다시 불러오기
+            </button>
+          </div>
         )}
         {status && (
           <div className="r-me-hidden-notice__actions">

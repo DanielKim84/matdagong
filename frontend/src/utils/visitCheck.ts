@@ -1,4 +1,4 @@
-/** 직접 다녀온 곳만 남기도록(내 기록 남기기·별로였어요) 지금 위치가 가게 근처인지 확인합니다. 서버도 같은 거리로 다시 확인합니다. */
+/** 직접 다녀온 곳만 남기도록(기록 남기기·별로였어요) 지금 위치가 가게 근처인지 확인합니다. 서버도 같은 거리로 다시 확인합니다. */
 import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS, type Place } from "../models/place";
 import { currentPosition, distanceMeters, type Coordinates } from "./geo";
 

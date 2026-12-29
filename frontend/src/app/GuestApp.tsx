@@ -14,7 +14,7 @@ import type { Place } from "../models/place";
 import { getPublicTasters } from "../services/community";
 import { ApiError } from "../services/http";
 import { getPublicPlace, getPublicPlaceRecord, withFullRecord } from "../services/places";
-import { AppDataContext, NOTICE_TONES, type AppData, type AppNotice, type PlaceDetailStatus } from "./AppData";
+import { AppDataContext, type AppData, type AppNotice, type PlaceDetailStatus } from "./AppData";
 import { authorIdsOf, enrichPlaces } from "./enrichPlaces";
 import { useTasterProfiles } from "./useTasterProfiles";
 import { usePublicInfo } from "./usePublicInfo";
@@ -101,9 +101,7 @@ function GuestContent() {
   }, [route.screen, route.id, detailRound]);
 
   // 기록 작성자의 이름 · 사진 · 배경은 장소 응답에 없어 공개 프로필로 채웁니다(로그인한 앱과 같은 역할). 못 받으면 기본 캐릭터입니다.
-  const authorKey = authorIdsOf([detail?.place], () => false)
-    .sort()
-    .join(",");
+  const authorKey = authorIdsOf([detail?.place], isNobody).sort().join(",");
   useEffect(() => {
     if (authorKey) requestTasters(authorKey.split(","));
   }, [authorKey, requestTasters]);
@@ -120,7 +118,7 @@ function GuestContent() {
 
   const notify = useCallback(
     (notice: AppNotice) => {
-      void alert({ title: notice.title, message: notice.message, tone: NOTICE_TONES[notice.kind], icon: notice.icon });
+      void alert({ title: notice.title, message: notice.message, tone: notice.kind, icon: notice.icon });
     },
     [alert],
   );
@@ -180,6 +178,7 @@ function GuestContent() {
     tagLimits: publicInfo.tagLimits,
     avoidRuleText: publicInfo.avoidRuleText,
     subscriptionPlans: publicInfo.subscriptionPlans,
+    subscriptionPlansState: publicInfo.plansState,
     subscriptionTarget: null,
     notificationFeed: EMPTY_NOTIFICATION_FEED,
     isNotificationLoading: false,
@@ -190,7 +189,7 @@ function GuestContent() {
     query: "",
     setQuery: () => undefined,
     discoverRound: 0,
-    isMyTasterId: () => false,
+    isMyTasterId: isNobody,
     actions: {
       retry: () => undefined,
       retryPlaceDetail: () => setDetailRound((round) => round + 1),
@@ -219,10 +218,12 @@ function GuestContent() {
       resumeSubscription: async () => false,
       upgradeToPaid: async () => false,
       reportTaster: askJoin,
+      setTasterBlocked: askJoin,
       register: requireJoin,
       changeOwnRecordVisibility: askJoin,
       deleteOwnRecord: askJoin,
       refreshCommunity: async () => undefined,
+      reloadPublicInfo: publicInfo.reload,
       refreshNotifications: async () => null,
       loadMoreNotifications: async () => undefined,
       loadMoreIncomingSubscriptions: async () => undefined,

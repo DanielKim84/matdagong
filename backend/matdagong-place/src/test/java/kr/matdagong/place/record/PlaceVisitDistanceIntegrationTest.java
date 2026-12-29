@@ -45,7 +45,7 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     private static final UUID SECOND = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final AuthorProfile AUTHOR = new AuthorProfile("첫맛객", false);
     private static final String DRAFT_TOO_FAR = "현재 위치 1km 안의 장소만 저장할 수 있어요.";
-    private static final String RECORD_TOO_FAR = "현재 위치에서 1km 안에 있는 장소만 등록할 수 있어요.";
+    private static final String RECORD_TOO_FAR = "현재 위치에서 1km 안에 있는 가게만 기록할 수 있어요.";
     /** 가게(을지로)와 약 70m 떨어진 기기 위치입니다. */
     private static final DeviceLocation NEAR = new DeviceLocation(37.5665, 126.9915);
     /** 가게에서 약 7km 떨어진 기기 위치입니다. */
@@ -190,11 +190,12 @@ class PlaceVisitDistanceIntegrationTest extends EmbeddedPostgresTestSupport {
     void 다녀온_곳에서_빼면_같은_가게의_빠른_기록도_지우고_별로였던_곳은_남긴다() {
         saveDraft("1001", NEAR);
         saveDraft("2002", NEAR);
-        String placeId = TestMyPlaces.drafts(mine, FIRST).stream()
-                .filter(draft -> draft.providerPlaceId().equals("1001"))
+        String placeId = TestMyPlaces.rows(mine, FIRST, MyPlaceList.DRAFTS).stream()
+                .filter(row -> row.draft().providerPlaceId().equals("1001"))
                 .findFirst()
                 .orElseThrow()
-                .placeId();
+                .place()
+                .id();
         jdbc.update("INSERT INTO user_place_dislikes (account_id, place_id) VALUES (?, ?::uuid)", FIRST, placeId);
 
         visits.forgetVisit(FIRST, placeId);

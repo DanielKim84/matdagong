@@ -16,21 +16,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.jdbc.Sql;
 import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.module.TasterDirectory.SubscribedTaster;
 import kr.matdagong.common.rules.AppRules;
+import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.profile.AvoidedPlaces;
 import kr.matdagong.place.profile.HiddenTasters;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 화면마다 필요한 장소만 나눠 보내는 조회입니다(2026-12-14, 앱을 켤 때 모든 장소와 모든 공개 기록을 한 번에 받던 것을 나눔).
@@ -64,8 +64,6 @@ public class PlaceBrowseService {
     /** 맛객 프로필 추천 맛집 한 묶음 수(앱 목록 공통 수). */
     static final int TASTER_PAGE_SIZE = ListSlice.APP_PAGE_SIZE;
 
-    private static final String INVALID_CURSOR = "목록 위치를 확인해 주세요.";
-
     private final JdbcTemplate jdbc;
     private final PlaceSummaryLoader summaries;
     private final HiddenTasters hiddenTasters;
@@ -96,12 +94,12 @@ public class PlaceBrowseService {
     public ListSlice<PlaceSummaryView> feed(UUID viewerId, FeedScope scope, String cursor) {
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
         RecordCursor after = RecordCursor.parse(cursor);
+        // 구독한 맛객은 여기서 한 번만 읽어 구독 갈래 거르기와 카드의 "구독 N명"(PlaceSummaryLoader)에 함께 씁니다.
+        Set<UUID> subscribed = tasters.subscribedTasters(viewerId);
         String[] tasterIds = null;
         if (scope == FeedScope.SUBSCRIBED) {
-            tasterIds = tasters.subscribedTasters(viewerId).stream()
-                    .map(UUID::toString)
-                    .toArray(String[]::new);
-            if (tasterIds.length == 0) return new ListSlice<>(List.of(), null);
+            if (subscribed.isEmpty()) return new ListSlice<>(List.of(), null);
+            tasterIds = JdbcArrays.uuidParam(subscribed);
         }
         Sql sql = new Sql()
                 .add(
@@ -123,7 +121,7 @@ public class PlaceBrowseService {
                 .add(" ORDER BY r.reg_dt DESC, r.record_id DESC LIMIT ?", FEED_PAGE_SIZE + 1);
         List<RecordRow> rows = jdbc.query(sql.text(), RECORD_ROW, sql.args());
         ListSlice<RecordRow> slice = ListSlice.of(rows, FEED_PAGE_SIZE, RecordCursor::of);
-        return new ListSlice<>(cards(slice.items(), viewerId, hiddenIds), slice.nextCursor());
+        return new ListSlice<>(cards(slice.items(), viewerId, hiddenIds, subscribed), slice.nextCursor());
     }
 
     /**
@@ -149,7 +147,9 @@ public class PlaceBrowseService {
         StoryCursor after = StoryCursor.parse(cursor);
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
         Set<String> hidden = new HashSet<>(Arrays.asList(hiddenIds));
-        List<SubscribedTaster> subscribed = tasters.subscriptions(viewerId).stream()
+        // 구독은 여기서 한 번만 읽어 스토리 줄의 맛객과 카드의 "구독 N명"(PlaceSummaryLoader)에 함께 씁니다.
+        List<SubscribedTaster> subscriptions = tasters.subscriptions(viewerId);
+        List<SubscribedTaster> subscribed = subscriptions.stream()
                 .filter(taster -> !hidden.contains(taster.tasterId().toString()))
                 .toList();
         if (subscribed.isEmpty()) return new ListSlice<>(List.of(), null);
@@ -235,7 +235,9 @@ public class PlaceBrowseService {
                 },
                 sql.args());
         ListSlice<StoryGroupRow> slice = ListSlice.of(List.copyOf(groups.values()), STORY_PAGE_SIZE, StoryCursor::of);
-        return new ListSlice<>(storyViews(slice.items(), viewerId, hiddenIds), slice.nextCursor());
+        Set<UUID> subscribedIds =
+                subscriptions.stream().map(SubscribedTaster::tasterId).collect(Collectors.toUnmodifiableSet());
+        return new ListSlice<>(storyViews(slice.items(), viewerId, hiddenIds, subscribedIds), slice.nextCursor());
     }
 
     /**
@@ -300,7 +302,9 @@ public class PlaceBrowseService {
                 .add(" ORDER BY r.reg_dt DESC, r.record_id DESC LIMIT ?", TASTER_PAGE_SIZE + 1);
         List<RecordRow> rows = jdbc.query(sql.text(), RECORD_ROW, sql.args());
         ListSlice<RecordRow> slice = ListSlice.of(rows, TASTER_PAGE_SIZE, RecordCursor::of);
-        return new ListSlice<>(cards(slice.items(), viewerId, hiddenIds), slice.nextCursor());
+        // 로그인하지 않은 공개 보기(viewerId null)는 구독이 없어 비어 있습니다(TasterDirectory.subscriptions).
+        return new ListSlice<>(
+                cards(slice.items(), viewerId, hiddenIds, tasters.subscribedTasters(viewerId)), slice.nextCursor());
     }
 
     /**
@@ -315,7 +319,7 @@ public class PlaceBrowseService {
     /**
      * 맛객 프로필 "맛집 지도"의 핀입니다(2026-12-28: 보드 적용 전 맛집 지도를 되살림). 추천 맛집 목록(byTaster)과 같은 장소(그 맛객의
      * 공개 기록, 보는 사람이 피하는 장소 빼기, 가려진 맛객이면 본인 말고 비어 있음)를 지도 범위 안에서 배율에 맞춰 핀·묶음으로 보내고
-     * (발견·내 지도와 같은 MapPinGrid, 어떤 장소도 버리지 않음), 모든 장소 수와 그 장소를 감싸는 범위를 함께 보냅니다. 지도 범위(area)가
+     * (내 지도와 같은 MapPinGrid.extent·marks, 어떤 장소도 버리지 않음), 모든 장소 수와 그 장소를 감싸는 범위를 함께 보냅니다. 지도 범위(area)가
      * 없으면 핀 없이 수와 범위만 보냅니다(화면이 그 범위로 지도를 처음 맞춤). viewerId가 null이면 로그인하지 않은 공개 보기입니다.
      * 내 프로필(viewerId가 그 맛객)이면 나만 보기 기록 장소도 넣습니다(2026-12-29: 내 프로필의 추천 맛집이 나만 보기 기록도 보여 줘
      * 지도와 수가 달랐음).
@@ -328,61 +332,20 @@ public class PlaceBrowseService {
         String[] hiddenIds = hiddenTasters.idsExcept(viewerId);
         if (Arrays.asList(hiddenIds).contains(id.toString())) return none;
 
-        Sql summary = tasterPlaces(id, viewerId, hiddenIds)
-                .add(
-                        """
-                         SELECT count(*) AS total_count,
-                                min(latitude) AS min_latitude, max(latitude) AS max_latitude,
-                                min(longitude) AS min_longitude, max(longitude) AS max_longitude
-                         FROM scoped""");
-        TasterPins totals = jdbc.queryForObject(
-                summary.text(),
-                (rs, row) -> rs.getInt("total_count") == 0
-                        ? none
-                        : new TasterPins(
-                                List.of(),
-                                List.of(),
-                                rs.getInt("total_count"),
-                                new MapArea(
-                                        rs.getDouble("min_latitude"),
-                                        rs.getDouble("min_longitude"),
-                                        rs.getDouble("max_latitude"),
-                                        rs.getDouble("max_longitude"))),
-                summary.args());
-        if (area == null || totals == null || totals.bounds() == null) return totals == null ? none : totals;
-
-        MapPinGrid grid = MapPinGrid.of(zoomLevel);
-        Sql sql = tasterPlaces(id, viewerId, hiddenIds)
-                .add(
-                        """
-                        , filtered AS (
-                            SELECT * FROM scoped WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?
-                        )""",
-                        area.south(),
-                        area.north(),
-                        area.west(),
-                        area.east());
-        grid.appendTo(sql, "filtered");
-        List<TasterPin> pins = new ArrayList<>();
-        List<DiscoverCluster> clusters = new ArrayList<>();
-        jdbc.query(
-                sql.text(),
-                (RowCallbackHandler) rs -> {
-                    if (grid.isPin(rs.getInt("total_count"), rs.getInt("cell_count"))) {
-                        pins.add(new TasterPin(
-                                rs.getObject("place_id", UUID.class).toString(),
-                                rs.getString("place_name"),
-                                rs.getDouble("latitude"),
-                                rs.getDouble("longitude")));
-                    } else {
-                        clusters.add(new DiscoverCluster(
-                                rs.getDouble("cell_latitude"),
-                                rs.getDouble("cell_longitude"),
-                                rs.getInt("cell_count")));
-                    }
-                },
-                sql.args());
-        return new TasterPins(pins, clusters, totals.totalCount(), totals.bounds());
+        MapPinGrid.Extent extent = MapPinGrid.extent(jdbc, tasterPlaces(id, viewerId, hiddenIds), null);
+        if (extent.bounds() == null) return none;
+        if (area == null) return new TasterPins(List.of(), List.of(), extent.totalCount(), extent.bounds());
+        MapPinGrid.Marks<TasterPin> marks = MapPinGrid.marks(
+                jdbc,
+                tasterPlaces(id, viewerId, hiddenIds),
+                area,
+                zoomLevel,
+                rs -> new TasterPin(
+                        rs.getObject("place_id", UUID.class).toString(),
+                        rs.getString("place_name"),
+                        rs.getDouble("latitude"),
+                        rs.getDouble("longitude")));
+        return new TasterPins(marks.pins(), marks.clusters(), extent.totalCount(), extent.bounds());
     }
 
     /**
@@ -409,23 +372,29 @@ public class PlaceBrowseService {
         return Instant.now().minus(Duration.ofDays(STORY_WINDOW_DAYS));
     }
 
-    /** 기록 줄을 카드(장소 + 그 기록이 대표)로 바꿉니다. 같은 장소의 여러 기록은 카드가 따로 생깁니다. */
-    private List<PlaceSummaryView> cards(List<RecordRow> rows, UUID viewerId, String[] hiddenIds) {
+    /**
+     * 기록 줄을 카드(장소 + 그 기록이 대표)로 바꿉니다. 같은 장소의 여러 기록은 카드가 따로 생깁니다. subscribed는 부르는 쪽이 이미 읽은
+     * 보는 사람의 구독 맛객입니다(요청 한 번에 커뮤니티 DB를 두 번 읽지 않게 넘겨 받음).
+     */
+    private List<PlaceSummaryView> cards(
+            List<RecordRow> rows, UUID viewerId, String[] hiddenIds, Set<UUID> subscribed) {
         return summaries.load(
                 rows.stream()
                         .map(row -> new PlaceSummaryLoader.Row(row.placeId(), row.recordId(), null, null))
                         .toList(),
                 viewerId,
-                hiddenIds);
+                hiddenIds,
+                subscribed);
     }
 
     /**
      * 한 묶음 맛객들의 넘겨 볼 기록을 한 번에 카드로 바꿔 맛객마다 나눕니다. 안 본 새 기록이 있는 맛객은 오래된 것부터 넘겨 보므로 SQL이
      * 최신순으로 준 기록을 뒤집습니다.
      */
-    private List<StoryGroupView> storyViews(List<StoryGroupRow> groups, UUID viewerId, String[] hiddenIds) {
+    private List<StoryGroupView> storyViews(
+            List<StoryGroupRow> groups, UUID viewerId, String[] hiddenIds, Set<UUID> subscribed) {
         Map<String, List<PlaceSummaryView>> byTaster = new LinkedHashMap<>();
-        cards(groups.stream().flatMap(group -> group.records().stream()).toList(), viewerId, hiddenIds)
+        cards(groups.stream().flatMap(group -> group.records().stream()).toList(), viewerId, hiddenIds, subscribed)
                 .forEach(card -> byTaster.computeIfAbsent(card.lead().tasterId(), id -> new ArrayList<>())
                         .add(card));
         return groups.stream()
@@ -504,7 +473,7 @@ public class PlaceBrowseService {
         static StoryCursor parse(String value) {
             if (value == null || value.isBlank()) return null;
             String[] parts = value.split(",", -1);
-            if (parts.length != 5) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_CURSOR);
+            if (parts.length != 5) throw ApiErrors.invalidCursor();
             try {
                 return new StoryCursor(
                         Integer.parseInt(parts[0]),
@@ -513,7 +482,7 @@ public class PlaceBrowseService {
                         Instant.parse(parts[3]),
                         UUID.fromString(parts[4]));
             } catch (RuntimeException invalid) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_CURSOR);
+                throw ApiErrors.invalidCursor();
             }
         }
     }

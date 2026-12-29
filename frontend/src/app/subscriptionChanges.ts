@@ -12,7 +12,7 @@ import type { ActiveSubscription, SubscriptionMarks, TasterSubscription } from "
  * 맛객이 바꾼 뒤 무료 자리에 없고 이번 맛객도 아니면 끝난 것으로 봅니다(endedTasterIds). 무료 구독은 해지·교체로만 끝나고 유료로
  * 바꾸기는 이번 맛객에게만 일어나기 때문입니다. "끝나면 무료로 이어 가기" 자리는 응답의 freeAfterEnd로 바꿉니다.
  */
-export type SubscriptionChange = TasterSubscription & { tasterId: string; endedTasterIds: string[] };
+type SubscriptionChange = TasterSubscription & { tasterId: string; endedTasterIds: string[] };
 
 const SUBSCRIPTION_CHANGED_EVENT = "matdagong:subscription-changed";
 

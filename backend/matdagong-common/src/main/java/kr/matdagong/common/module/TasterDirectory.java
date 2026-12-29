@@ -21,6 +21,12 @@ public interface TasterDirectory {
     Set<UUID> hiddenTasters();
 
     /**
+     * 보는 사람이 차단한 맛객 계정입니다(커뮤니티 taster_blocks, 2026-12-29). 장소 모듈은 이 맛객의 기록·사진을 그 사람에게만 보여
+     * 주지 않습니다(HiddenTasters가 가려진 맛객과 함께 뺌). viewerId가 null이면 비어 있습니다.
+     */
+    Set<UUID> blockedTasters(UUID viewerId);
+
+    /**
      * 그 계정이 프로필 편집에서 고른 피하고 싶은 조건(매장 이용 태그 이름)입니다. 장소 모듈은 맛객 대부분(운영 설정의 기준 인원·비율
      * 이상)이 이 조건을 기록한 장소를 그 사람의 발견 지도·피드·맛객 프로필 목록에서 빼고 보냅니다(AvoidedPlaces). 장소 기록의 매장 이용 조건과 같은 이름입니다.
      */

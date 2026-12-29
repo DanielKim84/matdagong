@@ -14,7 +14,7 @@ export function useKakaoResultOpener(onOpenPlace: (place: { id: string }) => voi
   const app = useAppData();
   const request = useRef(0);
   return async (result: KakaoPlaceResult, known?: { id: string }) => {
-    // 이미 맛다공에서 찾은 가게(screens/me/myPlaceCollection useKakaoMatches)면 묻지 않고 바로 맛다공 상세로 엽니다.
+    // 이미 맛다공에서 찾은 가게(hooks/useKakaoMatches)면 묻지 않고 바로 맛다공 상세로 엽니다.
     if (known) {
       request.current++;
       onOpenPlace(known);

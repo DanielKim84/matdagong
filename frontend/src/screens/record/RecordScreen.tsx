@@ -6,6 +6,7 @@ import { HIDDEN_BY_REPORTS_NOTICE } from "../../models/community";
 import { isMyTaster } from "../../models/place";
 import RecordDone, { type RecordDoneInfo } from "./RecordDone";
 import RecordFlow from "./RecordFlow";
+import ResumeDraftGate from "./ResumeDraftGate";
 import { useEditablePlace } from "./useEditablePlace";
 
 /** 기록하기(#register, 수정은 #register/<id>). */
@@ -33,7 +34,7 @@ export default function RecordScreen() {
   if (app.myProfile?.hiddenByReports) {
     return (
       <main className="r-screen r-record">
-        <TopBar title={route.id ? "기록 수정" : "기록하기"} fallback="my" />
+        <TopBar title={route.id ? "기록 수정" : "기록 작성"} fallback="my" />
         <EmptyState
           icon="lock"
           title="지금은 기록을 남기거나 고칠 수 없어요"
@@ -62,7 +63,7 @@ export default function RecordScreen() {
           <EmptyState
             icon="pencil"
             title="수정할 기록을 찾지 못했어요"
-            message="삭제됐거나 내 기록이 아닐 수 있어요."
+            message="지워졌거나 내 기록이 아닐 수 있어요."
             action={{ label: "돌아가기", onClick: () => back("my") }}
           />
         )}
@@ -70,5 +71,10 @@ export default function RecordScreen() {
     );
   }
 
-  return <RecordFlow key={route.id ? `edit:${route.id}` : `new:${round}`} editPlace={editPlace} onSaved={setDone} />;
+  const flowKey = route.id ? `edit:${route.id}` : `new:${round}`;
+  return (
+    <ResumeDraftGate key={flowKey} editPlaceId={route.id || null}>
+      <RecordFlow editPlace={editPlace} onSaved={setDone} />
+    </ResumeDraftGate>
+  );
 }

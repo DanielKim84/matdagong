@@ -806,8 +806,11 @@
 }
 
 /* 맛객 프로필 맨 아래 신고하기(하단 고정 버튼 줄에 가리지 않게 본문 끝에 둡니다) */
+/* 프로필 맨 아래 "차단하기 · 신고하기" 글자 버튼 줄 */
 .r-tasters-profile__report {
+  display: flex;
   align-self: center;
+  gap: 18px;
 }
 
 /* 추천 맛집 제목 줄 오른쪽 ›: 누르면 전체 목록(TasterRecordsScreen)을 엽니다. 손가락으로 누를 자리를 44px로 둡니다. */

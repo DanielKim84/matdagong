@@ -37,7 +37,7 @@ public class TasterAppealService {
         this.settings = settings;
     }
 
-    /** 가려지지 않았으면 hidden=false만 채웁니다(나 탭 안내를 그리지 않음). */
+    /** 가려지지 않았으면 hiddenAt이 비어 있습니다(나 탭 안내를 그리지 않음). */
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public ModerationStatus status(UUID accountId) {
         Instant hiddenAt = jdbc
@@ -48,7 +48,7 @@ public class TasterAppealService {
                 .stream()
                 .findFirst()
                 .orElse(null);
-        if (hiddenAt == null) return new ModerationStatus(false, null, List.of(), null, false, null);
+        if (hiddenAt == null) return new ModerationStatus(null, List.of(), null, false, null);
 
         List<ReasonCount> reports = jdbc.query(
                 """
@@ -66,7 +66,7 @@ public class TasterAppealService {
                 // 다시 신청할 수 있을 때까지의 기간은 운영 설정에서 읽습니다. 화면은 서버가 준 nextAppealAt만 씁니다.
                 : latest.handledAt().plus(Duration.ofDays(settings.number(OperationSetting.APPEAL_RETRY_DAYS)));
         boolean canAppeal = latest == null || (latest.handledAt() != null && !nextAppealAt.isAfter(Instant.now()));
-        return new ModerationStatus(true, hiddenAt, reports, latest, canAppeal, canAppeal ? null : nextAppealAt);
+        return new ModerationStatus(hiddenAt, reports, latest, canAppeal, canAppeal ? null : nextAppealAt);
     }
 
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
@@ -76,7 +76,7 @@ public class TasterAppealService {
         // 같은 계정이 두 번 눌러도 한 건만 들어가도록 프로필을 잠그고 상태를 봅니다.
         if (!ProfileQueries.lock(jdbc, accountId)) throw ApiErrors.profileRequired();
         ModerationStatus status = status(accountId);
-        if (!status.hidden()) {
+        if (status.hiddenAt() == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "가려진 동안에만 이의 신청을 할 수 있어요.");
         }
         if (status.appeal() != null && status.appeal().status() == AppealStatus.PENDING) {
@@ -125,14 +125,10 @@ public class TasterAppealService {
     /**
      * 나 탭 안내 자료입니다.
      *
+     * @param hiddenAt 신고로 가려진 때입니다. 가려지지 않았으면 null이고 나머지 값도 비어 있습니다.
      * @param reports 남은 신고(확인 전 + 신고 맞음)의 이유별 건수입니다. 지운 신고는 빠집니다.
      * @param nextAppealAt 지금 신청할 수 없을 때, 처리된 신청 뒤 다시 신청할 수 있는 때입니다(확인 중이면 비어 있음).
      */
     public record ModerationStatus(
-            boolean hidden,
-            Instant hiddenAt,
-            List<ReasonCount> reports,
-            Appeal appeal,
-            boolean canAppeal,
-            Instant nextAppealAt) {}
+            Instant hiddenAt, List<ReasonCount> reports, Appeal appeal, boolean canAppeal, Instant nextAppealAt) {}
 }

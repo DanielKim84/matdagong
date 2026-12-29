@@ -1,10 +1,7 @@
 import { useCallback } from "react";
-import { useCursorList } from "../../hooks/useCursorList";
-import type { Taster } from "../../models/place";
+import { SEARCH_DEBOUNCE_MS, useCursorList } from "../../hooks/useCursorList";
 import { getTasterBrowse, type TasterBrowseQuery } from "../../services/community";
-
-/** 검색어를 치는 동안은 이만큼 멈춘 뒤에 묻습니다(글자마다 요청이 쏟아지지 않게, 발견 검색 useDiscoverList와 같은 값). */
-const SEARCH_DEBOUNCE_MS = 250;
+import type { Taster } from "../../models/place";
 
 const tasterIdOf = (taster: Taster) => taster.tasterId;
 

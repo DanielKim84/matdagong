@@ -12,10 +12,10 @@ import type { PlaceRecord } from "./placeRecords";
 
 type SortOrder = "recommended" | "trust" | "recent";
 
-const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
+const TASTER_SORT_OPTIONS: { value: SortOrder; label: string }[] = [
   { value: "recommended", label: "추천순" },
-  { value: "trust", label: "신뢰·취향 순" },
-  { value: "recent", label: "최근 기록 순" },
+  { value: "trust", label: "신뢰·취향순" },
+  { value: "recent", label: "최근 기록순" },
 ];
 
 /** 이름 찾기 칸은 맛객이 이만큼 넘을 때만 보여 줍니다(몇 명뿐이면 훑어보는 편이 빠름). */
@@ -62,7 +62,7 @@ export default function PlaceTasterListSheet({
 
   return (
     <Sheet title={`이 맛집을 기록한 맛객 ${records.length}명`} onClose={onClose} className="r-place-taster-sheet">
-      <Segmented value={order} options={SORT_OPTIONS} onChange={setOrder} label="맛객 정렬" variant="pills" />
+      <Segmented value={order} options={TASTER_SORT_OPTIONS} onChange={setOrder} label="맛객 정렬" variant="pills" />
       {records.length > SEARCH_MIN_COUNT && (
         <label className="r-place-taster-sheet__search">
           <Icon name="search" />

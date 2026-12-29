@@ -1,31 +1,9 @@
 /** 해시 주소(#화면/ID) 화면 이동입니다. 앱 안의 이동 기록을 따로 들고 있어 뒤로 버튼이 앱 밖으로 나가지 않게 합니다. */
 import { useEffect, useState } from "react";
-import type { Screen } from "../models/place";
+import { SCREENS, type Screen } from "../models/place";
 
-const SCREENS: Screen[] = [
-  "home",
-  "map",
-  "mymap",
-  "register",
-  "my",
-  "place",
-  "profile",
-  "notifications",
-  "diary",
-  "saved",
-  "subscriptions",
-  "taster-recommendations",
-  "settings",
-  "profile-edit",
-  "intro",
-  "recent",
-  "feed",
-  "tasters",
-  "wallet",
-  "drafts",
-  "disliked",
-  "policy",
-];
+/** 해시 주소 둘째 마디(#화면/ID)의 ID로 받는 글자입니다(영문 · 숫자 · - · _). 로그인 뒤 돌아갈 주소(signIn)와 둘러보기 주소(guestAccess)가 같이 봅니다. */
+export const ROUTE_ID_PATTERN = "[A-Za-z0-9_-]+";
 
 /** 지금 주소의 해시 경로(앞의 # 뺀 값)입니다. 비어 있으면 첫 화면(home)으로 봅니다. */
 function currentHashPath(): string {
@@ -85,6 +63,10 @@ export function setNavigationGuard(guard: ((screen: Screen) => boolean) | null) 
   navigationGuard = guard;
 }
 
+/**
+ * #화면/ID로 옮깁니다. 같은 주소면 아무것도 하지 않고, shouldReplace면 지금 기록을 바꿔 뒤로가기에 남기지 않습니다. 앱 안 이동 기록
+ * (routeHistory)에도 같이 적어 back()이 앱 밖으로 나가지 않게 합니다.
+ */
 export function go(screen: Screen, id = "", shouldReplace = false) {
   if (navigationGuard && !navigationGuard(screen)) return;
   const next = routeKey(screen, id);

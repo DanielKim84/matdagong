@@ -1,13 +1,11 @@
 import { placePhoto, type PlaceSummary, type RecordSummary } from "../../models/place";
-import { parseTime } from "../../utils/format";
 
-/** 맛집 다이어리·나 탭이 함께 쓰는 내 기록 날짜 키와 다이어리 주소 계산입니다. */
+/** 기록 달력·나 탭이 함께 쓰는 내 기록 날짜 키와 다이어리 주소 계산입니다. */
 
-/** 다이어리에 쓰는 내 기록 한 건: 장소, 그 장소의 내 기록, 기록 시각(없을 수 있음), 대표 사진, 공개 여부. */
+/** 다이어리에 쓰는 내 기록 한 건: 장소, 그 장소의 내 기록, 대표 사진, 공개 여부. */
 export type DiaryEntry = {
   place: PlaceSummary;
   record?: RecordSummary;
-  date: Date | null;
   photo?: string;
   isPublic: boolean;
 };
@@ -19,11 +17,9 @@ export type DiaryEntry = {
 export function diaryEntries(places: PlaceSummary[]): DiaryEntry[] {
   return places.map((place) => {
     const record = place.mine ?? undefined;
-    const time = parseTime(record?.recordedAt);
     return {
       place,
       record,
-      date: time === null ? null : new Date(time),
       // 대표 사진 우선순위는 앱 전체 기준(placePhoto)을 따릅니다: 내 기록 사진 → 다른 기록 사진.
       photo: placePhoto(place),
       isPublic: record?.visibility !== "PRIVATE",

@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  * 골랐어요"로 알려 줍니다. 화면 안내 문장도 같은 설정 값으로 만듭니다(공개 API /public/app-settings).
  *
  * <p>신고로 가려진 맛객의 기록은 보이지 않으므로 세지 않고, 내가 직접 기록한 곳과 하트·다녀온 곳은 조건과 상관없이 남깁니다(내
- * 다이어리·내 지도에 있는데 사라지지 않게). 내 지도(PlaceBrowseService.marked)·상세·최근 본 곳은 거르지 않습니다.
+ * 다이어리·내 지도에 있는데 사라지지 않게). 내 지도·내 장소 목록(MyPlaceService.pins·list)·상세·최근 본 곳은 거르지 않습니다.
  */
 @Component
 public class AvoidedPlaces {

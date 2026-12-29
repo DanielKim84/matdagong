@@ -1,11 +1,14 @@
 package kr.matdagong.community.taster;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.jdbc.Sql;
 import kr.matdagong.common.module.OperationSettings;
+import kr.matdagong.common.setting.OperationSetting;
 import kr.matdagong.common.trust.TrustFormula;
 import kr.matdagong.community.profile.ProfileQueries;
 import kr.matdagong.community.subscription.SubscriptionQueries;
@@ -29,6 +32,13 @@ final class TasterQuery {
     private static final String SUBSCRIBER_COUNT =
             "(SELECT count(*) FROM user_subscriptions s WHERE s.target_account_id = p.account_id AND "
                     + SubscriptionQueries.isCurrent("s") + ")";
+
+    /**
+     * 보는 사람이 차단한 맛객을 빼는 조건입니다(프로필 별칭 p, ? 하나가 보는 사람 ID). 맛객 탭·ID로 묻기·프로필 한 명 모두에 붙어,
+     * 차단한 맛객은 그 사람에게 없는 맛객처럼 보입니다(TasterBlockService). 로그인 없이 보기는 ID가 null이라 아무도 빠지지 않습니다.
+     */
+    private static final String NOT_BLOCKED = "NOT EXISTS (SELECT 1 FROM taster_blocks tb"
+            + " WHERE tb.blocker_account_id = ? AND tb.blocked_account_id = p.account_id)";
 
     private TasterQuery() {}
 
@@ -106,7 +116,7 @@ final class TasterQuery {
                             LEFT JOIN scoped sc ON sc.account_id = p.account_id
                             LEFT JOIN trust_input ti ON ti.account_id = p.account_id
                             LEFT JOIN LATERAL %s ta ON true
-                            WHERE (%s) AND NOT %s
+                            WHERE (%s) AND NOT %s AND %s
                         ),
                         """
                                 .formatted(
@@ -115,22 +125,27 @@ final class TasterQuery {
                                         withRecordsOnly ? "" : "LEFT",
                                         TrustFormula.matchScoreLateral("user_profile_tags", "p.account_id"),
                                         condition,
-                                        ProfileQueries.hiddenFromOthers("p.account_id")),
-                        conditionArgs)
+                                        ProfileQueries.hiddenFromOthers("p.account_id"),
+                                        NOT_BLOCKED),
+                        Stream.concat(Arrays.stream(conditionArgs), Stream.of(viewer.accountId()))
+                                .toArray())
                 .add(
-                        // 신뢰 %: 재료가 없는 항목(같은 맛집 태그 일치·취향 %)은 비중에서도 뺍니다. 분야: 카페가 절반을 넘으면 카페·디저트.
+                        // 신뢰 %: 재료가 없는 항목(같은 맛집 태그 일치·취향 %)은 비중에서도 뺍니다. 분야: 카페 기록이 운영 설정
+                        // TASTER_CAFE_PERCENT(처음 50%)를 넘으면 카페·디저트, 식당 기록이 그 비율을 넘으면 식당, 둘 다 아니면 둘 다.
                         """
                         scored AS (
                             SELECT c.*,
                                    %s AS trust_score,
                                    CASE WHEN c.record_count <= 0 THEN NULL
-                                        WHEN c.cafe_count * 2 > c.record_count THEN 'CAFE_DESSERT'
-                                        WHEN c.cafe_count * 2 < c.record_count THEN 'RESTAURANT'
+                                        WHEN c.cafe_count * 100 > c.record_count * ? THEN 'CAFE_DESSERT'
+                                        WHEN (c.record_count - c.cafe_count) * 100 > c.record_count * ? THEN 'RESTAURANT'
                                         ELSE 'BOTH' END AS kind
                             FROM counted c
                         ),
                         """
-                                .formatted(TrustFormula.trustScore(settings, "c")))
+                                .formatted(TrustFormula.trustScore(settings, "c")),
+                        settings.number(OperationSetting.TASTER_CAFE_PERCENT),
+                        settings.number(OperationSetting.TASTER_CAFE_PERCENT))
                 .add(
                         // 등급: 함께 다녀온 곳이 기준보다 적으면 퍼센트와 상관없이 알아 가는 중입니다(표본이 적으면 0%·100%로 흔들림).
                         """

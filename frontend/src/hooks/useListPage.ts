@@ -1,11 +1,11 @@
 import { useState } from "react";
 
 /**
- * 목록을 처음과 더 보기 때마다 이만큼씩 보여 줍니다. 앱의 줄·카드 목록(내 맛집 모음·최근 본 곳·기록할 곳·별로였던 곳·
- * 맛객 둘러보기·발견·내 지도 목록)과 카카오 가게 목록(usePlacePager, 카카오는 한 번에 15곳씩 주므로 모자라면 더 받아 채움)이
- * 같은 수를 씁니다(2026-12-14 사용자 결정: 목록형은 20으로 통일). 알림함·나를 구독한 사람·내가 구독한 맛객은 서버가 같은 수(common ListSlice.APP_PAGE_SIZE)로
- * 나눠 주므로 이 훅 대신 받은 만큼 그리고 끝에서 다음 묶음을 받습니다(utils/cursorPage). 사진이 큰 피드 카드는 서버가 10개씩
- * 나눠 줍니다(장소 PlaceBrowseService.FEED_PAGE_SIZE, 2026-12-14 사용자 결정 "큰 카드 목록은 더 적게").
+ * 화면이 이미 받아 둔 목록을 처음과 더 보기 때마다 이만큼씩 보여 줍니다: 지역 선택의 지역 목록(useListPage)과 카카오 가게 목록
+ * (hooks/usePlacePager, 카카오는 한 번에 15곳씩 주므로 모자라면 더 받아 채움). 서버가 나눠 주는 앱 목록(발견 · 내 장소 · 맛객 탭 ·
+ * 알림함 등)도 같은 수라(common ListSlice.APP_PAGE_SIZE, 2026-12-14 사용자 결정: 목록형은 20으로 통일) 이 훅 대신 받은 만큼 그리고
+ * 끝에서 다음 묶음을 받습니다(hooks/useCursorList). 사진이 큰 피드 카드는 서버가 10개씩 나눠 줍니다(장소
+ * PlaceBrowseService.FEED_PAGE_SIZE, "큰 카드 목록은 더 적게").
  */
 export const LIST_PAGE_SIZE = 20;
 

@@ -1,5 +1,5 @@
 /** 검색어를 띄어쓰기로 나눈 단어들입니다(소문자, 중복 없음). 검색어가 비면 빈 목록입니다. */
-export function searchWords(query: string): string[] {
+function searchWords(query: string): string[] {
   return [...new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean))];
 }
 

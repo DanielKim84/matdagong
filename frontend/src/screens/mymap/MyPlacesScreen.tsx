@@ -1,21 +1,28 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RETRY_LATER_MESSAGE } from "../../app/AppData";
-import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceSearchList, { kakaoResultRow, type PlaceSearchRow } from "../../components/PlaceSearchList";
+import RetryNote from "../../components/RetryNote";
+import SearchField from "../../components/SearchField";
 import SubScreen from "../../components/SubScreen";
 import { EmptyState } from "../../components/ui";
+import { useKeptState } from "../../hooks/useKeptState";
 import { useKakaoResultOpener } from "../../hooks/useKakaoResultOpener";
 import { usePlacePager } from "../../hooks/usePlacePager";
+import { useKakaoMatches } from "../../hooks/useKakaoMatches";
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
 import { eateryKeywordPager } from "../../services/kakao";
 import type { MyPlaceQuery } from "../../services/places";
 import { placeRowMeta } from "../../models/place";
-import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
+import { placeQuote } from "../../models/recordReason";
+import {
+  categoryOfServer,
+  MY_PLACE_CATEGORY_LABELS,
+  MY_PLACES_EMPTY_TITLE,
+  MY_PLACES_LOAD_FAILED_TITLE,
+} from "../../models/myPlace";
+import { errorMessage } from "../../utils/errorMessage";
 import type { Coordinates } from "../../utils/geo";
-import { useKakaoMatches } from "../me/myPlaceCollection";
-import { placeQuote } from "../me/placeQuote";
-import { useMyPlaceList } from "../me/useMyPlaceList";
-import { categoryOfServer, MY_PLACE_CATEGORY_LABELS } from "./myMapModel";
 
 const SEARCH_MIN_LENGTH = 2;
 /** 내 장소 전부(내 기록 → 다녀온 곳 → 가볼 곳 순, 별로였던 곳은 빠짐)입니다. */
@@ -31,25 +38,27 @@ const ALL_QUERY: MyPlaceQuery = { kind: "ALL" };
  */
 export default function MyPlacesScreen({
   device,
-  mapKey,
   onOpenPlace,
   onClose,
 }: {
   device: Coordinates | null;
-  /** 연 화면의 지도 자리 키("mymap"). 카카오 가게 상세에서 돌아올 때 그 지도 자리를 되살립니다. */
-  mapKey: string;
   onOpenPlace: (place: { id: string }) => void;
   onClose: () => void;
 }) {
   // 나 탭 · 내 지도와 같은 서버 갈래입니다.
   const mine = useMyPlaceList(ALL_QUERY);
-  const [query, setQuery] = useState("");
+  // 검색어와 결과를 보여 주던 검색어는 가게 상세를 다녀와도 남깁니다(hooks/useKeptState, 2026-12-29 사용자 결정). 검색 화면을 스스로
+  // 닫으면 비워, 다시 열 때는 내 장소 목록부터 봅니다.
+  const [query, setQuery] = useKeptState("mymap.places.query", "");
   const kakao = usePlacePager();
   const matches = useKakaoMatches(kakao.places.map((result) => result.id));
   // 지금 결과를 보여 주는 검색어입니다. null이면 검색 전(내 장소 목록)입니다. 빈 결과 제목도 입력 중인 글자 대신 이것을 씁니다.
-  const [searchedWord, setSearchedWord] = useState<string | null>(null);
+  const [searchedWord, setSearchedWord] = useKeptState<string | null>("mymap.places.searchedWord", null);
   const [error, setError] = useState("");
-  const openKakaoResult = useKakaoResultOpener(onOpenPlace, mapKey);
+  // 찾기가 실패한 검색어입니다. "다시 불러오기"로 같은 검색어를 다시 찾습니다.
+  const [failedWord, setFailedWord] = useState<string | null>(null);
+  // 카카오 가게 상세에서 돌아올 때 내 지도 자리를 되살립니다("mymap").
+  const openKakaoResult = useKakaoResultOpener(onOpenPlace, "mymap");
 
   async function search(keyword: string) {
     if (keyword.length < SEARCH_MIN_LENGTH) {
@@ -60,6 +69,7 @@ export default function MyPlacesScreen({
       return;
     }
     setError("");
+    setFailedWord(null);
     try {
       // 늦게 온 앞 검색은 usePlacePager가 버립니다(null).
       const found = await kakao.start(() => eateryKeywordPager(keyword, device));
@@ -67,8 +77,21 @@ export default function MyPlacesScreen({
     } catch (cause) {
       kakao.clear();
       setSearchedWord(null);
-      setError(errorMessage(cause, retryLaterMessage("가게를 찾지 못했어요.")));
+      setError(errorMessage(cause, "가게를 찾지 못했어요."));
+      setFailedWord(keyword);
     }
+  }
+
+  // 상세를 다녀와 다시 떴으면 남겨 둔 검색어로 결과를 다시 받습니다(결과 자체는 들고 있지 않음).
+  const firstWord = useRef(searchedWord);
+  useEffect(() => {
+    if (firstWord.current) void search(firstWord.current);
+    // 처음 한 번만 봅니다.
+  }, []);
+
+  function close() {
+    clear();
+    onClose();
   }
 
   function clear() {
@@ -76,6 +99,7 @@ export default function MyPlacesScreen({
     setQuery("");
     setSearchedWord(null);
     setError("");
+    setFailedWord(null);
   }
 
   const isSearchResult = searchedWord !== null;
@@ -107,30 +131,15 @@ export default function MyPlacesScreen({
   const isMineFailed = !isSearchResult && mine.status === "failed" && !rows.length;
 
   return (
-    <SubScreen title="장소 검색" onClose={onClose} className="r-my-places">
-      <form
-        className="r-search-field"
-        role="search"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void search(query.trim());
-        }}
-      >
-        <Icon name="search" />
-        <span className="visually-hidden">가게 검색</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="가게 이름이나 지역 (예: 연남동 파스타)"
-          enterKeyHint="search"
-        />
-        {query && (
-          <button type="button" className="r-search-field__clear" aria-label="검색어 지우기" onClick={clear}>
-            <Icon name="close" />
-          </button>
-        )}
-      </form>
+    <SubScreen title="장소 검색" onClose={close} className="r-my-places">
+      <SearchField
+        label="가게 검색"
+        value={query}
+        onChange={setQuery}
+        placeholder="가게 이름이나 지역 (예: 연남동 파스타)"
+        onSubmit={() => void search(query.trim())}
+        onClear={clear}
+      />
 
       {/* 찾는 동안에는 수 줄을 비우고 목록 자리에 공통 불러오는 중 표시를 둡니다. */}
       <p className="r-my-places__count">
@@ -142,15 +151,18 @@ export default function MyPlacesScreen({
               : `내 장소 ${mine.first?.totalCount ?? rows.length}곳`}
         </span>
       </p>
-      {error && (
-        <p className="r-error-box" role="alert">
-          {error}
-        </p>
-      )}
+      {error &&
+        (failedWord ? (
+          <RetryNote message={error} onRetry={() => void search(failedWord)} />
+        ) : (
+          <p className="r-error-box" role="alert">
+            {error}
+          </p>
+        ))}
       {isMineFailed && (
         <EmptyState
           tone="error"
-          title="내 장소를 불러오지 못했어요"
+          title={MY_PLACES_LOAD_FAILED_TITLE}
           message={RETRY_LATER_MESSAGE}
           action={{ label: "다시 불러오기", onClick: mine.retry }}
         />
@@ -165,6 +177,7 @@ export default function MyPlacesScreen({
               onMore={() => void kakao.loadMore()}
               itemCount={rows.length}
               isLoading={kakao.isLoadingMore}
+              isFailed={kakao.isMoreFailed}
             />
           ) : (
             <ListMore
@@ -181,7 +194,7 @@ export default function MyPlacesScreen({
         !isMineFailed && (
           <EmptyState
             icon="pin"
-            title={isSearchResult ? `‘${searchedWord}’에 맞는 가게가 없어요` : "아직 내 지도에 표시할 곳이 없어요"}
+            title={isSearchResult ? `‘${searchedWord}’에 맞는 가게가 없어요` : MY_PLACES_EMPTY_TITLE}
             message={
               isSearchResult
                 ? "지역 이름을 함께 넣어 보세요."

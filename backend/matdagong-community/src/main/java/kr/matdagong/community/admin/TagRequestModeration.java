@@ -191,7 +191,8 @@ public class TagRequestModeration {
                 reviewNote,
                 approve,
                 approve ? tagGroup.name() : null,
-                requests.stream().map(request -> request.requestId().toString()).toArray(String[]::new));
+                JdbcArrays.uuidParam(
+                        requests.stream().map(request -> request.requestId()).toList()));
         notifications.tagRequestAnswered(
                 requests.stream()
                         .map(request -> new Recipient(request.accountId(), request.requestId()))

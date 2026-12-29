@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
+import { IMAGE_TYPE_LABEL, isAllowedOriginalSize } from "../../services/photos";
 import type { MyProfile } from "../../models/community";
 import {
   DEFAULT_COVER_URL,
   MAX_COVER_COUNT,
   MAX_IMAGE_SIZE_LABEL,
   coverPhotoId,
-  isAllowedImageSize,
   isAllowedImageType,
 } from "../../utils/profileImages";
 
@@ -38,11 +38,11 @@ export function useCoverDraft(profile: MyProfile, onError: (message: string) => 
     const selected = [...fileList];
     const existingCount = Math.max(0, profile.profileCoverUrls.length - removedPhotoIds.length);
     if (selected.length + files.length + existingCount > MAX_COVER_COUNT) {
-      onError(`프로필 배경은 최대 ${MAX_COVER_COUNT}장까지 등록할 수 있어요.`);
+      onError(`프로필 배경은 최대 ${MAX_COVER_COUNT}장까지 올릴 수 있어요.`);
       return;
     }
-    if (selected.some((file) => !isAllowedImageType(file) || !isAllowedImageSize(file))) {
-      onError(`JPG, PNG, WEBP 이미지 파일을 장당 ${MAX_IMAGE_SIZE_LABEL} 이하로 선택해 주세요.`);
+    if (selected.some((file) => !isAllowedImageType(file) || !isAllowedOriginalSize(file))) {
+      onError(`${IMAGE_TYPE_LABEL} 이미지 파일을 장당 ${MAX_IMAGE_SIZE_LABEL} 이하로 선택해 주세요.`);
       return;
     }
     setFiles((current) => [...current, ...selected]);

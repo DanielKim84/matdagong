@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import SearchField from "../../components/SearchField";
 import ListMore from "../../components/ListMore";
 import Icon from "../../components/Icon";
 import SubScreen from "../../components/SubScreen";
@@ -119,27 +120,13 @@ export default function RegionScreen({
         )
       }
     >
-      <label className="r-search-field r-region-sheet__search">
-        <Icon name="search" />
-        <span className="visually-hidden">지역 검색</span>
-        <input
-          type="search"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          placeholder="지역명으로 검색하기"
-          enterKeyHint="search"
-        />
-        {keyword && (
-          <button
-            type="button"
-            className="r-search-field__clear"
-            aria-label="검색어 지우기"
-            onClick={() => setKeyword("")}
-          >
-            <Icon name="close" />
-          </button>
-        )}
-      </label>
+      <SearchField
+        label="지역 검색"
+        value={keyword}
+        onChange={setKeyword}
+        placeholder="지역명으로 검색하기"
+        className="r-region-sheet__search"
+      />
 
       {text ? (
         catalogNotice ||

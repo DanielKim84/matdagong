@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { useAppData } from "../app/AppData";
-import { useCurrentLocation } from "../hooks/useCurrentLocation";
-import { usePlacePager } from "../hooks/usePlacePager";
-import { useRegionName } from "../hooks/useRegionName";
-import { ApiError } from "../services/http";
-import { orderByMyPlaces, useKakaoPlaceGroups } from "../screens/me/myPlaceCollection";
-import { usePlaceSearch } from "../screens/record/usePlaceSearch";
-import { nearbyEateryPager } from "../services/kakao";
 import { notifyMyPlaceChanged } from "../app/myPlaceChanges";
+import { useCurrentLocation } from "../hooks/useCurrentLocation";
+import { useRegionName } from "../hooks/useRegionName";
+import { orderByMyPlaces, useKakaoPlaceGroups } from "../hooks/useKakaoMatches";
+import { NEARBY_EMPTY_MESSAGE, usePlaceSearch } from "../hooks/usePlaceSearch";
+import { ApiError } from "../services/http";
 import { saveQuickPlaceDraft } from "../services/places";
-import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS } from "../models/place";
+import { VISIT_RADIUS_LABEL } from "../models/place";
 import { errorMessage, retryLaterMessage } from "../utils/errorMessage";
 import { formatDistance } from "../utils/format";
 import { distanceMeters, kakaoPlaceCoordinates } from "../utils/geo";
+import SearchField from "./SearchField";
 import Icon from "./Icon";
 import KakaoPlaceList from "./KakaoPlaceList";
 import { useNotificationDialog } from "./NotificationDialog";
+import RetryNote from "./RetryNote";
 import SubScreen from "./SubScreen";
 import { EmptyState, Skeleton } from "./ui";
 
@@ -23,7 +23,7 @@ import { EmptyState, Skeleton } from "./ui";
  * 빠른 저장(보드 12-04, 전체 화면): 위 바 "빠른 저장"과 오른쪽 (i), 큰 제목과 설명, 연한 코랄 "현재 위치: 동네" 줄(고른 가게까지 거리),
  * 회색 검색창(기록하기 1단계와 같은 "1km 안 가게 이름을 검색해 보세요", 치면 1km 안 검색 결과로 바뀜 — 가게가 많은 동네에서 끝까지
  * 내리지 않게, 2026-12-28 보드 적용 때 빠진 검색을 되살림),
- * "근처 장소"(지금 위치 1km 안 음식점·카페를 가까운 순으로, 기록하기 1단계와 같은 KakaoPlaceList에 고르기 동그라미,
+ * "근처 장소"(지금 위치 1km 안 음식점·카페를 가까운순으로, 기록하기 1단계와 같은 KakaoPlaceList에 고르기 동그라미,
  * 끝에 닿으면 더 불러옴), 아래 "저장하기"(누르면 오늘 다녀왔는지 확인 창)입니다.
  * 장소만 먼저 임시 저장하고, 사진과 추천 이유는 기록하기의 "빠른 저장한 곳 이어서 쓰기"(PlaceStep)로 나중에 완성합니다.
  * 기록하기와 같은 기준(VISIT_RADIUS_METERS)으로 지금 위치 근처 가게만 저장합니다. 화면을 열면 바로 위치를 확인합니다.
@@ -35,25 +35,27 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
     `현재 위치 ${VISIT_RADIUS_LABEL} 안의 장소만 저장할 수 있어요.`,
   );
   const region = useRegionName(location);
-  const nearby = usePlacePager();
   const [error, setError] = useState("");
-  // 검색어가 있으면 근처 목록 대신 1km 안 검색 결과를 보여 줍니다(기록하기 1단계와 같은 검색, 입력을 멈추면 자동으로 찾음).
-  const search = usePlaceSearch({ location, setError, hasNearby: false });
+  // 근처 목록과 검색은 기록하기 1단계와 같은 훅입니다. 검색어가 있으면 근처 목록 대신 1km 안 검색 결과를 보여 줍니다(입력을 멈추면 자동으로 찾음).
+  const search = usePlaceSearch({ location, setError });
+  const nearby = search.nearbyPlaces;
   // 두 글자부터 찾습니다(usePlaceSearch). 그보다 짧으면 근처 목록을 그대로 둡니다.
   const typed = search.placeSearch.trim();
   const query = typed.length >= 2 ? typed : "";
   const list = query ? search.placeResults : nearby;
-  // 기록하기 1단계와 같은 기준: 이미 내 기록이 있는 가게는 빼고, 기록할 곳·가볼 곳은 알약을 붙여 위로 올립니다.
+  // 이미 내 기록이 있는 가게는 빼고 가볼 곳은 위로 올립니다(기록하기 1단계와 같은 orderByMyPlaces). 다만 다녀온 곳(이미 빠른 저장했거나
+  // 기록할 곳에 있는 가게)은 다시 저장할 일이 없어 받은 목록 맨 아래로 내리고 고를 수 없게 둡니다(KakaoPlaceList isVisitedLocked, 2026-12-29).
   const { groups, matches } = useKakaoPlaceGroups(list.places.map((place) => place.id));
-  const places = orderByMyPlaces(list.places, groups);
+  const ordered = orderByMyPlaces(list.places, groups);
+  const places = [
+    ...ordered.filter((place) => groups.get(place.id) !== "visited"),
+    ...ordered.filter((place) => groups.get(place.id) === "visited"),
+  ];
   // 받은 묶음이 모두 내 기록이라 빈 목록이면 끝에 닿을 줄이 없으니, 남은 쪽이 있을 때 바로 이어 받습니다(기록하기 1단계 PlaceStep과 같음).
   const isAllRecorded = list.places.length > 0 && !places.length;
   useEffect(() => {
-    if (isAllRecorded && list.hasMore && !list.isLoadingMore) void list.loadMore();
+    if (isAllRecorded && list.hasMore && !list.isLoadingMore && !list.isMoreFailed) void list.loadMore();
   }, [isAllRecorded, list]);
-  // 근처 가게를 다시 찾는 번호("다시 불러오기")와, 마지막으로 찾다가 실패했는지입니다.
-  const [searchCount, setSearchCount] = useState(0);
-  const [isNearbyFailed, setIsNearbyFailed] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   // 고른 가게는 검색어를 바꿔 목록에서 사라져도 그대로 고른 채로 둡니다(저장하기가 꺼지지 않게).
   const [selected, setSelected] = useState<KakaoPlaceResult | null>(null);
@@ -62,24 +64,6 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
     !!query && search.hasSearched && !search.isSearchingPlaces && !places.length && !search.placeResults.hasMore;
   const distanceTo = (place: KakaoPlaceResult) =>
     location ? distanceMeters(location, kakaoPlaceCoordinates(place)) : null;
-
-  useEffect(() => {
-    if (!location) return;
-    setError("");
-    setIsNearbyFailed(false);
-    nearby
-      .start(() => nearbyEateryPager(location, VISIT_RADIUS_METERS))
-      .then(
-        (first) => {
-          if (first && !first.length)
-            setError(`${VISIT_RADIUS_LABEL} 안에서 가게를 찾지 못했어요. 가게 근처에서 다시 열어 주세요.`);
-        },
-        (cause: unknown) => {
-          setIsNearbyFailed(true);
-          setError(errorMessage(cause, "근처 장소를 찾지 못했어요."));
-        },
-      );
-  }, [location, searchCount]);
 
   function explain() {
     actions.notify({
@@ -181,30 +165,16 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      {/* 발견·내 지도·맛객·기록하기 1단계와 같은 회색 둥근 검색창(ui.css .r-search-field). 위치를 알아야 1km 안을 찾을 수 있어 그때만 둡니다. */}
+      {/* 위치를 알아야 1km 안을 찾을 수 있어 그때만 검색창을 둡니다. */}
       {location && (
-        <label className="r-search-field">
-          <Icon name="search" />
-          <span className="visually-hidden">가게 이름 검색</span>
-          <input
-            value={search.placeSearch}
-            placeholder={`${VISIT_RADIUS_LABEL} 안 가게 이름을 검색해 보세요`}
-            enterKeyHint="search"
-            autoComplete="off"
-            onChange={(event) => search.changePlaceSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void search.findPlaces();
-              }
-            }}
-          />
-          {search.isSearchingPlaces && (
-            <span className="r-search-field__state" role="status">
-              찾고 있어요…
-            </span>
-          )}
-        </label>
+        <SearchField
+          label="가게 이름 검색"
+          value={search.placeSearch}
+          onChange={search.changePlaceSearch}
+          placeholder={`${VISIT_RADIUS_LABEL} 안 가게 이름을 검색해 보세요`}
+          onSubmit={() => void search.findPlaces()}
+          isSearching={search.isSearchingPlaces}
+        />
       )}
 
       {/* 위치를 몰라 근처 가게가 없어도 보드 12-04처럼 "근처 장소" 자리는 두고 짧은 안내를 남깁니다. */}
@@ -228,30 +198,29 @@ export default function QuickPlaceScreen({ onClose }: { onClose: () => void }) {
           />
         ) : places.length === 0 && (list.isLoading || query || (isAllRecorded && list.hasMore)) ? (
           <Skeleton count={3} label="근처 가게를 찾고 있어요…" />
-        ) : places.length === 0 && isNearbyFailed ? (
-          <p className="r-muted r-quick-screen__empty">
-            근처 가게를 찾지 못했어요.{" "}
-            <button type="button" className="r-text-button" onClick={() => setSearchCount((count) => count + 1)}>
-              다시 불러오기
-            </button>
-          </p>
+        ) : places.length === 0 && search.isNearbyFailed ? (
+          <RetryNote message="근처 가게를 불러오지 못했어요." onRetry={search.retryNearby} />
         ) : places.length === 0 ? (
-          <p className="r-muted r-quick-screen__empty">지금 위치 {VISIT_RADIUS_LABEL} 안의 가게가 여기에 보여요.</p>
+          <p className="r-muted r-quick-screen__empty">
+            {search.isNearbyEmpty ? NEARBY_EMPTY_MESSAGE : `지금 위치 ${VISIT_RADIUS_LABEL} 안의 가게가 여기에 보여요.`}
+          </p>
         ) : (
           <KakaoPlaceList
             label={query ? "검색 결과" : "근처 장소"}
             caption={
-              query ? `지금 위치 ${VISIT_RADIUS_LABEL} 안 검색 결과` : `지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운 순`
+              query ? `지금 위치 ${VISIT_RADIUS_LABEL} 안 검색 결과` : `지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운순`
             }
             query={query}
             places={places}
             groups={groups}
             matches={matches}
+            isVisitedLocked
             selectedId={selectedId}
             onSelect={setSelected}
             location={location}
             hasMore={list.hasMore}
             isLoadingMore={list.isLoadingMore}
+            isMoreFailed={list.isMoreFailed}
             onLoadMore={() => void list.loadMore()}
             endNote={query ? "" : "찾는 가게가 안 보이면 위에서 이름으로 검색해 보세요."}
             trailing={

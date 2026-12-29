@@ -6,7 +6,7 @@ import QuickPlaceScreen from "./QuickPlaceScreen";
 import Sheet from "./Sheet";
 
 /**
- * 내 지도 머리줄의 기록하기 버튼(✎)과, 누르면 여는 "맛집 기록하기 / 빠른 저장" 메뉴입니다.
+ * 내 지도 머리줄의 기록하기 버튼(✎)과, 누르면 여는 "기록하기 / 빠른 저장" 메뉴입니다.
  * 내가 가 본 곳을 남기는 동작이라 내 지도 화면에 둡니다. 자리(위치)는 내 지도 머리줄(.r-mymap__head)이 정합니다.
  * 버튼을 감싼 영역이 쌓임 순서를 만들어 아래 탭 바에 시트가 가려지지 않도록, 시트는 문서 끝에 붙입니다.
  */
@@ -36,7 +36,7 @@ export default function RecordMenuButton() {
                   <Icon name="fork" />
                 </span>
                 <span className="r-record-menu__copy">
-                  <b>맛집 기록하기</b>
+                  <b>기록하기</b>
                   <small>다녀온 곳의 추천 이유와 사진</small>
                 </span>
                 <Icon name="chevron" />

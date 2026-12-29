@@ -108,8 +108,8 @@ public class AdminPlaceReportController {
         String address = Texts.blankToNull(request.address());
         FoundAddress found = request.action() == Action.APPLY
                         && address != null
-                        && !Objects.equals(address.strip(), reports.addressOf(placeId))
-                ? addresses.find(address.strip())
+                        && !Objects.equals(address, reports.addressOf(placeId))
+                ? addresses.find(address)
                 : null;
         HandledReports handled =
                 switch (request.action()) {

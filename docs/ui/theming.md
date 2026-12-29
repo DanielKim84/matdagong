@@ -7,7 +7,7 @@
 ```text
 frontend/src/theme/
 ├─ index.css          테마 CSS 진입점
-├─ fonts.css          앱 글꼴 가족 Matdagong(보통=티머니 둥근바람, 굵게=주아)
+├─ fonts.css          앱 글꼴 가족 Matdagong(보통=티머니 둥근바람, 굵게=주아), 소개 보조 설명 전용 MatdagongIntroBody(나눔스퀘어라운드 Bold)
 ├─ base.css           화면에서 쓰는 의미 토큰과 기본 글꼴
 ├─ themes/
 │  └─ default.css     기본 팔레트·글꼴·반경 토큰

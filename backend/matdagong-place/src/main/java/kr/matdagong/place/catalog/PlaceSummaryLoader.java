@@ -72,19 +72,12 @@ public class PlaceSummaryLoader {
     }
 
     /**
-     * rows 순서대로 목록 줄을 만듭니다. 없는 장소는 빠집니다. 같은 장소가 여러 번 와도(피드의 같은 장소 두 기록) 줄마다 만듭니다.
+     * rows 순서대로 목록 줄을 만듭니다. 없는 장소는 빠집니다. 같은 장소가 여러 번 와도(피드의 같은 장소 두 기록) 줄마다 만듭니다. 장소마다
+     * 구독한 맛객 가운데 보이는 공개 기록을 남긴 수와 가장 나중에 기록한 한 명을 함께 구합니다(카드 사진 위 "구독 N명" 알약).
      *
-     * @param hiddenIds 신고로 가려진 맛객(HiddenTasters.idsExcept). 기록 수·대표 사진에서 뺍니다.
-     */
-    public List<PlaceSummaryView> load(List<Row> rows, UUID viewerId, String[] hiddenIds) {
-        if (rows.isEmpty()) return List.of();
-        // 로그인하지 않고 보는 공유 프로필(viewerId null)은 구독이 없어 읽지 않습니다.
-        return load(rows, viewerId, hiddenIds, viewerId == null ? Set.of() : tasters.subscribedTasters(viewerId));
-    }
-
-    /**
-     * 보는 사람이 구독한 맛객(subscribed)을 이미 읽은 쪽이 다시 읽지 않도록 넘겨 받는 모양입니다. 장소마다 구독한 맛객 가운데 보이는 공개
-     * 기록을 남긴 수와 가장 나중에 기록한 한 명을 함께 구합니다(카드 사진 위 "구독 N명" 알약).
+     * @param hiddenIds 신고로 가려진 맛객(HiddenTasters.idsExcept). 기록 수·대표 사진·구독 맛객 수에서 뺍니다.
+     * @param subscribed 보는 사람이 구독한 맛객(TasterDirectory.subscribedTasters). 발견·피드·스토리가 거르기에 이미 읽은 값을 넘겨, 요청
+     *     한 번에 커뮤니티 DB를 한 번만 읽습니다. 로그인하지 않은 보기는 빈 묶음입니다.
      */
     public List<PlaceSummaryView> load(List<Row> rows, UUID viewerId, String[] hiddenIds, Set<UUID> subscribed) {
         if (rows.isEmpty()) return List.of();

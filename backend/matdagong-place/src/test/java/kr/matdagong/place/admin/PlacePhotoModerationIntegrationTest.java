@@ -131,7 +131,22 @@ class PlacePhotoModerationIntegrationTest extends EmbeddedPostgresTestSupport {
                 JPEG,
                 sortNo,
                 uploadedAt);
+        markShown();
         return photoId;
+    }
+
+    /** 서버가 사진을 넣거나 기록을 처음 공개할 때 적는 "보이기 시작한 시각"을 같은 규칙으로 적습니다(PlaceRecordService.markPhotosShown). */
+    private void markShown() {
+        jdbc.update(
+                """
+                UPDATE restaurant_record_photos p SET shown_at = GREATEST(p.reg_dt, r.first_published_at)
+                FROM restaurant_records r WHERE r.record_id = p.record_id AND r.first_published_at IS NOT NULL
+                """);
+        jdbc.update(
+                """
+                UPDATE restaurant_record_menus m SET photo_shown_at = GREATEST(m.photo_reg_dt, r.first_published_at)
+                FROM restaurant_records r WHERE r.record_id = m.record_id AND r.first_published_at IS NOT NULL
+                """);
     }
 
     private UUID menu(UUID recordId, String uploadedAt) {
@@ -145,6 +160,7 @@ class PlacePhotoModerationIntegrationTest extends EmbeddedPostgresTestSupport {
                 recordId,
                 JPEG,
                 uploadedAt);
+        markShown();
         return menuId;
     }
 }

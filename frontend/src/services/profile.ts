@@ -18,6 +18,7 @@ export async function checkNicknameAvailable(
   return response.available;
 }
 
+/** 내 프로필을 받습니다. 아직 없으면(가입 직후) 서버가 이 닉네임으로 만들어 돌려줍니다(POST라 "없으면 만들기"). */
 export function ensureMyProfile(accessToken: string, nickname: string): Promise<MyProfile> {
   return request("/users/me/profile", accessToken, {
     method: "POST",
@@ -91,14 +92,14 @@ export async function importSocialAvatar(accessToken: string, imageUrl: string):
 async function removeProfileAvatar(accessToken: string): Promise<void> {
   await request<void>("/users/me/profile/avatar", accessToken, {
     method: "DELETE",
-    errorMessage: "프로필 이미지를 삭제하지 못했어요.",
+    errorMessage: "프로필 사진을 지우지 못했어요.",
   });
 }
 
 async function removeProfileCoverPhoto(accessToken: string, photoId: string): Promise<void> {
   await request<void>(`/users/me/profile/covers/${encodeURIComponent(photoId)}`, accessToken, {
     method: "DELETE",
-    errorMessage: "배경 사진을 삭제하지 못했어요.",
+    errorMessage: "배경 사진을 지우지 못했어요.",
   });
 }
 

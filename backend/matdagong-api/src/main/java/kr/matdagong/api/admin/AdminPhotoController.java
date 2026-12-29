@@ -3,7 +3,6 @@ package kr.matdagong.api.admin;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -12,12 +11,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import kr.matdagong.common.media.ImageResponses;
+import kr.matdagong.common.moderation.ListCursor;
 import kr.matdagong.common.moderation.PhotoModeration.ModeratedPhoto;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoBlockReason;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoCursor;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoKind;
 import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.security.AuthenticatedAccount;
+import kr.matdagong.common.text.Texts;
 import kr.matdagong.community.admin.ProfilePhotoModeration;
 import kr.matdagong.place.admin.PlacePhotoModeration;
 import org.springframework.http.HttpStatus;
@@ -47,11 +48,11 @@ public class AdminPhotoController {
     static final int PAGE_SIZE = 40;
 
     /**
-     * 최근 것부터 보는 사진 목록(가린 사진, 맛객 신고 "이 맛객의 사진" AdminTasterReportController)의 첫 위치입니다(아주 먼 미래에서
-     * 시작).
+     * 최근 것부터 보는 사진 목록(가린 사진, 맛객 신고 "이 맛객의 사진" AdminTasterReportController)의 첫 위치입니다. 다른 관리자 목록의
+     * 첫 위치(ListCursor.NEWEST, 아주 먼 미래)에 가장 뒤 종류를 붙인 것입니다.
      */
     static final PhotoCursor LATEST_FIRST =
-            new PhotoCursor(Instant.parse("9999-01-01T00:00:00Z"), PhotoKind.RECORD, new UUID(-1, -1));
+            new PhotoCursor(ListCursor.NEWEST.at(), PhotoKind.RECORD, ListCursor.NEWEST.id());
 
     // 두 DB 목록을 DB와 같은 순서로 합칩니다(UPLOADED_ORDER는 맛객 신고 "이 맛객의 사진"도 뒤집어 씀). UUID는 Java
     // compareTo(부호 있는 비교)가 PostgreSQL(바이트 순)과 달라, 같은 시각에 함께 올린 사진(한 기록의 여러 장)이 섞이지 않도록
@@ -126,9 +127,7 @@ public class AdminPhotoController {
             @PathVariable PhotoKind kind,
             @PathVariable UUID id,
             @Valid @RequestBody BlockRequest request) {
-        String memo = request.memo() == null || request.memo().isBlank()
-                ? null
-                : request.memo().strip();
+        String memo = Texts.blankToNull(request.memo());
         if (request.reason() == PhotoBlockReason.OTHER && memo == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "기타 이유는 메모를 적어 주세요.");
         }

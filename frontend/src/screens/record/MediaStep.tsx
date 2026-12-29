@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon";
 import PaginationDots from "../../components/PaginationDots";
+import { MAX_ORIGINAL_PHOTO_MB } from "../../services/photos";
+import { PHOTO_RULES } from "../../models/appRules";
 import { MAX_MENUS, MAX_PHOTOS, MENU_NAME_MAX, formatPriceInput, isMenuStarted } from "./recordModel";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
-import { PHOTO_RULES } from "../../models/appRules";
 
 const PHOTO_ACCEPT = PHOTO_RULES.imageTypes.join(",");
 
@@ -104,7 +105,11 @@ export default function MediaStep({ form }: { form: RecordForm }) {
             <label className={`r-record-cover__slide r-record-cover__add ${form.isBusy ? "is-busy" : ""}`}>
               <Icon name="camera" />
               <b>{form.isBusy ? "사진 준비 중…" : "사진 추가"}</b>
-              <small>최대 {MAX_PHOTOS}장 · 첫 사진이 대표 사진이 돼요</small>
+              {/* 장수·용량 한도를 고르기 전에 알립니다(넘으면 그 사진만 빼고 올림, useRecordPhotos). */}
+              <small>
+                최대 {MAX_PHOTOS}장 · 한 장 {MAX_ORIGINAL_PHOTO_MB}MB 이하
+              </small>
+              <small>첫 사진이 대표 사진이 돼요</small>
               {addPhotoInput}
             </label>
           )}
@@ -132,7 +137,7 @@ export default function MediaStep({ form }: { form: RecordForm }) {
                 <button
                   type="button"
                   className="r-record-cover__thumb-remove"
-                  aria-label={`사진 ${index + 1} 삭제`}
+                  aria-label={`사진 ${index + 1} 지우기`}
                   disabled={form.isBusy || form.isSaving}
                   onClick={() => void form.removePhotoAt(index)}
                 >
@@ -241,7 +246,7 @@ export default function MediaStep({ form }: { form: RecordForm }) {
                 <button
                   type="button"
                   className="r-icon-button r-record-dish__remove"
-                  aria-label={`메뉴 ${index + 1} 삭제`}
+                  aria-label={`메뉴 ${index + 1} 지우기`}
                   onClick={() => void form.removeMenu(index)}
                 >
                   <Icon name="close" />

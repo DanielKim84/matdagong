@@ -79,14 +79,14 @@ public final class PlaceRecordModels {
             @Valid
                     @Size(
                             max = AppRules.RECORD_MENUS_MAX,
-                            message = "메뉴는 최대 " + AppRules.RECORD_MENUS_MAX + "개까지 등록할 수 있어요.")
+                            message = "메뉴는 최대 " + AppRules.RECORD_MENUS_MAX + "개까지 적을 수 있어요.")
                     List<MenuInput> menus,
             @Size(max = MAX_TAG_ITEMS) List<@Size(max = AppRules.TAG_NAME_MAX) String> tags,
             @Size(max = MAX_TAG_ITEMS) List<@Size(max = AppRules.TAG_NAME_MAX) String> visitConditions,
             @NotEmpty(message = "사진을 한 장 이상 등록해 주세요.")
                     @Size(
                             max = AppRules.RECORD_PHOTOS_MAX,
-                            message = "사진은 최대 " + AppRules.RECORD_PHOTOS_MAX + "장까지 등록할 수 있어요.")
+                            message = "사진은 최대 " + AppRules.RECORD_PHOTOS_MAX + "장까지 올릴 수 있어요.")
                     List<@NotBlank @Size(max = MAX_PHOTO_CHARS) String> photos,
             @Valid DeviceLocation deviceLocation)
             implements SubmittedPlaceRequest {}

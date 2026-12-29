@@ -83,7 +83,7 @@ public final class MyPlaceModels {
      * @param allCount 조건 없이 그 목록 전체 수(제목 "가볼 곳 N곳", 내 기록 칩 "전체 (N)")
      * @param dayCounts 고른 조건에 맞는 줄의 날마다 수(요청한 시간대, 오늘부터 shared/app-rules.json list.dayBandPastDays일 전까지만,
      *     최근 날부터). 화면 날짜 띠·기간 띠의 "N곳"이 이 수를 더하고, 그보다 오래된 띠("그 전")는 totalCount에서 뺀 수입니다
-     * @param cuisines 가볼 곳의 분류 칩(가게 분류 첫 단계, 많은 순). 다른 목록은 빈 목록
+     * @param cuisines 가볼 곳의 분류 칩(가게 분류 첫 단계, 그 분류에서 가장 최근에 하트한 순). 다른 목록은 빈 목록
      * @param publicCount 내 기록의 공개 수(칩 "공개 (N)"). 다른 목록은 0
      * @param privateCount 내 기록의 나만 보기 수(칩 "나만 보기 (N)"). 다른 목록은 0
      */

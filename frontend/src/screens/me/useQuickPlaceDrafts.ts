@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { notifyMyPlaceChanged } from "../../app/myPlaceChanges";
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
 import {
   deleteQuickPlaceDraft,
   forgetVisitedPlace,
@@ -10,7 +11,6 @@ import {
 import type { PlaceSummary } from "../../models/place";
 import { periodRange, type Period } from "../../utils/dateGroups";
 import { errorMessage } from "../../utils/errorMessage";
-import { useMyPlaceList } from "./useMyPlaceList";
 
 /**
  * 기록할 곳 한 곳: 다녀왔지만 아직 기록을 안 쓴 곳입니다. 빠른 저장한 곳(draft 있음)과, 기록을 지워 다녀온 곳으로만 남은 곳이 함께

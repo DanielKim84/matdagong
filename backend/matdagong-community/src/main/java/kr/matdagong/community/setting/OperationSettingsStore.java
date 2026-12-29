@@ -17,8 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 운영 설정(operation_settings)을 읽고 고칩니다. 신고 기준(ReportThresholds)·이의 재신청(TasterAppealService)·알림 보관
- * (NotificationService)·피하고 싶은 조건(장소 모듈 AvoidedPlaces)·맛객 신뢰(TasterQuery)·약관(PolicyDocuments)이 모두 여기서 값을 읽습니다. 값의 뜻과 범위는
- * OperationSetting 한 곳에 있습니다.
+ * (NotificationService)·피하고 싶은 조건(장소 모듈 AvoidedPlaces)·맛객 신뢰와 분야(TasterQuery)·최근 본 곳 보관(장소 모듈
+ * RecentPlaceService·MyPlaceService)·앱 사용 기록 보관(UserActivityRecorder)·사용자 현황 기준(UserAdministration)·약관
+ * (PolicyDocuments)이 모두 여기서 값을 읽습니다. 값의 뜻과 범위는 OperationSetting 한 곳에 있습니다.
  */
 @Service
 public class OperationSettingsStore implements OperationSettings {
@@ -58,6 +59,13 @@ public class OperationSettingsStore implements OperationSettings {
                 OperationSetting.REPORT_HIDE_REPORTERS,
                 false,
                 "자동 가림 인원은 관리자 확인 인원보다 적을 수 없어요.");
+        requireOrder(
+                cleaned,
+                current,
+                OperationSetting.REPORT_ILLEGAL_PHOTO_REPORTERS,
+                OperationSetting.REPORT_REVIEW_REPORTERS,
+                false,
+                "불법·음란 사진 확인 인원은 관리자 확인 인원보다 많을 수 없어요.");
         requireOrder(
                 cleaned,
                 current,

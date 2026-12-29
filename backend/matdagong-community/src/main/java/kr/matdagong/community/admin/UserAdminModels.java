@@ -13,8 +13,7 @@ import kr.matdagong.common.moderation.ListSlice;
 import kr.matdagong.common.moderation.PhotoModeration.ModeratedPhoto;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoCursor;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoKind;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import kr.matdagong.common.web.ApiErrors;
 
 /**
  * 다공 관리자 "사용자 관리"·"사용자 현황" 응답입니다. 로그인 방법·이메일·막힌 범위 같은 공통 계정 정보는 관리자 화면이 공통 로그인
@@ -134,7 +133,7 @@ public final class UserAdminModels {
             int split = value.indexOf('|');
             String source = split < 0 ? "" : value.substring(0, split);
             if (!SOURCES.contains(source)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 위치를 확인해 주세요.");
+                throw ApiErrors.invalidCursor();
             }
             ListCursor rest = ListCursor.parseOr(value.substring(split + 1), ListCursor.NEWEST);
             return new HistoryCursor(rest.at(), source, rest.id());
@@ -180,11 +179,15 @@ public final class UserAdminModels {
         }
     }
 
-    /** 사용자 현황 숫자입니다. 날짜는 한국 날짜이고, 기기·안 쓴 기간은 가입한 맛객 기준입니다. */
+    /**
+     * 사용자 현황 숫자입니다. 날짜는 한국 날짜이고, 기기·안 쓴 기간은 가입한 맛객 기준입니다. activeNowMinutes는 activeNow를 센 최근
+     * 시간(분, 운영 설정)이고 signups의 날 수도 운영 설정을 따릅니다.
+     */
     public record UserStats(
             int total,
             int joinedToday,
             int activeNow,
+            int activeNowMinutes,
             int activeToday,
             int activeYesterdaySameTime,
             int inactiveOver30Days,

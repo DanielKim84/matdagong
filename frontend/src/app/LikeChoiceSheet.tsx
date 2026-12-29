@@ -41,7 +41,7 @@ export default function LikeChoiceSheet({
       <p className="r-choice-sheet__lead">
         이 가게를 가볼 곳 목록에서
         <br />
-        제거하시겠어요?
+        뺄까요?
       </p>
       <div className="r-options" role="radiogroup" aria-label="가볼 곳에서 빼는 이유">
         {options.map((option) => (

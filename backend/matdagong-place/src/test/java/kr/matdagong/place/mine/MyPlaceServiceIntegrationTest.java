@@ -269,7 +269,7 @@ class MyPlaceServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 .singleElement()
                 .satisfies(row -> {
                     assertThat(row.draft()).isNotNull();
-                    assertThat(row.draft().placeId()).isEqualTo(place.toString());
+                    assertThat(row.place().id()).isEqualTo(place.toString());
                     assertThat(Instant.parse(row.at())).isAfter(Instant.now().minus(1, ChronoUnit.MINUTES));
                 });
     }

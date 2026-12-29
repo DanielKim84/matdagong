@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useCursorList } from "../../hooks/useCursorList";
-import type { PlaceSummary } from "../../models/place";
 import { getFeedPage, getStoryPage, markStorySeen, type FeedScope, type StoryGroupItem } from "../../services/places";
+import type { PlaceSummary } from "../../models/place";
 
 /** 피드 카드는 같은 장소라도 맛객마다 따로 생기므로 장소와 맛객으로 가립니다(feedRecords feedRecordsOf의 key와 같음). */
 const feedItemIdOf = (item: PlaceSummary) => `${item.id}:${item.lead?.tasterId ?? ""}`;
@@ -24,7 +24,8 @@ export function useFeedPages(accessToken: string, scope: FeedScope, subscription
 /**
  * 피드 스토리 줄을 서버가 구독한 맛객 20명씩 줄 세워 주는 대로 받습니다(PlaceBrowseService.stories: 안 본 새 기록이 있는 맛객 먼저, 넘겨
  * 볼 기록도 서버가 고름). 가로 줄 끝에 닿거나 스토리 뷰어가 받은 맛객 끝에 닿으면 loadMore로 다음 묶음을 붙입니다. subscriptionKey가
- * 빈 문자열이면(구독 없음·구독 ID 묶음을 아직 모름) 묻지 않고, 바뀌면 첫 묶음부터 다시 받습니다. 실패하면 줄이 비어 보입니다.
+ * 빈 문자열이면(구독 없음·구독 ID 묶음을 아직 모름) 묻지 않고, 바뀌면 첫 묶음부터 다시 받습니다. 실패하면(status "failed") 피드가 줄
+ * 자리에 "다시 불러오기"를 둡니다.
  *
  * 스토리 뷰어가 띄운 기록은 markSeen으로 서버에 남기고(본 기록은 서버 story_seen_records에 있음), 뷰어를 닫으면 refreshAfterSeen으로
  * 남기기가 끝난 뒤 첫 묶음부터 다시 받아 링 색·순서를 맞춥니다(그동안은 화면이 본 기록을 브라우저에 두고 바로 다시 줄 세움). 다시

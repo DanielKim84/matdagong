@@ -21,11 +21,12 @@ public record TestTasterDirectory(
         Set<UUID> hidden,
         Map<UUID, Set<String>> excluded,
         Map<UUID, PublicRecordCounts> recordCounts,
-        Map<UUID, List<SubscribedTaster>> subscriptions)
+        Map<UUID, List<SubscribedTaster>> subscriptions,
+        Map<UUID, Set<UUID>> blocked)
         implements TasterDirectory {
 
     public TestTasterDirectory(AuthorProfile author, Set<UUID> hidden, Map<UUID, Set<String>> excluded) {
-        this(author, hidden, excluded, new HashMap<>(), Map.of());
+        this(author, hidden, excluded, new HashMap<>(), Map.of(), Map.of());
     }
 
     /** 프로필도 가린 맛객도 피하고 싶은 조건도 없는 상태입니다. */
@@ -34,12 +35,18 @@ public record TestTasterDirectory(
     }
 
     public TestTasterDirectory withHidden(UUID... accountIds) {
-        return new TestTasterDirectory(author, Set.of(accountIds), excluded, recordCounts, subscriptions);
+        return new TestTasterDirectory(author, Set.of(accountIds), excluded, recordCounts, subscriptions, blocked);
     }
 
     public TestTasterDirectory withExcluded(UUID accountId, String... conditions) {
         return new TestTasterDirectory(
-                author, hidden, Map.of(accountId, Set.of(conditions)), recordCounts, subscriptions);
+                author, hidden, Map.of(accountId, Set.of(conditions)), recordCounts, subscriptions, blocked);
+    }
+
+    /** 보는 사람(viewerId)이 차단한 맛객을 정해 둡니다. 그 사람에게만 이 맛객들의 기록이 빠집니다. */
+    public TestTasterDirectory withBlocked(UUID viewerId, UUID... tasterIds) {
+        return new TestTasterDirectory(
+                author, hidden, excluded, recordCounts, subscriptions, Map.of(viewerId, Set.of(tasterIds)));
     }
 
     /**
@@ -51,7 +58,7 @@ public record TestTasterDirectory(
         List<SubscribedTaster> subscribed = IntStream.range(0, tasterIds.length)
                 .mapToObj(index -> new SubscribedTaster(tasterIds[index], now.minusSeconds(3600L * index)))
                 .toList();
-        return new TestTasterDirectory(author, hidden, excluded, recordCounts, Map.of(viewerId, subscribed));
+        return new TestTasterDirectory(author, hidden, excluded, recordCounts, Map.of(viewerId, subscribed), blocked);
     }
 
     @Override
@@ -62,6 +69,11 @@ public record TestTasterDirectory(
     @Override
     public Set<UUID> hiddenTasters() {
         return hidden;
+    }
+
+    @Override
+    public Set<UUID> blockedTasters(UUID viewerId) {
+        return viewerId == null ? Set.of() : blocked.getOrDefault(viewerId, Set.of());
     }
 
     @Override
@@ -78,7 +90,8 @@ public record TestTasterDirectory(
     /** 커뮤니티 모듈처럼 지금 이용 중인 구독만 돌려줍니다(끝난 구독은 withSubscriptions에 넣지 않는 것으로 흉내 냄). */
     @Override
     public List<SubscribedTaster> subscriptions(UUID viewerId) {
-        return subscriptions.getOrDefault(viewerId, List.of());
+        // 실제 구현(커뮤니티 TasterDirectoryAdapter)처럼 로그인하지 않은 보기는 비어 있습니다.
+        return viewerId == null ? List.of() : subscriptions.getOrDefault(viewerId, List.of());
     }
 
     /** 지도 핀 얼굴은 계정마다 "맛객" + 계정 ID 앞 글자 닉네임과 기본 캐릭터로 돌려줍니다. */

@@ -21,7 +21,7 @@ export function recordStepError(step: RecordStep, input: RecordCheckInput): stri
   if (step === "place") return placeStepError(input);
   if (step === "media") {
     if (input.isBusy) return "사진을 준비하고 있어요. 잠시만 기다려 주세요.";
-    if (input.photoCount === 0) return "맛집 사진을 한 장 이상 등록해 주세요.";
+    if (input.photoCount === 0) return "맛집 사진을 한 장 이상 올려 주세요.";
     return menuStepError(input.menus);
   }
   if (step === "story") {
@@ -59,10 +59,10 @@ function placeStepError({
 }: RecordCheckInput): string {
   if (!selectedPlace || !address.trim() || !coordinates) return "카카오 지도에서 실제 장소를 검색해 선택해 주세요.";
   if (!isEditing && isSelectedRecorded) {
-    return "이미 내 맛집으로 등록한 장소예요. 다른 카카오 장소를 선택해 주세요.";
+    return "이미 내가 기록한 가게예요. 다른 가게를 선택해 주세요.";
   }
   if (hasSelectedLikedPlace && !isVisitConfirmed) {
-    return "이 장소에 직접 방문한 뒤 기록하는 경우에만 내 맛집에서 전환할 수 있어요.";
+    return "이 가게에 직접 다녀온 뒤 기록하는 경우에만 가볼 곳에서 바꿀 수 있어요.";
   }
   return "";
 }

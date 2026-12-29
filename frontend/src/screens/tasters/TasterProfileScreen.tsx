@@ -4,12 +4,15 @@ import { go, useRoute } from "../../app/navigation";
 import { GuestJoinBand } from "../../components/GuestJoin";
 import Icon from "../../components/Icon";
 import MoreText from "../../components/MoreText";
+import RetryNote from "../../components/RetryNote";
 import { EmptyState, SectionHead, Skeleton, TopBar } from "../../components/ui";
 import TasterAvatar from "../../components/TasterAvatar";
+import HashTag from "../../components/HashTag";
 import { useScrolledPast } from "../../hooks/useScrolledPast";
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
+import type { MyPlaceQuery } from "../../services/places";
 import { incomingTotalOf } from "../../models/community";
 import type { Taster } from "../../models/place";
-import HashTag from "../../components/HashTag";
 import { hasSettledTrust, TRUST_LEVEL_GUIDE } from "../../models/trust";
 import { formatNumber, formatRelativeTime } from "../../utils/format";
 import { shareTasterWithNotice } from "../../utils/placeLinks";
@@ -19,12 +22,11 @@ import SubscriptionPlan from "./SubscriptionPlan";
 import TasteGroups from "./TasteGroups";
 import TasterRecords from "./TasterRecords";
 import TasterRecordsScreen from "./TasterRecordsScreen";
+import TasterBlockButton from "./TasterBlockButton";
 import TasterReportButton from "./TasterReportButton";
 import TasterMapCard from "./TasterMapCard";
 import { useTasterPlaces } from "./useTasterPlaces";
 import { useTasterSubscription } from "./useTasterSubscription";
-import { useMyPlaceList } from "../me/useMyPlaceList";
-import type { MyPlaceQuery } from "../../services/places";
 import {
   activityLabel,
   coversOf,
@@ -96,24 +98,28 @@ export default function TasterProfileScreen() {
       : (found ?? myself);
 
   if (!taster) {
+    // 내 프로필인데 앱을 열 때 내 정보를 못 받았으면(accountId를 몰라 맛객 정보도 묻지 못함) 커뮤니티 정보 상태로 실패를 알리고 다시 받습니다.
+    const isMineMissing = isOwn && !app.myProfile;
+    const status = isMineMissing ? (app.communityStatus === "failed" ? "failed" : "loading") : load.status;
+    const retry = isMineMissing ? () => void app.actions.refreshCommunity().catch(() => undefined) : load.retry;
     return (
       <main className="r-screen">
         <TopBar title="맛객 프로필" fallback="tasters" />
-        {load.status === "loading" || load.status === "loaded" ? (
+        {status === "loading" || status === "loaded" ? (
           <EmptyState tone="loading" title="맛객 정보를 불러오고 있어요…" />
-        ) : load.status === "failed" ? (
+        ) : status === "failed" ? (
           <EmptyState
             tone="error"
             title="맛객 정보를 불러오지 못했어요"
             message={RETRY_LATER_MESSAGE}
-            action={{ label: "다시 불러오기", onClick: load.retry }}
+            action={{ label: "다시 불러오기", onClick: retry }}
           />
         ) : (
           <EmptyState
             icon="user"
             title="맛객 정보를 찾을 수 없어요"
-            message="탈퇴했거나 신고가 쌓여 잠시 가려진 맛객일 수 있어요."
-            action={{ label: "맛객 찾기로 가기", onClick: () => go("tasters") }}
+            message="탈퇴했거나 신고가 쌓여 잠시 가려진 맛객, 또는 내가 차단한 맛객일 수 있어요."
+            action={{ label: "맛객 둘러보기", onClick: () => go("tasters") }}
           />
         )}
       </main>
@@ -132,7 +138,6 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
   // 배경 사진이 화면 위로 지나가면 위쪽 바에 맛객 이름을 보여 줍니다.
   const isScrolled = useScrolledPast(coverRef);
 
-  // 내 프로필은 비공개 기록까지(이미 받은 내 기록), 다른 맛객은 그 맛객의 공개 기록만 서버에서 20곳씩 받아 보여 줍니다.
   // 다른 맛객은 그 맛객 공개 기록을, 내 프로필은 내 기록(나만 보기 포함)을 서버에서 20곳씩 이어 받습니다.
   const tasterPlaces = useTasterPlaces(app.accessToken, isOwn ? null : taster.tasterId);
   const myRecords = useMyPlaceList(isOwn ? MY_RECORDS_QUERY : null);
@@ -190,12 +195,15 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           {subscription && <SubscriptionPlan subscription={subscription} className="r-tasters-hero__plan" />}
         </section>
 
+        {/* 구독 중인데 그 구독을 못 받았으면 상태 줄·구독 관리가 비므로, 버튼 위에서 알리고 다시 받게 합니다. */}
+        {tasterSubscription.isFailed && (
+          <RetryNote message="내 구독 정보를 불러오지 못했어요." onRetry={tasterSubscription.retry} />
+        )}
         <ProfileActionBar
           taster={taster}
           isOwn={isOwn}
           isSubscribed={tasterSubscription.isSubscribed}
           subscription={subscription}
-          onRetry={tasterSubscription.retry}
         />
 
         {/*
@@ -327,12 +335,12 @@ function Profile({ taster, isOwn }: { taster: Taster; isOwn: boolean }) {
           <TasteGroups tags={tagsOf(taster)} />
         </section>
 
+        {/* 맨 아래 회색 글자 버튼 줄: 차단하기 · 신고하기(자주 누르는 동작이 아니라 눈에 덜 띄게) */}
         {!isOwn && (
-          <TasterReportButton
-            tasterId={taster.tasterId}
-            tasterName={taster.tasterName}
-            className="r-tasters-profile__report"
-          />
+          <div className="r-tasters-profile__report">
+            <TasterBlockButton tasterId={taster.tasterId} tasterName={taster.tasterName} />
+            <TasterReportButton tasterId={taster.tasterId} tasterName={taster.tasterName} />
+          </div>
         )}
       </div>
       {/* 로그인 없이 보기(공유 링크)일 때만 맨 아래에 가입 안내 띠를 띄웁니다(2026-12-16 시안, 로그인한 앱에서는 그리지 않음). */}

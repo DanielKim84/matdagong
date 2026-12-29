@@ -12,6 +12,7 @@ import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.module.PublicRecordCounts;
 import kr.matdagong.common.module.TasterDirectory;
+import kr.matdagong.community.block.TasterBlockService;
 import kr.matdagong.community.profile.ProfileQueries;
 import kr.matdagong.community.report.TasterReportService;
 import kr.matdagong.community.subscription.SubscriptionQueries;
@@ -24,10 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 class TasterDirectoryAdapter implements TasterDirectory {
     private final JdbcTemplate jdbc;
     private final TasterReportService reports;
+    private final TasterBlockService blocks;
 
-    TasterDirectoryAdapter(@CommunityDatabase JdbcTemplate jdbc, TasterReportService reports) {
+    TasterDirectoryAdapter(
+            @CommunityDatabase JdbcTemplate jdbc, TasterReportService reports, TasterBlockService blocks) {
         this.jdbc = jdbc;
         this.reports = reports;
+        this.blocks = blocks;
     }
 
     /** 기록을 저장할 때마다 불리므로 프로필 전체(사진·태그 배열)가 아니라 닉네임과 가림 여부 한 줄만 읽습니다. */
@@ -46,6 +50,11 @@ class TasterDirectoryAdapter implements TasterDirectory {
     @Override
     public Set<UUID> hiddenTasters() {
         return reports.hiddenTasters();
+    }
+
+    @Override
+    public Set<UUID> blockedTasters(UUID viewerId) {
+        return blocks.blockedBy(viewerId);
     }
 
     /** 장소 목록을 보낼 때마다 불리므로 태그 이름만 읽습니다(내 프로필 응답 ProfileQueries의 excluded_tags와 같은 값). */

@@ -12,7 +12,8 @@ type State = { tasterId: string; subscription: ActiveSubscription | null; status
  * 서버에 묻습니다(GET /subscriptions/tasters/{id}). 구독을 바꾸면 알려 준 값(app/subscriptionChanges)으로 고치고 다시 묻지 않습니다.
  *
  * - isSubscribed: 구독 ID 묶음에 있는지(버튼 "구독 중"·"구독하기"를 고름)
- * - subscription: 받아 둔 구독. 아직 받는 중이거나 못 받았으면 null이고, 못 받았으면 retry로 다시 묻습니다.
+ * - subscription: 받아 둔 구독. 아직 받는 중이거나 못 받았으면 null입니다.
+ * - isFailed: 구독 중인데 그 구독을 못 받았는지. 프로필이 "다시 불러오기"(retry)를 보여 줍니다.
  * tasterId가 null이면(내 프로필) 묻지 않습니다.
  */
 export function useTasterSubscription(tasterId: string | null) {
@@ -51,6 +52,11 @@ export function useTasterSubscription(tasterId: string | null) {
   });
 
   const retry = useCallback(() => setRound((value) => value + 1), []);
-  const shown = isSubscribed && state?.tasterId === tasterId ? state.subscription : null;
-  return { isSubscribed, subscription: shown, retry };
+  const current = isSubscribed && state?.tasterId === tasterId ? state : null;
+  return {
+    isSubscribed,
+    subscription: current?.subscription ?? null,
+    isFailed: current?.status === "failed",
+    retry,
+  };
 }

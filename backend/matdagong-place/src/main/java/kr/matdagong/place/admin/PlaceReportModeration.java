@@ -1,20 +1,18 @@
 package kr.matdagong.place.admin;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.jdbc.LikePatterns;
 import kr.matdagong.common.moderation.AdminActionLogs;
 import kr.matdagong.common.moderation.ListCursor;
+import kr.matdagong.common.moderation.ReasonCounts;
 import kr.matdagong.common.text.Texts;
 import kr.matdagong.place.PlaceDatabase;
 import kr.matdagong.place.catalog.PlaceIdentifiers;
@@ -132,7 +130,7 @@ public class PlaceReportModeration {
         PlaceReportDetail detail = jdbc
                 .query(
                         """
-                        SELECT p.place_id, p.place_name, p.category, p.address, p.lot_address,
+                        SELECT p.place_name, p.category, p.address, p.lot_address,
                                p.provider_phone, p.provider_url, p.provider_code, p.provider_place_id, p.closed_at, %s,
                                (SELECT count(*) FROM restaurant_records rec
                                 WHERE rec.place_id = p.place_id AND rec.visibility = 'PUBLIC') AS public_records
@@ -140,7 +138,6 @@ public class PlaceReportModeration {
                         """
                                 .formatted(PLACE_PHOTO),
                         (rs, row) -> new PlaceReportDetail(
-                                rs.getObject("place_id", UUID.class),
                                 rs.getString("place_name"),
                                 rs.getString("category"),
                                 rs.getString("address"),
@@ -292,7 +289,7 @@ public class PlaceReportModeration {
     private static String required(String value, String message) {
         String cleaned = Texts.blankToNull(value);
         if (cleaned == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
-        return cleaned.strip();
+        return cleaned;
     }
 
     private static String photoUrl(ResultSet rs) throws SQLException {
@@ -309,18 +306,6 @@ public class PlaceReportModeration {
                 : null;
     }
 
-    private static List<ReasonCount> reasonCounts(ResultSet rs) throws SQLException {
-        Map<PlaceReportReason, Integer> counts = new LinkedHashMap<>();
-        for (String reason : JdbcArrays.strings(rs, "reasons")) {
-            counts.merge(PlaceReportReason.valueOf(reason), 1, Integer::sum);
-        }
-        return counts.entrySet().stream()
-                .map(entry -> new ReasonCount(entry.getKey(), entry.getValue()))
-                .sorted(Comparator.comparingInt(ReasonCount::count).reversed().thenComparing(count -> count.reason()
-                        .ordinal()))
-                .toList();
-    }
-
     private static ReportedPlace place(ResultSet rs, UUID handledBy, Instant handledAt) throws SQLException {
         return new ReportedPlace(
                 rs.getObject("place_id", UUID.class),
@@ -328,7 +313,7 @@ public class PlaceReportModeration {
                 photoUrl(rs),
                 rs.getObject("closed_at") != null,
                 rs.getInt("reporters"),
-                reasonCounts(rs),
+                ReasonCounts.of(rs, "reasons", PlaceReportReason.class, ReasonCount::new),
                 JdbcTimes.instant(rs, "requested_at"),
                 handledBy,
                 handledAt);
@@ -358,10 +343,13 @@ public class PlaceReportModeration {
             UUID handledBy,
             Instant handledAt) {}
 
-    /** 받은 제보 한 건입니다. reporterName은 커뮤니티 닉네임이라 matdagong-api가 채웁니다. */
+    /**
+     * 받은 제보 한 건입니다. reporterName은 커뮤니티 닉네임이라 matdagong-api가 채웁니다. accountId는 그 닉네임을 찾는 데만 쓰고
+     * 응답에는 싣지 않습니다(관리자 화면은 닉네임만 보여 줌).
+     */
     public record ReceivedReport(
             UUID reportId,
-            UUID accountId,
+            @JsonIgnore UUID accountId,
             String reporterName,
             PlaceReportReason reason,
             String memo,
@@ -371,9 +359,8 @@ public class PlaceReportModeration {
         }
     }
 
-    /** 오른쪽 칸입니다. */
+    /** 오른쪽 칸입니다. 어느 가게인지는 화면이 목록 줄(ReportedPlace.placeId)로 알고 있어 다시 싣지 않습니다. */
     public record PlaceReportDetail(
-            UUID placeId,
             String name,
             String category,
             String address,
@@ -386,7 +373,6 @@ public class PlaceReportModeration {
             List<ReceivedReport> reports) {
         public PlaceReportDetail withReports(List<ReceivedReport> items) {
             return new PlaceReportDetail(
-                    placeId,
                     name,
                     category,
                     address,

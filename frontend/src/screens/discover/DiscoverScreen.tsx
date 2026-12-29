@@ -3,44 +3,49 @@ import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import MapCanvas from "../../components/MapCanvas";
+import MapListSheet from "../../components/MapListSheet";
 import { EmptyState, NotificationButton, TopBar, type EmptyStateProps } from "../../components/ui";
+import { LoadingOverlay } from "../../components/LoadingMark";
+import MarkerGuideSheet from "../../components/MarkerGuideSheet";
 import { useLocationPermission } from "../../hooks/useLocationPermission";
+import { roundedArea } from "../../hooks/useMapPins";
 import { MY_LOCATION_RADIUS_METERS } from "../../hooks/useMapPositionCamera";
 import { useRegionName } from "../../hooks/useRegionName";
+import { useListSheet } from "../../hooks/useListSheet";
+import { useMapPlaceSelect } from "../../hooks/useMapPlaceSelect";
 import { findRegionCenter, regionAt } from "../../services/kakao";
-import type { CenterRequest, MapFocus, MapMarker, MapMe, RadiusView } from "../../models/map";
+import { discoverCount } from "../../services/places";
+import {
+  mapMeOf,
+  type CenterRequest,
+  type MapFocus,
+  type MapMarker,
+  type RadiusView,
+  type SortOrder,
+} from "../../models/map";
 import type { PlaceSummary } from "../../models/place";
-import { discoverCount, type MapArea } from "../../services/places";
 import { retryLaterMessage } from "../../utils/errorMessage";
-import type { Coordinates } from "../../utils/geo";
-import { clearMapReturn, prepareMapReturn, readMapReturn } from "../../utils/mapCamera";
+import type { Coordinates, GeoBounds } from "../../utils/geo";
+import { clearMapReturn, readMapReturn } from "../../utils/mapCamera";
+import { areaAfterRadiusFit, isInBounds, mapBoundsOf, markerVisibleBounds } from "../../utils/mapBounds";
 import DiscoverPlaceList from "./DiscoverPlaceList";
 import DiscoverSearchPanel from "./DiscoverSearchPanel";
 import DiscoverStoreResults from "./DiscoverStoreResults";
 import FilterScreen from "./FilterScreen";
 import LocationDeniedCard from "./LocationDeniedCard";
-import { LoadingOverlay } from "../../components/LoadingMark";
-import MarkerGuideSheet from "./MarkerGuideSheet";
 import RegionScreen, { type RegionPick } from "./RegionScreen";
-import SortToggle from "./SortToggle";
 import {
   DEFAULT_FILTERS,
-  FILTER_TAG_GROUPS,
+  DISCOVER_SORT_OPTIONS,
   detailFilterCount,
   discoverFilterQuery,
-  isInBounds,
-  filterConditionsOf,
   normalizeDiscoverFilters,
   withFocus,
   type DiscoverFilters,
-  type SortOrder,
   type ViewRadius,
-  type VisibleBounds,
 } from "./discoverModel";
 import { loadStoredState, saveStoredState } from "./discoverStorage";
-import { areaAfterRadiusFit, mapBoundsOf, markerVisibleBounds } from "./mapBounds";
-import { roundedArea, useDiscoverCard, useDiscoverList, useDiscoverPins } from "./useDiscoverList";
-import { useListSheet } from "./useListSheet";
+import { useDiscoverCard, useDiscoverList, useDiscoverPins } from "./useDiscoverList";
 
 /** 조건을 바꿔 목록을 새로 받는 데 이보다(ms) 오래 걸리면 화면 한가운데에 불러오는 중 표시를 띄웁니다(지도를 멈춘 뒤 기다리는 시간 포함). */
 const SLOW_RELOAD_MS = 800;
@@ -48,7 +53,7 @@ const SLOW_RELOAD_MS = 800;
 /**
  * 발견 탭(보드 06-01 지도 카드형): 로고·지역 · 검색창 · 큰 제목 · 조건 칩(추천순 · 분야 · 구독 여부) 아래에 둥근 지도 카드를 두고,
  * 그 아래에 "지도에 보이는 곳 N곳"과 맛집 목록이 조금 보입니다. 화면은 스크롤하지 않고, 목록을 위로 끌어올리면(또는 "모두 보기") 위쪽 바
- * 아래까지 올라와 추천순 | 가까운 순과 함께 20곳씩 이어 봅니다(useListSheet, 2026-12-23 사용자 결정. 그전엔 다섯 곳 뒤 "모두 보기"로
+ * 아래까지 올라와 추천순 | 가까운순과 함께 20곳씩 이어 봅니다(useListSheet, 2026-12-23 사용자 결정. 그전엔 다섯 곳 뒤 "모두 보기"로
  * 지도 목록 화면 06-02를 따로 열었음). 지도 카드 왼쪽 위 "마커 안내"로 마커 뜻을 봅니다.
  * 검색 중이면 지도 없이 검색 결과 목록(보드 05-01)을 보여 주고, "지도 보기"를 누르면 결과를 지도로 봅니다. 필터는 검색 결과에도 걸립니다.
  * 마커를 누르면 그 맛집을 지도 바로 아래에 보여 주고, 같은 마커를 한 번 더 누르거나 목록을 누르면 맛집 상세로 갑니다.
@@ -66,8 +71,8 @@ export default function DiscoverScreen() {
   const [sort, setSort] = useState<SortOrder>(stored.sort);
   const [device, setDevice] = useState<Coordinates | null>(null);
   // 목록에 쓸 범위(마커가 2/3 이상 보이는 곳)와 핀에 쓸 지도 전체 범위·배율입니다. 지도가 멈출 때마다 알려 옵니다.
-  const [bounds, setBounds] = useState<VisibleBounds | null>(null);
-  const [mapView, setMapView] = useState<{ area: MapArea; zoomLevel: number } | null>(null);
+  const [bounds, setBounds] = useState<GeoBounds | null>(null);
+  const [mapView, setMapView] = useState<{ area: GeoBounds; zoomLevel: number } | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(mapReturn?.placeId ?? null);
   // 내 위치를 가운데 두고 걸어서 갈 만한 반경(MY_LOCATION_RADIUS_METERS, 500m)으로 지도를 맞추는 요청입니다. "내 위치로 보기"마다 번호를 바꿉니다.
   const [radiusView, setRadiusView] = useState<RadiusView | null>({ meters: MY_LOCATION_RADIUS_METERS, requestId: 1 });
@@ -76,7 +81,8 @@ export default function DiscoverScreen() {
   const [isMarkerGuideOpen, setIsMarkerGuideOpen] = useState(false);
   // 검색 결과 아래 "맛객 기록 없는 가게"(카카오 음식점·카페)를 펼친 검색어입니다. 지금 검색어와 같을 때만 펼쳐 보입니다.
   const [storeSearchQuery, setStoreSearchQuery] = useState(stored.storeSearchQuery);
-  // 검색 결과를 지도로 보는 중인지(보드 05-01 "지도 보기"). 검색 결과 지도에서 상세로 갔다 돌아오면 지도로 다시 엽니다.
+  // 검색 결과를 지도로 보는 중인지(보드 05-01 "지도 보기"). 검색 결과 지도에서 상세로 갔다 돌아오면 지도로 다시 엽니다. 검색은 지금
+  // 보이는 지도 범위 안에서만 찾으므로(2026-12-22 사용자 지시) 목록 ↔ 지도를 바꿔도 지도를 결과 쪽으로 옮기지 않고 보던 자리 그대로 둡니다.
   const [isSearchMapView, setIsSearchMapView] = useState(() => !!mapReturn && !!app.query.trim());
   // 지역 선택(showRegion)은 주소 검색을 기다리므로, 여러 번 누르면 마지막 요청만 지도에 반영합니다.
   const regionRequest = useRef(0);
@@ -88,6 +94,8 @@ export default function DiscoverScreen() {
   const isLocationDenied = locationPermission === "denied" && !device && !centerRequest && !mapReturn;
   const mapCard = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLElement>(null);
+  // 지도를 못 불러오면 지도 범위를 알 수 없어 목록도 받지 못하므로, 목록 자리의 "불러오는 중" 대신 안내를 둡니다(지도 안에 "다시 불러오기").
+  const [isMapFailed, setIsMapFailed] = useState(false);
   const query = app.query.trim();
   const isSearching = !!query;
   // 필터(구독 여부·분야·종류·태그·매장 이용)는 검색 결과에도 그대로 적용합니다(2026-12-28: 보드 05-01에 맞추며 검색 중에는 빠졌던 것을 되살림).
@@ -110,7 +118,7 @@ export default function DiscoverScreen() {
     avoidKey,
     onReceived: requestLeads,
   });
-  const { pins } = useDiscoverPins({
+  const discoverPins = useDiscoverPins({
     accessToken: app.accessToken,
     query,
     // 검색 결과를 목록으로 볼 때는 지도를 숨기므로 핀을 받지 않습니다.
@@ -120,6 +128,7 @@ export default function DiscoverScreen() {
     round: app.discoverRound,
     avoidKey,
   });
+  const { pins } = discoverPins;
   // 지도를 옮겨 새 범위를 받는 동안(또는 그 요청이 실패했을 때)은 이전 범위의 목록을 그대로 둡니다. 검색은 이전 검색어의 결과를 이번
   // 결과처럼 보여 주지 않습니다.
   const isStaleList = !isSearching && list.status !== "loaded";
@@ -134,16 +143,6 @@ export default function DiscoverScreen() {
   );
   const listPage = list.first ?? (isSearching ? null : list.previous);
   const totalCount = listPage?.totalCount ?? 0;
-  // 필터의 취향 태그 묶음(여행·나들이·뷰·분위기·누구와·언제)은 관리자 "태그 관리"에서 정한 순서(태그 사전 sort_order) 그대로 늘 같게 보여 줍니다
-  // (2026-12-22 사용자 결정, 그전엔 지금 지도 범위에서 많이 기록된 순이었음).
-  const tagSections = useMemo(
-    () =>
-      FILTER_TAG_GROUPS.map((group) => ({
-        group,
-        tags: app.tasteTags.filter((tag) => tag.tagGroup === group && !tag.hidden).map((tag) => tag.name),
-      })).filter((section) => section.tags.length > 0),
-    [app.tasteTags],
-  );
   // 필터 화면이 고르는 동안 아래 버튼에 보여 줄 "N곳"입니다: 목록과 같은 범위(지금 지도에 보이는 곳)·검색어에서 그 조건에 맞는 수를
   // 서버에 묻습니다(PlaceDiscoverService.count). 지도를 아직 모르면 묻지 않습니다. "내 위치에서 보기" 거리를 고른 동안에는 적용하면
   // 보이게 될 범위(areaAfterRadiusFit, 목록처럼 마커가 2/3 이상 보이는 곳만)로 세어, 적용한 뒤 목록의 "N곳"과 같게 합니다.
@@ -240,43 +239,14 @@ export default function DiscoverScreen() {
     if (!isSearching) setIsSearchMapView(false);
   }, [isSearching]);
 
-  // 지도 위 내 위치는 내 기본 캐릭터(프로필의 캐릭터 번호)로 보여 줍니다.
-  const me: MapMe | undefined = app.myProfile
-    ? { name: app.myProfile.nickname, variant: app.myProfile.avatarVariant }
-    : undefined;
+  const me = mapMeOf(app.myProfile);
 
   const hasFilterChanges = filters.scope !== "ALL" || filters.focus !== "ALL" || detailFilterCount(filters) > 0;
-  // 저장해 둔 "가까운 순"이 내 위치 없이 되살아나면 서버가 추천순으로 줄 세우므로(discoverFilterQuery) 칩도 추천순으로 보입니다.
+  // 저장해 둔 "가까운순"이 내 위치 없이 되살아나면 서버가 추천순으로 줄 세우므로(discoverFilterQuery) 칩도 추천순으로 보입니다.
   const shownSort: SortOrder = device ? sort : "priority";
   // 새 검색이 실패하면 이전 검색 결과를 이번 결과처럼 보여 주지 않고 오류 화면을 보여 줍니다.
   const isFailed = list.status === "failed" && (isSearching || !listItems.length);
 
-  function selectFromMap(placeId: string) {
-    // 이미 고른 핀을 다시 누르면 상세로, 처음 누르면 카드로 보여 줍니다.
-    if (focusedId === placeId) {
-      prepareMapReturn("discover", placeId);
-      go("place", placeId);
-      return;
-    }
-    setFocusedId(placeId);
-  }
-  function openPlace(place: { id: string }) {
-    // 지도가 보일 때만 돌아올 지도 자리를 기억합니다. 검색 결과 목록에서 열었으면 돌아와도 같은 목록(검색어 유지)을 보여 줍니다.
-    if (showsMap) prepareMapReturn("discover", place.id);
-    go("place", place.id);
-  }
-  /**
-   * 목록 줄: 처음 누르면 지도를 그 가게로 옮겨 보여 주고(목록을 올려 둔 상태면 내려서 지도가 보이게), 한 번 더 누르면 상세로 갑니다
-   * (마커와 같은 규칙).
-   */
-  function selectFromList(place: PlaceSummary) {
-    if (focusedId === place.id && listSheet.state === "peek") {
-      openPlace(place);
-      return;
-    }
-    setFocusedId(place.id);
-    listSheet.setState("peek");
-  }
   function changeBounds(next: MapBounds, isFocusMove: boolean, isUserMove: boolean, zoomLevel: number) {
     // 지도 핀은 지도 전체 범위·배율로, 아래 목록·수는 마커가 2/3 이상 보이는 곳만(가장자리에 꼭지만 걸친 마커는 빼기) 서버에 묻습니다.
     const card = mapCard.current;
@@ -332,13 +302,6 @@ export default function DiscoverScreen() {
         "브라우저 주소창 왼쪽의 자물쇠(휴대폰은 설정 › 앱 › 위치)에서 위치를 허용해 주세요. 허용하면 바로 내 위치로 옮겨요.",
     });
   }
-  /**
-   * 검색 결과 목록 ↔ 지도. 검색은 지금 보이는 지도 범위 안에서만 찾으므로(2026-12-22 사용자 지시) 지도를 결과 쪽으로 옮기지 않고 보던
-   * 자리 그대로 보여 줍니다. 지도를 움직이거나 넓히면 그 범위로 다시 찾습니다.
-   */
-  function changeSearchMapView(next: boolean) {
-    setIsSearchMapView(next);
-  }
   function changeFilters(next: DiscoverFilters) {
     setFilters(next);
     setFocusedId(null);
@@ -346,7 +309,13 @@ export default function DiscoverScreen() {
 
   // 목록 대신 보여 줄 오류·빈 화면입니다.
   let fallback: EmptyStateProps | null = null;
-  if (isFailed) {
+  if (isMapFailed) {
+    fallback = {
+      tone: "error",
+      title: "지도를 불러오지 못했어요",
+      message: "지도를 불러와야 이 지역의 맛집을 보여 줄 수 있어요. 지도의 ‘다시 불러오기’를 눌러 주세요.",
+    };
+  } else if (isFailed) {
     fallback = {
       tone: "error",
       title: "맛집을 불러오지 못했어요",
@@ -361,7 +330,7 @@ export default function DiscoverScreen() {
             icon: "search",
             title: `‘${query}’ 검색 결과가 없어요`,
             message: "지금 지도에 보이는 곳에서 고른 조건에 맞는 곳을 찾았어요. 조건을 줄이거나 지도를 넓혀 보세요.",
-            action: { label: "조건 초기화", onClick: () => changeFilters(DEFAULT_FILTERS) },
+            action: { label: "전체 초기화", onClick: () => changeFilters(DEFAULT_FILTERS) },
           }
         : {
             icon: "search",
@@ -374,7 +343,7 @@ export default function DiscoverScreen() {
             icon: "filter",
             title: "조건에 맞는 맛집이 없어요",
             message: "필터를 줄이면 더 많은 곳을 볼 수 있어요.",
-            action: { label: "조건 초기화", onClick: () => changeFilters(DEFAULT_FILTERS) },
+            action: { label: "전체 초기화", onClick: () => changeFilters(DEFAULT_FILTERS) },
           }
         : {
             icon: "pin",
@@ -389,6 +358,15 @@ export default function DiscoverScreen() {
   const isSheet = showsMap && !fallback;
   const listSheet = useListSheet({ enabled: isSheet, root: screen, anchor: mapCard });
   const isSheetUp = listSheet.state === "expanded";
+  // 마커·목록 줄은 처음 누르면 고르고 한 번 더 누르면 상세로 갑니다(내 지도와 같은 규칙). 지도가 보일 때만 돌아올 지도 자리를 기억해,
+  // 검색 결과 목록에서 열었으면 돌아와도 같은 목록(검색어 유지)을 보여 줍니다.
+  const { openPlace, selectFromMap, selectFromList } = useMapPlaceSelect({
+    mapKey: "discover",
+    focusedId,
+    onFocus: setFocusedId,
+    listSheet,
+    keepsMapReturn: showsMap,
+  });
   // 불러오는 중 표시는 사용자가 조건(구독 여부 · 분야 · 필터 · 정렬 · 검색어)을 바꿔 목록을 새로 받는 일이 오래 걸릴 때만 화면 한가운데에
   // 띄웁니다. 지도를 옮기거나 마커를 눌러(지도가 그 가게로 옮겨짐) 범위만 바뀐 때는 띄우지 않습니다: 그때마다 뜨면 앱이 느려 보이고,
   // 이전 목록이 그대로 보이다 조용히 바뀌면 되기 때문입니다(2026-12-23 사용자 의견). 처음 받을 때는 목록 자리에 뼈대가 보입니다.
@@ -457,7 +435,7 @@ export default function DiscoverScreen() {
         canSortByDistance={!!device}
         onSortChange={setSort}
         isMapView={isSearchMapView}
-        onMapViewChange={changeSearchMapView}
+        onMapViewChange={setIsSearchMapView}
         onFiltersChange={changeFilters}
         onFocusChange={(focus) => changeFilters(withFocus(filters, focus, app.tasteTags))}
         onFilterOpen={() => setIsFilterOpen(true)}
@@ -481,6 +459,7 @@ export default function DiscoverScreen() {
           me={me}
           onPositionChange={setDevice}
           onManualLocate={() => setFocusedId(null)}
+          onLoadFailedChange={setIsMapFailed}
           onBoundsChange={changeBounds}
           onSelect={selectFromMap}
         />
@@ -489,42 +468,37 @@ export default function DiscoverScreen() {
           <Icon name="info" />
           마커 안내
         </button>
+        {/* 마커 받기만 실패했을 때의 작은 안내입니다(받아 둔 마커와 목록은 그대로 둠). */}
+        {discoverPins.isFailed && (
+          <button type="button" className="r-map-card__notice" onClick={discoverPins.retry}>
+            <Icon name="alert" />
+            마커를 불러오지 못했어요 <b>다시 불러오기</b>
+          </button>
+        )}
       </div>
 
       {isSheet ? (
-        <section
-          className={`r-discover__list r-discover-sheet is-${listSheet.state} ${listSheet.isReady ? "is-ready" : ""}`}
-          aria-label="지도에 보이는 맛집"
-          ref={listSheet.sheet}
-          {...listSheet.handlers}
+        <MapListSheet
+          listSheet={listSheet}
+          label="지도에 보이는 맛집"
+          count={totalCount}
+          sortOptions={DISCOVER_SORT_OPTIONS}
+          sort={shownSort}
+          canSortByDistance={!!device}
+          onSortChange={setSort}
         >
-          <div className="r-discover-sheet__head" ref={listSheet.head}>
-            <span className="r-discover-sheet__grip" aria-hidden="true" />
-            <div className="r-discover-sheet__title">
-              <h3>
-                지도에 보이는 곳 <b>{totalCount}곳</b>
-              </h3>
-              <button type="button" className="r-text-button" onClick={listSheet.toggle} aria-expanded={isSheetUp}>
-                {isSheetUp ? "접기" : "모두 보기"}
-                <Icon name="chevron-down" />
-              </button>
-            </div>
-            {isSheetUp && <SortToggle sort={shownSort} canSortByDistance={!!device} onSortChange={setSort} />}
-          </div>
-          <div className="r-discover-sheet__body" ref={listSheet.body}>
-            <DiscoverPlaceList
-              places={
-                focusedPlace ? [focusedPlace, ...listItems.filter((place) => place.id !== focusedPlace.id)] : listItems
-              }
-              device={device}
-              isLoading={list.status === "loading"}
-              // 내려 둔 동안은 보이는 몇 곳이면 되므로, 올렸을 때만 목록 끝에서 다음 20곳을 이어 받습니다.
-              paging={isSheetUp ? list : undefined}
-              focusedId={focusedId}
-              onOpen={selectFromList}
-            />
-          </div>
-        </section>
+          <DiscoverPlaceList
+            places={
+              focusedPlace ? [focusedPlace, ...listItems.filter((place) => place.id !== focusedPlace.id)] : listItems
+            }
+            device={device}
+            isLoading={list.status === "loading"}
+            // 내려 둔 동안은 보이는 몇 곳이면 되므로, 올렸을 때만 목록 끝에서 다음 20곳을 이어 받습니다.
+            paging={isSheetUp ? list : undefined}
+            focusedId={focusedId}
+            onOpen={selectFromList}
+          />
+        </MapListSheet>
       ) : (
         <section className="r-discover__list" aria-label={showsMap ? "지도에 보이는 맛집" : "검색 결과"}>
           {fallbackView ?? (
@@ -571,8 +545,6 @@ export default function DiscoverScreen() {
         <FilterScreen
           initial={filters}
           tasteTags={app.tasteTags}
-          tagSections={tagSections}
-          conditionOptions={filterConditionsOf(app.tasteTags)}
           countMatches={countMatches}
           hasPosition={!!device}
           onApply={(next, radius) => {

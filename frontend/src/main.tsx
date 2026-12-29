@@ -1,6 +1,7 @@
 /** 앱 진입점입니다. 테마·전역 스타일을 적용하고 로그인 상태를 확인한 뒤 앱을 그립니다. */
 import { isGuestEntryHash, openSharedPath } from "./app/guestAccess";
 import {
+  AUTH_CALLBACK_PATH,
   beginSignIn,
   clearPendingSignIn,
   completeSignIn,
@@ -13,7 +14,7 @@ import { clearStoredAccessToken, getMembership, readStoredAccessToken } from "./
 import { SESSION_EXPIRING_EVENT, setSessionExpiredHandler } from "./services/http";
 import { applyTheme } from "./theme/applyTheme";
 import { installMouseDragScroll } from "./utils/dragScroll";
-import { readStorage, writeStorage } from "./utils/storage";
+import { readStorage, STORAGE_KEYS, writeStorage } from "./utils/storage";
 import "./theme/index.css";
 import "./styles/app.css";
 import "./styles/auth-start.css";
@@ -22,15 +23,13 @@ import "./styles/design-system.css";
 import "./styles/profile/forms.css";
 import "./styles/screens/index.css";
 
-const CALLBACK_PATH = "/auth/callback";
-
 async function startMatdagong(): Promise<void> {
   const root = document.getElementById("root");
   if (!root) return;
 
   try {
     openSharedPath();
-    const isCallback = window.location.pathname === CALLBACK_PATH;
+    const isCallback = window.location.pathname === AUTH_CALLBACK_PATH;
     showStartupStatus();
     if (isCallback) await completeSignIn();
 
@@ -79,12 +78,11 @@ function restartExpiredSession(): void {
  * 화면 파일을 받지 못했을 때(app/screenViews) 한 번 새로 고칩니다. 새 버전을 배포하면 옛 화면 파일 이름이 사라져, 열어 둔 앱이 다음 화면을
  * 받지 못하기 때문입니다. 연결이 끊긴 경우에 새로 고침이 되풀이되지 않도록 1분 안에는 다시 하지 않습니다.
  */
-const CHUNK_RELOAD_KEY = "matdagongChunkReloadedAt";
 window.addEventListener("vite:preloadError", (event) => {
-  const lastReload = Number(readStorage(CHUNK_RELOAD_KEY, "session") ?? 0);
+  const lastReload = Number(readStorage(STORAGE_KEYS.chunkReloadedAt, "session") ?? 0);
   if (Date.now() - lastReload < 60_000) return;
   event.preventDefault();
-  writeStorage(CHUNK_RELOAD_KEY, String(Date.now()), "session");
+  writeStorage(STORAGE_KEYS.chunkReloadedAt, String(Date.now()), "session");
   window.location.reload();
 });
 

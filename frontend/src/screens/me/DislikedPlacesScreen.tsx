@@ -5,11 +5,11 @@ import ListMore from "../../components/ListMore";
 import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, Skeleton, TopBar } from "../../components/ui";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
-import { placePhoto, placeRowMeta } from "../../models/place";
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
 import type { MyPlaceItem, MyPlaceQuery } from "../../services/places";
+import { placePhoto, placeRowMeta } from "../../models/place";
+import { placeQuote } from "../../models/recordReason";
 import { countByPeriodGroups, groupByPeriod } from "../../utils/dateGroups";
-import { placeQuote } from "./placeQuote";
-import { useMyPlaceList } from "./useMyPlaceList";
 
 const DISLIKED_QUERY: MyPlaceQuery = { kind: "DISLIKED" };
 
@@ -45,8 +45,8 @@ export default function DislikedPlacesScreen() {
         <p className="r-info-note r-me-disliked__notice">
           <Icon name="info" />
           <span>
-            <b>되돌리면 경험 엇갈림에서도 빠집니다.</b>
-            다른 맛객의 기록 자체를 지우는 기능은 아닙니다.
+            <b>되돌리면 경험 엇갈림에서도 빠져요.</b>
+            다른 맛객의 기록 자체를 지우는 기능은 아니에요.
           </span>
         </p>
         {disliked.length ? (

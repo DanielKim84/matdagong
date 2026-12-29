@@ -58,7 +58,7 @@ export default function PublicProfileTab({ form }: { form: ProfileForm }) {
     <section className="settings-panel profile-edit-basics" aria-label="공개 프로필 설정">
       <EditNotice
         icon="globe"
-        title="공개 프로필입니다"
+        title="공개 프로필이에요"
         message="닉네임, 사진, 소개, 활동 지역이 다른 맛다공 사용자에게 보여요."
       >
         {/* 신고로 가려진 동안에는 공개라는 안내만으로는 틀리므로 나 탭 맨 위와 같은 가려짐 안내를 덧붙입니다. */}

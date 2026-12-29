@@ -30,7 +30,7 @@ export function kakaoPlaceForRoute(id: string): Place | null {
   return `${KAKAO_PLACE_ID_PREFIX}${value.id}` === id ? placeFromKakao(value) : null;
 }
 
-/** 기록이 없는 장소로 그립니다(recordCount 0, tasters 없음). */
+/** 기록이 없는 장소로 그립니다(tasters 없음). */
 function placeFromKakao(result: KakaoPlaceResult): Place {
   return {
     id: `${KAKAO_PLACE_ID_PREFIX}${result.id}`,
@@ -45,7 +45,6 @@ function placeFromKakao(result: KakaoPlaceResult): Place {
     providerPhone: result.phone || null,
     providerUrl: result.place_url || null,
     ...kakaoPlaceCoordinates(result),
-    recordCount: 0,
     tasters: [],
   };
 }

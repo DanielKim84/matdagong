@@ -1,12 +1,11 @@
 import HashTag from "../../components/HashTag";
 import Icon from "../../components/Icon";
 import TasteScore from "../../components/TasteScore";
-import TasterAvatar from "../../components/TasterAvatar";
 
 /*
  * 서비스 소개(IntroScreen) 쪽마다 사진 아래에 겹쳐 두는 앱 모양 예시 카드입니다(H안 내용).
  * 사람·가게·숫자는 예시이고 그림으로만 쓰므로 IntroScreen이 읽기 도구에서 숨깁니다(aria-hidden).
- * 사진은 public/assets/content/intro/에 둔 H안 보드 잘라 낸 파일입니다(파일 목록은 assets README).
+ * 사진은 public/assets/content/intro/에 둔 새로 만든 생성 사진입니다(2026-12-29 모두 교체, 파일 목록은 assets README).
  * 모양과 문구는 기준 그림(docs/ui/proposals/intro/H-flow-applied.png)을 따르고, 앱 규칙만 다르게 둡니다:
  * 별점 없음(5쪽), 다녀온 곳·기록이라는 앱 이름과 실제 태그 사전의 태그·신뢰·취향 % 배지(2쪽), 같은 가게 재방문이 아니라 여러 맛집 방문(3쪽),
  * 공개 범위 대신 나를 구독한 사람 요약(6쪽, 구독 관리 16-02와 같은 모양), "수익화 방향 시안" 대신 준비 중 안내(6쪽).
@@ -96,7 +95,7 @@ export function TasterCard() {
 const VISITS = [
   { label: "첫 번째 맛집 방문", date: "2024.10.12", photo: "visit-1.jpg" },
   { label: "두 번째 맛집 방문", date: "2024.12.21", photo: "visit-2.jpg" },
-  { label: "세 번째 맛집 방문", date: "2025.01.24", photo: "pick-1.jpg" },
+  { label: "세 번째 맛집 방문", date: "2025.01.24", photo: "visit-3.jpg" },
 ];
 
 /**
@@ -204,8 +203,8 @@ export function PlaceCard() {
 }
 
 const SUBSCRIBERS = [
-  { name: "맛객 하루", isPaid: true, avatarVariant: 2 },
-  { name: "맛객 서준", isPaid: false, avatarVariant: 5 },
+  { name: "맛객 하루", isPaid: true, photo: "subscriber-2.jpg" },
+  { name: "맛객 서준", isPaid: false, photo: "subscriber-1.jpg" },
 ];
 
 /**
@@ -231,7 +230,9 @@ export function RecordCards() {
         </div>
         {SUBSCRIBERS.map((subscriber) => (
           <div key={subscriber.name} className="r-intro-subscribers__row">
-            <TasterAvatar taster={{ tasterName: subscriber.name, avatarVariant: subscriber.avatarVariant }} />
+            <span className="avatar">
+              <img src={`${PHOTO}/${subscriber.photo}`} alt="" />
+            </span>
             <b>{subscriber.name}</b>
             <em className={subscriber.isPaid ? "is-paid" : ""}>{subscriber.isPaid ? "유료 구독" : "무료 구독"}</em>
           </div>

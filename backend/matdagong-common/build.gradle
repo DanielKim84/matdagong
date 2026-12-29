@@ -9,6 +9,8 @@ dependencies {
     api 'org.springframework.security:spring-security-oauth2-jose'
     // 관리자 처리 기록(moderation.AdminActionLogs)을 두 모듈이 같은 SQL로 남깁니다.
     api 'org.springframework:spring-jdbc'
+    // 관리자 응답 record에서 서버끼리만 쓰는 칸을 응답에서 빼는 @JsonIgnore(moderation.PhotoModeration.ModeratedPhoto)에 씁니다.
+    api 'com.fasterxml.jackson.core:jackson-annotations'
 
     // 장소·커뮤니티 모듈의 DB 테스트가 함께 쓰는 embedded PostgreSQL 지원 클래스입니다.
     testFixturesApi 'io.zonky.test:embedded-postgres:2.1.0'

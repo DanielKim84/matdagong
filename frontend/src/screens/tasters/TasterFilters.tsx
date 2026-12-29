@@ -1,4 +1,4 @@
-import type { IconName } from "../../components/Icon";
+import type { ChipAction } from "../../components/FilterChips";
 import SelectChip from "../../components/SelectChip";
 import { regionLabel } from "../../models/region";
 import type { TasterScope } from "../../models/community";
@@ -27,8 +27,6 @@ function scopeDescription(scope: TasterScope, myArea: string | null): string {
  * 분야 ▾ · 구독 여부 ▾는 발견과 함께 쓰는 components/FilterChips이고, 여기에는 맛객 탭에만 있는 활동 지역 칩을 둡니다.
  */
 
-type ResetAction = { label: string; icon: IconName; onPick: () => void };
-
 /**
  * "활동 지역 ▾": 전체 지역 · 내 주변 · 내 지역 · 여행·드라이브(여행 맛객이 있을 때만), 줄마다 한 줄 설명.
  * 내 주변은 지금 위치(회사 등), 내 지역은 프로필에 등록한 내 활동 지역(집 등)이라 둘을 따로 둡니다. 내 주변을 고르면 그때 위치를 묻습니다.
@@ -49,7 +47,7 @@ export function TasterRegionChip({
   /** 내 활동 지역 목록(맛객 탭이 넘김). 이름표 글자(myArea)를 쪼개 세지 않고 이 목록으로 "○○ 외 N"을 만듭니다. */
   myAreas: string[];
   hasTravel: boolean;
-  action?: ResetAction;
+  action?: ChipAction;
 }) {
   const options = (Object.keys(SCOPE_LABELS) as TasterScope[])
     .filter((value) => value !== "TRAVEL" || hasTravel)

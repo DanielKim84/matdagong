@@ -5,6 +5,8 @@ const FOCUSABLE = "button,input,textarea,select,a[href]";
 /** 손잡이·제목 줄을 이만큼(px) 넘게 아래로 끌거나, 빠르게(px/ms) 튕기듯 내리면 닫습니다. 덜 내리면 제자리로 돌아갑니다. */
 const DRAG_CLOSE_DISTANCE = 100;
 const DRAG_CLOSE_SPEED = 0.6;
+/** 빠르게 쓸어내려 닫을 때도 이만큼(px)은 내려야 합니다(살짝 스친 손길에 닫히지 않게). */
+const DRAG_FLICK_MIN_DISTANCE = 30;
 /** 닫을 때 시트가 아래로 내려가는 시간(ms). ui.css .r-sheet-backdrop의 어둠 걷히는 시간과 맞춥니다. */
 const SLIDE_CLOSE_MS = 260;
 
@@ -99,7 +101,10 @@ export default function Sheet({
     drag.current = null;
     if (!current || !panel.current) return;
     const speed = current.distance / Math.max(1, performance.now() - current.startedAt);
-    if (current.distance > DRAG_CLOSE_DISTANCE || (current.distance > 30 && speed > DRAG_CLOSE_SPEED)) {
+    if (
+      current.distance > DRAG_CLOSE_DISTANCE ||
+      (current.distance > DRAG_FLICK_MIN_DISTANCE && speed > DRAG_CLOSE_SPEED)
+    ) {
       slideClose();
       return;
     }

@@ -57,7 +57,7 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
     @Test
     void 문제_없음은_신고를_지워_가림을_풀고_처리_끝으로_옮긴다() {
         reportBy(5);
-        assertThat(appeals.status(TARGET).hidden()).isTrue();
+        assertThat(appeals.status(TARGET).hiddenAt()).isNotNull();
         assertThat(moderation.openTasters(ListCursor.OLDEST, 20))
                 .singleElement()
                 .satisfies(row -> {
@@ -68,7 +68,7 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
 
         moderation.decide(TARGET, ReportDecision.CLEAR, ADMIN);
 
-        assertThat(appeals.status(TARGET).hidden()).isFalse();
+        assertThat(appeals.status(TARGET).hiddenAt()).isNull();
         assertThat(moderation.countOpen()).isZero();
         assertThat(moderation.detail(TARGET).reports()).isEmpty();
         assertThat(notifications.list(TARGET, null, KoreaTime.ZONE).items())
@@ -91,7 +91,7 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
 
         moderation.decide(TARGET, ReportDecision.KEEP, ADMIN);
 
-        assertThat(appeals.status(TARGET).hidden()).isTrue();
+        assertThat(appeals.status(TARGET).hiddenAt()).isNotNull();
         assertThat(moderation.countOpen()).isZero();
         assertThat(moderation.detail(TARGET).reporters()).isEqualTo(5);
 
@@ -114,7 +114,7 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
                 detail.reports().stream().limit(2).map(ReportItem::reportId).toList();
         appealModeration.decide(open.appealId(), removing, "광고로 보기 어려운 신고 2건을 지웠어요.", ADMIN);
 
-        assertThat(appeals.status(TARGET).hidden()).isFalse();
+        assertThat(appeals.status(TARGET).hiddenAt()).isNull();
         assertThat(appealModeration.countOpen()).isZero();
         AppealDetail handled = appealModeration.detail(open.appealId());
         // 처리 결과(받아들임 · 지운 신고 수)는 관리자 화면에 보내지 않고 기록으로만 남깁니다.
@@ -144,7 +144,7 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
         appealModeration.decide(appealId, List.of(), "사진에 다른 가게 쿠폰이 있어 그대로 둘게요.", ADMIN);
 
         TasterAppealService.ModerationStatus status = appeals.status(TARGET);
-        assertThat(status.hidden()).isTrue();
+        assertThat(status.hiddenAt()).isNotNull();
         assertThat(status.appeal().status()).isEqualTo(AppealStatus.REJECTED);
         assertThat(status.appeal().reply()).startsWith("사진에");
         assertThat(status.canAppeal()).isFalse();

@@ -16,16 +16,18 @@ import {
   type TasteTag,
 } from "../../models/community";
 import { isAvoidableVisitTag } from "../../models/tasteTags";
+import { PROFILE_RULES } from "../../models/appRules";
 import { errorMessage } from "../../utils/errorMessage";
 import { useCoverDraft } from "./useCoverDraft";
-import { PROFILE_RULES } from "../../models/appRules";
 
 /**
  * 프로필 편집의 네 화면(보드 15): 공개 프로필(15-01) · 배경 사진(15-02) · 취향 태그(15-03) · 피하고 싶은 조건(15-04).
  * 주소 #profile-edit/<view>로 오가며, 한 폼(useProfileForm)을 함께 써서 어느 화면에서 저장해도 전부 한 번에 저장합니다.
- * 하위 화면에서 저장하지 않고 나가면 그 화면에서 바꾼 것만 저장된 값으로 되돌립니다(discardView).
+ * 하위 화면에서 저장하지 않고 나가면 그 화면에서 바꾼 것만 저장된 값으로 되돌립니다(discardView). 공개 프로필 화면에서 고친 것을
+ * 저장하지 않고 나가려 하면 먼저 묻습니다(hasUnsavedChanges).
  */
-export type ProfileView = "profile" | "cover" | "taste" | "avoid";
+export const PROFILE_VIEWS = ["profile", "cover", "taste", "avoid"] as const;
+export type ProfileView = (typeof PROFILE_VIEWS)[number];
 
 /** 소개 최대 글자 수입니다(서버 검증과 같은 값, shared/app-rules.json). */
 export const MAX_INTRO_LENGTH = PROFILE_RULES.introMax;
@@ -77,6 +79,20 @@ export function useProfileForm({
   const [isSaving, setIsSaving] = useState(false);
   // 사전에 있는 취향 태그만 보여 주고 저장합니다(사전에서 빠진 이름은 버림, 피하고 싶은 조건과 같은 규칙).
   const visibleTags = profileTags.filter((tag) => positiveOptions.some((option) => option.name === tag));
+  // 저장된 프로필과 달라진 것이 있는지(저장하지 않고 나갈 때 묻는 데 씀, ProfileSettingsScreen). 저장할 때와 같은 모양(앞뒤 공백 뺌,
+  // 여행 위주면 지역 없음)으로 견주고, 태그는 사전을 못 받았을 때도 달라졌다고 하지 않도록 고른 값 그대로 견줍니다.
+  const isSameList = (left: string[], right: string[]) => left.join("\n") === right.join("\n");
+  const hasUnsavedChanges =
+    nickname.trim() !== profile.nickname ||
+    intro.trim() !== (profile.intro ?? "").trim() ||
+    activityScope !== profile.activityScope ||
+    !isSameList(activityScope === "TRAVEL" ? [] : activityRegions, profile.activityRegions) ||
+    !isSameList(profileTags, profile.profileTags) ||
+    !isSameList(excludedTags, profile.excludedTags) ||
+    !!avatar.file ||
+    avatar.isRemoved ||
+    cover.files.length > 0 ||
+    cover.removedPhotoIds.length > 0;
 
   function changeNickname(value: string) {
     setNickname(value.slice(0, MAX_NICKNAME_LENGTH));
@@ -201,6 +217,7 @@ export function useProfileForm({
     addActivityRegion,
     removeActivityRegion,
     isSaving,
+    hasUnsavedChanges,
     submit,
     discardView,
   };

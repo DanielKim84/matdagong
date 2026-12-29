@@ -42,7 +42,7 @@ function CardHead({
 }
 
 /**
- * 저장 전 확인(보드 12-01)과 내 기록 수정(보드 12-03)입니다. 항목마다 카드로 나누고 "수정 >"로 그 단계에 가서 고칩니다.
+ * 저장 전 확인(보드 12-01)과 기록 수정(보드 12-03)입니다. 항목마다 카드로 나누고 "수정 >"로 그 단계에 가서 고칩니다.
  * - 새 기록: 큰 제목 → 장소 카드(사진 · 이름 · "분류 · 동네") → 사진 N장 → 추천 메뉴 N개(이름 · 가격, 적었을 때만) → 기록 이유(제목 옆
  *   공개 범위 알약, 한 줄 추천 아래 자세한 이야기 두 줄까지) → 태그 → 저장하기. 추천 메뉴·이야기·공개 범위는 보드 12-01에 없지만 저장
  *   전에 쓴 것을 모두 확인하도록 둡니다(2026-12-28: 보드 적용 때 빠진 것을 되살림, board-gaps.md).
@@ -90,7 +90,7 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
 
   if (form.isEditing) {
     return (
-      <section className="r-record-step r-record-step--edit" aria-label="내 기록 수정">
+      <section className="r-record-step r-record-step--edit" aria-label="기록 수정">
         <p className="r-info-note">
           <Icon name="info" />
           내가 작성한 기록만 수정할 수 있어요.
@@ -141,7 +141,7 @@ export default function ReviewStep({ form, onEdit }: { form: RecordForm; onEdit:
             <span>{form.reason || "한 줄 추천을 남겨 주세요."}</span>
             {/* 4단계와 같이 한 줄 추천과 자세한 이야기를 따로 셉니다. */}
             <small>
-              한 줄 {form.headline.length} / {HEADLINE_MAX} · 이야기 {form.detail.length} / {DETAIL_MAX}
+              한 줄 {form.headline.length}/{HEADLINE_MAX} · 이야기 {form.detail.length}/{DETAIL_MAX}
             </small>
           </button>
         </div>

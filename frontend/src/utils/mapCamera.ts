@@ -35,6 +35,7 @@ export function clearMapReturn(cameraKey: string): void {
   removeStorage(returnStorageKey(cameraKey), "session");
 }
 
+/** 그 지도(cameraKey: "discover" · "mymap")에서 마지막으로 보던 중심·배율입니다. 저장한 적이 없거나 값이 깨졌으면 null입니다. */
 export function readMapCamera(cameraKey?: string): SavedMapCamera | null {
   if (!cameraKey) return null;
   const saved = readStorageJson(storageKey(cameraKey), "session");
@@ -58,6 +59,7 @@ export function readMapCamera(cameraKey?: string): SavedMapCamera | null {
   return { latitude: saved.latitude, longitude: saved.longitude, level: saved.level };
 }
 
+/** 지도를 옮기거나 확대·축소할 때마다 보던 자리를 남깁니다(탭을 닫으면 지워짐). cameraKey가 없는 지도(맛객 프로필 등)는 남기지 않습니다. */
 export function saveMapCamera(cameraKey: string | undefined, camera: SavedMapCamera): void {
   if (!cameraKey) return;
   writeStorageJson(storageKey(cameraKey), camera, "session");

@@ -2,7 +2,6 @@ package kr.matdagong.place.draft;
 
 import static kr.matdagong.place.draft.QuickDraftModels.*;
 
-import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,13 +32,13 @@ public class QuickDraftService {
     static final String ALREADY_RECORDED = "이미 내가 기록한 맛집이에요. 고치려면 내 기록에서 열어 주세요.";
     static final String ALREADY_SAVED = "빠른 저장 목록에 이미 있어요. 기록하기에서 이어서 쓸 수 있어요.";
     /**
-     * 목록 조회가 읽는 칼럼입니다. place_id는 저장할 때 함께 만든 맛다공 장소의 ID로, 화면이 빠른 기록을 "별로였어요"로
-     * 바꿀 때 씁니다.
+     * 목록 조회가 읽는 칼럼입니다. place_id는 저장할 때 함께 만든 맛다공 장소의 ID로, 응답에는 싣지 않고 내 장소 줄에 붙일 때의
+     * 열쇠로만 씁니다(draftsOf).
      */
     private static final String DRAFT_COLUMNS =
             """
             provider_code, provider_place_id, place_name, category, address, latitude, longitude,
-            provider_phone, provider_url, road_address, lot_address, reg_dt,
+            provider_phone, provider_url, road_address, lot_address,
             (SELECT p.place_id FROM restaurant_places p
              WHERE p.provider_code = place_quick_drafts.provider_code
                AND p.provider_place_id = place_quick_drafts.provider_place_id) AS place_id""";
@@ -55,9 +54,7 @@ public class QuickDraftService {
             rs.getString("provider_phone"),
             rs.getString("provider_url"),
             rs.getString("road_address"),
-            rs.getString("lot_address"),
-            rs.getObject("reg_dt", OffsetDateTime.class),
-            rs.getString("place_id"));
+            rs.getString("lot_address"));
 
     private static final String TOO_FAR = "현재 위치 " + NearbyPlaceGuard.MAX_VISIT_DISTANCE_LABEL + " 안의 장소만 저장할 수 있어요.";
     /** restaurant_places.category 칸 길이입니다. 빠른 저장의 분류(최대 200자)를 장소 행에 넣을 때 자릅니다. */
@@ -87,8 +84,8 @@ public class QuickDraftService {
                         + " AND (provider_code, provider_place_id) IN (SELECT p.provider_code, p.provider_place_id"
                         + " FROM restaurant_places p WHERE p.place_id = ANY(?::uuid[]))",
                 (RowCallbackHandler) rs -> {
-                    QuickPlaceDraftView draft = DRAFT_MAPPER.mapRow(rs, 0);
-                    if (draft.placeId() != null) drafts.put(draft.placeId(), draft);
+                    String placeId = rs.getString("place_id");
+                    if (placeId != null) drafts.put(placeId, DRAFT_MAPPER.mapRow(rs, 0));
                 },
                 accountId,
                 JdbcArrays.uuidParam(placeIds));

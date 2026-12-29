@@ -3,6 +3,10 @@ import type { MapKind } from "./place";
 
 /** 지도와 마커 안내가 공유하는 내 캐릭터 정보입니다. */
 export type MapMe = { name: string; variant: number };
+/** 지도 위 내 위치를 내 기본 캐릭터(프로필의 캐릭터 번호)로 보여 줄 값입니다. 프로필을 아직 못 받았으면 파란 점으로 둡니다(undefined). */
+export function mapMeOf(profile: { nickname: string; avatarVariant: number } | null | undefined): MapMe | undefined {
+  return profile ? { name: profile.nickname, variant: profile.avatarVariant } : undefined;
+}
 /** 같은 반경을 다시 골라도 맞추도록 요청 번호가 바뀔 때마다 한 번 적용합니다. */
 export type RadiusView = { meters: number; requestId: number };
 /** 요청 번호가 바뀔 때마다 지정한 좌표가 모두 보이도록 한 번 맞춥니다(발견 검색 결과 범위, 내 장소 모두 보기). */
@@ -42,6 +46,11 @@ export type MapCanvasProps = {
   onPositionChange?: (position: Coordinates) => void;
   /** 사용자가 내 위치 버튼으로 위치를 다시 확인하면 현재 장소 선택을 풉니다. */
   onManualLocate?: () => void;
+  /**
+   * 지도를 불러오지 못했는지 알립니다(지도 안에 안내와 "다시 불러오기"가 뜸). 지도 범위를 알아야 목록을 받는 화면(발견·내 지도)이
+   * 목록 자리의 "불러오는 중"을 거두는 데 씁니다.
+   */
+  onLoadFailedChange?: (isFailed: boolean) => void;
   /** 상세 화면을 다녀와도 중심·배율을 유지할 지도 구분자입니다. */
   cameraKey?: "discover" | "mymap";
   /** 상세에서 되돌아온 경우에만 저장된 중심·배율을 불러옵니다. */
@@ -51,8 +60,6 @@ export type MapCanvasProps = {
    * 보여 줄 지도는 false로 둡니다. "내 위치" 버튼은 그대로 내 위치로 옮깁니다.
    */
   startsAtPosition?: boolean;
-  /** 초기 위치·반경 이동 때 검색창과 카드 사이의 보이는 지도 중앙으로 한 번 보정합니다. */
-  centerOffsetY?: number;
   /** 강조할 장소. 바뀌면 그 마커를 키우고 지도 중심을 옮깁니다(발견·내 지도의 카드 선택). */
   focused?: MapFocus | null;
   /** 내 위치를 가운데 두고 이 반경이 꼭 차게 지도를 맞춥니다(발견 화면의 반경 고르기). 그 뒤 확대·축소는 자유입니다. */
@@ -64,3 +71,9 @@ export type MapCanvasProps = {
   /** 내 위치를 파란 점 대신 내 캐릭터로 보여 줄 때 넘깁니다(발견·내 지도). */
   me?: MapMe;
 };
+
+/**
+ * 지도 아래 목록의 정렬입니다: 기본 순서(발견 추천순 · 내 지도 내 기록 먼저) 또는 가까운순. 칩·두 칸 이름은 화면마다 다릅니다
+ * (screens/discover/discoverModel DISCOVER_SORT_OPTIONS · screens/mymap/myMapModel MY_MAP_SORT_OPTIONS, 두 칸은 components/SortToggle).
+ */
+export type SortOrder = "priority" | "distance";

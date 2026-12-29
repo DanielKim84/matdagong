@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { useCurrentLocation } from "../../hooks/useCurrentLocation";
+import { usePlaceSearch } from "../../hooks/usePlaceSearch";
+import { useKakaoMatches } from "../../hooks/useKakaoMatches";
 import { kakaoPlaceFromPlace, kakaoPlaceFromQuickDraft, type QuickPlaceDraft } from "../../services/places";
 import { clearRegisterDraft, type RegisterDraftForm } from "../../services/registerDraft";
 import { VISIT_RADIUS_LABEL, VISIT_RADIUS_METERS, type Place } from "../../models/place";
 import { distanceMeters, kakaoPlaceAddress, kakaoPlaceCoordinates, type Coordinates } from "../../utils/geo";
 import { hasPlaceHandoff, takePlaceDetailHandoff, takeQuickPlaceHandoff } from "./recordHandoff";
-import { usePlaceSearch } from "./usePlaceSearch";
-import { useKakaoMatches } from "../me/myPlaceCollection";
 import { useQuickDrafts } from "./useQuickDrafts";
 
 /**
@@ -95,7 +95,7 @@ export function useRecordPlace({
       !shouldSkipDistanceCheck &&
       (!location || distanceMeters(location, kakaoPlaceCoordinates(result)) > VISIT_RADIUS_METERS)
     ) {
-      setError(`현재 위치에서 ${VISIT_RADIUS_LABEL} 안에 있는 장소만 등록할 수 있어요.`);
+      setError(`현재 위치에서 ${VISIT_RADIUS_LABEL} 안에 있는 가게만 기록할 수 있어요.`);
       return false;
     }
     search.resetSearch();
@@ -143,6 +143,9 @@ export function useRecordPlace({
     changePlaceSearch: search.changePlaceSearch,
     placeResults: search.placeResults,
     nearbyPlaces: search.nearbyPlaces,
+    isNearbyFailed: search.isNearbyFailed,
+    isNearbyEmpty: search.isNearbyEmpty,
+    retryNearby: search.retryNearby,
     hasSearched: search.hasSearched,
     isSearchingPlaces: search.isSearchingPlaces,
     findPlaces: search.findPlaces,

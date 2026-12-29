@@ -1,8 +1,10 @@
 /** 맛객·취향 태그·구독·알림·신고 API입니다. 프로필·사진 저장은 profile.ts에서 관리합니다. */
+import type { FoodFocus } from "../models/tasteTags";
 import type {
   ActiveSubscription,
   ActivityScope,
   BrowseSort,
+  BlockedTaster,
   IncomingSubscriptions,
   ModerationStatus,
   NotificationFeed,
@@ -12,17 +14,17 @@ import type {
   SubscriptionPage,
   TagRequest,
   TagRequestInput,
-  TasterFocusFilter,
   TasterKind,
   TasterReportReason,
   TasterScope,
   TasterSubscription,
-  TasterSubscriptionFilter,
+  SubscriptionFilter,
 } from "../models/community";
 import type { Taster } from "../models/place";
 import type { TrustLevel } from "../models/trust";
 import { communityRequest as request } from "./communityRequest";
 import { API_BASE_URL, publicApiRequest } from "./http";
+import type { CursorPage } from "../utils/cursorPage";
 import { LIST_RULES } from "../models/appRules";
 import { deviceTimeZone } from "../utils/dateGroups";
 
@@ -56,9 +58,9 @@ export type AreaMatch = { sidoNames: string[]; parts: string[] };
  */
 export type TasterBrowseQuery = {
   sort: BrowseSort;
-  focus: TasterFocusFilter;
+  focus: FoodFocus;
   scope: TasterScope;
-  subscription: TasterSubscriptionFilter;
+  subscription: SubscriptionFilter;
   query?: string;
   latitude?: number;
   longitude?: number;
@@ -73,7 +75,7 @@ export type TasterBrowseQuery = {
  * ("검색 결과 N명"), hasTravelers는 여행·드라이브 맛객이 있는지(없으면 지역 고르기에서 그 항목을 숨김), featured는 큰 "추천 맛객"
  * 카드에 둘 한 명(같은 조건에서 아직 구독하지 않은 맛객 가운데 맨 앞, 둘러보기 첫 묶음에만 오고 없으면 null)입니다.
  */
-export type TasterBrowsePage = {
+type TasterBrowsePage = {
   items: Taster[];
   nextCursor: string | null;
   totalCount: number;
@@ -171,6 +173,7 @@ export function getMyTagRequests(accessToken: string, requestType: TagRequest["r
   return request(`/taste-tags/requests/mine?type=${requestType}`, accessToken);
 }
 
+/** 취향 태그 제안을 보냅니다(관리자가 검토, 서버 TagRequestController). */
 export function createTagRequest(accessToken: string, input: TagRequestInput): Promise<TagRequest> {
   return request("/taste-tags/requests", accessToken, {
     method: "POST",
@@ -245,6 +248,10 @@ function cursorQuery(cursor: string | undefined, extra?: URLSearchParams): strin
   return text ? `?${text}` : "";
 }
 
+/**
+ * 맛객을 구독합니다(무료 · 유료, 유료면 기간 termMonths). isFreeReplacementConfirmed는 이미 다른 맛객을 무료 구독 중일 때 그 구독을
+ * 끝내고 이 맛객으로 바꾸는 데 사용자가 동의했는지입니다(서버 SubscribeRequest.confirmFreeReplacement).
+ */
 export function createSubscription(
   accessToken: string,
   targetAccountId: string,
@@ -277,10 +284,12 @@ export function getUnreadNotificationCount(accessToken: string): Promise<{ unrea
   return request("/notifications/unread-count", accessToken);
 }
 
+/** 알림 종류별 받기 여부입니다(설정 › 알림 설정). */
 export function getNotificationSettings(accessToken: string): Promise<NotificationSettings> {
   return request("/notifications/settings", accessToken);
 }
 
+/** 알림 설정을 통째로 저장하고 저장된 값을 돌려받습니다. */
 export function updateNotificationSettings(
   accessToken: string,
   settings: NotificationSettings,
@@ -300,6 +309,7 @@ export function markAllNotificationsRead(accessToken: string): Promise<void> {
   return updateNotification(accessToken, "/notifications/read-all", "PUT");
 }
 
+/** 알림함을 열면 눌러 볼 것이 없는 알림(안내형)만 읽음으로 바꿉니다. 눌러서 가는 알림은 누를 때 읽음이 됩니다. */
 export function markPassiveNotificationsRead(accessToken: string): Promise<void> {
   return updateNotification(accessToken, "/notifications/read-passive", "PUT");
 }
@@ -308,6 +318,7 @@ export function deleteNotification(accessToken: string, id: string): Promise<voi
   return updateNotification(accessToken, `/notifications/${encodeURIComponent(id)}`, "DELETE");
 }
 
+/** 알림함의 알림을 모두 지웁니다("전체 지우기"). */
 export function deleteAllNotifications(accessToken: string): Promise<void> {
   return updateNotification(accessToken, "/notifications/all", "DELETE");
 }
@@ -327,6 +338,32 @@ export async function reportTaster(
     method: "POST",
     body: JSON.stringify({ reason, memo: memo.trim(), placeId: placeId ?? null }),
     errorMessage: "신고를 보내지 못했어요.",
+  });
+}
+
+/**
+ * 맛객을 차단합니다(서버 TasterBlockService): 내 화면에서 그 맛객과 기록이 빠지고, 서로의 구독이 끊기며, 그 맛객은 나를 다시
+ * 구독하지 못합니다. 이미 차단한 맛객이어도 성공합니다.
+ */
+export async function blockTaster(accessToken: string, tasterId: string): Promise<void> {
+  await request<void>(`/tasters/${encodeURIComponent(tasterId)}/block`, accessToken, {
+    method: "PUT",
+    errorMessage: "차단하지 못했어요.",
+  });
+}
+
+/** 차단을 풉니다. 끊긴 구독은 되살아나지 않습니다. */
+export async function unblockTaster(accessToken: string, tasterId: string): Promise<void> {
+  await request<void>(`/tasters/${encodeURIComponent(tasterId)}/block`, accessToken, {
+    method: "DELETE",
+    errorMessage: "차단을 풀지 못했어요.",
+  });
+}
+
+/** 내가 차단한 맛객 한 묶음입니다(최근에 차단한 맛객부터 20명씩). cursor는 앞 묶음의 nextCursor입니다. */
+export function getBlockedTasters(accessToken: string, cursor?: string): Promise<CursorPage<BlockedTaster>> {
+  return request(`/users/me/blocked-tasters${cursorQuery(cursor)}`, accessToken, {
+    errorMessage: "차단한 맛객을 불러오지 못했어요.",
   });
 }
 

@@ -19,7 +19,7 @@ const FILTERS: { value: SubscriptionFilter; label: string }[] = [
 // 말머리 아이콘은 나 탭 바로 가기 줄과 같은 그림입니다(2026-12-04).
 const INTRO: Record<Tab, { title: string; message: string; icon: IconName }> = {
   subscribed: { title: "내가 구독한 맛객", message: "관심 있는 맛객의 소식을 구독해 보세요.", icon: "people" },
-  incoming: { title: "나를 구독한 사람", message: "내 소식을 구독하는 맛객들이에요.", icon: "user-plus" },
+  incoming: { title: "나를 구독한 사람", message: "내 소식을 받아 보는 구독자예요.", icon: "user-plus" },
 };
 
 /**

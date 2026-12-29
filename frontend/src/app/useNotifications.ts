@@ -16,6 +16,7 @@ import { localDayKey } from "../utils/dateGroups";
 import { errorMessage } from "../utils/errorMessage";
 import { RETRY_LATER_MESSAGE, type AppNotice } from "./AppData";
 
+/** 화면을 보고 있는 동안 새 알림(종 모양의 점)을 이 간격으로 다시 읽습니다. */
 const REFRESH_INTERVAL_MS = 60_000;
 const notificationIdOf = (item: UserNotification) => item.notificationId;
 

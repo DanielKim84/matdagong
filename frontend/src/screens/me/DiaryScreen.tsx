@@ -5,11 +5,11 @@ import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
 import PlaceThumb from "../../components/PlaceThumb";
 import { EmptyState, PageIntro, Segmented, Skeleton, TopBar } from "../../components/ui";
+import { useMyPlaceList } from "../../hooks/useMyPlaceList";
 import type { MyPlaceQuery } from "../../services/places";
-import { dayKey, diaryEntries, formatDiaryRoute, isSameMonth, parseDiaryRoute, type DiaryView } from "./diary";
 import { formatDayWithWeekday, WEEKDAYS } from "../../utils/format";
+import { dayKey, diaryEntries, formatDiaryRoute, isSameMonth, parseDiaryRoute, type DiaryView } from "./diary";
 import DiaryEntryCard from "./DiaryEntryCard";
-import { useMyPlaceList } from "./useMyPlaceList";
 import { useRecordDays } from "./useRecordDays";
 
 /**
@@ -43,7 +43,6 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
       <div className="r-me-body">
         <PageIntro title="기록 달력" message="날짜별로 남긴 기록을 찾아보세요." icon="book" />
         {/* 기록이 하나도 없어도 달력은 늘 그리고(기록한 날 표시만 없음), 아래 목록 자리에만 첫 기록 안내를 둡니다. */}
-        {/* 달이 바뀌면 새로 그립니다(받은 날·목록이 그 달 것만 남게). */}
         <Segmented<DiaryView>
           label="기록 보기 방식"
           value={view}
@@ -57,6 +56,7 @@ export default function DiaryScreen({ routeId }: { routeId: string }) {
           <PhotoView />
         ) : (
           <CalendarView
+            // 달이 바뀌면 새로 그립니다(받은 날·목록이 그 달 것만 남게).
             key={formatDiaryRoute({ year, month, view })}
             year={year}
             month={month}

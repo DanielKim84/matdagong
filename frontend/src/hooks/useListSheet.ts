@@ -11,7 +11,7 @@ import {
 } from "react";
 
 /** 목록 판 상태: 지도 아래에 몇 곳만 보이는 "peek"과 위쪽 바 아래까지 올려 목록을 다 보는 "expanded"입니다. */
-export type ListSheetState = "peek" | "expanded";
+type ListSheetState = "peek" | "expanded";
 
 /** 이만큼 끌어야(px) 누르기가 아니라 끌기로 봅니다. */
 const DRAG_START = 10;

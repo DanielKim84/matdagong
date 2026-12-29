@@ -31,7 +31,7 @@ public class ProfileMediaController {
                 images.isAvatarBlocked(accountId, photoId),
                 () -> images.findAvatar(accountId, photoId)
                         .map(image -> new ImageResponses.ImageData(image.data(), image.mimeType())),
-                "등록된 프로필 이미지가 없어요.");
+                "올린 프로필 사진이 없어요.");
     }
 
     @GetMapping("/{accountId}/covers/{photoId}")

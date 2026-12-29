@@ -1,9 +1,7 @@
 import { EmptyState } from "../components/ui";
 import ProfileSettingsScreen from "../screens/ProfileSettingsScreen";
-import type { ProfileView } from "../screens/profile-edit/useProfileForm";
+import { PROFILE_VIEWS } from "../screens/profile-edit/useProfileForm";
 import { RETRY_LATER_MESSAGE, useAppData } from "./AppData";
-
-const VIEWS: ProfileView[] = ["profile", "cover", "taste", "avoid"];
 
 /**
  * 프로필 편집(#profile-edit, #profile-edit/cover|taste|avoid, 보드 15)입니다. 내 프로필을 받기 전에는 불러오는 중으로,
@@ -24,6 +22,6 @@ export default function ProfileEditRoute({ routeId }: { routeId: string }) {
       <EmptyState tone="loading" title="프로필을 불러오고 있어요…" />
     );
   }
-  const view = VIEWS.find((item) => item === routeId) ?? "profile";
+  const view = PROFILE_VIEWS.find((item) => item === routeId) ?? "profile";
   return <ProfileSettingsScreen profile={myProfile} view={view} />;
 }

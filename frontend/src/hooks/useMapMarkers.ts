@@ -2,9 +2,12 @@ import { useEffect, useRef } from "react";
 import { createClusterMarker, createPlaceMarker } from "../components/mapMarkers";
 import type { MapCluster, MapMarker } from "../models/map";
 
+// 묶음 마커를 누르면 그 자리로 이만큼(카카오 level, 작을수록 가까움) 확대하되, 이 배율보다 더 가까이는 가지 않습니다.
 const CLUSTER_ZOOM_STEP = 2;
 const CLUSTER_ZOOM_CLOSEST_LEVEL = 4;
+// 고른 마커는 겹친 다른 마커 위에 보이게 올립니다(나머지는 0).
 const FOCUSED_MARKER_Z_INDEX = 10;
+// 핀 그림의 뾰족한 끝이 좌표에 오게 하는 세로 기준입니다(1이면 그림 맨 아래, 그림자만큼 조금 더 내림).
 const PIN_Y_ANCHOR = 1.08;
 
 /**

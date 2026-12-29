@@ -25,9 +25,9 @@ export default function CoverEditor({ form, middle }: { form: ProfileForm; middl
 
   async function removeAt(index: number) {
     const isConfirmed = await confirm({
-      title: "배경 사진을 삭제할까요?",
-      message: "프로필 저장을 누르면 삭제돼요.",
-      confirmLabel: "삭제할게요",
+      title: "배경 사진을 지울까요?",
+      message: "프로필 저장을 누르면 지워져요.",
+      confirmLabel: "지울게요",
       tone: "danger",
     });
     if (isConfirmed) cover.removeAt(index);
@@ -96,7 +96,7 @@ export default function CoverEditor({ form, middle }: { form: ProfileForm; middl
               <button
                 type="button"
                 className="profile-edit-cover-thumbnail-delete"
-                aria-label={`배경 사진 ${index + 1} 삭제`}
+                aria-label={`배경 사진 ${index + 1} 지우기`}
                 disabled={form.isSaving}
                 onClick={() => void removeAt(index)}
               >

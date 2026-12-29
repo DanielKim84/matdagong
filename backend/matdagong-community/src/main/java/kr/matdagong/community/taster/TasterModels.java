@@ -60,8 +60,9 @@ public final class TasterModels {
     }
 
     /**
-     * 맛객의 분야입니다. 스스로 고르게 하지 않고 공개 기록의 가게 분류로 정합니다(2026-12-11 사용자 결정): 카페·디저트 가게가 절반을
-     * 넘으면 CAFE_DESSERT, 식당이 절반을 넘으면 RESTAURANT, 정확히 반반이면 BOTH입니다.
+     * 맛객의 분야입니다. 스스로 고르게 하지 않고 공개 기록의 가게 분류로 정합니다(2026-12-11 사용자 결정): 카페·디저트 가게가 운영
+     * 설정 "카페·디저트 맛객" 비율(TASTER_CAFE_PERCENT, 처음 50%)을 넘으면 CAFE_DESSERT, 식당이 그 비율을 넘으면 RESTAURANT, 어느 쪽도 넘지
+     * 않으면(처음 값에서는 정확히 반반) BOTH입니다(TasterQuery).
      */
     public enum TasterKind {
         RESTAURANT,
@@ -163,6 +164,7 @@ public final class TasterModels {
      *
      * @param totalCount 조건에 드는 맛객 전체 수("검색 결과 N명")
      * @param hasTravelers 공개 기록이 있는 맛객 중 여행·드라이브 맛객이 있는지(없으면 지역 고르기에서 그 항목을 숨김, 다른 조건과 상관없음)
+     * @param featured 둘러보기 첫 묶음의 추천 맛객 한 명(TasterService.browse). 검색 중이거나 첫 묶음이 아니거나 모두 구독 중이면 null
      */
     public record BrowsePage(
             List<TasterView> items, String nextCursor, int totalCount, boolean hasTravelers, TasterView featured) {}

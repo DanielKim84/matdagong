@@ -22,24 +22,21 @@ import kr.matdagong.common.module.PlaceDirectory.AreaMatch;
 import kr.matdagong.common.module.PlaceDirectory.TrustStats;
 import kr.matdagong.common.module.PublicRecordCounts;
 import kr.matdagong.common.rules.AppRules;
+import kr.matdagong.common.web.ApiErrors;
 import kr.matdagong.community.CommunityDatabase;
 import kr.matdagong.community.profile.ProfileModels.ActivityScope;
 import kr.matdagong.community.profile.ProfileQueries;
 import kr.matdagong.community.subscription.SubscriptionQueries;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 다른 맛객을 보여 줍니다. 맛객 탭은 서버가 공개 기록이 있는 맛객 중에서 조건(검색어·구독 여부·분야·지역)대로 고르고 정렬(추천순·
  * 구독자순·기록순)해 20명씩 나눠 보냅니다({@link #browse}, 2026-12-18 점검 1번 사용자 결정: 화면이 전체를 받아 거르거나 최대 몇 명으로
  * 자르지 않음). 기록 카드·지도 핀·피드·구독 목록의 작성자 정보는 화면에 보이는 맛객만 묻고({@link #tasters}), 맛객 프로필은 한 명만
  * 읽습니다({@link #taster}). 신고가 쌓여 가려진 맛객은 빼고, 로그인하지 않은 공개 보기({@link #publicTasters})도 같은 SQL·같은 응답
- * 모양을 씁니다. 값 계산은 TasterQuery에 있습니다.
- *
- * <p>구독자 수에 만료된 구독이 섞이지 않도록 만료 회차를 먼저 정리하므로 모두 쓰기 트랜잭션으로 실행합니다.
+ * 모양을 씁니다. 값 계산은 TasterQuery에 있습니다. 모두 조회만 합니다(끝난 구독 회차 정리는 예약 작업이 따로 함).
  */
 @Service
 public class TasterService {
@@ -48,8 +45,6 @@ public class TasterService {
 
     /** 맛객 탭 한 묶음 수입니다(앱 목록 공통 수). */
     static final int PAGE_SIZE = ListSlice.APP_PAGE_SIZE;
-
-    static final String INVALID_CURSOR = "목록 위치를 확인해 주세요.";
 
     /**
      * 보는 사람과 그 사람에 맞춘 장소 DB 재료입니다(TasterController가 커뮤니티 트랜잭션 전에 받음). trust는 계정별 같은 맛집 경험
@@ -204,7 +199,7 @@ public class TasterService {
     }
 
     /** 맛객 프로필 한 명입니다. 없거나 가려졌으면 비어 있습니다. */
-    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public Optional<TasterView> taster(Viewer viewer, UUID accountId) {
         return tasters(viewer, List.of(accountId)).stream().findFirst();
     }
@@ -213,7 +208,7 @@ public class TasterService {
      * 로그인하지 않은 사람이 공유 링크로 연 맛객 프로필·기록 작성자 이름과 사진입니다(PublicTasterController). 로그인한 응답과 같은
      * TasterView이고, 보는 사람과 견주는 값(matchScore·trustScore·trustLevel)은 null입니다.
      */
-    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS)
+    @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<TasterView> publicTasters(Collection<UUID> accountIds) {
         return tasters(Viewer.ANONYMOUS, accountIds);
     }
@@ -379,13 +374,13 @@ public class TasterService {
         static BrowseCursor parse(String value, int keyCount) {
             if (value == null || value.isBlank()) return null;
             String[] parts = value.split(",", -1);
-            if (parts.length != keyCount + 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_CURSOR);
+            if (parts.length != keyCount + 1) throw ApiErrors.invalidCursor();
             try {
                 int[] keys = new int[keyCount];
                 for (int index = 0; index < keyCount; index++) keys[index] = Integer.parseInt(parts[index]);
                 return new BrowseCursor(keys, UUID.fromString(parts[keyCount]));
             } catch (IllegalArgumentException invalid) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_CURSOR);
+                throw ApiErrors.invalidCursor();
             }
         }
     }

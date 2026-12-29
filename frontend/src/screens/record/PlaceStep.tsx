@@ -1,33 +1,38 @@
 import { useEffect, useMemo, useState } from "react";
+import SearchField from "../../components/SearchField";
 import Icon from "../../components/Icon";
 import KakaoPlaceList from "../../components/KakaoPlaceList";
-import { EmptyState } from "../../components/ui";
-import { VISIT_RADIUS_LABEL } from "../../models/place";
+import RetryNote from "../../components/RetryNote";
+import { EmptyState, Skeleton } from "../../components/ui";
+import { orderByMyPlaces, useKakaoPlaceGroups } from "../../hooks/useKakaoMatches";
+import { NEARBY_EMPTY_MESSAGE } from "../../hooks/usePlaceSearch";
 import { kakaoPlaceFromQuickDraft } from "../../services/places";
-import { orderByMyPlaces, useKakaoPlaceGroups } from "../me/myPlaceCollection";
+import { VISIT_RADIUS_LABEL } from "../../models/place";
 import RecordStepTitle from "./RecordStepTitle";
 import type { RecordForm } from "./useRecordForm";
 
 /**
  * 1단계 · 장소 선택(보드 11-01): 회색 검색창 "1km 안 가게 이름을 검색해 보세요", 그 아래 가게 목록(KakaoPlaceList: 어떤 목록인지 한 줄,
- * 사진 칸 · 이름 · "분류 · 거리 · 동네", 끝에 닿으면 더 불러옴). 검색어가 없으면 지금 위치 근처 음식점·카페를 가까운 순으로,
+ * 사진 칸 · 이름 · "분류 · 거리 · 동네", 끝에 닿으면 더 불러옴). 검색어가 없으면 지금 위치 근처 음식점·카페를 가까운순으로,
  * 있으면 1km 안 검색 결과를 보여 주고, 고른 줄은 연한 코랄로 표시합니다(다음으로 넘어감).
  * 이미 내 기록이 있는 가게는 목록에서 빼고, 기록할 곳(탠저린)·가볼 곳(코랄)은 이름 옆 알약을 붙여 위로 올립니다.
  * 카카오 검색은 브라우저에서 카카오로 바로 가고, 보이는 가게의 내 갈래는 서버에 한 번 묻습니다(MyPlaceService.lookup, 2026-12-22 점검 7번).
  * 다른 길로 내 기록이 있는 곳을 골랐을 때는 recordValidation placeStepError가 막습니다.
+ * 검색어가 없을 때 근처 목록 자리는 빠른 저장(QuickPlaceScreen)과 같은 세 상태로 그립니다: 받는 중 뼈대 · 못 받으면 "다시 불러오기" ·
+ * 1km 안에 가게가 없으면 안내 한 줄(usePlaceSearch).
  */
 export default function PlaceStep({ form }: { form: RecordForm }) {
   const [isDraftsOpen, setIsDraftsOpen] = useState(false);
   const { selectedPlace, location } = form;
   const query = form.placeSearch.trim();
   const list = query ? form.placeResults : form.nearbyPlaces;
-  // 카카오 가게 → 내 장소 갈래. 내 기록이 있는 가게는 빼고 기록할 곳·가볼 곳은 위로(빠른 저장 목록과 같음, myPlaceCollection).
+  // 카카오 가게 → 내 장소 갈래. 내 기록이 있는 가게는 빼고 기록할 곳·가볼 곳은 위로(빠른 저장 목록과 같음, hooks/useKakaoMatches).
   const { groups, matches } = useKakaoPlaceGroups(list.places.map((place) => place.id));
   const listed = orderByMyPlaces(list.places, groups);
   // 받은 쪽이 모두 내 기록이라 빈 목록이면 끝에 닿을 줄이 없으니, 남은 쪽이 있을 때 바로 이어 받습니다.
   const isAllRecorded = list.places.length > 0 && !listed.length;
   useEffect(() => {
-    if (isAllRecorded && list.hasMore && !list.isLoadingMore) void list.loadMore();
+    if (isAllRecorded && list.hasMore && !list.isLoadingMore && !list.isMoreFailed) void list.loadMore();
   }, [isAllRecorded, list]);
   // 고른 가게가 지금 목록에 없으면(임시 저장에서 고름 등) 맨 위에 붙여 무엇을 골랐는지 보이게 합니다.
   const rows =
@@ -79,35 +84,20 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
         </div>
       )}
 
-      {/* 발견·내 지도·맛객과 같은 회색 둥근 검색창(ui.css .r-search-field) */}
-      <label className="r-search-field">
-        <Icon name="search" />
-        <span className="visually-hidden">가게 이름 검색</span>
-        <input
-          value={form.placeSearch}
-          placeholder={`${VISIT_RADIUS_LABEL} 안 가게 이름을 검색해 보세요`}
-          enterKeyHint="search"
-          autoComplete="off"
-          onChange={(event) => form.changePlaceSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              void form.findPlaces();
-            }
-          }}
-        />
-        {form.isSearchingPlaces && (
-          <span className="r-search-field__state" role="status">
-            찾고 있어요…
-          </span>
-        )}
-      </label>
+      <SearchField
+        label="가게 이름 검색"
+        value={form.placeSearch}
+        onChange={form.changePlaceSearch}
+        placeholder={`${VISIT_RADIUS_LABEL} 안 가게 이름을 검색해 보세요`}
+        onSubmit={() => void form.findPlaces()}
+        isSearching={form.isSearchingPlaces}
+      />
 
       {rows.length > 0 && (
         <KakaoPlaceList
           label={query ? "검색 결과" : "지금 있는 곳 근처"}
           caption={
-            query ? `지금 위치 ${VISIT_RADIUS_LABEL} 안 검색 결과` : `지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운 순`
+            query ? `지금 위치 ${VISIT_RADIUS_LABEL} 안 검색 결과` : `지금 위치 ${VISIT_RADIUS_LABEL} 안 · 가까운순`
           }
           places={rows}
           selectedId={selectedPlace?.id ?? null}
@@ -116,12 +106,25 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
           query={query}
           hasMore={list.hasMore}
           isLoadingMore={list.isLoadingMore}
+          isMoreFailed={list.isMoreFailed}
           onLoadMore={() => void list.loadMore()}
           endNote={query ? "" : "찾는 가게가 안 보이면 위에서 이름으로 검색해 보세요."}
           groups={groups}
           matches={matches}
         />
       )}
+
+      {/* 근처 목록(검색어 없음)을 받는 중 · 못 받음 · 가게 없음. 검색 중일 때의 빈 결과는 아래 안내가 맡습니다. */}
+      {!query &&
+        location &&
+        !rows.length &&
+        (form.nearbyPlaces.isLoading || (isAllRecorded && list.hasMore) ? (
+          <Skeleton count={3} label="근처 가게를 찾고 있어요…" />
+        ) : form.isNearbyFailed ? (
+          <RetryNote message="근처 가게를 불러오지 못했어요." onRetry={form.retryNearby} />
+        ) : form.isNearbyEmpty ? (
+          <p className="r-muted r-quick-screen__empty">{NEARBY_EMPTY_MESSAGE}</p>
+        ) : null)}
 
       {query && form.hasSearched && !form.isSearchingPlaces && !rows.length && !form.placeResults.hasMore && (
         <EmptyState

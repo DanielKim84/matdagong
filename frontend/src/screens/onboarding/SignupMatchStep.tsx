@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ProfileCover } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
 import MascotArt from "../../components/MascotArt";
-import SelectChip from "../../components/SelectChip";
+import { SortChip } from "../../components/FilterChips";
 import StepProgress from "../../components/StepProgress";
 import { EmptyState } from "../../components/ui";
 import { useFitZoom } from "../../hooks/useFitZoom";
@@ -18,7 +18,7 @@ import TasterPreviewSheet from "./TasterPreviewSheet";
 
 type SortKey = "taste" | "subscribers";
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+const MATCH_SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "taste", label: "취향 높은순" },
   { value: "subscribers", label: "구독자 많은순" },
 ];
@@ -139,7 +139,7 @@ export default function SignupMatchStep({
               <h2 id="signup-match-title" className="r-onboarding-subhead">
                 추천 맛객 {items.length}명
               </h2>
-              <SelectChip label="정렬" value={sortKey} options={SORT_OPTIONS} onChange={setSortKey} />
+              <SortChip value={sortKey} options={MATCH_SORT_OPTIONS} onChange={setSortKey} isAccent={false} />
             </div>
             <p className="r-signup-match__note">
               마음에 드는 맛객 한 명을 고르면 무료로 구독해요. 고르지 않고 시작해도 돼요.

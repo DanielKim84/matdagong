@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { useAppData } from "../../app/AppData";
-import { FocusChip, SubscriptionChip } from "../../components/FilterChips";
+import { FocusChip, SortChip, SubscriptionChip } from "../../components/FilterChips";
 import Icon from "../../components/Icon";
-import SelectChip from "../../components/SelectChip";
+import SearchField from "../../components/SearchField";
+import { explainDistanceSort } from "../../components/SortToggle";
 import type { FoodFocus } from "../../models/tasteTags";
-import { explainDistanceSort } from "./SortToggle";
-import { detailFilterCount, SORT_OPTIONS, type DiscoverFilters, type SortOrder } from "./discoverModel";
+import type { SortOrder } from "../../models/map";
+import { detailFilterCount, DISCOVER_SORT_OPTIONS, type DiscoverFilters } from "./discoverModel";
 
 // AI 추천은 비용 때문에 기능 플래그로 켤 때만 칩을 보여 줍니다.
 const IS_AI_PICK_ENABLED = import.meta.env.VITE_FEATURE_AI_PICK === "true";
@@ -78,27 +79,12 @@ export default function DiscoverSearchPanel({
 
   return (
     <div className="r-discover__top">
-      <label className="r-search-field">
-        <Icon name="search" />
-        <span className="visually-hidden">맛집 검색</span>
-        <input
-          type="search"
-          value={app.query}
-          onChange={(event) => app.setQuery(event.target.value)}
-          placeholder="지금, 어떤 맛집을 찾고 있나요?"
-          enterKeyHint="search"
-        />
-        {app.query && (
-          <button
-            type="button"
-            className="r-search-field__clear"
-            aria-label="검색어 지우기"
-            onClick={() => app.setQuery("")}
-          >
-            <Icon name="close" />
-          </button>
-        )}
-      </label>
+      <SearchField
+        label="맛집 검색"
+        value={app.query}
+        onChange={app.setQuery}
+        placeholder="지금, 어떤 맛집을 찾고 있나요?"
+      />
 
       {notice && !query ? (
         <>
@@ -140,7 +126,7 @@ export default function DiscoverSearchPanel({
       <div className="r-discover-chips" role="toolbar" aria-label={query ? "검색 결과 보기" : "지도 필터"}>
         <div className="r-chips r-filter-chips">
           {/* 맛객 탭 조건 줄(TastersScreen)과 같은 규칙: 정렬 칩은 늘 적용 중이라 코랄, 나머지는 기본값이 아닐 때만 코랄입니다. */}
-          <SelectChip label="정렬" value={sort} options={SORT_OPTIONS} onChange={chooseSort} className="is-on" />
+          <SortChip value={sort} options={DISCOVER_SORT_OPTIONS} onChange={chooseSort} />
           <FocusChip focus={filters.focus} onChange={onFocusChange} />
           <SubscriptionChip value={filters.scope} onChange={(scope) => onFiltersChange({ ...filters, scope })} />
           {!query && IS_AI_PICK_ENABLED && (

@@ -1,6 +1,6 @@
 /**
  * 로그인한 앱의 뿌리입니다. 서버 상태를 모아 useAppData()로 화면에 넘기고, 주소(#화면)에 맞는 화면과 하단 탭을 그립니다.
- * 상태 묶음은 같은 폴더의 훅(useCommunity, useMyPlaces, usePlaceSearch …)이 맡습니다.
+ * 상태 묶음은 같은 폴더의 훅(useCommunity, useMyPlaces, useDiscoverSearch …)이 맡습니다.
  */
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { NotificationDialogProvider, useNotificationDialog } from "../components/NotificationDialog";
@@ -18,14 +18,7 @@ import {
 } from "../services/places";
 import { MY_TASTER_ID, summaryOfPlace, type Place, type Taster } from "../models/place";
 import { accountIdFromAccessToken } from "../utils/accessToken";
-import {
-  AppDataContext,
-  RETRY_LATER_MESSAGE,
-  type AppData,
-  type AppNotice,
-  NOTICE_TONES,
-  type PlaceDetailStatus,
-} from "./AppData";
+import { AppDataContext, RETRY_LATER_MESSAGE, type AppData, type AppNotice, type PlaceDetailStatus } from "./AppData";
 import { authorIdsOf, enrichPlaces } from "./enrichPlaces";
 import LikeChoiceSheet from "./LikeChoiceSheet";
 import { notifyMyPlaceChanged } from "./myPlaceChanges";
@@ -40,7 +33,7 @@ import { useLikeChoice } from "./useLikeChoice";
 import { useMyPlaces } from "./useMyPlaces";
 import { useNotifications } from "./useNotifications";
 import { useSignedInDeviceCheck } from "./useSignedInDeviceCheck";
-import { usePlaceSearch } from "./usePlaceSearch";
+import { useDiscoverSearch } from "./useDiscoverSearch";
 import { useTasterProfiles } from "./useTasterProfiles";
 
 type Props = { accessToken: string; displayName: string; loginProviders: string[]; onLogout: () => void };
@@ -59,7 +52,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const route = useRoute();
   const [subscriptionTarget, setSubscriptionTarget] = useState<Taster | null>(null);
   const [detail, setDetail] = useState<Place | null>(null);
-  // 상세 요청의 상태는 지도 검색(usePlaceSearch)과 따로 둡니다. 검색 목록에 없는 곳(공유 링크, 검색어가 걸린 상태)을 열면
+  // 상세 요청의 상태는 지도 검색(useDiscoverSearch)과 따로 둡니다. 검색 목록에 없는 곳(공유 링크, 검색어가 걸린 상태)을 열면
   // 응답 전에 "찾을 수 없어요"가 잠깐 보이고, 네트워크 실패도 "없는 맛집"으로 보이던 것을 나눕니다(404만 없는 맛집).
   const [detailState, setDetailState] = useState<{ id: string; status: PlaceDetailStatus } | null>(null);
   const [detailRetryCount, setDetailRetryCount] = useState(0);
@@ -74,7 +67,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     (notice: AppNotice) => {
       // 로그인 만료로 재로그인을 시작했다면 동시에 실패한 요청들의 오류 안내는 띄우지 않습니다.
       if (isSessionExpiring()) return;
-      void alert({ title: notice.title, message: notice.message, tone: NOTICE_TONES[notice.kind], icon: notice.icon });
+      void alert({ title: notice.title, message: notice.message, tone: notice.kind, icon: notice.icon });
     },
     [alert],
   );
@@ -93,7 +86,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
   const community = useCommunity(accessToken, displayName, notify, invalidateTasters);
   const publicInfo = usePublicInfo();
   const { myProfile, refreshCommunity, subscriptionMarks } = community;
-  const search = usePlaceSearch(route.screen);
+  const search = useDiscoverSearch();
   const myPlaces = useMyPlaces({ accessToken, notify });
   const myAccountId = myProfile?.accountId;
   /** 장소 응답의 작성자가 나인지 확인합니다. 프로필 응답 전에도 JWT subject로 알아봅니다. */
@@ -270,6 +263,7 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
     tagLimits: publicInfo.tagLimits,
     avoidRuleText: publicInfo.avoidRuleText,
     subscriptionPlans: publicInfo.subscriptionPlans,
+    subscriptionPlansState: publicInfo.plansState,
     subscriptionTarget,
     notificationFeed: notifications.feed,
     isNotificationLoading: notifications.isLoading,
@@ -304,10 +298,16 @@ function AppContent({ accessToken, displayName, loginProviders, onLogout }: Prop
       resumeSubscription: community.resumeSubscription,
       upgradeToPaid: community.upgradeToPaid,
       reportTaster: community.reportTaster,
+      setTasterBlocked: async (tasterId, blocked) => {
+        await community.setTasterBlocked(tasterId, blocked);
+        // 그 맛객의 기록이 빠지거나 돌아오므로 발견 목록·지도 핀을 다시 받습니다(피드·내 지도는 화면을 열 때 새로 받음).
+        search.retry();
+      },
       register: records.register,
       changeOwnRecordVisibility: records.changeOwnRecordVisibility,
       deleteOwnRecord: records.deleteOwnRecord,
       refreshCommunity,
+      reloadPublicInfo: publicInfo.reload,
       refreshNotifications: notifications.refresh,
       loadMoreNotifications: notifications.loadMore,
       loadMoreIncomingSubscriptions: community.loadMoreIncoming,

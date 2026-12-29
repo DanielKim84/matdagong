@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useNotificationDialog } from "../../components/NotificationDialog";
 import { useAppData } from "../../app/AppData";
+import { useNotificationDialog } from "../../components/NotificationDialog";
 import { ApiError, isSessionExpiredError } from "../../services/http";
-import { clearRegisterDraft, type RegisterDraftForm } from "../../services/registerDraft";
+import type { RegisterDraftForm } from "../../services/registerDraft";
+import type { QuickPlaceDraft } from "../../services/places";
 import { isMyTaster, type Place } from "../../models/place";
 import { accountIdFromAccessToken } from "../../utils/accessToken";
 import { errorMessage } from "../../utils/errorMessage";
@@ -13,7 +14,6 @@ import { useDraftBackup } from "./useDraftBackup";
 import { useRecordMenus } from "./useRecordMenus";
 import { useRecordPhotos } from "./useRecordPhotos";
 import { useRecordPlace } from "./useRecordPlace";
-import type { QuickPlaceDraft } from "../../services/places";
 import { useRecordStory } from "./useRecordStory";
 import { useRecordTaste } from "./useRecordTaste";
 import { useRestoredDraft } from "./useRestoredDraft";
@@ -69,7 +69,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     photos: photoForm.photos,
     visitedConfirmed: placeForm.isVisitConfirmed,
   };
-  const { isDirty, persistDraft } = useDraftBackup(draftForm, {
+  const { isDirty, persistDraft, discardDraft } = useDraftBackup(draftForm, {
     accountId,
     hasRestoredDraft: !!restoredDraft,
   });
@@ -162,7 +162,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     setCanRetrySave(true);
     try {
       const saved = await app.actions.register(newPlace);
-      clearRegisterDraft();
+      discardDraft();
       return { isSaved: true, placeId: saved.id };
     } catch (cause) {
       if (isSessionExpiredError(cause)) {
@@ -183,6 +183,7 @@ export function useRecordForm({ editPlace }: { editPlace?: Place }) {
     isEditing,
     steps,
     isDirty,
+    discardDraft,
     draftNotice,
     dismissDraftNotice,
     error,

@@ -4,7 +4,7 @@ import PlaceCard from "../../components/PlaceCard";
 import VisibilityPill from "../../components/VisibilityPill";
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { placeRowMeta } from "../../models/place";
-import { splitReason } from "../record/recordModel";
+import { tasterQuote } from "../../models/recordReason";
 import type { DiaryEntry } from "./diary";
 
 /**
@@ -14,8 +14,7 @@ import type { DiaryEntry } from "./diary";
 export default function DiaryEntryCard({ entry }: { entry: DiaryEntry }) {
   const { place, record, photo, isPublic } = entry;
   const position = useGrantedPosition();
-  const note = record?.note.trim() ?? "";
-  const headline = splitReason(note).headline;
+  const headline = tasterQuote(record);
   return (
     <PlaceCard
       place={place}

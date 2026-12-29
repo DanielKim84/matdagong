@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Avatar } from "../../components/BrandAssets";
 import Icon from "../../components/Icon";
 import { useNotificationDialog } from "../../components/NotificationDialog";
+import { IMAGE_TYPE_LABEL } from "../../services/photos";
 import { IMAGE_ACCEPT, MAX_IMAGE_SIZE_LABEL } from "../../utils/profileImages";
 import type { ProfileForm } from "./useProfileForm";
 
@@ -14,9 +15,9 @@ export default function AvatarEditor({ form }: { form: ProfileForm }) {
 
   async function resetToCharacter() {
     const isConfirmed = await confirm({
-      title: "프로필 사진을 삭제할까요?",
-      message: "등록한 프로필 사진이 삭제되고 기본 캐릭터로 바뀌어요.",
-      confirmLabel: "삭제할게요",
+      title: "프로필 사진을 지울까요?",
+      message: "올린 프로필 사진이 지워지고 기본 캐릭터로 바뀌어요.",
+      confirmLabel: "지울게요",
       tone: "danger",
     });
     if (isConfirmed) avatar.remove();
@@ -53,7 +54,7 @@ export default function AvatarEditor({ form }: { form: ProfileForm }) {
         }}
       />
       <small>
-        JPG, PNG, WEBP · {MAX_IMAGE_SIZE_LABEL} 이하
+        {IMAGE_TYPE_LABEL} · {MAX_IMAGE_SIZE_LABEL} 이하
         {hasAvatar && (
           <>
             {" · "}

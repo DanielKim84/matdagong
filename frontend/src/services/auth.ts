@@ -105,7 +105,8 @@ export function registerMembership(
 ): Promise<void> {
   return apiRequest<void>(MEMBERSHIP_URL, accessToken, {
     method: "POST",
-    body: JSON.stringify({ displayName, email }),
+    // agreed: 가입 1단계의 필수 동의 세 줄을 모두 체크해야 이 요청까지 오므로 늘 true로 보냅니다(SignupNameStep, 서버가 동의 시각을 남김).
+    body: JSON.stringify({ displayName, email, agreed: true }),
     errorMessage: "가입을 완료하지 못했어요. 다시 시도해 주세요.",
   });
 }

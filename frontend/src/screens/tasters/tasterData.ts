@@ -70,7 +70,7 @@ export function introOf(taster: Taster): string {
 export function focusLabel(kind: TasterKind | null | undefined): string | null {
   if (kind === "RESTAURANT") return "식당";
   if (kind === "CAFE_DESSERT") return "카페·디저트";
-  if (kind === "BOTH") return "식당·카페";
+  if (kind === "BOTH") return "식당 · 카페·디저트";
   return null;
 }
 
@@ -162,7 +162,7 @@ export function reservedFreeAfterEnd(
 
 /** 이어 가기 예약이 풀리는 맛객에 대한 한 문장입니다: 해지 예약만 남아 종료일에 끝납니다. */
 export function reservedFreeAfterEndEnds(reserved: Pick<SubscriptionSlot, "targetNickname">): string {
-  return `${reserved.targetNickname} 맛객은 해지 예약만 남아 종료일에 끝나요.`;
+  return `${reserved.targetNickname}님은 해지 예약만 남아 종료일에 끝나요.`;
 }
 
 /** 해지 예약한 유료 구독인지(종료일까지 이용하고 끝남). */
@@ -177,7 +177,7 @@ export function isEndReserved(subscription: Pick<ActiveSubscription, "subscripti
 export function confirmUpgradeToPaid(confirm: ConfirmDialog, tasterName: string, termMonths: number): Promise<boolean> {
   return confirm({
     title: "유료 구독으로 바꿀까요?",
-    message: `${tasterName} 맛객을 유료로 구독하면 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수 있어요. 정식 결제 전까지는 무료이고 ${termMonths}개월마다 자동 연장돼요.`,
+    message: `${tasterName}님을 유료로 구독하면 무료 자리가 비어 다른 맛객 한 명을 무료로 구독할 수 있어요. 정식 결제 전까지는 무료이고 ${termMonths}개월마다 자동 연장돼요.`,
     tone: "info",
     icon: "crown",
     confirmLabel: "유료로 바꾸기",
@@ -188,10 +188,10 @@ export function confirmUpgradeToPaid(confirm: ConfirmDialog, tasterName: string,
 export function confirmResumeSubscription(confirm: ConfirmDialog, tasterName: string): Promise<boolean> {
   return confirm({
     title: "해지 예약을 취소할까요?",
-    message: `${tasterName} 맛객 유료 구독이 같은 기간으로 다시 자동 연장돼요.`,
+    message: `${tasterName}님 유료 구독이 같은 기간으로 다시 자동 연장돼요.`,
     tone: "info",
     icon: "undo",
-    confirmLabel: "예약 취소",
+    confirmLabel: "해지 예약 취소",
   });
 }
 
@@ -212,7 +212,7 @@ export async function askEndSubscription(
   if (subscription.subscriptionType === "FREE" || !subscription.endAt) {
     const isAccepted = await confirm({
       title: "구독을 해지할까요?",
-      message: `${tasterName} 맛객의 새 기록 알림과 구독 피드 표시가 멈춰요.`,
+      message: `${tasterName}님의 새 기록 알림과 구독 피드 표시가 멈춰요.`,
       tone: "warning",
       icon: "user",
       confirmLabel: "구독 해지",
@@ -221,7 +221,7 @@ export async function askEndSubscription(
   }
   const endDay = formatDotDate(subscription.endAt);
   const isReserved = await confirm({
-    title: "유료 구독을 해지할까요?",
+    title: "유료 구독 해지를 예약할까요?",
     // 정식 결제 전(0원) 구독은 낸 돈이 없어 환불 안내를 빼습니다.
     message:
       subscription.priceAmount > 0
@@ -235,7 +235,7 @@ export async function askEndSubscription(
   if (!isReserved) return null;
   const currentFree = slots.free;
   const freeNote = currentFree
-    ? `지금 무료로 구독 중인 ${currentFree.targetNickname} 맛객은 ${endDay}에 무료 구독이 풀려요.`
+    ? `지금 무료로 구독 중인 ${currentFree.targetNickname}님은 ${endDay}에 무료 구독이 풀려요.`
     : "";
   const reserved = reservedFreeAfterEnd(slots.freeAfterEnd, subscription.subscriptionId);
   // 이미 다른 맛객(A)에 이어 가기를 걸어 뒀으면 "바꿀까요?"로 묻고 두 이름으로 무엇이 바뀌는지 말합니다(2026-12-14 사용자 결정).
@@ -244,7 +244,7 @@ export async function askEndSubscription(
       ? {
           title: "무료로 이어 갈 맛객을 바꿀까요?",
           message: [
-            `지금은 ${reserved.targetNickname} 맛객 유료 구독이 끝나면 무료로 이어 가기로 해 뒀어요.`,
+            `지금은 ${reserved.targetNickname}님 유료 구독이 끝나면 무료로 이어 가기로 해 뒀어요.`,
             `무료는 한 명만이라 ${withDirectionParticle(tasterName)} 바꾸면 ${reservedFreeAfterEndEnds(reserved)}`,
             freeNote,
           ]
@@ -258,8 +258,8 @@ export async function askEndSubscription(
       : {
           title: "끝나면 무료 구독으로 이어 갈까요?",
           message: currentFree
-            ? `지금 ${currentFree.targetNickname} 맛객을 무료로 구독 중이에요. 무료 구독은 한 명만이라 ${endDay}에 ${currentFree.targetNickname} 맛객의 무료 구독을 풀고 ${tasterName} 맛객을 무료로 이어 가요.`
-            : `${endDay} 뒤에도 ${tasterName} 맛객의 공개 콘텐츠를 계속 받아볼 수 있어요.`,
+            ? `지금 ${currentFree.targetNickname}님을 무료로 구독 중이에요. 무료 구독은 한 명만이라 ${endDay}에 ${currentFree.targetNickname}님의 무료 구독을 풀고 ${tasterName}님을 무료로 이어 가요.`
+            : `${endDay} 뒤에도 ${tasterName}님의 공개 콘텐츠를 계속 받아볼 수 있어요.`,
           tone: "info",
           icon: "heart",
           confirmLabel: "무료로 이어 가기",

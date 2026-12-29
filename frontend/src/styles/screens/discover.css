@@ -59,6 +59,21 @@
   margin-top: 2px;
   color: var(--color-text-sub);
 }
+/* 한 부분만 불러오지 못했을 때의 한 줄 안내 + "다시 불러오기"(components/RetryNote). 글이 길면 글만 줄이 바뀌고 버튼은 오른쪽에 남습니다. */
+.r-retry-note {
+  align-items: center;
+}
+.r-retry-note .icon {
+  margin-top: 0;
+}
+.r-retry-note > span {
+  min-width: 0;
+  flex: 1;
+}
+/* 누르는 영역(44px)은 지키되 상자 높이는 늘리지 않습니다. */
+.r-retry-note .r-text-button {
+  margin: -10px -8px -10px 0;
+}
 
 /* 조건 칩 줄(정렬 · 분야 · 구독 여부) + 오른쪽 필터 버튼(검색 중에는 지도 보기) */
 .r-discover-chips {
@@ -280,6 +295,38 @@
   width: 16px;
   height: 16px;
   color: var(--color-text-sub);
+}
+/* 마커 받기만 실패했을 때 "마커 안내" 알약 아래에 띄우는 작은 알약(발견 · 내 지도). 누르면 다시 받습니다. 지도 폭을 넘으면 …로 줄입니다. */
+.r-map-card__notice {
+  position: absolute;
+  top: 50px;
+  left: 10px;
+  z-index: 3;
+  display: inline-flex;
+  max-width: calc(100% - 20px);
+  height: 32px;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  padding: 0 12px 0 9px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 16%, transparent);
+  color: var(--color-text-sub);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.r-map-card__notice .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-danger);
+}
+.r-map-card__notice b {
+  color: var(--color-primary-strong);
 }
 
 /*

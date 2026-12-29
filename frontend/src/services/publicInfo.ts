@@ -6,10 +6,14 @@
 import type { SubscriptionPlan, TasteTagCatalog } from "../models/community";
 import { API_BASE_URL, publicApiRequest } from "./http";
 
-/** 앱 안내 문장 중 운영 설정 값으로 만드는 것입니다(커뮤니티 AppSettingsController). */
-type AppSettings = {
+/** 앱 안내 문장·운영자 정보처럼 운영 설정 값으로 만드는 것입니다(커뮤니티 AppSettingsController). */
+export type AppSettings = {
   /** 피하고 싶은 조건으로 맛집을 빼는 기준 안내(맛집 상세·피하고 싶은 조건 편집). */
   avoidRuleText: string;
+  /** 운영자 상호 · 문의 이메일 · 개인정보 보호책임자(설정의 "사업자 정보"·"문의하기"). 관리자가 비워 두면 빈 글자입니다. */
+  operatorName: string;
+  contactEmail: string;
+  privacyOfficer: string;
 };
 
 /**
@@ -45,6 +49,7 @@ export const loadTasteTagCatalog = once(() =>
   }),
 );
 
+/** 관리자가 바꾸는 안내 문구와 운영자 정보(AppSettings)입니다. 로그인 없이 받고, 앱을 연 동안 한 번만 받습니다(once). */
 export const loadAppSettings = once(() =>
   publicApiRequest<AppSettings>(`${API_BASE_URL}/v1/public/app-settings`, {
     errorMessage: "안내를 불러오지 못했어요.",

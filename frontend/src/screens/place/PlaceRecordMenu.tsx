@@ -22,7 +22,7 @@ type MenuItem = {
 /**
  * "맛객의 추천 이유" 제목 오른쪽 버튼과 그 메뉴입니다. 보드 09는 기록 아래 버튼 줄을 두지 않으므로 기록 관리는 여기에 모읍니다.
  * 내 기록이면 보드의 ⋯ 대신 글자 알약 "내 기록 관리 ▾"를 둡니다. ⋯만 있으면 수정·지우기가 그 안에 있는 줄 몰라서입니다(2026-11-30).
- * 내 기록: 내 기록 수정 · 공개 범위 바꾸기(보드 10-03 시트) · 기록 지우기(보드 18-03 확인 시트). 다른 맛객: 프로필 보기 · 구독하고 새 기록 받기 · 신고하기.
+ * 내 기록: 기록 수정 · 공개 범위 바꾸기(보드 10-03 시트) · 기록 지우기(보드 18-03 확인 시트). 다른 맛객: 프로필 보기 · 구독하고 새 기록 받기 · 신고하기.
  */
 export default function PlaceRecordMenu({
   record,
@@ -50,7 +50,7 @@ export default function PlaceRecordMenu({
         {
           key: "edit",
           icon: "pencil",
-          title: "내 기록 수정",
+          title: "기록 수정",
           description: "사진·메뉴·추천 이유를 고쳐요.",
           onPick: () => {
             close();
@@ -61,7 +61,7 @@ export default function PlaceRecordMenu({
           key: "visibility",
           icon: isPrivate ? "lock" : "people",
           title: "공개 범위 바꾸기",
-          description: isPrivate ? "지금은 나만 보기예요." : "지금은 공개 추천이에요.",
+          description: isPrivate ? "지금은 나만 보기예요." : "지금은 공개예요.",
           onPick: () => setOpen("visibility"),
         },
         {

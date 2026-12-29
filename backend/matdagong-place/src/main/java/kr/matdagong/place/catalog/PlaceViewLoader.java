@@ -95,12 +95,9 @@ public class PlaceViewLoader {
         jdbc.query(
                 """
                 SELECT p.place_id, p.provider_code, p.provider_place_id, p.place_name, p.category, p.address,
-                       p.latitude, p.longitude, p.provider_phone, p.provider_url, p.road_address, p.lot_address, p.closed_at,
-                       (SELECT count(*) FROM restaurant_records r
-                        WHERE r.place_id = p.place_id AND %s AND NOT (r.account_id = ANY(?::uuid[]))) AS record_count
+                       p.latitude, p.longitude, p.provider_phone, p.provider_url, p.road_address, p.lot_address, p.closed_at
                 FROM restaurant_places p WHERE p.place_id = ANY(?::uuid[])
-                """
-                        .formatted(recordFilter(scope)),
+                """,
                 rs -> {
                     UUID placeId = rs.getObject("place_id", UUID.class);
                     places.put(
@@ -118,10 +115,9 @@ public class PlaceViewLoader {
                                     rs.getString("provider_url"),
                                     rs.getString("road_address"),
                                     rs.getString("lot_address"),
-                                    rs.getObject("closed_at") != null,
-                                    rs.getInt("record_count")));
+                                    rs.getObject("closed_at") != null));
                 },
-                placeArgs(placeIdArray, viewerId, scope, hiddenIds));
+                (Object) placeIdArray);
 
         Map<UUID, List<TasterRecordView>> authorsByPlace =
                 loadRecords(placeIdArray, viewerId, scope, hiddenIds, fullRecords, null);
@@ -137,7 +133,6 @@ public class PlaceViewLoader {
                     place.address(),
                     place.latitude(),
                     place.longitude(),
-                    place.recordCount(),
                     authors,
                     place.providerCode(),
                     place.providerPlaceId(),
@@ -274,13 +269,6 @@ public class PlaceViewLoader {
         };
     }
 
-    /** 장소 쿼리 자리표시자: [기록 수 필터의 조회자 ID], 가려진 맛객 ID, 장소 ID. PUBLIC_ONLY만 조회자 ID가 없습니다. */
-    private static Object[] placeArgs(String[] placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds) {
-        return scope == RecordScope.PUBLIC_ONLY
-                ? new Object[] {hiddenIds, placeIds}
-                : new Object[] {viewerId, hiddenIds, placeIds};
-    }
-
     /** 기록 쿼리 자리표시자: 장소 ID, [기록 필터의 조회자 ID], 가려진 맛객 ID. PUBLIC_ONLY만 조회자 ID가 없습니다. */
     private static Object[] recordArgs(String[] placeIds, UUID viewerId, RecordScope scope, String[] hiddenIds) {
         return scope == RecordScope.PUBLIC_ONLY
@@ -301,6 +289,5 @@ public class PlaceViewLoader {
             String url,
             String roadAddress,
             String lotAddress,
-            boolean closed,
-            int recordCount) {}
+            boolean closed) {}
 }

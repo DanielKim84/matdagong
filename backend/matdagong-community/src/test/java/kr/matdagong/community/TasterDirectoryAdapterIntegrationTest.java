@@ -9,10 +9,13 @@ import kr.matdagong.common.module.PublicRecordCounts;
 import kr.matdagong.common.module.TasterDirectory.AuthorProfile;
 import kr.matdagong.common.module.TasterDirectory.SubscribedTaster;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
+import kr.matdagong.community.block.TasterBlockService;
 import kr.matdagong.community.notification.NotificationService;
 import kr.matdagong.community.report.ReportThresholds;
 import kr.matdagong.community.report.TasterReportService;
 import kr.matdagong.community.setting.OperationSettingsStore;
+import kr.matdagong.community.subscription.SubscriptionPlanCatalog;
+import kr.matdagong.community.subscription.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +39,13 @@ class TasterDirectoryAdapterIntegrationTest extends EmbeddedPostgresTestSupport 
                         new ReportThresholds(
                                 jdbc,
                                 new NotificationService(jdbc, new OperationSettingsStore(jdbc)),
-                                new OperationSettingsStore(jdbc))));
+                                new OperationSettingsStore(jdbc))),
+                new TasterBlockService(
+                        jdbc,
+                        new SubscriptionService(
+                                jdbc,
+                                new NotificationService(jdbc, new OperationSettingsStore(jdbc)),
+                                new SubscriptionPlanCatalog(jdbc))));
         profile(TASTER, "골목맛객");
         profile(HIDDEN, "가려진맛객");
         jdbc.update("INSERT INTO taster_moderations (account_id, hidden_at) VALUES (?, now())", HIDDEN);

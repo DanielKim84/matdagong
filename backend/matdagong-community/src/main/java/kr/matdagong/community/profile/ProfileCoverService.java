@@ -24,7 +24,7 @@ public class ProfileCoverService {
     private static final int MAX_TOTAL_MEGABYTES = 30;
     private static final long MAX_TOTAL_BYTES = MAX_TOTAL_MEGABYTES * 1024L * 1024;
     // 안내 문구의 숫자는 위 상수에서 만들어, 한도를 바꾸면 문구도 함께 바뀌게 합니다.
-    private static final String TOO_MANY_COVERS = "배경 사진은 최대 " + MAX_COVER_PHOTOS + "장까지 등록할 수 있어요.";
+    private static final String TOO_MANY_COVERS = "배경 사진은 최대 " + MAX_COVER_PHOTOS + "장까지 올릴 수 있어요.";
     private static final String TOO_LARGE_COVERS = "배경 사진의 전체 용량은 " + MAX_TOTAL_MEGABYTES + "MB 이하로 선택해 주세요.";
 
     private final JdbcTemplate jdbc;

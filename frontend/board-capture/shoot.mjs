@@ -174,8 +174,9 @@ const SHOTS = {
        await __wait(800);`,
     ],
   },
-  // 빠른 저장: 내 지도 "기록하기" → "빠른 저장", 맨 위 가게를 고른 모양
+  // 내 기록 수정: 내 기록이 있는 가게(p1)의 기록 화면
   "12-03": { hash: "register/p1" },
+  // 빠른 저장: 내 지도 "기록하기" → "빠른 저장", 맨 위 가게를 고른 모양
   "12-04": {
     hash: "mymap",
     steps: [`await __click(".r-record-fab")`, `await __click("빠른 저장")`, `await __click(".r-record-result")`],

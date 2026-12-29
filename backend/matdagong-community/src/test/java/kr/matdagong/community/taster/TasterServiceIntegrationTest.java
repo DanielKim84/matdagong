@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,6 +34,7 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
     void setUp() {
         truncate("user_profiles, user_subscriptions, user_notifications, taster_moderations");
         numbers.putAll(Map.of(
+                OperationSetting.TASTER_CAFE_PERCENT, 50,
                 OperationSetting.TRUST_EXPERIENCE_WEIGHT, 50,
                 OperationSetting.TRUST_TAG_WEIGHT, 30,
                 OperationSetting.TRUST_TASTE_WEIGHT, 20,
@@ -109,6 +111,22 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(one(new Viewer(me, Map.of(taster, new TrustStats(taster, 0, 6, null)), Map.of()), taster)
                         .trustLevel())
                 .isEqualTo(TrustLevel.DIFFERENT);
+    }
+
+    @Test
+    void 카페_디저트_맛객_비율을_운영_설정에서_올리면_그_비율을_넘어야_한쪽_분야가_된다() {
+        UUID me = profile("나");
+        UUID taster = profile("맛객");
+        // 카페 기록이 5곳 중 3곳(60%)입니다.
+        records(taster, 5, 3);
+        assertThat(one(viewer(me), taster).kind()).isEqualTo(TasterKind.CAFE_DESSERT);
+
+        numbers.put(OperationSetting.TASTER_CAFE_PERCENT, 70);
+
+        // 카페 60%·식당 40% 모두 70%를 넘지 않아 둘 다입니다.
+        assertThat(one(viewer(me), taster).kind()).isEqualTo(TasterKind.BOTH);
+        jdbc.update("UPDATE taster_record_stats SET public_cafe_count = 1 WHERE account_id = ?", taster);
+        assertThat(one(viewer(me), taster).kind()).isEqualTo(TasterKind.RESTAURANT);
     }
 
     @Test
@@ -224,6 +242,44 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(page.items())
                 .extracting(TasterView::tasterName)
                 .containsExactly("믿는맛객", "쌓인맛객", "취향맛객", "그냥맛객", "배우는맛객", "다른맛객");
+    }
+
+    @Test
+    void 큰_추천_카드의_맛객이_첫_묶음_밖이면_그_한_명만_따로_읽고_내_주변_기록_수도_붙인다() {
+        UUID me = profile("나");
+        // 구독한 맛객 21명이 기록 수로 앞서, 구독하지 않은 한 명은 첫 묶음(20명) 밖입니다.
+        for (int index = 0; index < 21; index++) {
+            UUID subscribed = profile("구독" + index);
+            records(subscribed, 30 - index, 0);
+            subscribePaid(me, subscribed);
+        }
+        UUID stranger = profile("아직안구독");
+        records(stranger, 1, 0);
+        Map<UUID, Integer> scopeCounts = new HashMap<>(Map.of(stranger, 1));
+        jdbc.queryForList("SELECT account_id FROM user_profiles WHERE nickname LIKE '구독%'", UUID.class)
+                .forEach(id -> scopeCounts.put(id, 2));
+        BrowseRequest nearby = new BrowseRequest(
+                TasterSort.RECORDS, null, TasterScope.NEARBY, null, null, 37.5, 126.9, List.of(), null, null);
+
+        BrowsePage page = service.browse(viewer(me), nearby, scopeCounts);
+
+        assertThat(page.items()).hasSize(20).extracting(TasterView::tasterName).doesNotContain("아직안구독");
+        assertThat(page.nextCursor()).isNotNull();
+        assertThat(page.featured().tasterName()).isEqualTo("아직안구독");
+        assertThat(page.featured().scopeRecordCount()).isEqualTo(1);
+        // 이어 받는 묶음에는 추천 카드를 다시 싣지 않습니다.
+        BrowseRequest next = new BrowseRequest(
+                TasterSort.RECORDS,
+                null,
+                TasterScope.NEARBY,
+                null,
+                null,
+                37.5,
+                126.9,
+                List.of(),
+                null,
+                page.nextCursor());
+        assertThat(service.browse(viewer(me), next, scopeCounts).featured()).isNull();
     }
 
     @Test
@@ -456,6 +512,25 @@ class TasterServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                     accountId,
                     name);
         }
+    }
+
+    /** 유료 1개월 구독 한 건(이용 중 회차 포함)을 넣습니다. 무료 구독은 한 사람이 한 맛객만 할 수 있어 여러 맛객을 구독할 때 씁니다. */
+    private static void subscribePaid(UUID subscriber, UUID target) {
+        UUID subscriptionId = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO user_subscriptions (subscription_id, subscriber_id, target_account_id, subscription_type)"
+                        + " VALUES (?, ?, ?, 'PAID')",
+                subscriptionId,
+                subscriber,
+                target);
+        jdbc.update(
+                """
+                INSERT INTO user_subscription_history (subscription_history_id, subscription_id, subscription_type,
+                                                       term_months, period_st, start_dt, end_dt)
+                VALUES (?, ?, 'PAID', 1, 'ACTIVE', now(), now() + INTERVAL '1 month')
+                """,
+                UUID.randomUUID(),
+                subscriptionId);
     }
 
     /** 무료 구독 한 건(이용 중 회차 포함)을 넣습니다. 맛객 목록의 구독자 수는 이용 중인 구독 관계만 셉니다. */

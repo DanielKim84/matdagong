@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import kr.matdagong.common.jdbc.JdbcArrays;
 import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.media.ImageResponses.ImageData;
 import kr.matdagong.common.moderation.AdminActionLogs;
+import kr.matdagong.common.moderation.PhotoModeration;
 import kr.matdagong.common.moderation.PhotoModeration.ModeratedPhoto;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoBlock;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoBlockReason;
@@ -55,14 +57,6 @@ public class ProfilePhotoModeration {
         PhotoKind kind = PhotoKind.valueOf(rs.getString("kind"));
         UUID id = rs.getObject("id", UUID.class);
         UUID accountId = rs.getObject("account_id", UUID.class);
-        String reason = rs.getString("block_reason");
-        PhotoBlock block = reason == null
-                ? null
-                : new PhotoBlock(
-                        PhotoBlockReason.valueOf(reason),
-                        rs.getString("block_memo"),
-                        rs.getObject("blocked_by", UUID.class),
-                        JdbcTimes.instant(rs, "blocked_at"));
         return new ModeratedPhoto(
                 kind,
                 id,
@@ -74,7 +68,7 @@ public class ProfilePhotoModeration {
                         ? ProfileMediaUrls.avatar(accountId, id)
                         : ProfileMediaUrls.coverPhoto(accountId, id),
                 0,
-                block);
+                PhotoBlock.from(rs));
     };
 
     /** 아직 아무것도 보지 않았을 때의 위치입니다(모든 사진이 새 사진). */
@@ -152,8 +146,7 @@ public class ProfilePhotoModeration {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<ModeratedPhoto> blockedPhotos(PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE blocked_at IS NOT NULL AND (blocked_at, kind, id) < (?, ?, ?)"
-                        + " ORDER BY blocked_at DESC, kind DESC, id DESC LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE " + PhotoModeration.BLOCKED_BEFORE,
                 PHOTO_MAPPER,
                 before.atUtc(),
                 before.kind().name(),
@@ -185,7 +178,7 @@ public class ProfilePhotoModeration {
                 rs -> {
                     counts.put(rs.getObject("target_account_id", UUID.class), rs.getInt("reports"));
                 },
-                (Object) accountIds.toArray(UUID[]::new));
+                (Object) JdbcArrays.uuidParam(accountIds));
         return counts;
     }
 
@@ -196,8 +189,7 @@ public class ProfilePhotoModeration {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<ModeratedPhoto> photosOf(UUID accountId, PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND (uploaded_at, kind, id) < (?, ?, ?)"
-                        + " ORDER BY uploaded_at DESC, kind DESC, id DESC LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND " + PhotoModeration.UPLOADED_BEFORE,
                 PHOTO_MAPPER,
                 accountId,
                 before.atUtc(),
@@ -213,8 +205,7 @@ public class ProfilePhotoModeration {
     @Transactional(transactionManager = CommunityDatabase.TRANSACTIONS, readOnly = true)
     public List<ModeratedPhoto> blockedPhotosOf(UUID accountId, PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND blocked_at IS NOT NULL"
-                        + " AND (blocked_at, kind, id) < (?, ?, ?) ORDER BY blocked_at DESC, kind DESC, id DESC LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND " + PhotoModeration.BLOCKED_BEFORE,
                 PHOTO_MAPPER,
                 accountId,
                 before.atUtc(),

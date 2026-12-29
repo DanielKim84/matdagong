@@ -2,8 +2,8 @@ import { useAppData } from "../../app/AppData";
 import GroupIcon, { tagGroupLook } from "../../components/GroupIcon";
 import HashTag from "../../components/HashTag";
 import { Skeleton } from "../../components/ui";
+import { splitReason } from "../../models/recordReason";
 import { formatDotDate, formatRelativeTime } from "../../utils/format";
-import { splitReason } from "../record/recordModel";
 import { recordTagGroups, type PlaceRecord } from "./placeRecords";
 
 /**

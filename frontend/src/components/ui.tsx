@@ -18,10 +18,20 @@ type TopBarProps = {
   isBrand?: boolean;
   /** plain: 뒤로 버튼(과 오른쪽 칸)만 있는 바(보드 14·16처럼 제목을 본문 위 PageIntro에 크게 두는 화면). 제목은 화면 읽기용으로만 둡니다. */
   variant?: "default" | "plain";
+  /** 뒤로 버튼을 화면이 직접 받을 때(저장하지 않고 나갈지 묻는 프로필 편집). 없으면 앱 안 이전 화면으로 갑니다. */
+  onBack?: () => void;
 };
 
 /** 화면 상단 바(뒤로 버튼 + 제목 + 오른쪽 칸)입니다. */
-export function TopBar({ title, fallback = "home", right, aside, isBrand = false, variant = "default" }: TopBarProps) {
+export function TopBar({
+  title,
+  fallback = "home",
+  right,
+  aside,
+  isBrand = false,
+  variant = "default",
+  onBack,
+}: TopBarProps) {
   const guest = useGuest();
   // 로그인 없이 보기(공유 링크)는 돌아갈 앱 화면이 없어 뒤로 버튼 대신 맛다공 로고를 두고, 누르면 가입 안내 시트를 엽니다(2026-12-16 시안).
   const backButton = guest ? (
@@ -34,7 +44,12 @@ export function TopBar({ title, fallback = "home", right, aside, isBrand = false
       <img src="/assets/brand/brand-symbol-3d.png" alt="" />
     </button>
   ) : (
-    <button type="button" className="r-icon-button" onClick={() => back(fallback)} aria-label="이전 화면으로 돌아가기">
+    <button
+      type="button"
+      className="r-icon-button"
+      onClick={onBack ?? (() => back(fallback))}
+      aria-label="이전 화면으로 돌아가기"
+    >
       <Icon name="back" />
     </button>
   );
@@ -110,7 +125,7 @@ export function NotificationButton() {
 
 /**
  * 탭 전환입니다. 선택 상태는 aria-selected로 표시합니다.
- * 기본은 흰 테두리 틀 안 칸(보드 06-02 "추천순 | 가까운 순", 17-03), pills는 떨어진 알약 칸(보드 13-03),
+ * 기본은 흰 테두리 틀 안 칸(보드 06-02 "추천순 | 가까운순", 17-03), pills는 떨어진 알약 칸(보드 13-03),
  * underline은 글자 아래 코랄 밑줄 탭(보드 05-02 "시/도 선택 | 구/군 선택")입니다.
  */
 export function Segmented<T extends string>({

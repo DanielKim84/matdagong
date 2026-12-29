@@ -18,7 +18,11 @@ public class AppSettingsController {
 
     @GetMapping("/api/v1/public/app-settings")
     public AppSettings appSettings() {
-        return new AppSettings(avoidRuleText());
+        return new AppSettings(
+                avoidRuleText(),
+                settings.text(OperationSetting.OPERATOR_NAME),
+                settings.text(OperationSetting.CONTACT_EMAIL),
+                settings.text(OperationSetting.PRIVACY_OFFICER));
     }
 
     /** 피하고 싶은 조건으로 맛집을 빼는 기준(장소 모듈 AvoidedPlaces)입니다. 맛집 상세·피하고 싶은 조건 편집이 보여 줍니다. */
@@ -30,6 +34,11 @@ public class AppSettingsController {
                 + " 같은 조건을 고르면 지도와 목록에서 빼 드려요.";
     }
 
-    /** @param avoidRuleText 피하고 싶은 조건으로 맛집을 빼는 기준 안내입니다. */
-    public record AppSettings(String avoidRuleText) {}
+    /**
+     * @param avoidRuleText 피하고 싶은 조건으로 맛집을 빼는 기준 안내입니다.
+     * @param operatorName 운영자 상호(설정의 "사업자 정보"). 관리자 "운영 설정"에서 고치고, 약관 본문의 운영자 이름과 같은 값입니다.
+     * @param contactEmail 문의 이메일(설정의 "사업자 정보"·"문의하기"). 비어 있으면 화면이 문의하기를 준비 중으로 둡니다.
+     * @param privacyOfficer 개인정보 보호책임자(이름과 직책).
+     */
+    public record AppSettings(String avoidRuleText, String operatorName, String contactEmail, String privacyOfficer) {}
 }

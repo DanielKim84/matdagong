@@ -4,13 +4,19 @@
  */
 import { RECORD_RULES } from "../models/appRules";
 import type { RecordVisibility } from "../models/place";
-import { STORAGE_KEYS, readStorage, removeStorage, stringList, writeStorage } from "../utils/storage";
+import {
+  FORM_DRAFT_TTL_MS,
+  STORAGE_KEYS,
+  readStorage,
+  removeStorage,
+  stringList,
+  writeStorage,
+} from "../utils/storage";
 
 const REGISTER_DRAFT_KEY = STORAGE_KEYS.registerDraft;
 // 2: 공개 범위를 서버 값(PUBLIC · PRIVATE)으로 보관합니다. 다른 판의 입력은 되살리지 않습니다.
 const REGISTER_DRAFT_VERSION = 2;
 // 오래된 입력이 뒤늦게 나타나지 않도록 보관 시간을 제한합니다.
-const REGISTER_DRAFT_TTL_MS = 6 * 60 * 60 * 1000;
 // 재로그인에 필요한 state/verifier/토큰을 쓸 공간을 남겨 두지 못하면 사진 없이 저장합니다.
 const STORAGE_HEADROOM_PROBE_KEY = STORAGE_KEYS.registerDraftProbe;
 const STORAGE_HEADROOM_BYTES = 16 * 1024;
@@ -147,7 +153,7 @@ export function readRegisterDraft(accountId: string | null, editPlaceId: string 
     typeof value !== "object" ||
     value.version !== REGISTER_DRAFT_VERSION ||
     typeof value.savedAt !== "number" ||
-    Date.now() - value.savedAt > REGISTER_DRAFT_TTL_MS ||
+    Date.now() - value.savedAt > FORM_DRAFT_TTL_MS ||
     (value.accountId && accountId && value.accountId !== accountId)
   ) {
     clearRegisterDraft();

@@ -1,6 +1,12 @@
 /** 카카오 지도 SDK 불러오기와 카카오 장소 검색입니다. SDK는 한 번만 불러와 지도와 검색이 함께 씁니다. */
 import { retryLaterMessage } from "../utils/errorMessage";
-import { distanceMeters, kakaoPlaceCoordinates, type Coordinates } from "../utils/geo";
+import {
+  distanceMeters,
+  kakaoPlaceCoordinates,
+  METERS_PER_LAT_DEGREE,
+  type Coordinates,
+  type GeoBounds,
+} from "../utils/geo";
 
 let sdkPromise: Promise<void> | undefined;
 
@@ -41,7 +47,7 @@ export function loadMapSdk() {
 export async function eateryKeywordPager(
   keyword: string,
   center: Coordinates | null,
-  within?: { south: number; west: number; north: number; east: number },
+  within?: GeoBounds,
 ): Promise<PlacePager> {
   const { maps, services } = await placesServices();
   const location = center ? new maps.LatLng(center.latitude, center.longitude) : undefined;
@@ -72,7 +78,8 @@ function eateryKeywordSearches(
 }
 
 /**
- * 기록하기·빠른 저장의 가게 목록을 조금씩 이어 받는 넘김입니다(아래로 내리면 더 보기). next(count)는 다음 count곳을,
+ * 카카오 가게 목록을 조금씩 이어 받는 넘김입니다(아래로 내리면 더 보기): 기록하기·빠른 저장의 근처·이름 검색과 발견 검색 끝 · 내 지도
+ * 장소 검색의 가게 검색(eateryKeywordPager)이 같은 모양을 씁니다. next(count)는 다음 count곳을,
  * hasMore는 더 받을 가게가 남았는지를 알려 줍니다. 카카오가 검색 하나에 45곳(15곳 × 3쪽)까지만 주므로 그 뒤는 이름 검색으로 찾습니다.
  */
 export type PlacePager = {
@@ -143,10 +150,10 @@ export async function nearbyKeywordPager(keyword: string, center: Coordinates, r
 }
 
 /**
- * 검색어 없이 지금 위치 radiusMeters 안의 음식점·카페를 가까운 순으로 이어 받는 넘김입니다
- * (기록하기 1단계·빠른 저장의 검색 전 근처 목록, 보드 11-01·12-04). 두 분류를 따로 가까운 순으로 받아 하나로 합칩니다.
+ * 검색어 없이 지금 위치 radiusMeters 안의 음식점·카페를 가까운순으로 이어 받는 넘김입니다
+ * (기록하기 1단계·빠른 저장의 검색 전 근처 목록, 보드 11-01·12-04). 두 분류를 따로 가까운순으로 받아 하나로 합칩니다.
  * 카카오 검색 한 번은 45곳까지만 주므로 가게가 많은 곳에서는 원 검색만으로 수백 m 안에서 끝납니다. 그래서 원 검색이 모자라면
- * 반경을 사각 칸으로 나눠 가까운 칸부터 더 찾아(categoryWithinRadius), 1km 끝까지 가까운 순으로 이어 받습니다.
+ * 반경을 사각 칸으로 나눠 가까운 칸부터 더 찾아(categoryWithinRadius), 1km 끝까지 가까운순으로 이어 받습니다.
  */
 export async function nearbyEateryPager(center: Coordinates, radiusMeters: number) {
   const { maps, services } = await placesServices();
@@ -160,15 +167,13 @@ export async function nearbyEateryPager(center: Coordinates, radiusMeters: numbe
 const MAX_SEARCH_RESULTS = 45;
 /** 이보다 작은 칸은 더 나누지 않습니다(그 안에 45곳이 넘으면 가까운 45곳만 받고, 나머지는 이름 검색으로 찾음). */
 const MIN_TILE_METERS = 60;
-/** 위도 1도의 거리(m). 경도 1도는 여기에 cos(위도)를 곱합니다. 칸을 나누는 데만 쓰는 근사값입니다. */
-const METERS_PER_LAT_DEGREE = 111_320;
 
 /** 사각 칸(도 단위)과 지금 위치에서 칸까지 가장 가까운·먼 거리(m)입니다. */
-type Tile = { south: number; west: number; north: number; east: number; near: number; far: number };
+type Tile = GeoBounds & { near: number; far: number };
 
 /**
- * 한 분류(code)의 가게를 지금 위치 radiusMeters 안에서 가까운 순으로 끝까지 이어 받는 갈래입니다(mergedPager가 두 분류를 섞음).
- * 1) 먼저 원 검색(가까운 순 45곳)을 그대로 넘깁니다. 결과가 45곳 이하면 그것이 전부입니다.
+ * 한 분류(code)의 가게를 지금 위치 radiusMeters 안에서 가까운순으로 끝까지 이어 받는 갈래입니다(mergedPager가 두 분류를 섞음).
+ * 1) 먼저 원 검색(가까운순 45곳)을 그대로 넘깁니다. 결과가 45곳 이하면 그것이 전부입니다.
  * 2) 45곳을 채우면(더 있을 수 있음) 원 검색 마지막 가게 거리(covered) 안은 다 받은 것이라, 반경을 감싼 사각형을 4칸씩 나눠 그 바깥을 찾습니다.
  *    칸 하나가 45곳을 채우면 다시 4칸으로 나눕니다. 다음으로 보여 줄 가게보다 가까울 수 있는 칸(칸까지 거리가 더 짧은 칸)을
  *    모두 받아 본 뒤에만 그 가게를 넘겨, 더 받아도 이미 보여 준 줄 위로 더 가까운 가게가 끼어들지 않습니다.
@@ -294,7 +299,7 @@ function categoryWithinRadius(
 
 /**
  * 여러 갈래 검색을 하나의 넘김으로 묶습니다. 겹치는 가게(같은 카카오 ID)는 뺍니다.
- * - order "distance": 갈래마다 가까운 순인 결과를 앞에서부터 하나씩 비교해 섞어, 더 받아도 이미 보여 준 줄 위로 가까운 가게가
+ * - order "distance": 갈래마다 가까운순인 결과를 앞에서부터 하나씩 비교해 섞어, 더 받아도 이미 보여 준 줄 위로 가까운 가게가
  *   끼어들지 않습니다(근처 음식점·카페 목록).
  * - order "alternate": 갈래를 하나씩 번갈아 꺼냅니다(관련도 순 키워드 검색. 음식점만 45곳 먼저 나오고 카페가 뒤로 밀리지 않게).
  * within이 있으면 그 반경 밖 가게는 뺍니다.

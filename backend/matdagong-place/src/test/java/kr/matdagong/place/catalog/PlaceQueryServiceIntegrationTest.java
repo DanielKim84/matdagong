@@ -44,7 +44,6 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 .hasValueSatisfying(view -> assertThat(view.tasters()).isEmpty());
         assertThat(hiddenAware.findById(shared.toString(), VIEWER)).hasValueSatisfying(view -> {
             assertThat(view.tasters()).extracting(TasterRecordView::tasterId).containsExactly(VIEWER.toString());
-            assertThat(view.recordCount()).isOne();
         });
         // 가려진 본인도 자기 기록 사진을 봅니다. 사진 주소는 가림과 관계없이 열리므로(PlacePhotoService) 고정 주소 그대로입니다.
         assertThat(hiddenAware.findById(onlyHidden.toString(), HIDDEN)).hasValueSatisfying(view -> {
@@ -74,7 +73,6 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(hiddenAware.findPublicById(shared.toString())).hasValueSatisfying(view -> {
             assertThat(view.tasters()).extracting(TasterRecordView::tasterId).containsExactly(other.toString());
             assertThat(view.tasters()).extracting(TasterRecordView::visibility).containsOnly(RecordVisibility.PUBLIC);
-            assertThat(view.recordCount()).isOne();
         });
         // 신고로 가려진 맛객의 기록은 그 맛객만 따로 받는 길로도 받지 못합니다.
         assertThat(hiddenAware.findPublicRecord(shared.toString(), HIDDEN.toString()))
@@ -120,7 +118,6 @@ class PlaceQueryServiceIntegrationTest extends EmbeddedPostgresTestSupport {
 
         // 누구의 기록도 빠지지 않습니다(먼저 기록한 맛객이 밀려나지 않게).
         assertThat(detail.tasters()).hasSize(others + 1);
-        assertThat(detail.recordCount()).isEqualTo(others + 1);
         Map<String, TasterRecordView> byTaster = new HashMap<>();
         detail.tasters().forEach(record -> byTaster.put(record.tasterId(), record));
         assertThat(byTaster.get(VIEWER.toString())).satisfies(record -> {

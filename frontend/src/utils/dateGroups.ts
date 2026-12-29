@@ -85,7 +85,7 @@ export type Period = (typeof PERIODS)[number];
  * 기기 시간대의 자정으로 나눈 기간입니다. 최근 7일은 오늘을 포함한 7일 가운데 오늘(따로 묶음)을 뺀 6일입니다.
  * 시각을 모르는 항목(방금 하트해 아직 다시 받지 않은 곳)은 지금 한 일로 보고 오늘에 둡니다.
  */
-export function periodOf(value: string | null | undefined, now = new Date()): Period {
+function periodOf(value: string | null | undefined, now = new Date()): Period {
   const time = parseTime(value);
   const today = startOfDay(now);
   if (time === null || time >= today) return "오늘";

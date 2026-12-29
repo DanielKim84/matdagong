@@ -1241,8 +1241,97 @@
   padding: 0 14px;
   font-size: 13px;
 }
+/* 신고 내용을 못 받았을 때: 왼쪽 안내 글 + 오른쪽 "다시 불러오기" */
+.r-me-hidden-notice__actions--failed {
+  align-items: center;
+  gap: 10px;
+}
+.r-me-hidden-notice__actions--failed > span {
+  min-width: 0;
+  flex: 1;
+}
+.r-me-hidden-notice__actions--failed .r-button {
+  flex: none;
+}
 .r-me-hidden-notice__appeal {
   border-color: var(--color-primary);
   background: var(--color-surface);
   color: var(--color-primary-strong);
+}
+
+/* 차단한 맛객(BlockedTastersScreen): 사람 카드 마지막 줄의 "차단 풀기" 버튼은 글 칸 왼쪽에 붙여 둡니다. */
+.r-me-blocked__undo {
+  align-self: flex-start;
+}
+
+/* 설정 맨 아래 앱 버전(탈퇴 글자 버튼 아래 작은 회색 글자) */
+.r-me-version {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-align: center;
+}
+/* 설정 "사업자 정보" 시트: 왼쪽 회색 이름 · 오른쪽 값(길면 …) 줄 */
+.r-me-business {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+.r-me-business > div {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+.r-me-business > div:last-child {
+  border-bottom: 0;
+}
+.r-me-business dt {
+  flex: none;
+  color: var(--color-text-sub);
+  font-size: 14px;
+}
+.r-me-business dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 알림 수신 설정: 아직 열리지 않은 줄(서비스 소식)의 "준비 중" 알약과 흐린 스위치, 목록 아래 "운영 안내는 끌 수 없어요" 한 줄 */
+.r-me-setting__pending {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  margin-left: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-100);
+  padding: 0 9px;
+  color: var(--color-text-sub);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.r-me-switch.is-pending {
+  opacity: 0.45;
+}
+.r-me-alerts__fixed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.r-me-alerts__fixed .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }

@@ -59,7 +59,7 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 .singleElement()
                 .satisfies(item -> {
                     assertThat(item.notificationType()).isEqualTo(NotificationType.TASTER_NEW_PLACE);
-                    assertThat(item.message()).isEqualTo("골목맛객 맛객이 연남옥을 등록했어요.");
+                    assertThat(item.message()).isEqualTo("골목맛객님이 연남옥을 기록했어요.");
                     assertThat(item.targetId()).isEqualTo("p-001");
                 });
     }
@@ -194,6 +194,56 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
                 .filteredOn(item -> item.readAt() == null)
                 .singleElement()
                 .satisfies(item -> assertThat(item.notificationType()).isEqualTo(NotificationType.NEW_SUBSCRIBER));
+    }
+
+    @Test
+    void 하나_읽음은_내_알림만_처음_읽은_시각으로_남기고_모두_읽음은_남은_알림을_읽음으로_한다() {
+        // setUp의 구독으로 맛객에게 새 구독자 알림이 하나 있고, 기록 알림을 하나 더합니다.
+        service.recordCreated(TASTER, new RecordEvent(UUID.randomUUID(), "p-001", "연남옥"));
+        UUID first =
+                service.list(TASTER, null, KoreaTime.ZONE).items().getFirst().notificationId();
+        assertThat(service.unreadCount(TASTER).unreadCount()).isEqualTo(2);
+
+        // 다른 사람의 알림은 읽음으로 바꾸지 못합니다.
+        service.markRead(SUBSCRIBER, first);
+        assertThat(service.unreadCount(TASTER).unreadCount()).isEqualTo(2);
+
+        service.markRead(TASTER, first);
+        assertThat(service.unreadCount(TASTER).unreadCount()).isEqualTo(1);
+        // 다시 눌러도 처음 읽은 시각을 지킵니다.
+        jdbc.update(
+                "UPDATE user_notifications SET read_at = now() - INTERVAL '1 hour' WHERE notification_id = ?", first);
+        service.markRead(TASTER, first);
+        assertThat(jdbc.queryForObject(
+                        "SELECT read_at < now() - INTERVAL '30 minutes' FROM user_notifications WHERE notification_id = ?",
+                        Boolean.class,
+                        first))
+                .isTrue();
+
+        service.markAllRead(TASTER);
+        assertThat(service.unreadCount(TASTER).unreadCount()).isZero();
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
+                .hasSize(2)
+                .allSatisfy(item -> assertThat(item.readAt()).isNotNull());
+    }
+
+    @Test
+    void 매일_정리는_보관_기간이_지난_알림만_지운다() {
+        service.recordCreated(TASTER, new RecordEvent(UUID.randomUUID(), "p-001", "연남옥"));
+        UUID expired =
+                service.list(TASTER, null, KoreaTime.ZONE).items().getFirst().notificationId();
+        jdbc.update(
+                "UPDATE user_notifications SET expires_at = now() - INTERVAL '1 minute' WHERE notification_id = ?",
+                expired);
+
+        service.deleteExpired();
+
+        assertThat(jdbc.queryForList(
+                        "SELECT notification_id FROM user_notifications WHERE recipient_account_id = ?",
+                        UUID.class,
+                        TASTER))
+                .hasSize(1)
+                .doesNotContain(expired);
     }
 
     @Test

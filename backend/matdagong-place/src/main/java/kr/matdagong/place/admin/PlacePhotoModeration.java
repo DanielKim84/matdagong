@@ -6,6 +6,7 @@ import java.util.UUID;
 import kr.matdagong.common.jdbc.JdbcTimes;
 import kr.matdagong.common.media.ImageResponses.ImageData;
 import kr.matdagong.common.moderation.AdminActionLogs;
+import kr.matdagong.common.moderation.PhotoModeration;
 import kr.matdagong.common.moderation.PhotoModeration.ModeratedPhoto;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoBlock;
 import kr.matdagong.common.moderation.PhotoModeration.PhotoBlockReason;
@@ -25,42 +26,62 @@ import org.springframework.web.server.ResponseStatusException;
  * 다공 관리자 사진 목록 중 장소 DB의 기록 사진(RECORD)·메뉴 사진(MENU)을 읽고 가리거나 되돌립니다. 커뮤니티 DB의 프로필·배경 사진과
  * 합치는 일은 matdagong-api AdminPhotoController가 하므로, 목록 순서는 PhotoModeration의 (시각, 종류, ID) 규칙을 그대로 따릅니다.
  *
- * <p>새 사진은 다른 사람에게 보이는 사진만 봅니다(공개 기록). 기록을 나중에 공개했으면 공개한 시각에 올라온 것으로 봅니다.
+ * <p>새 사진은 다른 사람에게 보이는 사진만 봅니다(공개 기록). 기록을 나중에 공개했으면 공개한 시각에 올라온 것으로 봅니다. 그 시각은
+ * 사진 줄의 shown_at · photo_shown_at에 적혀 있고(PlaceRecordService.markPhotosShown), 새 사진 수·목록은 그 칸의 색인으로 찾습니다(V1_9).
  */
 @Service
 public class PlacePhotoModeration {
-    /** 두 종류 사진을 같은 칸으로 모읍니다. kind 문자열은 PhotoKind 이름과 같아야 합니다(같은 시각끼리의 순서). */
+    /**
+     * 두 종류 사진을 같은 칸으로 모읍니다. kind 문자열은 PhotoKind 이름과 같아야 합니다(같은 시각끼리의 순서). 공개된 적 없는 기록의
+     * 사진(가린 사진 목록에만 나옴)은 올린 시각을 보여 줍니다.
+     */
     private static final String PHOTOS =
             """
             SELECT 'RECORD' AS kind, p.photo_id AS id, r.account_id, pl.place_name, r.visibility,
-                   GREATEST(p.reg_dt, r.first_published_at) AS uploaded_at,
+                   COALESCE(p.shown_at, p.reg_dt) AS uploaded_at,
                    p.blocked_at, p.blocked_by, p.block_reason, p.block_memo
             FROM restaurant_record_photos p
             JOIN restaurant_records r ON r.record_id = p.record_id
             JOIN restaurant_places pl ON pl.place_id = r.place_id
             UNION ALL
             SELECT 'MENU', m.menu_id, r.account_id, pl.place_name, r.visibility,
-                   GREATEST(m.photo_reg_dt, r.first_published_at),
+                   COALESCE(m.photo_shown_at, m.photo_reg_dt),
                    m.photo_blocked_at, m.photo_blocked_by, m.photo_block_reason, m.photo_block_memo
             FROM restaurant_record_menus m
             JOIN restaurant_records r ON r.record_id = m.record_id
             JOIN restaurant_places pl ON pl.place_id = r.place_id
             """;
 
-    private static final String NEW_FILTER =
-            "visibility = 'PUBLIC' AND blocked_at IS NULL AND (uploaded_at, kind, id) > (?, ?, ?)";
+    /**
+     * 새 사진을 표마다 색인(보이기 시작한 시각, ID)으로 찾는 조건입니다. 시각 조건을 따로 한 번 더 두는 것은 가운데에 종류 상수가 낀 줄 비교만으로는
+     * 색인 범위를 잡지 못하기 때문입니다. %s 자리는 목록이면 "ORDER BY … LIMIT ?", 수를 셀 때는 빈 칸입니다.
+     */
+    private static final String NEW_RECORD_PHOTOS =
+            """
+            SELECT 'RECORD' AS kind, p.photo_id AS id, r.account_id, pl.place_name, r.visibility,
+                   p.shown_at AS uploaded_at, p.blocked_at, p.blocked_by, p.block_reason, p.block_memo
+            FROM restaurant_record_photos p
+            JOIN restaurant_records r ON r.record_id = p.record_id
+            JOIN restaurant_places pl ON pl.place_id = r.place_id
+            WHERE r.visibility = 'PUBLIC' AND p.blocked_at IS NULL
+              AND p.shown_at >= ? AND (p.shown_at, 'RECORD', p.photo_id) > (?, ?, ?)
+            """;
+
+    private static final String NEW_MENU_PHOTOS =
+            """
+            SELECT 'MENU' AS kind, m.menu_id AS id, r.account_id, pl.place_name, r.visibility,
+                   m.photo_shown_at AS uploaded_at, m.photo_blocked_at AS blocked_at, m.photo_blocked_by AS blocked_by,
+                   m.photo_block_reason AS block_reason, m.photo_block_memo AS block_memo
+            FROM restaurant_record_menus m
+            JOIN restaurant_records r ON r.record_id = m.record_id
+            JOIN restaurant_places pl ON pl.place_id = r.place_id
+            WHERE r.visibility = 'PUBLIC' AND m.photo_blocked_at IS NULL
+              AND m.photo_shown_at >= ? AND (m.photo_shown_at, 'MENU', m.menu_id) > (?, ?, ?)
+            """;
 
     private static final RowMapper<ModeratedPhoto> PHOTO_MAPPER = (rs, row) -> {
         PhotoKind kind = PhotoKind.valueOf(rs.getString("kind"));
         UUID id = rs.getObject("id", UUID.class);
-        String reason = rs.getString("block_reason");
-        PhotoBlock block = reason == null
-                ? null
-                : new PhotoBlock(
-                        PhotoBlockReason.valueOf(reason),
-                        rs.getString("block_memo"),
-                        rs.getObject("blocked_by", UUID.class),
-                        JdbcTimes.instant(rs, "blocked_at"));
         return new ModeratedPhoto(
                 kind,
                 id,
@@ -70,7 +91,7 @@ public class PlacePhotoModeration {
                 JdbcTimes.instant(rs, "uploaded_at"),
                 kind == PhotoKind.RECORD ? PlaceMediaUrls.recordPhoto(id) : PlaceMediaUrls.menuPhoto(id),
                 0,
-                block);
+                PhotoBlock.from(rs));
     };
 
     private final JdbcTemplate jdbc;
@@ -84,20 +105,37 @@ public class PlacePhotoModeration {
     /** after 다음(올린 시각 순)의 새 사진을 limit장까지 돌려줍니다. */
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<ModeratedPhoto> newPhotos(PhotoCursor after, int limit) {
+        // 표마다 앞에서 limit장씩만 꺼낸 뒤 합쳐 다시 줄 세웁니다(합친 앞 limit장은 반드시 그 안에 있음).
+        Object[] cursor = {after.atUtc(), after.atUtc(), after.kind().name(), after.id(), limit};
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE " + NEW_FILTER + " ORDER BY uploaded_at, kind, id LIMIT ?",
+                "SELECT * FROM ((" + NEW_RECORD_PHOTOS + " ORDER BY p.shown_at, p.photo_id LIMIT ?) UNION ALL ("
+                        + NEW_MENU_PHOTOS + " ORDER BY m.photo_shown_at, m.menu_id LIMIT ?)) x"
+                        + " ORDER BY uploaded_at, kind, id LIMIT ?",
                 PHOTO_MAPPER,
-                after.atUtc(),
-                after.kind().name(),
-                after.id(),
+                cursor[0],
+                cursor[1],
+                cursor[2],
+                cursor[3],
+                cursor[4],
+                cursor[0],
+                cursor[1],
+                cursor[2],
+                cursor[3],
+                cursor[4],
                 limit);
     }
 
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public int countNewPhotos(PhotoCursor after) {
         return jdbc.queryForObject(
-                "SELECT count(*) FROM (" + PHOTOS + ") x WHERE " + NEW_FILTER,
+                "SELECT (SELECT count(*) FROM (" + NEW_RECORD_PHOTOS + ") a) + (SELECT count(*) FROM ("
+                        + NEW_MENU_PHOTOS + ") b)",
                 Integer.class,
+                after.atUtc(),
+                after.atUtc(),
+                after.kind().name(),
+                after.id(),
+                after.atUtc(),
                 after.atUtc(),
                 after.kind().name(),
                 after.id());
@@ -107,8 +145,7 @@ public class PlacePhotoModeration {
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<ModeratedPhoto> blockedPhotos(PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE blocked_at IS NOT NULL AND (blocked_at, kind, id) < (?, ?, ?)"
-                        + " ORDER BY blocked_at DESC, kind DESC, id DESC LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE " + PhotoModeration.BLOCKED_BEFORE,
                 PHOTO_MAPPER,
                 before.atUtc(),
                 before.kind().name(),
@@ -133,8 +170,8 @@ public class PlacePhotoModeration {
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<ModeratedPhoto> photosOf(UUID accountId, PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE visibility = 'PUBLIC' AND account_id = ?"
-                        + " AND (uploaded_at, kind, id) < (?, ?, ?) ORDER BY uploaded_at DESC, kind DESC, id DESC LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE visibility = 'PUBLIC' AND account_id = ? AND "
+                        + PhotoModeration.UPLOADED_BEFORE,
                 PHOTO_MAPPER,
                 accountId,
                 before.atUtc(),
@@ -150,8 +187,7 @@ public class PlacePhotoModeration {
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public List<ModeratedPhoto> blockedPhotosOf(UUID accountId, PhotoCursor before, int limit) {
         return jdbc.query(
-                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND blocked_at IS NOT NULL"
-                        + " AND (blocked_at, kind, id) < (?, ?, ?) ORDER BY blocked_at DESC, kind DESC, id DESC LIMIT ?",
+                "SELECT * FROM (" + PHOTOS + ") x WHERE account_id = ? AND " + PhotoModeration.BLOCKED_BEFORE,
                 PHOTO_MAPPER,
                 accountId,
                 before.atUtc(),

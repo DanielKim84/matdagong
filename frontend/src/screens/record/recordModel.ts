@@ -1,7 +1,7 @@
 import type { FoodKind } from "../../models/tasteTags";
 import { isCafeCategory, placeNeighborhood, type Taster } from "../../models/place";
-import { formatNumber, shortCategory } from "../../utils/format";
 import { RECORD_RULES } from "../../models/appRules";
+import { formatNumber, shortCategory } from "../../utils/format";
 
 /** 기록하기(RecordFlow) 단계·입력 한도와 입력 값 변환입니다. 단계 컴포넌트와 입력 훅이 함께 씁니다. */
 
@@ -48,15 +48,6 @@ export function isMenuStarted(menu: MenuRow): boolean {
 }
 
 /**
- * 추천 이유는 한 필드로 저장합니다. 첫 줄을 한 줄 추천, 나머지를 자세한 이야기로 나눠 보여 줍니다. 한 줄 추천은 꼭 남기고
- * 30자까지라 첫 줄이 늘 한 줄 추천입니다.
- */
-export function splitReason(reason: string): { headline: string; detail: string } {
-  const [first = "", ...rest] = reason.split("\n");
-  return { headline: first, detail: rest.join("\n").replace(/^\n+/, "") };
-}
-
-/**
  * 확인·완료·수정 화면 장소 카드의 "분류 · 동네" 한 줄입니다(보드 12-01·12-02·12-03 "한식 · 국수 · 마포구 연남동"). 동은 지번 주소
  * (lotAddress)에서 찾습니다. 목록 줄(placeRowMeta, 분류 첫 단계 "한식")과 달리 분류를 두 단계(shortCategory)로 쓰는 것은 보드대로입니다:
  * 방금 고른 가게 하나를 확인하는 카드라 거리 대신 분류를 더 자세히 보여 줍니다.
@@ -65,11 +56,6 @@ export function recordPlaceMeta(categoryName: string | undefined, address: strin
   return [shortCategory(categoryName ?? ""), placeNeighborhood({ address, lotAddress: lotAddress ?? null })]
     .filter(Boolean)
     .join(" · ");
-}
-
-/** 한 줄 요약과 이야기를 서버가 받는 추천 이유 하나로 잇습니다(splitReason의 반대). */
-export function joinReason(headline: string, detail: string): string {
-  return [headline.trim(), detail.trim()].filter(Boolean).join("\n");
 }
 
 /**

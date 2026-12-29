@@ -13,6 +13,7 @@ import kr.matdagong.common.module.TasterDirectory;
 import kr.matdagong.common.rules.AppRules;
 import kr.matdagong.common.time.KoreaTime;
 import kr.matdagong.place.PlaceDatabase;
+import kr.matdagong.place.catalog.CafeCategory;
 import kr.matdagong.place.location.GeoDistance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,22 +44,17 @@ public class TasterRecordCounts {
     private static final double METERS_PER_DEGREE = 111_000;
 
     /**
-     * 공개 기록 수와 그중 카페·디저트 가게 수입니다. 분류에 카페 글자(shared/app-rules.json place.cafeCategoryWords, 화면 models/place
-     * isCafeCategory와 같은 목록) 중 하나라도 들어 있으면 카페입니다. %s는 더 거를 조건이고, 첫 ?는 카페 글자 배열입니다.
+     * 공개 기록 수와 그중 카페·디저트 가게 수입니다. 카페인지는 발견 분야 칩과 같은 조각(catalog/CafeCategory)으로 가립니다. %s는 더 거를
+     * 조건이고, 첫 ?는 카페 글자 배열(CafeCategory.WORDS)입니다.
      */
-    private static final String COUNTS =
-            """
-            SELECT r.account_id, count(*) AS record_count,
-                   count(*) FILTER (
-                       WHERE EXISTS (SELECT 1 FROM unnest(?::text[]) word WHERE strpos(p.category, word) > 0)
-                   ) AS cafe_count
+    private static final String COUNTS = "SELECT r.account_id, count(*) AS record_count,\n"
+            + "       count(*) FILTER (WHERE " + CafeCategory.IS_CAFE + ") AS cafe_count\n"
+            + """
             FROM restaurant_records r
             JOIN restaurant_places p ON p.place_id = r.place_id
             WHERE r.visibility = 'PUBLIC' AND %s
             GROUP BY r.account_id
             """;
-
-    private static final String[] CAFE_WORDS = AppRules.PLACE_CAFE_CATEGORY_WORDS.toArray(String[]::new);
 
     private final JdbcTemplate jdbc;
     private final TasterDirectory tasters;
@@ -90,7 +86,8 @@ public class TasterRecordCounts {
 
     @Transactional(transactionManager = PlaceDatabase.TRANSACTIONS, readOnly = true)
     public PublicRecordCounts countsOf(UUID accountId) {
-        return count("r.account_id = ?", CAFE_WORDS, accountId).getOrDefault(accountId, PublicRecordCounts.NONE);
+        return count("r.account_id = ?", CafeCategory.WORDS, accountId)
+                .getOrDefault(accountId, PublicRecordCounts.NONE);
     }
 
     /** 모든 맛객의 공개 기록 수를 다시 세어 집계 표를 통째로 맞춥니다. 서버를 켤 때(처음 값 채우기 포함)와 매일 새벽에 돕니다. */
@@ -98,7 +95,7 @@ public class TasterRecordCounts {
     @Scheduled(cron = "0 35 4 * * *", zone = KoreaTime.ZONE_NAME)
     public void syncAll() {
         try {
-            tasters.replaceRecordCounts(count("true", (Object) CAFE_WORDS));
+            tasters.replaceRecordCounts(count("true", (Object) CafeCategory.WORDS));
         } catch (RuntimeException failure) {
             log.warn("맛객 기록 수를 모두 다시 세지 못했어요.", failure);
         }
@@ -115,7 +112,7 @@ public class TasterRecordCounts {
         if (AvoidedPlaces.isNone(avoided)) return Map.of();
         return count(
                 avoided.text(),
-                new Sql().add("", (Object) CAFE_WORDS).add(avoided).args());
+                new Sql().add("", (Object) CafeCategory.WORDS).add(avoided).args());
     }
 
     /**

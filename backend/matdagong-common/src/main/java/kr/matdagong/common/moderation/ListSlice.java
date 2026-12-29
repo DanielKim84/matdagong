@@ -5,8 +5,9 @@ import java.util.function.Function;
 
 /**
  * 앱 목록을 서버가 정해진 수만큼씩 나눠 주는 한 묶음입니다(알림함 NotificationService.list, 나를 구독한 사람
- * SubscriptionService.subscribers). 화면은 nextCursor를 다음 요청의 cursor로 그대로 보내고, null이면 끝입니다. 관리자 목록은
- * 칩별 수와 pageSize를 함께 주는 api 모듈 AdminPage를 씁니다.
+ * SubscriptionService.subscribers). 화면은 nextCursor를 다음 요청의 cursor로 그대로 보내고, null이면 끝입니다. 관리자 화면도
+ * 칩별 수가 필요 없는 묶음(맛객 신고 "이 맛객의 사진", 사용자 관리 처리 내역)은 이 모양을 쓰고, 칩별 수와 pageSize를 함께 주는 목록은 api
+ * 모듈 AdminPage를 씁니다.
  *
  * @param nextCursor 마지막 줄의 위치(보통 ListCursor.encode). 다음 묶음이 없으면 null입니다.
  */

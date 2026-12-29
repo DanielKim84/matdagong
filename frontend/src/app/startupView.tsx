@@ -93,7 +93,6 @@ function isSignupEntry(): boolean {
   return (window.history.state as Record<string, unknown> | null)?.[SIGNUP_STATE_KEY] === true;
 }
 
-/** 가입한 계정은 바로 앱을, 아직 가입하지 않은 계정은 서비스 소개(계정별 한 번)와 가입 화면을 먼저 그립니다. */
 /** 로그인 없이 공유 링크 화면을 그립니다(app/GuestApp). 가입하기를 누르면 그 화면에서 로그인으로 떠납니다. */
 export function renderGuest(root: HTMLElement): void {
   createRoot(root).render(
@@ -103,6 +102,7 @@ export function renderGuest(root: HTMLElement): void {
   );
 }
 
+/** 가입한 계정은 바로 앱을, 아직 가입하지 않은 계정은 서비스 소개(계정별 한 번)와 가입 화면을 먼저 그립니다. */
 export async function renderMatdagong(
   root: HTMLElement,
   accessToken: string,

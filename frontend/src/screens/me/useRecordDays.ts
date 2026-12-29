@@ -48,5 +48,10 @@ export function useRecordDays(from: Date, to: Date) {
     days: isLoaded ? loaded.days : new Map<string, number>(),
     photos: isLoaded ? loaded.photos : new Map<string, string>(),
     status: isLoaded ? ("loaded" as const) : failedRange === range ? ("failed" as const) : ("loading" as const),
+    /** 못 받았을 때 다시 받습니다(나 탭 기록 달력 칸 아래 "다시 불러오기"). */
+    retry: () => {
+      setFailedRange("");
+      setRound((value) => value + 1);
+    },
   };
 }

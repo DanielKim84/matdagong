@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RETRY_LATER_MESSAGE } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import Icon from "../../components/Icon";
 import ListMore from "../../components/ListMore";
@@ -9,10 +10,10 @@ import { EmptyState, PageIntro, Segmented, Skeleton, TopBar } from "../../compon
 import { useGrantedPosition } from "../../hooks/useGrantedPosition";
 import { kakaoPlaceFromPlace, kakaoPlaceFromQuickDraft } from "../../services/places";
 import { placePhoto, placeRowMeta } from "../../models/place";
+import { MY_PLACE_CATEGORY_ICONS } from "../../models/myPlace";
+import { placeQuote } from "../../models/recordReason";
 import { countByPeriodGroups, groupByPeriod, PERIODS } from "../../utils/dateGroups";
 import { STORAGE_KEYS, writeStorageJson } from "../../utils/storage";
-import { MY_PLACE_CATEGORY_ICONS } from "../mymap/myMapModel";
-import { placeQuote } from "./placeQuote";
 import { useQuickPlaceDrafts, type ToRecordItem } from "./useQuickPlaceDrafts";
 
 /** 위 탭: 보드의 세 기간(오늘 | 최근 7일 | 그 전) 앞에 "전체"를 더해 처음에는 전체를 엽니다(전체에서는 기간마다 띠로 나눔). */
@@ -47,7 +48,8 @@ export default function QuickDraftsScreen() {
       <TopBar title="기록할 곳" fallback="my" variant="plain" />
       <div className="r-me-body">
         <PageIntro
-          title={`기록할 곳 ${allCount}곳`}
+          // 처음부터 못 받았으면 수를 모르므로 "0곳"이라 하지 않습니다.
+          title={listError && !list.previous ? "기록할 곳" : `기록할 곳 ${allCount}곳`}
           message="다녀온 곳에서 추천 기록을 이어 써보세요."
           icon={MY_PLACE_CATEGORY_ICONS.visited}
         />
@@ -55,9 +57,10 @@ export default function QuickDraftsScreen() {
           <Icon name="info" />
           다녀왔지만 아직 기록하지 않은 곳이에요.
         </p>
-        {(error || listError) && (
+        {/* 지우기 실패만 빨간 상자로 알리고, 불러오기 실패는 다른 나 탭 목록처럼 탭 아래 경고 + "다시 불러오기"로 둡니다. */}
+        {error && (
           <p className="r-error-box" role="alert">
-            {error || "기록할 곳을 불러오지 못했어요."}
+            {error}
           </p>
         )}
         {isLoading && !list.previous ? (
@@ -74,9 +77,15 @@ export default function QuickDraftsScreen() {
             />
             {isLoading ? (
               <Skeleton shape="card" count={3} label="기록할 곳을 불러오고 있어요…" />
+            ) : listError ? (
+              <EmptyState
+                tone="error"
+                title="기록할 곳을 불러오지 못했어요"
+                message={RETRY_LATER_MESSAGE}
+                action={{ label: "다시 불러오기", onClick: list.retry }}
+              />
             ) : !allCount && !shown.length ? (
-              !error &&
-              !listError && (
+              !error && (
                 <EmptyState
                   icon={MY_PLACE_CATEGORY_ICONS.visited}
                   title="아직 기록할 곳이 없어요"
@@ -108,7 +117,7 @@ export default function QuickDraftsScreen() {
                 </section>
               ))
             ) : (
-              !listError && <EmptyState icon={MY_PLACE_CATEGORY_ICONS.visited} title="이 기간에 다녀온 곳이 없어요" />
+              <EmptyState icon={MY_PLACE_CATEGORY_ICONS.visited} title="이 기간에 다녀온 곳이 없어요" />
             )}
             <ListMore
               hasMore={list.hasMore}
