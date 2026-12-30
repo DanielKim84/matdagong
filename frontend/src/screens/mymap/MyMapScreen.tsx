@@ -319,8 +319,14 @@ export default function MyMapScreen() {
           canSortByDistance={!!device}
           onSortChange={setSort}
         >
-          {/* 지도를 옮긴 뒤 새 목록 받기가 실패하면 앞 범위 목록은 그대로 두고 알립니다(발견의 "새 목록을 불러오지 못했어요"와 같음). */}
-          {isListFailed && <RetryNote message="새 목록을 불러오지 못했어요." onRetry={list.retry} />}
+          {/* 지도를 옮긴 뒤 새 목록 받기가 실패하면 앞 범위 목록은 그대로 두고 알립니다(발견의 "새 목록을 불러오지 못했어요"와 같음).
+              처음부터 못 받아 보여 줄 목록이 없으면 "새"를 뺍니다. */}
+          {isListFailed && (
+            <RetryNote
+              message={listItems.length ? "새 목록을 불러오지 못했어요." : "목록을 불러오지 못했어요."}
+              onRetry={list.retry}
+            />
+          )}
           <MyMapPlaceList
             items={listItems}
             focusedId={focusedId}

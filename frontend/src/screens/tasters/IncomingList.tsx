@@ -85,6 +85,7 @@ export default function IncomingList() {
         onMore={() => void app.actions.loadMoreIncomingSubscriptions()}
         itemCount={subscriptions.length}
         isLoading={app.isIncomingLoadingMore}
+        isFailed={app.isIncomingMoreFailed}
       />
     </>
   );

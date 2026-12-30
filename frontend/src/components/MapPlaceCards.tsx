@@ -8,7 +8,7 @@ import PlaceTastersLine from "./PlaceTastersLine";
 import SubscribedPhotoBadge from "./SubscribedPhotoBadge";
 
 /** 서버에서 이어 받는 목록의 더 보기(hooks/useCursorList). 지도 아래 미리보기처럼 몇 곳만 보일 때는 넘기지 않습니다. */
-export type MapListPaging = { hasMore: boolean; isLoadingMore: boolean; loadMore: () => void };
+export type MapListPaging = { hasMore: boolean; isLoadingMore: boolean; isMoreFailed: boolean; loadMore: () => void };
 
 /**
  * 지도 아래 목록 판(components/MapListSheet)의 맛집 카드 목록입니다: 사진 · 이름 · 분류·거리 · 한마디 · 대표 맛객(PlaceCard 조합)과
@@ -54,6 +54,7 @@ export default function MapPlaceCards({
           onMore={paging.loadMore}
           itemCount={places.length}
           isLoading={paging.isLoadingMore}
+          isFailed={paging.isMoreFailed}
         />
       )}
     </>

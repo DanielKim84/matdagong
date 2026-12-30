@@ -185,6 +185,7 @@ export default function MyPlacesScreen({
               onMore={mine.loadMore}
               itemCount={rows.length}
               isLoading={mine.isLoadingMore}
+              isFailed={mine.isMoreFailed}
             />
           )}
         </>

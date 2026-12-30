@@ -9,7 +9,6 @@ import { usePlacePager } from "../../hooks/usePlacePager";
 import { useKakaoMatches } from "../../hooks/useKakaoMatches";
 import { eateryKeywordPager } from "../../services/kakao";
 import { isSameKakaoPlace, type PlaceSummary } from "../../models/place";
-import { errorMessage } from "../../utils/errorMessage";
 import type { Coordinates, GeoBounds } from "../../utils/geo";
 
 /**
@@ -54,7 +53,8 @@ export default function DiscoverStoreResults({
     // 늦게 온 앞 검색은 usePlacePager가 버립니다(null).
     startSearch
       .current(() => eateryKeywordPager(query, deviceRef.current, within))
-      .catch((cause) => setError(errorMessage(cause, "가게를 찾지 못했어요.")));
+      // 옆에 "다시 불러오기"가 있어 한 줄로만 알립니다(카카오 검색 실패 글의 "잠시 후 다시 시도" 꼬리는 붙이지 않음).
+      .catch(() => setError("가게를 불러오지 못했어요."));
   }, [query, areaKey, round]);
 
   const rows = kakao.places
@@ -83,7 +83,10 @@ export default function DiscoverStoreResults({
           />
         </>
       ) : (
-        <p className="r-discover-stores__note">‘{query}’에 맞는 다른 가게가 없어요. 지역 이름을 함께 넣어 보세요.</p>
+        // 지금 보이는 지도 범위 안만 찾으므로 지역 이름을 넣으라고 하지 않고 지도를 움직이라고 알립니다(전국을 찾는 내 지도 장소 검색과 다름).
+        <p className="r-discover-stores__note">
+          ‘{query}’에 맞는 다른 가게가 지도 안에 없어요. 지도를 넓히거나 옮겨 보세요.
+        </p>
       )}
     </section>
   );

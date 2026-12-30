@@ -54,7 +54,14 @@ function resolveTarget(item: UserNotification): (() => void) | null {
  */
 export default function NotificationsScreen() {
   const app = useAppData();
-  const { notificationFeed, isNotificationLoading, isNotificationLoadingMore, notificationError, actions } = app;
+  const {
+    notificationFeed,
+    isNotificationLoading,
+    isNotificationLoadingMore,
+    isNotificationMoreFailed,
+    notificationError,
+    actions,
+  } = app;
   const { items, unreadCount, totalCount, nextCursor } = notificationFeed;
   const groups = useMemo(() => groupByDay(items, (item) => item.createdAt, DAY_GROUPING), [items]);
   // 날짜 띠의 "N개"는 받아 둔 묶음과 상관없이 그날 알림 전체 수입니다(서버가 센 날마다 수, 더 받아도 수가 바뀌지 않게).
@@ -171,6 +178,7 @@ export default function NotificationsScreen() {
               onMore={() => void actions.loadMoreNotifications()}
               itemCount={items.length}
               isLoading={isNotificationLoadingMore}
+              isFailed={isNotificationMoreFailed}
             />
             <p className="r-swipe-hint">알림을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>
           </>

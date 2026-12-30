@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import { go } from "../../app/navigation";
 import { useNotificationDialog } from "../../components/NotificationDialog";
-import RetryNote from "../../components/RetryNote";
 import Sheet from "../../components/Sheet";
 import TasterAvatar from "../../components/TasterAvatar";
 import type { ActiveSubscription } from "../../models/community";
 import type { Taster } from "../../models/place";
 import { formatDotDate } from "../../utils/format";
+import PaidPlanNote from "./PaidPlanNote";
 import {
   askEndSubscription,
   confirmResumeSubscription,
@@ -56,7 +56,7 @@ export default function SubscriptionManageSheet({
     }
   }
 
-  /** 판매 중인 가장 짧은 기간으로 바꿉니다(상품을 못 받았으면 버튼이 막혀 있음). */
+  /** 판매 중인 가장 짧은 기간으로 바꿉니다(상품을 못 받았거나 판매 중인 상품이 없으면 버튼이 막혀 있고 PaidPlanNote가 이유를 알림). */
   async function upgrade() {
     const plan = app.subscriptionPlans[0];
     if (!plan) return;
@@ -99,10 +99,8 @@ export default function SubscriptionManageSheet({
         </div>
       )}
       <div className="r-tasters-manage-sheet__actions">
-        {/* 유료 상품을 못 받아 "유료 구독으로 바꾸기"가 막혔으면 이유를 알리고 다시 받게 합니다. */}
-        {!isPaid && app.subscriptionPlansState === "error" && (
-          <RetryNote message="유료 구독 상품을 불러오지 못했어요." onRetry={app.actions.reloadPublicInfo} />
-        )}
+        {/* "유료 구독으로 바꾸기"가 막혔으면(상품을 못 받음 · 판매 중인 상품 없음) 그 이유를 버튼 위에 알립니다. */}
+        {!isPaid && <PaidPlanNote />}
         {!isPaid && (
           <button
             type="button"

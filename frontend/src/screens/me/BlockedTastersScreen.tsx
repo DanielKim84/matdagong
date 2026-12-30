@@ -116,6 +116,7 @@ export default function BlockedTastersScreen() {
           onMore={list.loadMore}
           itemCount={list.items.length}
           isLoading={list.isLoadingMore}
+          isFailed={list.isMoreFailed}
         />
       </div>
     </main>

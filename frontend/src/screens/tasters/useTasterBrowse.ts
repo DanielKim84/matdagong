@@ -41,6 +41,7 @@ export function useTasterBrowse(
     status: list.status,
     hasMore: list.hasMore,
     isLoadingMore: list.isLoadingMore,
+    isMoreFailed: list.isMoreFailed,
     loadMore: list.loadMore,
     retry: list.retry,
   };

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import SubScreen from "../../components/SubScreen";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { sendAppeal } from "../../services/community";
 import { MODERATION_RULES } from "../../models/appRules";
 import { reportReasonShort, type ModerationStatus } from "../../models/community";
@@ -16,6 +17,7 @@ const MESSAGE_MAX = MODERATION_RULES.appealMessageMax;
 /**
  * 이의 신청(나 탭 안내의 "억울해요 · 이의 신청", 전체 화면). 가게 정보 제보(PlaceReportScreen)와 같은 틀로, 받은 신고를 이유별 건수로만
  * 보여 주고(누가 신고했는지는 알리지 않음) 억울한 이유를 받습니다. 운영팀이 해명된 신고를 지우면 남은 신고로 다시 세어 가림이 풀립니다.
+ * 글을 쓰다 닫으면(뒤로 버튼 · 휴대폰 뒤로가기) "이의 신청을 그만둘까요?"를 묻고, 보낸 뒤에는 묻지 않습니다(hooks/useDiscardGuard).
  */
 export default function AppealScreen({
   status,
@@ -31,6 +33,7 @@ export default function AppealScreen({
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const canSend = message.trim().length > 0 && !isSending;
+  const guard = useDiscardGuard(message.trim().length > 0, onClose, "이의 신청을 그만둘까요?");
   const total = status.reports.reduce((sum, item) => sum + item.count, 0);
 
   async function submit() {
@@ -44,7 +47,7 @@ export default function AppealScreen({
         title: "이의 신청을 보냈어요",
         message: "운영팀이 확인하고 결과를 알림으로 알려 드릴게요.",
       });
-      onSent();
+      guard.finish(onSent);
     } catch (cause) {
       setError(errorMessage(cause, retryLaterMessage("이의 신청을 보내지 못했어요.")));
       setIsSending(false);
@@ -54,7 +57,7 @@ export default function AppealScreen({
   return (
     <SubScreen
       title="이의 신청"
-      onClose={onClose}
+      onClose={guard.close}
       className="r-report-screen"
       intro={
         <>

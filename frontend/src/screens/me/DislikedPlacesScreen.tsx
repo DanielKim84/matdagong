@@ -38,7 +38,8 @@ export default function DislikedPlacesScreen() {
       <div className="r-me-body">
         {/* 말머리 아이콘은 나 탭 바로 가기 줄과 같은 그림입니다(가볼 곳 · 기록할 곳 · 내 기록처럼, 2026-12-04). */}
         <PageIntro
-          title={`별로였던 곳 ${list.first?.totalCount ?? disliked.length}곳`}
+          // 수는 받은 뒤에만 붙입니다(받는 중·못 받았을 때 "0곳"으로 보이지 않게).
+          title={list.first ? `별로였던 곳 ${list.first.totalCount}곳` : "별로였던 곳"}
           message="지도에서 뺀 곳을 확인하고 되돌릴 수 있어요."
           icon="pin-off"
         />
@@ -104,6 +105,7 @@ export default function DislikedPlacesScreen() {
           onMore={list.loadMore}
           itemCount={disliked.length}
           isLoading={list.isLoadingMore}
+          isFailed={list.isMoreFailed}
         />
       </div>
     </main>

@@ -84,6 +84,8 @@ export type AppData = {
    */
   incomingSubscriptions: IncomingSubscriptions;
   isIncomingLoadingMore: boolean;
+  /** 나를 구독한 사람 다음 묶음을 못 받았는지(목록 끝 "더 불러오지 못했어요 · 다시 불러오기") */
+  isIncomingMoreFailed: boolean;
   /** 내가 신고했고 아직 확인 전인 맛객. 이 맛객의 신고 버튼은 "신고했어요"로 막습니다. */
   reportedTasterIds: string[];
   /** 커뮤니티 정보 처음 불러오기 상태. 프로필 편집·구독 관리가 불러오는 중·실패(다시 불러오기는 actions.refreshCommunity)를 그립니다. */
@@ -111,6 +113,8 @@ export type AppData = {
   notificationFeed: NotificationFeed;
   isNotificationLoading: boolean;
   isNotificationLoadingMore: boolean;
+  /** 알림 다음 묶음을 못 받았는지(목록 끝 "더 불러오지 못했어요 · 다시 불러오기") */
+  isNotificationMoreFailed: boolean;
   notificationError: string;
   hasUnread: boolean;
 

@@ -117,6 +117,7 @@ function PhotoView() {
         onMore={list.loadMore}
         itemCount={entries.length}
         isLoading={list.isLoadingMore}
+        isFailed={list.isMoreFailed}
       />
     </>
   );
@@ -251,6 +252,7 @@ function CalendarView({
               onMore={list.loadMore}
               itemCount={shown.length}
               isLoading={list.isLoadingMore}
+              isFailed={list.isMoreFailed}
             />
           </>
         ) : hasNoRecords ? (

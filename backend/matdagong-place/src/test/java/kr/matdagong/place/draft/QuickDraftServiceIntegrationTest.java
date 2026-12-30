@@ -4,6 +4,7 @@ import static kr.matdagong.place.draft.QuickDraftModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.UUID;
 import kr.matdagong.common.test.EmbeddedPostgresTestSupport;
 import kr.matdagong.place.location.DeviceLocation;
@@ -47,6 +48,36 @@ class QuickDraftServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertConflict(
                 () -> drafts.saveDraft(ME, request("1001").submittedPlace(), request("1001")),
                 QuickDraftService.ALREADY_SAVED);
+    }
+
+    @Test
+    void 기록을_저장해_빠른_저장을_빼면_내_것만_지워지고_다녀온_곳은_남는다() {
+        String placeId = drafts.saveDraft(ME, request("1001").submittedPlace(), request("1001"))
+                .placeId();
+        drafts.saveDraft(OTHER, request("1001").submittedPlace(), request("1001"));
+        drafts.saveDraft(ME, request("1002").submittedPlace(), request("1002"));
+
+        // 제공자 코드는 대소문자·앞뒤 공백을 정리해 견줍니다(PlaceIdentifiers.providerCode).
+        drafts.deleteDraft(ME, " kakao ", "1001");
+
+        assertThat(jdbc.queryForList(
+                        "SELECT provider_place_id FROM place_quick_drafts WHERE account_id = ?", String.class, ME))
+                .containsExactly("1002");
+        assertThat(jdbc.queryForList(
+                        "SELECT provider_place_id FROM place_quick_drafts WHERE account_id = ?", String.class, OTHER))
+                .containsExactly("1001");
+        assertThat(drafts.draftsOf(ME, List.of(UUID.fromString(placeId)))).isEmpty();
+        // 다녀온 곳은 기록이 이어받으므로 여기서는 지우지 않습니다(사용자가 지울 때만 discardDraft가 뺌).
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM user_place_visits WHERE account_id = ? AND place_id = ?::uuid",
+                        Integer.class,
+                        ME,
+                        placeId))
+                .isEqualTo(1);
+        // 없는 빠른 저장을 다시 빼도 그대로이고, 뺀 가게는 다시 빠른 저장할 수 있습니다.
+        drafts.deleteDraft(ME, "KAKAO", "1001");
+        drafts.saveDraft(ME, request("1001").submittedPlace(), request("1001"));
+        assertThat(drafts.draftsOf(ME, List.of(UUID.fromString(placeId)))).containsOnlyKeys(placeId);
     }
 
     private static QuickPlaceDraftRequest request(String providerPlaceId) {

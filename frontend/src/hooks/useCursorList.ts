@@ -14,6 +14,7 @@ type CursorListStatus = "loading" | "failed" | "loaded";
  * - fetchPage는 cursor(첫 묶음은 null)로 한 묶음을 받습니다. 같은 key 동안 같은 조건으로 받아야 합니다(key에 조건을 다 담음).
  * - 첫 묶음에만 오는 값(전체 수 등)은 page로 그대로 돌려줍니다(첫 묶음 응답). 다음 묶음은 items만 붙입니다.
  * - debounceMs만큼 멈춘 뒤 묻습니다(검색어를 치거나 지도를 끄는 동안 요청이 쏟아지지 않게).
+ * - 첫 묶음을 못 받으면 status가 "failed"(화면이 실패 안내와 "다시 불러오기" retry), 다음 묶음을 못 받으면 isMoreFailed입니다.
  * - update로 받아 둔 목록과 첫 묶음 값을 고칩니다(내 장소 목록이 바뀐 한 줄만 고칠 때, hooks/useMyPlaceList).
  */
 export function useCursorList<T, P extends CursorPage<T>>({
@@ -37,6 +38,8 @@ export function useCursorList<T, P extends CursorPage<T>>({
     status: CursorListStatus;
   } | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // 다음 묶음 받기가 실패한 조건(key)입니다. 조건이 바뀌거나 다시 받으면 풀립니다.
+  const [moreFailedKey, setMoreFailedKey] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const keyRef = useRef(key);
   keyRef.current = key;
@@ -47,6 +50,7 @@ export function useCursorList<T, P extends CursorPage<T>>({
 
   useEffect(() => {
     if (!key) return;
+    setMoreFailedKey(null);
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       fetchRef
@@ -76,11 +80,15 @@ export function useCursorList<T, P extends CursorPage<T>>({
   const current = page?.key === key ? page : null;
   const nextCursor = current?.status === "loaded" ? current.nextCursor : null;
 
-  /** 목록 끝의 더 보기: 다음 묶음을 받아 뒤에 붙입니다. 받는 중에 조건이 바뀌었으면 버리고, 실패하면 더 보기가 남아 다시 누를 수 있습니다. */
+  /**
+   * 목록 끝의 더 보기: 다음 묶음을 받아 뒤에 붙입니다. 받는 중에 조건이 바뀌었으면 버리고, 실패하면 isMoreFailed로 알려 목록 끝
+   * (ListMore isFailed)이 "더 불러오지 못했어요 · 다시 불러오기"를 그립니다(저절로 다시 받지 않고, 누르면 다시 받음).
+   */
   const loadMore = useCallback(() => {
     if (!nextCursor || isLoadingMore) return;
     const requestedKey = key;
     setIsLoadingMore(true);
+    setMoreFailedKey(null);
     fetchRef
       .current(nextCursor)
       .then((next) => {
@@ -91,7 +99,9 @@ export function useCursorList<T, P extends CursorPage<T>>({
         });
         onReceivedRef.current?.(next.items);
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (keyRef.current === requestedKey) setMoreFailedKey(requestedKey);
+      })
       .finally(() => setIsLoadingMore(false));
   }, [key, nextCursor, isLoadingMore, idOf]);
 
@@ -117,6 +127,8 @@ export function useCursorList<T, P extends CursorPage<T>>({
     status: current?.status ?? ("loading" as CursorListStatus),
     hasMore: !!nextCursor,
     isLoadingMore,
+    /** 다음 묶음을 못 받았는지(목록 끝 ListMore의 isFailed) */
+    isMoreFailed: moreFailedKey === key,
     loadMore,
     retry: () => setRound((value) => value + 1),
     update,

@@ -8,6 +8,8 @@
  * ?many=1(알림 45개 · 나를 구독한 사람 26명: 서버가 20개씩 나눠 주는 목록의 이어 받기 확인용, 연남 작은 식탁(p1)을 기록한 맛객 26명:
  * 맛집 상세 "맛객 N명 모두 보기"·이름 찾기와 20명이 넘는 맛객의 메뉴·태그를 고를 때 받는 것 확인용, 맛객 탭 28명: 20명씩 이어 받기 확인용,
  * 연남동 둘레 가게 48곳: 발견 목록·검색 결과·맛객 추천 맛집·피드를 서버가 20곳씩 나눠 줄 때의 이어 받기와 지도 묶음 마커 확인용),
+ * ?fail=plans(구독 상품 받기 실패) · ?fail=mylist(내 장소 목록 받기 실패) · ?fail=more(나눠 받는 목록의 다음 묶음 받기 실패, ?many=1과 함께) ·
+ * ?fail=stores(카카오 가게 검색 실패: 발견 "맛객 기록 없는 가게") · ?fail=pins(맛객 프로필 맛집 지도 받기 실패), ?plans=none(판매 중인 구독 상품 없음),
  * ?hidden=open|pending|rejected(신고로 가려진 내 프로필: 나 탭 안내 · 이의 신청), ?guest=1(로그인 없이 보기, #place/<id> · #profile/<맛객 ID>).
  * 보드용 캡처는 shoot.mjs가 이 페이지를 헤드리스 크롬으로 열어 자동으로 찍습니다.
  * 예시 데이터의 모양은 services/*.ts 응답 형식과 맞춥니다. 응답 형식이 바뀌면 여기도 함께 고칩니다. 이 파일은 tsconfig include(src)
@@ -1419,7 +1421,10 @@ function respondPublic(api: string, query: URLSearchParams): unknown {
       privacyOfficer: "김맛객 대표",
     };
   }
-  if (api === "/subscription-plans") return [{ termMonths: 1, priceAmt: 0 }];
+  if (api === "/subscription-plans") {
+    if (FAIL === "plans") throw LOAD_FAILURE();
+    return params.get("plans") === "none" ? [] : [{ termMonths: 1, priceAmt: 0 }];
+  }
   const policyMatch = api.match(/^\/policies\/(terms|privacy)$/);
   if (policyMatch) {
     const isTerms = policyMatch[1] === "terms";
@@ -1447,7 +1452,10 @@ function respondPublic(api: string, query: URLSearchParams): unknown {
     return crowdDetail(onlyPublic(place));
   }
   const pinsMatch = api.match(/^\/places\/tasters\/(.+)\/pins$/);
-  if (pinsMatch) return tasterPins(decodeURIComponent(pinsMatch[1]), query);
+  if (pinsMatch) {
+    if (FAIL === "pins") throw LOAD_FAILURE();
+    return tasterPins(decodeURIComponent(pinsMatch[1]), query);
+  }
   const tasterMatch = api.match(/^\/places\/tasters\/(.+)$/);
   if (tasterMatch) return tasterPlaces(decodeURIComponent(tasterMatch[1]), query);
   if (api === "/tasters") return tastersByIds(query).map(publicView);
@@ -1783,6 +1791,11 @@ const READ_ONLY_POSTS = [
   "/tasters/browse",
 ];
 
+/** ?fail= 값(save 말고는 받기 실패 한 가지씩: plans · mylist · more · stores · pins)입니다. */
+const FAIL = params.get("fail");
+/** 받기 실패 응답입니다(안내 글은 화면이 정한 기본 문구가 보이도록 서버 글 없이 503만). */
+const LOAD_FAILURE = () => new Response("{}", { status: 503 });
+
 /** 주소(메서드 포함)에 맞는 예시 응답입니다. undefined면 본문 없는 204로 답합니다. */
 function respond(method: string, path: string, query: URLSearchParams, body: Record<string, unknown> = {}): unknown {
   const shouldFail = params.get("fail") === "save" && method !== "GET";
@@ -1804,6 +1817,10 @@ function respond(method: string, path: string, query: URLSearchParams, body: Rec
     return { registered: true, displayName: NICKNAME, email: null, loginProviders: ["KAKAO"], profileImageUrl: null };
   }
   const api = path.replace(/^\/api\/v1/, "");
+  // 받기 실패 확인용(?fail=mylist · more · pins): 화면이 "없어요"가 아니라 실패 안내 + "다시 불러오기"를 그리는지 봅니다.
+  if (FAIL === "mylist" && api === "/places/mine/list") throw LOAD_FAILURE();
+  if (FAIL === "more" && (query.get("cursor") || typeof body.cursor === "string")) throw LOAD_FAILURE();
+  if (FAIL === "pins" && /^\/places\/tasters\/.+\/pins$/.test(api)) throw LOAD_FAILURE();
   // ?empty=1: 목록이 모두 빈 계정(빈 화면 안내·빈 목록 모양 확인용, 2026-12-04)
   if (method === "GET" && params.get("empty") === "1") {
     if (api === "/notifications") return notificationFeed([], query);
@@ -2091,6 +2108,11 @@ function fakeKakaoSearch() {
       );
     }
     keywordSearch(keyword: string, callback: KakaoPlacesCallback) {
+      // ?fail=stores: 카카오 검색 실패(발견 "맛객 기록 없는 가게"의 실패 안내 확인용)
+      if (FAIL === "stores") {
+        setTimeout(() => callback([], services.Status.ERROR, { hasNextPage: false, totalCount: 0, nextPage() {} }));
+        return;
+      }
       answer(
         KAKAO_PLACES.filter((r) => r.place_name.includes(keyword.trim())),
         callback,

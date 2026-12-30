@@ -177,6 +177,79 @@ class TasterReportModerationIntegrationTest extends EmbeddedPostgresTestSupport 
         assertStatus(() -> appeals.appeal(REPORTERS.get(0), "가려지지 않았는데요"), HttpStatus.CONFLICT);
     }
 
+    @Test
+    void 처리한_이의_신청은_최근_처리한_것부터_이어_주고_닉네임으로_찾으며_확인_전_신청은_넣지_않는다() {
+        // 홍보왕은 신고 2건을 지워 받아들이고, 신고자5는 받아들이지 않습니다.
+        reportBy(5);
+        appeals.appeal(TARGET, "가게 사장이 아니라 그냥 단골이에요.");
+        AppealRow firstOpen =
+                appealModeration.openAppeals(ListCursor.OLDEST, 20).getFirst();
+        List<UUID> removing = appealModeration.detail(firstOpen.appealId()).reports().stream()
+                .limit(2)
+                .map(ReportItem::reportId)
+                .toList();
+        appealModeration.decide(firstOpen.appealId(), removing, "신고 2건을 지웠어요.", ADMIN);
+        UUID second = REPORTERS.get(5);
+        REPORTERS.stream()
+                .limit(5)
+                .forEach(reporter ->
+                        reports.report(reporter, second, new ReportRequest(ReportReason.SPAM, "가게 홍보만 해요.", null)));
+        appeals.appeal(second, "억울해요.");
+        UUID secondAppeal =
+                appealModeration.openAppeals(ListCursor.OLDEST, 20).getFirst().appealId();
+
+        // 확인 전 신청은 처리 끝 목록·수에 없습니다.
+        assertThat(appealModeration.countHandled(null)).isEqualTo(1);
+        assertThat(appealModeration.handledAppeals(ListCursor.NEWEST, null, 20))
+                .extracting(AppealRow::appealId)
+                .containsExactly(firstOpen.appealId());
+
+        appealModeration.decide(secondAppeal, List.of(), "그대로 둘게요.", ADMIN);
+        // 처리 순서가 분명하도록 먼저 처리한 신청을 한 시간 앞으로 둡니다.
+        jdbc.update(
+                "UPDATE taster_appeals SET handled_at = handled_at - INTERVAL '1 hour' WHERE appeal_id = ?",
+                firstOpen.appealId());
+
+        List<AppealRow> handled = appealModeration.handledAppeals(ListCursor.NEWEST, null, 20);
+        assertThat(handled).extracting(AppealRow::nickname).containsExactly("신고자5", "홍보왕");
+        assertThat(handled.getFirst()).satisfies(row -> {
+            assertThat(row.status()).isEqualTo(AppealStatus.REJECTED);
+            assertThat(row.removedReports()).isZero();
+            assertThat(row.hidden()).isTrue();
+            assertThat(row.reporters()).isEqualTo(5);
+            assertThat(row.adminId()).isEqualTo(ADMIN);
+            assertThat(row.handledAt()).isNotNull();
+        });
+        assertThat(handled.getLast()).satisfies(row -> {
+            assertThat(row.status()).isEqualTo(AppealStatus.ACCEPTED);
+            assertThat(row.removedReports()).isEqualTo(2);
+            assertThat(row.hidden()).isFalse();
+            assertThat(row.reporters()).isEqualTo(3);
+        });
+        // 한 줄씩 받아도 앞 줄의 위치 뒤로 이어집니다.
+        List<AppealRow> firstPage = appealModeration.handledAppeals(ListCursor.NEWEST, null, 1);
+        assertThat(firstPage).extracting(AppealRow::nickname).containsExactly("신고자5");
+        ListCursor next = new ListCursor(
+                firstPage.getFirst().handledAt(), firstPage.getFirst().appealId());
+        assertThat(appealModeration.handledAppeals(next, null, 1))
+                .extracting(AppealRow::nickname)
+                .containsExactly("홍보왕");
+        ListCursor end =
+                new ListCursor(handled.getLast().handledAt(), handled.getLast().appealId());
+        assertThat(appealModeration.handledAppeals(end, null, 1)).isEmpty();
+
+        // 닉네임 일부로 찾고, 찾는 글의 %는 글자 그대로 봅니다.
+        assertThat(appealModeration.handledAppeals(ListCursor.NEWEST, "홍보", 20))
+                .extracting(AppealRow::nickname)
+                .containsExactly("홍보왕");
+        assertThat(appealModeration.countHandled(null)).isEqualTo(2);
+        assertThat(appealModeration.countHandled("홍보")).isEqualTo(1);
+        assertThat(appealModeration.countHandled("신고자")).isEqualTo(1);
+        assertThat(appealModeration.countHandled("%")).isZero();
+        assertThat(appealModeration.handledAppeals(ListCursor.NEWEST, "없는이름", 20))
+                .isEmpty();
+    }
+
     /** 아직 신고하지 않은 사람 count명이 차례로 광고로 신고합니다. */
     private void reportBy(int count) {
         List<String> already = jdbc.queryForList(

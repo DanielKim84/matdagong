@@ -26,7 +26,7 @@ export default function TasterRecordsScreen({
   records: TasterRecord[];
   isOwn: boolean;
   /** 서버에서 이어 받는 목록의 더 보기 */
-  paging: { hasMore: boolean; isLoadingMore: boolean; loadMore: () => void };
+  paging: { hasMore: boolean; isLoadingMore: boolean; isMoreFailed: boolean; loadMore: () => void };
   onClose: () => void;
 }) {
   const position = useGrantedPosition();
@@ -55,6 +55,7 @@ export default function TasterRecordsScreen({
         onMore={paging.loadMore}
         itemCount={records.length}
         isLoading={paging.isLoadingMore}
+        isFailed={paging.isMoreFailed}
       />
     </SubScreen>
   );

@@ -16,6 +16,8 @@ const SLIDE_CLOSE_MS = 260;
  * 끝까지 스르륵 내려간 뒤 닫힙니다(바깥 누르기·Esc도 같음).
  * - variant="plain": 공통 바탕·손잡이·제목 줄 모양 없이 열고 닫는 동작만 씁니다. 모양은 backdropClassName·className으로 줍니다.
  * - header: 기본 제목 줄(제목 + 닫기 버튼) 대신 그릴 머리 부분. 이때 title은 화면 읽기용 이름으로만 씁니다.
+ * - closeGuard: 닫아도 되는지 먼저 묻습니다(쓰던 글이 있는 신고 시트, hooks/useDiscardGuard). 바깥 누르기·끌어 내리기·Esc·숨은 닫기
+ *   버튼이 닫기 전에 부르고, false면 시트를 제자리에 둡니다. 시트 안 버튼이 onClose를 바로 부르는 길은 묻지 않습니다.
  */
 export default function Sheet({
   title,
@@ -25,6 +27,7 @@ export default function Sheet({
   variant = "default",
   backdropClassName = "",
   header,
+  closeGuard,
 }: {
   title: string;
   onClose: () => void;
@@ -33,10 +36,13 @@ export default function Sheet({
   variant?: "default" | "plain";
   backdropClassName?: string;
   header?: ReactNode;
+  closeGuard?: () => Promise<boolean>;
 }) {
   const panel = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const guardRef = useRef(closeGuard);
+  guardRef.current = closeGuard;
   // 손잡이 끌기: 시작 위치·끈 거리·시작 시각(빠르게 튕겨 내렸는지 보려고)
   const drag = useRef<{ startY: number; distance: number; startedAt: number } | null>(null);
   const isClosing = useRef(false);
@@ -105,7 +111,7 @@ export default function Sheet({
       current.distance > DRAG_CLOSE_DISTANCE ||
       (current.distance > DRAG_FLICK_MIN_DISTANCE && speed > DRAG_CLOSE_SPEED)
     ) {
-      slideClose();
+      void slideClose();
       return;
     }
     panel.current.style.transition = "transform 0.18s ease-out";
@@ -115,9 +121,15 @@ export default function Sheet({
    * 시트를 아래로 끝까지 내린 뒤(SLIDE_CLOSE_MS) 닫습니다. 끌어 내리기·바깥 누르기·Esc가 씁니다.
    * 시트 안 버튼(취소·저장 등)은 각 화면이 onClose를 바로 부르므로 내려가는 모습 없이 닫힙니다.
    */
-  function slideClose() {
+  async function slideClose() {
     const sheet = panel.current;
     if (!sheet || isClosing.current) return;
+    if (guardRef.current) {
+      // 끌어 내리다 놓았으면 제자리로 올려 둔 채 묻습니다.
+      sheet.style.transition = "transform 0.18s ease-out";
+      sheet.style.transform = "";
+      if (!(await guardRef.current()) || isClosing.current) return;
+    }
     isClosing.current = true;
     sheet.style.transition = `transform ${SLIDE_CLOSE_MS}ms ease-in`;
     sheet.style.transform = "translateY(100%)";
@@ -127,7 +139,11 @@ export default function Sheet({
       closeRef.current();
     }, SLIDE_CLOSE_MS);
   }
-  slideCloseRef.current = isPlain ? onClose : slideClose;
+  /** 내려가는 모습 없이 닫습니다(전체 화면 variant="plain"의 Esc, 숨은 닫기 버튼). 닫아도 되는지는 똑같이 먼저 묻습니다. */
+  async function closeNow() {
+    if (!guardRef.current || (await guardRef.current())) closeRef.current();
+  }
+  slideCloseRef.current = () => void (isPlain ? closeNow() : slideClose());
   const dragHandlers = isPlain
     ? {}
     : { onPointerDown: startDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag };
@@ -157,7 +173,7 @@ export default function Sheet({
             <h2 className="r-sheet__title">{title}</h2>
             {/* 보드(10-02·10-03·18-03)처럼 눈에 보이는 × 없이 손잡이만 둡니다. 닫기는 바깥 누르기·Esc·취소 버튼이고,
                 화면 읽기·키보드용 닫기 버튼만 숨겨 둡니다. */}
-            <button type="button" className="visually-hidden" onClick={onClose}>
+            <button type="button" className="visually-hidden" onClick={() => void closeNow()}>
               닫기
             </button>
           </header>

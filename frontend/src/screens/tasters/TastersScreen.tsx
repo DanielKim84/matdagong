@@ -110,6 +110,7 @@ export default function TastersScreen() {
                   onMore={browse.loadMore}
                   itemCount={list.length}
                   isLoading={browse.isLoadingMore}
+                  isFailed={browse.isMoreFailed}
                 />
               </>
             ) : (
@@ -165,6 +166,7 @@ export default function TastersScreen() {
                   onMore={browse.loadMore}
                   itemCount={list.length}
                   isLoading={browse.isLoadingMore}
+                  isFailed={browse.isMoreFailed}
                 />
               </>
             ) : (

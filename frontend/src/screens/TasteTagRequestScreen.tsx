@@ -5,6 +5,7 @@ import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
 import SubScreen from "../components/SubScreen";
 import { EmptyState } from "../components/ui";
+import { useDiscardGuard } from "../hooks/useDiscardGuard";
 import { LIST_RULES, TAG_RULES } from "../models/appRules";
 import type { TagRequest, TagRequestInput } from "../models/community";
 import {
@@ -86,6 +87,7 @@ const COPY: Record<
  * 내 제안 줄을 누르면 자세히 보기 시트(분류 · 상태 · 제안한 날 · 설명 · 검토 결과)가 열립니다.
  * 프로필 편집의 취향 태그에서 kind="TAG"(취향 태그)로, 피하고 싶은 조건에서 kind="PLACE_INFO"(매장 이용 조건, 분류는 매장 이용 하나)로
  * 엽니다. 종류마다 문구가 다르고 내 제안도 그 종류만 보여 줍니다. 제안은 관리자가 검토한 뒤 사전에 넣습니다(바로 등록되지 않음).
+ * 이름·설명을 쓰다 닫으면(뒤로 버튼 · 휴대폰 뒤로가기) "제안을 그만둘까요?"를 묻습니다(hooks/useDiscardGuard). 보내면 칸이 비워져 묻지 않습니다.
  */
 export default function TasteTagRequestScreen({
   kind,
@@ -114,6 +116,11 @@ export default function TasteTagRequestScreen({
   const [opened, setOpened] = useState<TagRequest | null>(null);
   const copy = COPY[kind];
   const isPlaceInfo = kind === "PLACE_INFO";
+  const guard = useDiscardGuard(
+    name.trim().length > 0 || reason.trim().length > 0,
+    onClose,
+    `${copy.noun} 제안을 그만둘까요?`,
+  );
 
   useEffect(() => {
     // 화면을 닫은 뒤 도착한 응답이 상태를 바꾸지 않게 합니다.
@@ -172,7 +179,7 @@ export default function TasteTagRequestScreen({
   }
 
   return (
-    <SubScreen title={copy.title} onClose={onClose} className="r-tag-request">
+    <SubScreen title={copy.title} onClose={guard.close} className="r-tag-request">
       <div className="r-tag-request__banner">
         <img src={copy.photo} alt="" />
         <p>

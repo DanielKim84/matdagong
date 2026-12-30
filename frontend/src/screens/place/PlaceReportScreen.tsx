@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppData } from "../../app/AppData";
 import SubScreen from "../../components/SubScreen";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { reportPlace, type PlaceReportReason } from "../../services/places";
 import type { Place } from "../../models/place";
 import { errorMessage, retryLaterMessage } from "../../utils/errorMessage";
@@ -35,6 +36,7 @@ export type MenuTaster = { tasterId: string; tasterName: string };
  * 설명은 "기타"일 때만 필수입니다(보드 10-04 설명, 서버 PlaceReportService와 같은 규칙). 폐업·위치처럼 이유만으로 뜻이 분명하면 바로 보냅니다.
  * 기본 정보는 모두가 함께 보는 가게 정보라 관리자가 확인해 고치고, 메뉴·가격은 그 맛객의 기록이라 맛객에게 알려 본인이 고칩니다.
  * 메뉴·가격 제보의 설명은 맛객에게 보내지 않고 관리자만 봅니다.
+ * 설명을 쓰다 닫으면(뒤로 버튼 · 휴대폰 뒤로가기) "제보를 그만둘까요?"를 묻고, 보낸 뒤에는 묻지 않습니다(hooks/useDiscardGuard).
  */
 export default function PlaceReportScreen({
   place,
@@ -52,6 +54,7 @@ export default function PlaceReportScreen({
   const [error, setError] = useState("");
   const needsMemo = reason === "OTHER";
   const canSend = !!reason && (!needsMemo || memo.trim().length > 0) && !isSending;
+  const guard = useDiscardGuard(memo.trim().length > 0, onClose, "제보를 그만둘까요?");
   const memoHint = needsMemo ? "(필수)" : "(선택)";
 
   async function submit() {
@@ -84,7 +87,7 @@ export default function PlaceReportScreen({
                   : "확인한 뒤 가게 정보를 고칠게요.",
               },
       );
-      onClose();
+      guard.finish();
     } catch (cause) {
       setError(errorMessage(cause, retryLaterMessage("제보를 보내지 못했어요.")));
       setIsSending(false);
@@ -94,7 +97,7 @@ export default function PlaceReportScreen({
   return (
     <SubScreen
       title="가게 정보 제보"
-      onClose={onClose}
+      onClose={guard.close}
       className="r-report-screen"
       intro={
         <>

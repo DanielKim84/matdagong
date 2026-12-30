@@ -17,6 +17,7 @@ export function useQuickDrafts({ isEnabled }: { isEnabled: boolean }) {
     total: list.first?.totalCount ?? drafts.length,
     hasMore: list.hasMore,
     isLoadingMore: list.isLoadingMore,
+    isMoreFailed: list.isMoreFailed,
     loadMore: list.loadMore,
   };
 }

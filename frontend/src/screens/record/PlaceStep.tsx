@@ -77,6 +77,7 @@ export default function PlaceStep({ form }: { form: RecordForm }) {
               location={location}
               hasMore={quickDrafts.hasMore}
               isLoadingMore={quickDrafts.isLoadingMore}
+              isMoreFailed={quickDrafts.isMoreFailed}
               onLoadMore={quickDrafts.loadMore}
               groups={draftGroups}
             />

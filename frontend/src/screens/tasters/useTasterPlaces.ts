@@ -27,6 +27,7 @@ export function useTasterPlaces(accessToken: string, tasterId: string | null) {
     status: list.status,
     hasMore: list.hasMore,
     isLoadingMore: list.isLoadingMore,
+    isMoreFailed: list.isMoreFailed,
     loadMore: list.loadMore,
     retry: list.retry,
   };

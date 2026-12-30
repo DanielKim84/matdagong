@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useAppData } from "../../app/AppData";
 import Sheet from "../../components/Sheet";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { ApiError } from "../../services/http";
 import { MODERATION_RULES } from "../../models/appRules";
 import { TASTER_REPORT_REASONS, type TasterReportReason } from "../../models/community";
@@ -15,6 +16,8 @@ const MEMO_MAX = MODERATION_RULES.reportMemoMax;
 /**
  * 맛객 신고: 프로필이나 맛집 기록에서 엽니다. 기록에서 열었으면 placeId로 어떤 기록이었는지 함께 보냅니다.
  * 신고는 맛객마다 한 번만 받고, 이유와 설명을 모두 받아 운영팀이 확인해 처리합니다.
+ * 설명을 쓰다 닫으면(바깥 누르기 · 끌어 내리기 · Esc · 휴대폰 뒤로가기) "신고를 그만둘까요?"를 묻고, 보낸 뒤에는 묻지 않습니다
+ * (hooks/useDiscardGuard, 시트가 내려가기 전에 묻도록 Sheet closeGuard).
  */
 export default function TasterReportSheet({
   tasterId,
@@ -34,6 +37,7 @@ export default function TasterReportSheet({
   const [error, setError] = useState("");
   // 운영팀이 무엇이 문제인지 바로 확인할 수 있도록 이유와 설명을 모두 받습니다.
   const canSend = !!reason && memo.trim().length > 0 && !isSending;
+  const guard = useDiscardGuard(memo.trim().length > 0, onClose, "신고를 그만둘까요?");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -47,11 +51,11 @@ export default function TasterReportSheet({
         title: "신고를 받았어요",
         message: "운영팀이 확인한 뒤 처리할게요. 알려 주셔서 고마워요.",
       });
-      onClose();
+      guard.finish();
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         app.actions.notify({ kind: "info", title: "이미 신고한 맛객이에요", message: "운영팀이 확인하고 있어요." });
-        onClose();
+        guard.finish();
         return;
       }
       setError(errorMessage(cause, retryLaterMessage("신고를 보내지 못했어요.")));
@@ -60,7 +64,12 @@ export default function TasterReportSheet({
   }
 
   return (
-    <Sheet title="맛객 신고하기" onClose={onClose} className="r-report-sheet">
+    <Sheet
+      title="맛객 신고하기"
+      onClose={() => guard.finish()}
+      closeGuard={guard.confirmDiscard}
+      className="r-report-sheet"
+    >
       <form onSubmit={(event) => void submit(event)}>
         <p className="r-report-sheet__lead">
           <b>{tasterName}</b>님의 어떤 점이 문제인가요?

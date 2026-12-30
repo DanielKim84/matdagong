@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../app/AppData";
 import Icon from "../components/Icon";
-import RetryNote from "../components/RetryNote";
 import { useNotificationDialog } from "../components/NotificationDialog";
 import SubScreen from "../components/SubScreen";
 import TasterAvatar from "../components/TasterAvatar";
@@ -9,6 +8,7 @@ import { ApiError } from "../services/http";
 import type { SubscriptionSlot } from "../models/community";
 import { formatNumber, withDirectionParticle } from "../utils/format";
 import { errorMessage } from "../utils/errorMessage";
+import PaidPlanNote from "./tasters/PaidPlanNote";
 import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/tasterData";
 
 /**
@@ -21,19 +21,12 @@ import { reservedFreeAfterEnd, reservedFreeAfterEndEnds } from "./tasters/taster
  * - 유료: 판매 중인 상품(관리자 "운영 설정", useAppData().subscriptionPlans)의 기간으로 자동 연장합니다. 상품이 하나면 고르는 칸 없이
  *   그 기간으로, 둘 이상이면 유료 구독 설명 아래 "N개월 · 가격" 칩에서 고릅니다(보드에 없는 칩, 2026-12-17 구독 상품 표). 정식 결제
  *   전이라 가격과 상관없이 지금은 받지 않습니다(docs/subscription-payment.md). 무료는 한 명뿐이라 여러 맛객을 구독할 수 있게 열어
- *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 상품을 못 받았으면 유료 버튼을 막고 버튼 위에 이유와 "다시 불러오기"를
- *   둡니다(RetryNote). 자동 연장되는 구독이라 누르면
+ *   둡니다(보드 16-03 "유료로 구독하기 · 지금은 무료"). 고를 상품이 없으면 유료 버튼을 막고 버튼 위에 이유를
+ *   둡니다(tasters/PaidPlanNote: 못 받았으면 "다시 불러오기", 판매 중인 상품이 없으면 "지금은 유료 구독을 받지 않아요"). 자동 연장되는 구독이라 누르면
  *   확인 창으로 누구를 · 몇 개월마다 · 지금은 돈이 나가지 않음을 알리고 한 번 묻습니다(2026-12-28: 보드 적용 전 확인 창을 되살림).
  */
 export default function SubscriptionOfferSheet() {
-  const {
-    subscriptionTarget,
-    freeSubscription,
-    freeAfterEndSubscription,
-    subscriptionPlans,
-    subscriptionPlansState,
-    actions,
-  } = useAppData();
+  const { subscriptionTarget, freeSubscription, freeAfterEndSubscription, subscriptionPlans, actions } = useAppData();
   const { confirm } = useNotificationDialog();
   const [submitting, setSubmitting] = useState<"FREE" | "PAID" | null>(null);
   const [error, setError] = useState("");
@@ -155,12 +148,7 @@ export default function SubscriptionOfferSheet() {
               {error}
             </p>
           )}
-          {subscriptionPlansState === "error" && (
-            <RetryNote
-              message="유료 구독 상품을 불러오지 못해 지금은 무료 구독만 할 수 있어요."
-              onRetry={actions.reloadPublicInfo}
-            />
-          )}
+          <PaidPlanNote />
           <button
             type="button"
             className="r-button r-button--primary r-button--block"

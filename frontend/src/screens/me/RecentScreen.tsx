@@ -49,7 +49,8 @@ export default function RecentScreen() {
       <div className="r-me-body">
         {/* 말머리 아이콘은 나 탭 바로 가기 줄과 같은 그림입니다(가볼 곳 · 기록할 곳 · 내 기록처럼, 2026-12-04). */}
         <PageIntro
-          title={`최근 본 곳 ${list.first?.totalCount ?? recent.length}곳`}
+          // 수는 받은 뒤에만 붙입니다(받는 중·못 받았을 때 "0곳"으로 보이지 않게).
+          title={list.first ? `최근 본 곳 ${list.first.totalCount}곳` : "최근 본 곳"}
           message="최근에 열람한 맛집으로 돌아가세요."
           icon="clock"
         />
@@ -121,6 +122,7 @@ export default function RecentScreen() {
           onMore={list.loadMore}
           itemCount={recent.length}
           isLoading={list.isLoadingMore}
+          isFailed={list.isMoreFailed}
         />
       </div>
     </main>

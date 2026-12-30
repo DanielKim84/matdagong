@@ -124,6 +124,7 @@ export default function QuickDraftsScreen() {
               onMore={list.loadMore}
               itemCount={shown.length}
               isLoading={list.isLoadingMore}
+              isFailed={list.isMoreFailed}
             />
             {shown.length > 0 && <p className="r-swipe-hint">줄을 왼쪽으로 밀거나 꾹 누르면 지울 수 있어요.</p>}
           </>

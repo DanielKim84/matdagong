@@ -3,6 +3,7 @@ package kr.matdagong.community.notification;
 import static kr.matdagong.community.notification.NotificationModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -225,6 +226,109 @@ class NotificationServiceIntegrationTest extends EmbeddedPostgresTestSupport {
         assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
                 .hasSize(2)
                 .allSatisfy(item -> assertThat(item.readAt()).isNotNull());
+    }
+
+    @Test
+    void 가림이_풀렸다는_안내는_같은_키로_한_번만_만들고_알림을_꺼도_보낸다() {
+        service.updateSettings(SUBSCRIBER, new NotificationSettings(false, false, false));
+
+        service.hidingLifted(SUBSCRIBER, "hiding-lifted:1");
+        service.hidingLifted(SUBSCRIBER, "hiding-lifted:1");
+        service.hidingLifted(SUBSCRIBER, "hiding-lifted:2");
+
+        // 눌러서 갈 곳이 없는 안내라 대상 종류·ID가 비어 있습니다.
+        assertThat(service.list(SUBSCRIBER, null, KoreaTime.ZONE).items())
+                .hasSize(2)
+                .allSatisfy(item -> {
+                    assertThat(item.notificationType()).isEqualTo(NotificationType.SYSTEM_NOTICE);
+                    assertThat(item.title()).isEqualTo("내 프로필이 다시 보여요.");
+                    assertThat(item.targetType()).isNull();
+                    assertThat(item.targetId()).isNull();
+                });
+    }
+
+    @Test
+    void 이의_신청_답변은_신청마다_한_번만_알리고_받아들였는지에_따라_제목이_다르다() {
+        UUID accepted = UUID.randomUUID();
+        UUID rejected = UUID.randomUUID();
+
+        service.appealAnswered(SUBSCRIBER, accepted, true, "광고로 보기 어려운 신고를 지웠어요.");
+        service.appealAnswered(SUBSCRIBER, accepted, true, "한 번 더 보낸 답변");
+        service.appealAnswered(SUBSCRIBER, rejected, false, "사진에 쿠폰이 있어 그대로 둘게요.");
+
+        // 답변 글은 관리자가 쓴 그대로 가고, 같은 신청은 처음 보낸 답변만 남습니다.
+        assertThat(service.list(SUBSCRIBER, null, KoreaTime.ZONE).items())
+                .extracting(NotificationView::title, NotificationView::message)
+                .containsExactlyInAnyOrder(
+                        tuple("이의 신청을 받아들였어요.", "광고로 보기 어려운 신고를 지웠어요."),
+                        tuple("이의 신청 결과를 알려 드려요.", "사진에 쿠폰이 있어 그대로 둘게요."));
+    }
+
+    @Test
+    void 가게_제보_처리_결과는_제보한_사람마다_제보_하나에_한_번씩_알리고_누르면_그_가게로_간다() {
+        UUID placeId = UUID.randomUUID();
+        NotificationService.Recipient mine = new NotificationService.Recipient(SUBSCRIBER, UUID.randomUUID());
+        NotificationService.Recipient others = new NotificationService.Recipient(TASTER, UUID.randomUUID());
+
+        service.placeReportAnswered(List.of(mine, others), placeId, "연남옥", NotificationService.PlaceReportAnswer.FIXED);
+        // 같은 제보를 다시 알려도 늘지 않고, 다른 제보는 따로 알립니다.
+        service.placeReportAnswered(List.of(mine), placeId, "연남옥", NotificationService.PlaceReportAnswer.FIXED);
+        service.placeReportAnswered(
+                List.of(new NotificationService.Recipient(SUBSCRIBER, UUID.randomUUID())),
+                placeId,
+                "연남옥",
+                NotificationService.PlaceReportAnswer.CLOSED);
+        service.placeReportAnswered(
+                List.of(new NotificationService.Recipient(SUBSCRIBER, UUID.randomUUID())),
+                placeId,
+                "연남옥",
+                NotificationService.PlaceReportAnswer.KEPT);
+        // 제보한 사람이 없으면 아무것도 만들지 않습니다.
+        service.placeReportAnswered(List.of(), placeId, "연남옥", NotificationService.PlaceReportAnswer.FIXED);
+
+        List<NotificationView> items =
+                service.list(SUBSCRIBER, null, KoreaTime.ZONE).items();
+        assertThat(items)
+                .extracting(NotificationView::title, NotificationView::message)
+                .containsExactlyInAnyOrder(
+                        tuple("제보해 주신 정보를 반영했어요.", "연남옥 정보를 고쳤어요. 알려 주셔서 고마워요."),
+                        tuple("제보해 주신 정보를 반영했어요.", "연남옥을 폐업한 가게로 표시했어요. 알려 주셔서 고마워요."),
+                        tuple("제보해 주신 정보를 확인했어요.", "연남옥 정보는 지금 그대로 두기로 했어요. 알려 주셔서 고마워요."));
+        assertThat(items).allSatisfy(item -> {
+            assertThat(item.targetType()).isEqualTo("PLACE");
+            assertThat(item.targetId()).isEqualTo(placeId.toString());
+        });
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
+                .filteredOn(item -> item.notificationType() == NotificationType.SYSTEM_NOTICE)
+                .singleElement()
+                .satisfies(item -> assertThat(item.message()).isEqualTo("연남옥 정보를 고쳤어요. 알려 주셔서 고마워요."));
+    }
+
+    @Test
+    void 태그_제안_검토_결과는_신청한_사람마다_알리고_거절은_관리자_안내가_있으면_그_글을_보낸다() {
+        NotificationService.Recipient mine = new NotificationService.Recipient(SUBSCRIBER, UUID.randomUUID());
+        NotificationService.Recipient others = new NotificationService.Recipient(TASTER, UUID.randomUUID());
+
+        service.tagRequestAnswered(List.of(mine, others), "혼밥", true, null);
+        service.tagRequestAnswered(List.of(mine), "혼밥", true, null);
+        service.tagRequestAnswered(
+                List.of(new NotificationService.Recipient(SUBSCRIBER, UUID.randomUUID())), "야장", false, null);
+        service.tagRequestAnswered(
+                List.of(new NotificationService.Recipient(SUBSCRIBER, UUID.randomUUID())),
+                "노포",
+                false,
+                "이미 비슷한 태그가 있어요.");
+
+        assertThat(service.list(SUBSCRIBER, null, KoreaTime.ZONE).items())
+                .extracting(NotificationView::title, NotificationView::message)
+                .containsExactlyInAnyOrder(
+                        tuple("제안한 태그가 추가됐어요.", "이제 '혼밥' 태그를 고를 수 있어요."),
+                        tuple("제안한 태그를 넣지 않기로 했어요.", "'야장'은 이번에는 넣지 않기로 했어요. 제안해 주셔서 고마워요."),
+                        tuple("제안한 태그를 넣지 않기로 했어요.", "이미 비슷한 태그가 있어요."));
+        assertThat(service.list(TASTER, null, KoreaTime.ZONE).items())
+                .filteredOn(item -> item.notificationType() == NotificationType.SYSTEM_NOTICE)
+                .singleElement()
+                .satisfies(item -> assertThat(item.title()).isEqualTo("제안한 태그가 추가됐어요."));
     }
 
     @Test

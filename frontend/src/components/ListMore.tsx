@@ -19,7 +19,7 @@ export default function ListMore({
   onMore: () => void;
   itemCount: number;
   isLoading?: boolean;
-  /** 다음 묶음 받기가 실패했는지(카카오 가게 목록 usePlacePager.isMoreFailed) */
+  /** 다음 묶음 받기가 실패했는지(서버 목록 useCursorList.isMoreFailed · 알림함 · 나를 구독한 사람, 카카오 가게 목록 usePlacePager.isMoreFailed) */
   isFailed?: boolean;
   loadingLabel?: string;
 }) {

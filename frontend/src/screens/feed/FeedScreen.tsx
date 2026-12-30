@@ -216,6 +216,7 @@ export default function FeedScreen() {
               onMore={feed.loadMore}
               itemCount={records.length}
               isLoading={feed.isLoadingMore}
+              isFailed={feed.isMoreFailed}
             />
           </>
         )}

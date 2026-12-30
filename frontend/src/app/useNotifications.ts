@@ -43,6 +43,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const isLoadingMoreRef = useRef(false);
+  const [isMoreFailed, setIsMoreFailed] = useState(false);
   const nextCursor = useRef<string | null>(null);
   nextCursor.current = feed.nextCursor;
   const [error, setError] = useState("");
@@ -135,7 +136,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
 
   /**
    * 다음 묶음을 받아 목록 끝에 붙입니다(알림함 끝의 ListMore). 받는 중이거나 더 없으면 무시합니다. 그 사이 읽음·지우기를 했으면
-   * 응답을 버리고(목록 끝이 아직 보이면 ListMore가 다시 부름), 못 받으면 조용히 두어 "더 보기"를 다시 누를 수 있게 합니다.
+   * 응답을 버리고(목록 끝이 아직 보이면 ListMore가 다시 부름), 못 받으면 isMoreFailed로 알려 목록 끝이 "더 불러오지 못했어요 · 다시 불러오기"를 그립니다.
    */
   const loadMore = useCallback(async () => {
     const cursor = nextCursor.current;
@@ -143,6 +144,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
     const version = changeVersion.current;
     isLoadingMoreRef.current = true;
     setIsLoadingMore(true);
+    setIsMoreFailed(false);
     try {
       const next = await getNotifications(accessToken, cursor);
       if (version !== changeVersion.current) return;
@@ -150,7 +152,8 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
         current.nextCursor === cursor ? { ...next, ...appendPage(current, next, notificationIdOf) } : current,
       );
     } catch {
-      // 다음 묶음만 못 받은 것이라 받아 둔 목록은 그대로 둡니다.
+      // 다음 묶음만 못 받은 것이라 받아 둔 목록은 그대로 두고 목록 끝에서 알립니다.
+      setIsMoreFailed(true);
     } finally {
       isLoadingMoreRef.current = false;
       setIsLoadingMore(false);
@@ -189,6 +192,7 @@ export function useNotifications(accessToken: string, screen: Screen, notify: (n
     /** 기다리지 않고 지금 새로 읽습니다(알림함이면 목록, 아니면 안 읽은 수). 기록 저장 뒤 서버가 만든 알림을 바로 보이게 합니다. */
     checkNew: poll,
     isLoadingMore,
+    isMoreFailed,
     loadMore,
     markRead: (item: UserNotification) => {
       if (item.readAt) return;

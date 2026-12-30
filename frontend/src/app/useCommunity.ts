@@ -64,6 +64,7 @@ export function useCommunity(
     useState<IncomingSubscriptions>(EMPTY_INCOMING_SUBSCRIPTIONS);
   const [isIncomingLoadingMore, setIsIncomingLoadingMore] = useState(false);
   const isIncomingLoadingMoreRef = useRef(false);
+  const [isIncomingMoreFailed, setIsIncomingMoreFailed] = useState(false);
   const incomingCursor = useRef<string | null>(null);
   incomingCursor.current = incomingSubscriptions.nextCursor;
   const [reportedTasterIds, setReportedTasterIds] = useState<string[]>([]);
@@ -164,7 +165,7 @@ export function useCommunity(
 
   /**
    * 나를 구독한 사람 다음 묶음을 받아 목록 끝에 붙입니다(IncomingList 끝의 ListMore). 받는 중이거나 더 없으면 무시하고, 그 사이 첫
-   * 묶음을 다시 받았으면 응답을 버립니다. 못 받으면 조용히 두어 "더 보기"를 다시 누를 수 있게 합니다.
+   * 묶음을 다시 받았으면 응답을 버립니다. 못 받으면 isIncomingMoreFailed로 알려 목록 끝이 "더 불러오지 못했어요 · 다시 불러오기"를 그립니다.
    */
   const loadMoreIncoming = useCallback(async () => {
     const cursor = incomingCursor.current;
@@ -173,6 +174,7 @@ export function useCommunity(
     const incomingNo = seq.incoming;
     isIncomingLoadingMoreRef.current = true;
     setIsIncomingLoadingMore(true);
+    setIsIncomingMoreFailed(false);
     try {
       const next = await getIncomingSubscriptions(accessToken, cursor);
       if (incomingNo !== seq.incoming) return;
@@ -180,7 +182,8 @@ export function useCommunity(
         current.nextCursor === cursor ? { ...next, ...appendPage(current, next, subscriptionIdOf) } : current,
       );
     } catch {
-      // 다음 묶음만 못 받은 것이라 받아 둔 목록은 그대로 둡니다.
+      // 다음 묶음만 못 받은 것이라 받아 둔 목록은 그대로 두고 목록 끝에서 알립니다.
+      setIsIncomingMoreFailed(true);
     } finally {
       isIncomingLoadingMoreRef.current = false;
       setIsIncomingLoadingMore(false);
@@ -326,6 +329,7 @@ export function useCommunity(
     subscriptionMarks,
     incomingSubscriptions,
     isIncomingLoadingMore,
+    isIncomingMoreFailed,
     loadMoreIncoming,
     reportedTasterIds,
     communityStatus,

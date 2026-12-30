@@ -162,7 +162,8 @@ export default function CollectionsScreen() {
       <TopBar title={title} fallback="my" variant="plain" />
       <div className="r-me-body">
         <PageIntro
-          title={`${title} ${allCount}곳`}
+          // 수는 받은 뒤에만 붙입니다(받는 중·못 받았을 때 "0곳"으로 보이지 않게).
+          title={meta ? `${title} ${allCount}곳` : title}
           message={COLLECTION_INTRO[filter]}
           icon={MY_PLACE_CATEGORY_ICONS[filter]}
         />
@@ -371,6 +372,7 @@ export default function CollectionsScreen() {
           onMore={list.loadMore}
           itemCount={shown.length}
           isLoading={list.isLoadingMore}
+          isFailed={list.isMoreFailed}
         />
       </div>
 

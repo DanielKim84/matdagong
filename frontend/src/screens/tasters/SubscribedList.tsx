@@ -72,6 +72,7 @@ export default function SubscribedList({ filter = "all" }: { filter?: Subscripti
         onMore={list.loadMore}
         itemCount={list.items.length}
         isLoading={list.isLoadingMore}
+        isFailed={list.isMoreFailed}
       />
 
       {managing && (
